@@ -23,6 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
+      - run: python scripts/gen_cards.py
       - run: mkdocs build --strict
       - uses: actions/upload-pages-artifact@v3
         with:
