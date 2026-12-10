@@ -1,0 +1,42 @@
+# Small, fast scenario for reinforcement-learning scheduler research (DDPG/PPO episodes).
+# 7 sites x 3 sectors (21 cells, wrap-around), 4 UEs per sector, UMa channel with TDL fading,
+# 3.5 GHz, 10 MHz at 30 kHz (24 PRB). Scheduler `score`: proportional fair modulated by the
+# agent's action (`ctx.action` / `Simulator.step(action=...)`, scores [U] or [U,B] in [-1,1]);
+# without an action it is exactly PF. Traffic: FTP model 3 (bursty, finite buffers) over RLC AM
+# (HARQ-failed data is retransmitted by ARQ after t-Reassembly, TS 38.322).
+extends: 3gpp_uma
+name: drl_small
+description: RL scenario, 21 cells, 84 UEs, 3.5 GHz / 10 MHz / mu=1, TDL, CQI+OLLA+HARQ, score scheduler, FTP3 over RLC AM.
+simulation:
+  n_slots: 1000
+carrier:
+  bandwidth_mhz: 10
+deployment:
+  params:
+    n_rings: 1
+    ue_per_cell: 4
+channel:
+  fading:
+    name: tdl
+    params:
+      top_k_cells: 4
+mac:
+  scheduler: score
+traffic:
+  name: rlc_am
+  params:
+    inner:
+      name: ftp3
+      params:
+        file_size_bytes: 100000
+        lambda_per_s: 5.0
+# Defaults of the RL environment (vektorran.rl, gymnasium id VektorRAN/Scheduling-v0); keyword
+# arguments of the environment override them.
+rl:
+  action: {name: scores, params: {score_map: pf_mult, kappa: 3.0}}
+  observation: ue_features
+  reward: {pf_utility: 1.0}
+  agent_cells: [0]
+  decision_period: 1
+  episode_slots: 1000
+  warmup_slots: 100

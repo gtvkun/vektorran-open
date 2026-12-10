@@ -1,0 +1,23 @@
+# Tutorial 4 — a *loaded* version of the built-in qos_mix scenario (VoIP / video / FTP3 mix).
+# qos_mix is lightly loaded (5 UEs per sector), so every scheduler meets the delay budgets;
+# here: 7 sites, 20 UEs per sector, 10 MHz and heavier FTP and video traffic.
+extends: qos_mix
+name: qos_loaded
+description: qos_mix with 7 sites, 20 UEs/sector, 10 MHz, heavier video/FTP load.
+simulation:
+  n_slots: 2000
+carrier:
+  bandwidth_mhz: 10
+deployment:
+  params:
+    n_rings: 1
+    ue_per_cell: 20
+traffic:
+  params:
+    inner:
+      params:
+        # lists are replaced, not merged: repeat all groups
+        groups:
+          - {name: voip, model: voip, fraction: 0.4, five_qi: 1}
+          - {name: video, model: video_ngmn, fraction: 0.3, five_qi: 2, gbr_bps: 1000000}
+          - {name: ftp, model: ftp3, fraction: 0.3, five_qi: 9, params: {file_size_bytes: 500000, lambda_per_s: 1.0}}

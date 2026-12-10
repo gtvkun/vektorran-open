@@ -1,0 +1,18 @@
+# Benchmark for DRL schedulers: `drl_small` with full-buffer traffic, so the task is the pure
+# throughput/fairness trade-off of one sector. The `rl:` section is the setting of the DDPG
+# example (examples/rl/train_ddpg_scores.py, docs/tutorials/08-rl.md): continuous per-UE scores
+# around proportional fair (`scores`, `pf_mult`, kappa 3), flat `ue_features` observation, reward
+# = cell throughput (fraction of the slot capacity) + PF-utility increment, agent cell 0 (the
+# other 20 cells use proportional fair), 300-slot episodes after 100 warm-up slots.
+extends: drl_small
+name: drl_fullbuffer
+description: DRL benchmark, drl_small with full-buffer traffic; rl section = DDPG scores example (cell 0, 300-slot episodes).
+traffic: full_buffer
+rl:
+  action: {name: scores, params: {score_map: pf_mult, kappa: 3.0}}
+  observation: {name: ue_features, params: {flatten: true}}
+  reward: {throughput: 1.0, pf_utility: 1.0}
+  agent_cells: [0]
+  decision_period: 1
+  episode_slots: 300
+  warmup_slots: 100

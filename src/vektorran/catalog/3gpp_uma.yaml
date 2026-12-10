@@ -1,0 +1,63 @@
+# TR 38.901 / TR 38.802-style Urban Macro system-level scenario (downlink, SISO).
+# 19 sites x 3 sectors with wrap-around, ISD 500 m, 3.5 GHz, 20 MHz at 30 kHz (51 PRB),
+# 10 UEs per sector (80 % indoor, TR 36.873 floors), full buffer, proportional fair.
+# Channel: UMa LOS/pathloss (random h_E, O2I), spatially correlated shadowing, TDL-A/D fading
+# (Doppler from the 3 km/h virtual velocity), 38.901 panel (10x1 column, 102° tilt, Tab. 7.8-1).
+# PHY: periodic/delayed CQI (3GPP CSI), MIESM abstraction, OLLA link adaptation, NR HARQ (IR).
+# For 100 MHz: --set carrier.bandwidth_mhz=100 (273 PRB, ~5x slower).
+name: 3gpp_uma
+description: TR 38.901 UMa, 57 sectors, 570 UEs, 3.5 GHz / 20 MHz / mu=1, TDL, CQI+OLLA+HARQ, PF, full buffer.
+simulation:
+  n_slots: 2000
+  numerology: 1
+  seed: 1
+  ls_update_distance_m: 1.0
+carrier:
+  fc_ghz: 3.5
+  bandwidth_mhz: 20
+  bs_tx_power_dbm: 46
+  ue_noise_figure_db: 9
+deployment:
+  name: uma
+  params:
+    n_rings: 2
+    isd_m: 500
+    ue_per_cell: 10
+    indoor_ratio: 0.8
+mobility:
+  name: static
+  params:
+    virtual_velocity: true
+    speed_kmh: 3.0
+channel:
+  scenario: uma
+  los: tr38901
+  pathloss: tr38901
+  shadowing: spatial
+  fading:
+    name: tdl
+    params:
+      top_k_cells: 8
+antenna:
+  name: tr38901_panel
+  params: {m: 10, n: 1, p: 1, elec_tilt_deg: 102.0}
+phy:
+  csi:
+    name: cqi
+    params: {period_slots: 10, delay_slots: 4}
+  link_abstraction: miesm
+  link_adaptation:
+    name: olla
+    params: {bler_target: 0.1}
+  harq:
+    name: nr
+    params: {k1_slots: 2, max_tx: 4, combining: ir}
+mac:
+  scheduler: proportional_fair
+  tc_slots: 100
+traffic: full_buffer
+rrm:
+  association: max_rx_power
+metrics: [throughput, sinr, jain, bler]
+results:
+  record: false

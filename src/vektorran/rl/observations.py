@@ -1,0 +1,324 @@
+"""Observation builders (kind ``observation``, ``docs/specs/rl.md`` §5).
+
+All observations are what the gNB knows at decision time (delayed CSI, LA estimates, queues,
+HARQ state, the framework EWMA) — never the true channel of the slot. Normalization is
+**fixed and physical** (same constants in every scenario, so a policy transfers between
+scenarios and an exported ONNX model needs no normalization statistics); every value is in
+[0, 1] and padding UE slots are all-zero.
+
+``observe(ctx, last_report, *, view=None)``: ``view`` (:class:`~vektorran.rl.view.CellView`)
+selects the agent cell; without it the cell ``params.cell`` is used.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.interfaces import SlotContext, SlotReport, SystemInfo
+from vektorran.core.registry import register
+from vektorran.rl.base import RlComponent, gym_spaces
+from vektorran.rl.view import CellView, bits_max_rb
+
+#: Column order of the per-UE feature matrix (``rl.md`` §5.1 + ``eligible``).
+UE_FEATURES: tuple[str, ...] = (
+    "valid",
+    "eligible",
+    "cqi_wb",
+    "sinr_est_db",
+    "rate_wb",
+    "avg_tput",
+    "buffer",
+    "hol_over_pdb",
+    "pdb",
+    "is_gbr",
+    "is_rt",
+    "gbr_ratio",
+    "harq_free",
+    "retx_pending",
+    "ri",
+    "csi_age",
+    "priority",
+    "olla_offset",
+)
+
+_LOG_TPUT = np.log1p(1e9)  # 1 Gbit/s
+_LOG_BUF = np.log1p(1e8)  # 100 MB
+_LOG_PDB = np.log10(1100.0)  # largest PDB of TS 23.501 Table 5.7.4-1 is 1000 ms (+10 %)
+
+
+def _clip01(x: np.ndarray) -> np.ndarray:
+    return np.clip(np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
+
+
+def sinr_norm(x_db: np.ndarray) -> np.ndarray:
+    """clip((x + 10) / 40, 0, 1): −10 dB → 0, 30 dB → 1."""
+    return _clip01((np.asarray(x_db, dtype=float) + 10.0) / 40.0)
+
+
+def ue_feature_matrix(ctx: SlotContext, view: CellView, csi_age_ref_slots: float = 10.0) -> np.ndarray:
+    """[U_max, F] float32 matrix of :data:`UE_FEATURES` for ``view`` (padding rows = 0)."""
+    info = ctx.info
+    u = view.safe
+    valid = view.valid
+    nb = info.n_rb
+    bmax = bits_max_rb(info)
+    sinr_est = np.asarray(ctx.sinr_est_db, dtype=float)
+    sinr_est = np.broadcast_to(sinr_est, (ctx.n_ues, nb))[u]
+    bits = np.broadcast_to(np.asarray(ctx.bits_per_rb, dtype=float), (ctx.n_ues, nb))[u]
+    csi = ctx.csi
+    q = ctx.qos
+    avg = np.asarray(ctx.avg_tput_bps, dtype=float)[u]
+    buf_bytes = np.asarray(ctx.buffer_bits, dtype=float)[u] / 8.0
+    hol = np.asarray(ctx.hol_delay_s, dtype=float)[u]
+    pdb = np.asarray(q.pdb_s, dtype=float)[u]
+    gbr = np.asarray(q.gbr_bps, dtype=float)[u]
+    is_gbr = np.asarray(q.is_gbr, dtype=bool)[u]
+    retx_ues = np.asarray(ctx.retx.ue, dtype=np.int64) if ctx.retx.size else np.zeros(0, dtype=np.int64)
+    la_off = getattr(ctx.link_adaptation, "offset_db", None)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cols = [
+            np.ones(u.size),
+            np.asarray(ctx.eligible(), dtype=float)[u],
+            (np.asarray(csi.cqi_wb, dtype=float)[u] / 15.0) if csi.cqi_wb is not None else np.zeros(u.size),
+            sinr_norm(np.nanmean(np.where(np.isfinite(sinr_est), sinr_est, np.nan), axis=1)),
+            bits.mean(axis=1) / bmax,
+            np.log1p(np.maximum(avg, 0.0)) / _LOG_TPUT,
+            np.where(np.isinf(buf_bytes), 1.0, np.log1p(np.maximum(buf_bytes, 0.0)) / _LOG_BUF),
+            np.where(np.isfinite(pdb) & (pdb > 0), np.clip(hol / pdb, 0.0, 2.0) / 2.0, 0.0),
+            np.where(np.isfinite(pdb) & (pdb > 0), np.log10(np.maximum(pdb * 1e3, 1.0)) / _LOG_PDB, 1.0),
+            is_gbr.astype(float),
+            np.asarray(q.is_rt, dtype=float)[u],
+            np.where(is_gbr & (gbr > 0), np.clip(avg / np.where(gbr > 0, gbr, 1.0), 0.0, 2.0) / 2.0, 0.0),
+            np.asarray(ctx.harq_free, dtype=float)[u],
+            np.isin(u, retx_ues).astype(float),
+            np.asarray(csi.ri, dtype=float)[u] / 4.0 if csi.ri is not None else np.full(u.size, 0.25),
+            np.clip(np.asarray(csi.age_slots, dtype=float)[u] / csi_age_ref_slots, 0.0, 2.0) / 2.0,
+            np.asarray(q.priority, dtype=float)[u] / 100.0,
+            (np.asarray(la_off, dtype=float)[u] + 10.0) / 20.0 if la_off is not None else np.full(u.size, 0.5),
+        ]
+    x = _clip01(np.stack(cols, axis=1))
+    x[~valid] = 0.0
+    return x.astype(np.float32)
+
+
+@register(
+    "observation",
+    "ue_features",
+    summary="Per-UE features [U_max, F] in [0,1] with fixed physical normalization (column 0 = valid mask).",
+    description=(
+        f"Columns: {', '.join(UE_FEATURES)}. CQI/15; SINR estimate (LA, mean over RBs) clip((x+10)/40); "
+        "rate = mean bits/RB over n_RE·SE_max·L_max (SE_max = 7.4063, TS 38.214 Tab. 5.1.3.1-2); "
+        "log1p(R̄ [bit/s])/log1p(1e9); log1p(Q [B])/log1p(1e8) (full buffer = 1); HOL/PDB clip(·,0,2)/2; "
+        "log10(PDB [ms])/log10(1100); GBR ratio clip(R̄/GBR,0,2)/2; RI/4; CSI age clip(age/ref,0,2)/2; "
+        "priority/100; OLLA offset (Δ+10)/20. Padding rows are 0. `flatten=True` returns [U_max·F]."
+    ),
+    references=["docs/specs/rl.md §5.1", "3GPP TS 38.214 Table 5.1.3.1-2", "3GPP TS 23.501 Table 5.7.4-1"],
+    status="tested",
+    author="VektorRAN contributors",
+    requires_extra="rl",
+    examples=[{"flatten": True}],
+)
+class UeFeatures(RlComponent):
+    class Params(RlComponent.Params):
+        flatten: bool = Field(False, description="Return a 1-D vector [U_max·F].")
+        csi_age_ref_slots: float = Field(10.0, gt=0, description="CSI age normalization (slots).")
+
+    features = UE_FEATURES
+
+    def shape(self) -> tuple[int, ...]:
+        s = (self.u_max, len(UE_FEATURES))
+        return (s[0] * s[1],) if self.params.flatten else s
+
+    def space(self, info: SystemInfo) -> Any:
+        return gym_spaces().Box(0.0, 1.0, self.shape(), dtype=np.float32)
+
+    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+        x = ue_feature_matrix(ctx, self.view_of(ctx, view), self.params.csi_age_ref_slots)
+        return x.reshape(-1) if self.params.flatten else x
+
+
+@register(
+    "observation",
+    "ue_rb_tensor",
+    summary="UE×RB tensor [U_max, B, F_rb] in [0,1]: per-RB SINR estimate, rate, sub-band CQI (+UE features).",
+    description=(
+        "Channels: clip((sinr_est_db+10)/40), bits_per_rb/(n_RE·SE_max·L_max), CQI_sb/15 (wideband CQI when "
+        "the CSI has no sub-band report, 0 without CQI); with broadcast_ue=True the ue_features columns are "
+        "appended (broadcast over RBs). Suited to CNN/Transformer policies."
+    ),
+    references=["docs/specs/rl.md §5.2"],
+    status="tested",
+    author="VektorRAN contributors",
+    requires_extra="rl",
+    examples=[{"broadcast_ue": True}],
+)
+class UeRbTensor(RlComponent):
+    class Params(RlComponent.Params):
+        broadcast_ue: bool = Field(False, description="Append the per-UE features to every RB.")
+
+    def n_channels(self) -> int:
+        return 3 + (len(UE_FEATURES) if self.params.broadcast_ue else 0)
+
+    def space(self, info: SystemInfo) -> Any:
+        return gym_spaces().Box(0.0, 1.0, (self.u_max, info.n_rb, self.n_channels()), dtype=np.float32)
+
+    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+        v = self.view_of(ctx, view)
+        info = ctx.info
+        nu, nb = ctx.n_ues, info.n_rb
+        u = v.safe
+        sinr = sinr_norm(np.broadcast_to(np.asarray(ctx.sinr_est_db, dtype=float), (nu, nb))[u])
+        rate = np.broadcast_to(np.asarray(ctx.bits_per_rb, dtype=float), (nu, nb))[u] / bits_max_rb(info)
+        cqi = _cqi_rb(ctx, u, nb)
+        chans = [sinr, _clip01(rate), cqi]
+        x = np.stack(chans, axis=2)
+        if self.params.broadcast_ue:
+            f = ue_feature_matrix(ctx, v)
+            x = np.concatenate([x, np.broadcast_to(f[:, None, :], (v.u_max, nb, f.shape[1]))], axis=2)
+        x = _clip01(x)
+        x[~v.valid] = 0.0
+        return x.astype(np.float32)
+
+
+def _cqi_rb(ctx: SlotContext, u: np.ndarray, nb: int) -> np.ndarray:
+    csi = ctx.csi
+    if csi.cqi_sb is not None and csi.subband_size_rb:
+        sb = np.asarray(csi.cqi_sb, dtype=float)[u]
+        idx = np.minimum(np.arange(nb) // int(csi.subband_size_rb), sb.shape[1] - 1)
+        return _clip01(sb[:, idx] / 15.0)
+    if csi.cqi_wb is not None:
+        return np.repeat(_clip01(np.asarray(csi.cqi_wb, dtype=float)[u] / 15.0)[:, None], nb, axis=1)
+    return np.zeros((u.size, nb))
+
+
+@register(
+    "observation",
+    "graph",
+    summary="Heterogeneous graph (UE / RB / cell nodes, UE–RB and cell→UE interference edges) as a Dict of arrays.",
+    description=(
+        "Keys: x_ue [U_max,F] (ue_features), x_rb [B,2] (own-cell occupancy in the previous slot, mean SINR "
+        "estimate of the cell's UEs), x_cell [C,3] (UEs/U_max, RB utilization of the previous slot, mean "
+        "buffer feature), edge_index_ue_rb [2,U_max·B] + edge_attr_ue_rb [U_max·B,2] (rate, SINR), "
+        "edge_index_cell_ue [2,U_max·k] + edge_attr_cell_ue [U_max·k,1] (top-k interferers by large-scale "
+        "received power, (I−S+40)/40 dB clipped), mask_ue, mask_ue_rb, mask_cell_ue. Padding edges are −1. "
+        "No PyTorch Geometric dependency (see vektorran.rl.graph_to_pyg)."
+    ),
+    references=["docs/specs/rl.md §5.3"],
+    status="tested",
+    author="VektorRAN contributors",
+    requires_extra="rl",
+    examples=[{"k": 2}],
+)
+class GraphObservation(RlComponent):
+    class Params(RlComponent.Params):
+        k: int = Field(3, ge=1, description="Interfering cells per UE (graph_k).")
+
+    def space(self, info: SystemInfo) -> Any:
+        sp = gym_spaces()
+        um, nb, nc, k = self.u_max, info.n_rb, info.n_cells, min(self.params.k, max(info.n_cells - 1, 1))
+        f = len(UE_FEATURES)
+        hi = max(um, nb, nc)
+        box = lambda shape: sp.Box(0.0, 1.0, shape, dtype=np.float32)  # noqa: E731
+        idx = lambda shape: sp.Box(-1, hi, shape, dtype=np.int64)  # noqa: E731
+        return sp.Dict(
+            {
+                "x_ue": box((um, f)),
+                "x_rb": box((nb, 2)),
+                "x_cell": box((nc, 3)),
+                "edge_index_ue_rb": idx((2, um * nb)),
+                "edge_attr_ue_rb": box((um * nb, 2)),
+                "edge_index_cell_ue": idx((2, um * k)),
+                "edge_attr_cell_ue": box((um * k, 1)),
+                "mask_ue": sp.MultiBinary(um),
+                "mask_ue_rb": sp.MultiBinary(um * nb),
+                "mask_cell_ue": sp.MultiBinary(um * k),
+            }
+        )
+
+    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+        v = self.view_of(ctx, view)
+        info = ctx.info
+        nu, nb, nc = ctx.n_ues, info.n_rb, info.n_cells
+        um = v.u_max
+        k = min(self.params.k, max(nc - 1, 1))
+        x_ue = ue_feature_matrix(ctx, v)
+        u = v.safe
+        sinr = sinr_norm(np.broadcast_to(np.asarray(ctx.sinr_est_db, dtype=float), (nu, nb))[u])
+        rate = _clip01(np.broadcast_to(np.asarray(ctx.bits_per_rb, dtype=float), (nu, nb))[u] / bits_max_rb(info))
+        sinr[~v.valid] = 0.0
+        rate[~v.valid] = 0.0
+        # RB nodes
+        occ = np.zeros(nb)
+        if last_report is not None:
+            occ = (np.asarray(last_report.allocation.rb_owner)[v.cell] >= 0).astype(float)
+        nvalid = max(int(v.valid.sum()), 1)
+        x_rb = np.stack([occ, sinr.sum(axis=0) / nvalid], axis=1)
+        # cell nodes
+        serv = np.asarray(ctx.serving_cell)
+        n_per = np.bincount(serv[serv >= 0], minlength=nc)[:nc].astype(float)
+        util = np.zeros(nc)
+        if last_report is not None:
+            util = np.asarray(last_report.cell["rb_used"], dtype=float) / nb
+        bufq = np.asarray(ctx.buffer_bits, dtype=float) / 8.0
+        bufn = np.where(np.isinf(bufq), 1.0, np.log1p(np.maximum(bufq, 0.0)) / _LOG_BUF)
+        sb = np.bincount(serv[serv >= 0], weights=bufn[serv >= 0], minlength=nc)[:nc]
+        x_cell = np.stack([np.minimum(n_per / um, 1.0), util, np.divide(sb, np.maximum(n_per, 1.0))], axis=1)
+        # UE–RB edges (complete bipartite over the visible UEs)
+        uu, bb = np.meshgrid(np.arange(um), np.arange(nb), indexing="ij")
+        m_ur = np.repeat(v.valid, nb)
+        ei_ur = np.stack([np.where(m_ur, uu.ravel(), -1), np.where(m_ur, bb.ravel(), -1)]).astype(np.int64)
+        ea_ur = np.stack([rate.ravel(), sinr.ravel()], axis=1)
+        # cell -> UE interference edges (large-scale received power, as reported by L3 RSRP)
+        ei_cu = np.full((2, um * k), -1, dtype=np.int64)
+        ea_cu = np.zeros((um * k, 1))
+        m_cu = np.zeros(um * k, dtype=bool)
+        links = getattr(self.sim, "links", None) if self.sim is not None else None
+        if links is not None and nc > 1:
+            rx = np.asarray(links.rx_rb_mw, dtype=float)[:, u]  # [C, U_max]
+            with np.errstate(divide="ignore"):
+                rx_db = 10.0 * np.log10(np.maximum(rx, 1e-300))
+            s_db = rx_db[serv[u], np.arange(um)]
+            rx_db_i = rx_db.copy()
+            rx_db_i[serv[u], np.arange(um)] = -np.inf
+            top = np.argsort(-rx_db_i, axis=0, kind="stable")[:k]  # [k, U_max]
+            for j in range(k):
+                sl = slice(j, um * k, k)
+                ei_cu[0, sl] = np.where(v.valid, top[j], -1)
+                ei_cu[1, sl] = np.where(v.valid, np.arange(um), -1)
+                val = (rx_db_i[top[j], np.arange(um)] - s_db + 40.0) / 40.0
+                ea_cu[sl, 0] = np.where(v.valid, _clip01(val), 0.0)
+                m_cu[sl] = v.valid
+        f32 = np.float32
+        return {
+            "x_ue": x_ue,
+            "x_rb": _clip01(x_rb).astype(f32),
+            "x_cell": _clip01(x_cell).astype(f32),
+            "edge_index_ue_rb": ei_ur,
+            "edge_attr_ue_rb": _clip01(ea_ur).astype(f32),
+            "edge_index_cell_ue": ei_cu,
+            "edge_attr_cell_ue": ea_cu.astype(f32),
+            "mask_ue": v.valid.astype(np.int8),
+            "mask_ue_rb": m_ur.astype(np.int8),
+            "mask_cell_ue": m_cu.astype(np.int8),
+        }
+
+
+def graph_to_pyg(obs: dict[str, np.ndarray]) -> Any:  # pragma: no cover - optional dependency
+    """Convert a ``graph`` observation to ``torch_geometric.data.HeteroData`` (needs PyG)."""
+    import torch
+    from torch_geometric.data import HeteroData
+
+    d = HeteroData()
+    d["ue"].x = torch.as_tensor(obs["x_ue"])
+    d["rb"].x = torch.as_tensor(obs["x_rb"])
+    d["cell"].x = torch.as_tensor(obs["x_cell"])
+    m = np.asarray(obs["mask_ue_rb"], dtype=bool)
+    d["ue", "on", "rb"].edge_index = torch.as_tensor(obs["edge_index_ue_rb"][:, m])
+    d["ue", "on", "rb"].edge_attr = torch.as_tensor(obs["edge_attr_ue_rb"][m])
+    m = np.asarray(obs["mask_cell_ue"], dtype=bool)
+    d["cell", "interferes", "ue"].edge_index = torch.as_tensor(obs["edge_index_cell_ue"][:, m])
+    d["cell", "interferes", "ue"].edge_attr = torch.as_tensor(obs["edge_attr_cell_ue"][m])
+    return d

@@ -1,0 +1,19 @@
+# Rural Macro variant of 3gpp_uma (TR 38.901 Tab. 7.2-3): ISD 1732 m, h_BS 35 m, 50 % indoor
+# (low-loss O2I only), 50 % of the outdoor UEs in cars; 700 MHz, 10 MHz at 15 kHz (52 PRB).
+extends: 3gpp_uma
+name: 3gpp_rma
+description: TR 38.901 RMa, 57 sectors, ISD 1732 m, 0.7 GHz / 10 MHz / mu=0, PF, full buffer.
+simulation:
+  numerology: 0
+carrier:
+  fc_ghz: 0.7
+  bandwidth_mhz: 10
+  bs_tx_power_dbm: 46
+deployment:
+  name: rma
+  params:
+    n_rings: 2
+    isd_m: 1732
+    ue_per_cell: 10
+channel:
+  scenario: rma

@@ -1,0 +1,228 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vektorran"
+version = "0.1.0.dev0"
+description = "Open-source, vectorized system-level simulator for 5G/6G radio access networks (RRM / scheduling / DRL research)."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [{ name = "VektorRAN contributors" }]
+keywords = ["5G", "6G", "NR", "system-level simulation", "scheduling", "RRM", "reinforcement learning"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "pydantic>=2.5",
+  "pyyaml>=6.0",
+  "rich>=13.0",
+  "typer>=0.12",
+  "xarray>=2023.1",
+]
+
+[project.optional-dependencies]
+gui = ["panel>=1.3"]
+rl = ["gymnasium>=0.29", "pettingzoo>=1.24", "stable-baselines3>=2.2", "torch>=2.1"]
+optim = ["cvxpy>=1.4", "highspy>=1.7"]
+bler = ["sionna>=0.18"]
+mcp = ["mcp>=1.0"]
+onnx = ["onnx>=1.15", "onnxruntime>=1.17"]
+io = ["pandas>=2.0", "pyarrow>=14", "h5netcdf>=1.2"]
+dev = [
+  "pytest>=8",
+  "ruff>=0.5",
+  "mypy>=1.8",
+  "mkdocs-material>=9.5",
+  "pandas>=2.0",
+]
+
+[project.scripts]
+vektor = "vektorran.cli.main:app"
+
+[project.urls]
+Documentation = "https://github.com/gtvkun/vektorran-open"
+Source = "https://github.com/gtvkun/vektorran-open"
+
+# pytest plugin: parametrizes the `vektor_component` fixture over every registered component.
+[project.entry-points.pytest11]
+vektorran = "vektorran.testing.pytest_plugin"
+
+# Built-in components are also exposed through the public plugin groups `vektorran.<kind>`
+# (external packages use exactly the same mechanism). The value is a module (importing it
+# registers the components) or a `module:Class` reference.
+[project.entry-points."vektorran.deployment"]
+explicit = "vektorran.deployment.explicit:Explicit"
+hex_38901 = "vektorran.deployment.tr38901:Hex38901"
+hex_simple = "vektorran.deployment.hexagonal:HexSimple"
+imt2020_dense_urban = "vektorran.deployment.tr38901:Imt2020DenseUrban"
+imt2020_rural = "vektorran.deployment.tr38901:Imt2020Rural"
+inh_office = "vektorran.deployment.tr38901:InhOffice"
+ppp = "vektorran.deployment.ppp:Ppp"
+rma = "vektorran.deployment.tr38901:Rma"
+uma = "vektorran.deployment.tr38901:Uma"
+umi = "vektorran.deployment.tr38901:Umi"
+[project.entry-points."vektorran.mobility"]
+linear = "vektorran.mobility.models:Linear"
+random_direction = "vektorran.mobility.models:RandomDirection"
+gauss_markov = "vektorran.mobility.models:GaussMarkov"
+random_walk = "vektorran.mobility.models:RandomWalk"
+static = "vektorran.mobility.static:Static"
+trajectory = "vektorran.mobility.trajectory:Trajectory"
+[project.entry-points."vektorran.los"]
+always_los = "vektorran.channel.los.simple:AlwaysLos"
+inh_office = "vektorran.channel.los.tr38901:LosInhOffice"
+rma = "vektorran.channel.los.tr38901:LosRma"
+tr38901 = "vektorran.channel.los.tr38901:LosTr38901"
+uma = "vektorran.channel.los.tr38901:LosUma"
+umi = "vektorran.channel.los.tr38901:LosUmi"
+[project.entry-points."vektorran.pathloss"]
+free_space = "vektorran.channel.pathloss.free_space:FreeSpace"
+inh_office = "vektorran.channel.pathloss.tr38901:PathlossInhOffice"
+inh_office_optional = "vektorran.channel.pathloss.tr38901:PathlossInhOfficeOptional"
+rma = "vektorran.channel.pathloss.tr38901:PathlossRma"
+tr38901 = "vektorran.channel.pathloss.tr38901:PathlossTr38901"
+uma = "vektorran.channel.pathloss.tr38901:PathlossUma"
+uma_optional = "vektorran.channel.pathloss.tr38901:PathlossUmaOptional"
+umi = "vektorran.channel.pathloss.tr38901:PathlossUmi"
+umi_optional = "vektorran.channel.pathloss.tr38901:PathlossUmiOptional"
+[project.entry-points."vektorran.shadowing"]
+iid = "vektorran.channel.shadowing.lognormal:IidShadowing"
+lsp_coupled = "vektorran.channel.shadowing.lsp:LspCoupledShadowing"
+none = "vektorran.channel.shadowing.none:NoShadowing"
+spatial = "vektorran.channel.shadowing.lognormal:SpatialShadowing"
+[project.entry-points."vektorran.fading"]
+block = "vektorran.channel.fading.block:BlockFading"
+cdl = "vektorran.channel.fading.cdl:CdlFading"
+flat = "vektorran.channel.fading.flat:FlatFading"
+stochastic_38901 = "vektorran.channel.fading.stochastic:Stochastic38901Fading"
+tdl = "vektorran.channel.fading.tdl:TdlFading"
+[project.entry-points."vektorran.antenna"]
+omni = "vektorran.antenna.omni:Omni"
+sector_simple = "vektorran.antenna.sector:SectorSimple"
+tr38901_element = "vektorran.antenna.tr38901:Tr38901Element"
+tr38901_panel = "vektorran.antenna.tr38901:Tr38901Panel"
+[project.entry-points."vektorran.precoder"]
+rzf = "vektorran.phy.precoding.components:RzfPrecoder"
+svd = "vektorran.phy.precoding.components:SvdPrecoder"
+type1 = "vektorran.phy.precoding.components:TypeIPrecoder"
+zf = "vektorran.phy.precoding.components:ZfPrecoder"
+[project.entry-points."vektorran.csi"]
+cqi = "vektorran.phy.csi_3gpp:CqiCsi"
+ideal = "vektorran.phy.csi:IdealCsi"
+mimo = "vektorran.phy.csi_mimo:MimoCsi"
+[project.entry-points."vektorran.link_abstraction"]
+eesm = "vektorran.phy.abstraction.component:EesmAbstraction"
+miesm = "vektorran.phy.abstraction.component:EsmAbstraction"
+shannon = "vektorran.phy.shannon:ShannonAbstraction"
+[project.entry-points."vektorran.link_adaptation"]
+olla = "vektorran.phy.la_olla:OllaLinkAdaptation"
+shannon = "vektorran.phy.shannon:ShannonLinkAdaptation"
+[project.entry-points."vektorran.harq"]
+none = "vektorran.phy.harq:NoHarq"
+nr = "vektorran.phy.harq_nr:NrHarq"
+[project.entry-points."vektorran.scheduler"]
+alpha_fair = "vektorran.mac.rules.channel:AlphaFair"
+bet = "vektorran.mac.rules.channel:BlindEqualThroughput"
+exp_pf = "vektorran.mac.rules.qos:ExpPF"
+exp_rule = "vektorran.mac.rules.qos:ExpRule"
+fls = "vektorran.mac.rules.fls:FLS"
+gpf = "vektorran.mac.rules.channel:GeneralizedPF"
+log_rule = "vektorran.mac.rules.qos:LogRule"
+max_ci = "vektorran.mac.rules.channel:MaxCI"
+mlwdf = "vektorran.mac.rules.qos:MLWDF"
+mu_sus = "vektorran.mac.mumimo:SusMuMimo"
+optim_milp_slot = "vektorran.mac.optim.milp:MilpSlotScheduler"  # runs only with the [optim] extra (card.requires_extra)
+proportional_fair = "vektorran.mac.proportional_fair:ProportionalFair"
+round_robin = "vektorran.mac.round_robin:RoundRobin"
+score = "vektorran.mac.rules.external:ScoreScheduler"
+weighted = "vektorran.mac.rules.external:WeightedRuleScheduler"
+onnx = "vektorran.rl.onnx_scheduler:OnnxScheduler"  # runs only with the [onnx] extra
+[project.entry-points."vektorran.traffic"]
+cbr = "vektorran.traffic.models:CbrTraffic"
+ftp3 = "vektorran.traffic.models:Ftp3Traffic"
+full_buffer = "vektorran.traffic.full_buffer:FullBuffer"
+mix = "vektorran.traffic.models:MixTraffic"
+rlc_am = "vektorran.traffic.rlc_am:RlcAmTraffic"
+video_ngmn = "vektorran.traffic.models:NgmnVideoTraffic"
+voip = "vektorran.traffic.models:VoipTraffic"
+xr = "vektorran.traffic.models:XrTraffic"
+[project.entry-points."vektorran.association"]
+max_rsrp = "vektorran.rrm.association:MaxRsrp"
+max_rx_power = "vektorran.rrm.association:MaxRxPower"
+[project.entry-points."vektorran.handover"]
+a3 = "vektorran.rrm.handover:A3Handover"
+[project.entry-points."vektorran.metric"]
+bler = "vektorran.metrics.basic:BlerMetric"
+handover = "vektorran.rrm.metrics:HandoverMetric"
+jain = "vektorran.metrics.basic:JainMetric"
+sinr = "vektorran.metrics.basic:SinrMetric"
+throughput = "vektorran.metrics.basic:ThroughputMetric"
+
+[project.entry-points."vektorran.observation"]
+graph = "vektorran.rl.observations:GraphObservation"
+ue_features = "vektorran.rl.observations:UeFeatures"
+ue_rb_tensor = "vektorran.rl.observations:UeRbTensor"
+[project.entry-points."vektorran.action"]
+hierarchical = "vektorran.rl.actions:HierarchicalAction"
+la_offset = "vektorran.rl.actions:LaOffsetAction"
+metric_weights = "vektorran.rl.actions:MetricWeightsAction"
+rb_discrete = "vektorran.rl.actions:RbDiscreteAction"
+rule_choice = "vektorran.rl.actions:RuleChoiceAction"
+scores = "vektorran.rl.actions:ScoresAction"
+[project.entry-points."vektorran.reward"]
+alpha_utility = "vektorran.rl.rewards:AlphaUtilityReward"
+bler = "vektorran.rl.rewards:BlerReward"
+delay_norm = "vektorran.rl.rewards:DelayNormReward"
+delay_violation = "vektorran.rl.rewards:DelayViolationReward"
+drops = "vektorran.rl.rewards:DropsReward"
+gbr_deficit = "vektorran.rl.rewards:GbrDeficitReward"
+invalid = "vektorran.rl.rewards:InvalidReward"
+jain = "vektorran.rl.rewards:JainReward"
+pf_utility = "vektorran.rl.rewards:PfUtilityReward"
+rb_usage = "vektorran.rl.rewards:RbUsageReward"
+throughput = "vektorran.rl.rewards:ThroughputReward"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+vektorran = [
+  "catalog/*.yaml",
+  "py.typed",
+  "phy/abstraction/data/*.npz",
+  "phy/abstraction/data/*/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+  "slow: long-running test (deselect with -m \"not slow\")",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "B008", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/vektorran/cli/*.py" = ["B904"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true

@@ -1,0 +1,44 @@
+"""Proportional fair (reference/minimal component).
+
+metric[u,b] = r[u,b]^α / (R̄[u] + ε)^β with r = ``ctx.rate_rb_bps`` (CSI/LA estimate) and
+R̄ = ``ctx.avg_tput_bps``, the EWMA kept by the framework
+(Jalali, Padovani, Pankaj, IEEE VTC 2000; α=β=1 is classic PF; ``schedulers.md`` §3 ``gpf``).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.interfaces import SlotContext
+from vektorran.core.registry import register
+from vektorran.mac.base import MetricScheduler
+
+
+@register(
+    "scheduler",
+    "proportional_fair",
+    aliases=["pf"],
+    summary="Proportional fair: estimated rate per RB over the framework EWMA throughput.",
+    references=["A. Jalali, R. Padovani, R. Pankaj, 'Data throughput of CDMA-HDR ...', IEEE VTC2000-Spring"],
+    status="tested",
+    author="VektorRAN contributors",
+    examples=[{}, {"alpha": 1.0, "beta": 2.0}, {"buffer_aware": False}],
+)
+class ProportionalFair(MetricScheduler):
+    """Generalized PF with exponents α (rate) and β (average)."""
+
+    class Params(MetricScheduler.Params):
+        alpha: float = Field(1.0, ge=0, description="Exponent of the instantaneous rate.")
+        beta: float = Field(1.0, ge=0, description="Exponent of the average throughput.")
+        eps_bps: float = Field(1e-9, gt=0, description="Added to R̄ to avoid division by zero.")
+
+    def metric(self, ctx: SlotContext) -> np.ndarray:
+        p = self.params
+        rate = ctx.rate_rb_bps
+        if p.alpha != 1.0:
+            rate = rate**p.alpha
+        avg = ctx.avg_tput_bps + p.eps_bps
+        if p.beta != 1.0:
+            avg = avg**p.beta
+        return rate / avg[:, None]

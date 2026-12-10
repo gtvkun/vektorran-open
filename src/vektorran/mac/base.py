@@ -1,0 +1,244 @@
+"""Scheduling framework: :class:`MetricScheduler` (``docs/specs/schedulers.md`` §2).
+
+A metric scheduler computes a priority ``metric(ctx) -> [U, B]`` (higher wins, ``-inf`` =
+forbidden). Per slot and cell the base class
+
+1. **retransmissions first** (``retx_priority``): every pending HARQ retx gets ``n_rb`` free
+   RBs (adaptive: the free RBs with the largest ``bits_per_rb``; non-adaptive: the original
+   RBs, else it waits), keeping TBS/MCS/layers, oldest first;
+2. **new data**: per RB, the eligible UE (``ctx.eligible()`` minus UEs with a retx) of the
+   cell with the largest metric (ties → lowest UE index, rule ``per_rb``);
+   RBs where the UE's estimate is 0 bits (``bits_per_rb``, e.g. CQI 0) are skipped
+   (``skip_zero_rate``) — otherwise a rate-agnostic rule (round robin) can keep wasting a
+   cell's slots on a UE that cannot be served;
+3. **buffer awareness** (``buffer_aware`` + ``trim``): a UE keeps only its best RBs (largest
+   ``bits_per_rb``) needed to empty its buffer; released RBs go to the remaining UEs in up to
+   ``max_passes`` extra passes;
+4. **link adaptation**: ``layers = min(csi.ri, max_layers)``; ``la.decide`` gives MCS, TBS and
+   modcod on the final RB set; a UE whose TBS is 0 loses its RBs.
+
+Everything is vectorized over UEs, RBs and cells (``numpy.minimum.reduceat`` grouping by
+serving cell); only the (few) retransmissions are placed in a Python loop.
+
+Subclasses implement ``metric`` and optionally ``eligible``, ``post_allocate(ctx, alloc)``
+and ``observe(report)``. The framework (engine) keeps ``ctx.avg_tput_bps``.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.component import Component, ParamsModel
+from vektorran.core.interfaces import Allocation, SlotContext
+from vektorran.core.state import group_by
+
+
+def per_cell_argmax(metric: np.ndarray, serving_cell: np.ndarray, n_cells: int) -> np.ndarray:
+    """rb_owner [C,B]: for each cell and RB, the UE (served by that cell) with the largest
+    finite metric; -1 if none. ``metric`` is [U,B]; ``-inf``/``nan`` mean "not allowed".
+    Ties are broken towards the lowest UE index."""
+    n_u, n_b = metric.shape
+    owner = np.full((n_cells, n_b), -1, dtype=np.int32)
+    if n_u == 0:
+        return owner
+    m = np.where(np.isnan(metric), -np.inf, metric)
+    order, starts = group_by(serving_cell, n_cells)
+    counts = np.diff(starts)
+    cells = np.flatnonzero(counts)
+    if cells.size == 0:
+        return owner
+    idx = starts[:-1][cells]
+    ms = m[order]
+    maxv = np.maximum.reduceat(ms, idx, axis=0)  # [Cn,B]
+    seg = np.repeat(np.arange(cells.size), counts[cells])
+    is_max = (ms == maxv[seg]) & np.isfinite(ms)
+    pos = np.where(is_max, np.arange(n_u)[:, None], n_u)
+    first = np.minimum.reduceat(pos, idx, axis=0)  # [Cn,B] position in sorted order
+    valid = first < n_u
+    owner[cells] = np.where(valid, order[np.minimum(first, n_u - 1)], -1)
+    return owner
+
+
+def _trim(
+    owner: np.ndarray,
+    serving: np.ndarray,
+    bits: np.ndarray,
+    need: np.ndarray,
+    finite: np.ndarray,
+    exclude: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Release, per UE with finite ``need``, the RBs beyond those (best first) that cover the
+    need. Returns ``(released_mask [C,B], satisfied [U])``."""
+    n_u = need.shape[0]
+    c, b = np.nonzero(owner >= 0)
+    u = owner[c, b]
+    sel = finite[u] & ~exclude[u]
+    c, b, u = c[sel], b[sel], u[sel]
+    released = np.zeros(owner.shape, dtype=bool)
+    satisfied = np.zeros(n_u, dtype=bool)
+    if u.size == 0:
+        return released, satisfied
+    v = np.asarray(bits[u, b], dtype=float)
+    o = np.lexsort((-v, u))
+    u, c, b, v = u[o], c[o], b[o], v[o]
+    cs = np.cumsum(v)
+    first = np.r_[True, u[1:] != u[:-1]]
+    base = np.maximum.accumulate(np.where(first, cs - v, -np.inf))
+    before = cs - v - base
+    keep = before < need[u]
+    released[c[~keep], b[~keep]] = True
+    kept_bits = np.bincount(u[keep], weights=v[keep], minlength=n_u)
+    satisfied = finite & (kept_bits >= need) & ~exclude & (np.bincount(u, minlength=n_u) > 0)
+    return released, satisfied
+
+
+class MetricScheduler(Component):
+    """Base class for per-RB metric schedulers (not registered itself)."""
+
+    class Params(ParamsModel):
+        buffer_aware: bool = Field(True, description="Stop giving RBs to a UE whose buffer is covered.")
+        trim: bool = Field(True, description="Release RBs beyond the buffer need and re-assign them.")
+        max_passes: int = Field(3, ge=1, le=16, description="Assignment passes (1 + re-assignment passes).")
+        retx_priority: bool = Field(True, description="Place HARQ retransmissions before new data.")
+        retx_mode: Literal["adaptive", "non_adaptive"] = Field(
+            "adaptive", description="Retx RB choice (TS 38.214 §5.1.3.1 adaptive retx)."
+        )
+        skip_zero_rate: bool = Field(
+            True, description="Never give a new-data RB to a UE whose estimate there is 0 bits (e.g. CQI 0)."
+        )
+
+    # ------------------------------------------------------------------ hooks
+    def metric(self, ctx: SlotContext) -> np.ndarray:
+        """Priority [U,B] (or broadcastable, e.g. [U,1]); larger wins."""
+        raise NotImplementedError
+
+    def eligible(self, ctx: SlotContext) -> np.ndarray:
+        return ctx.eligible()
+
+    def post_allocate(self, ctx: SlotContext, alloc: Allocation) -> None:
+        """Hook called after the allocation is built."""
+
+    # ------------------------------------------------------------------ main
+    def allocate(self, ctx: SlotContext) -> Allocation:
+        info = ctx.info
+        n_c, n_u, n_b = info.n_cells, ctx.n_ues, info.n_rb
+        p = self.params
+        owner = np.full((n_c, n_b), -1, dtype=np.int32)
+        alloc = Allocation.empty(n_c, n_u, n_b)
+        retx_mask = np.zeros(n_u, dtype=bool)
+        if p.retx_priority and ctx.retx.size:
+            self._place_retx(ctx, owner, alloc, retx_mask)
+        elig = np.asarray(self.eligible(ctx), dtype=bool) & ~retx_mask
+        if elig.any():
+            self.assign_new(ctx, owner, elig, retx_mask)
+        alloc.rb_owner = owner
+        self.complete(ctx, alloc, retx_mask)
+        self.post_allocate(ctx, alloc)
+        return alloc
+
+    def _place_retx(self, ctx: SlotContext, owner: np.ndarray, alloc: Allocation, retx_mask: np.ndarray) -> None:
+        r = ctx.retx
+        bits = ctx.bits_per_rb
+        for k in np.argsort(r.t_first_tx, kind="stable"):
+            u = int(r.ue[k])
+            if not ctx.eligible_base[u] or retx_mask[u]:
+                continue
+            c = int(ctx.serving_cell[u])
+            if self.params.retx_mode == "non_adaptive":
+                sel = np.flatnonzero(r.rbs[k])
+                if sel.size == 0 or np.any(owner[c, sel] >= 0):
+                    continue
+            else:
+                free = np.flatnonzero(owner[c] < 0)
+                n = int(r.n_rb[k])
+                if free.size < n or n <= 0:
+                    continue
+                sel = free[np.argsort(-np.asarray(bits[u, free]), kind="stable")[:n]]
+            owner[c, sel] = u
+            retx_mask[u] = True
+            alloc.tbs_bits[u] = r.tbs_bits[k]
+            alloc.mcs[u] = r.mcs[k]
+            alloc.modcod[u] = r.modcod[k]  # type: ignore[index]
+            alloc.layers[u] = r.layers[k]
+            alloc.is_retx[u] = True
+            alloc.harq_proc[u] = r.proc[k]  # type: ignore[index]
+            alloc.tb_id[u] = r.tb_id[k]  # type: ignore[index]
+
+    def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
+        """Fill the free entries of ``owner`` [C,B] (in place) with new-data UEs among ``elig``
+        [U]. Default: metric passes of :meth:`_assign_new`. Override for non-metric deciders
+        (e.g. ``mac.optim``) or multi-stage rules (e.g. FLS)."""
+        self._assign_new(ctx, owner, elig, retx_mask)
+
+    def _assign_new(
+        self,
+        ctx: SlotContext,
+        owner: np.ndarray,
+        elig: np.ndarray,
+        retx_mask: np.ndarray,
+        metric: np.ndarray | None = None,
+        need: np.ndarray | None = None,
+    ) -> None:
+        """Metric passes over the free RBs. ``metric`` [U,B] defaults to ``self.metric(ctx)``,
+        ``need`` [U] (bits, ``inf`` = unlimited) to ``ctx.buffer_bits``."""
+        p = self.params
+        n_c = ctx.info.n_cells
+        serving = ctx.serving_cell
+        if metric is None:
+            metric = self.metric(ctx)
+        m = np.broadcast_to(np.asarray(metric, dtype=float), (ctx.n_ues, ctx.info.n_rb))
+        m = np.where(elig[:, None], m, -np.inf)
+        if p.skip_zero_rate:
+            m = np.where(np.asarray(ctx.bits_per_rb) > 0, m, -np.inf)
+        if (owner >= 0).any():
+            m = np.where(owner[serving] >= 0, -np.inf, m)
+        need = ctx.buffer_bits if need is None else need
+        finite = np.isfinite(need) & elig if p.buffer_aware else np.zeros(ctx.n_ues, dtype=bool)
+        for _ in range(p.max_passes):
+            new = per_cell_argmax(m, serving, n_c)
+            new = np.where(owner < 0, new, -1)
+            if not (new >= 0).any():
+                break
+            np.copyto(owner, new, where=new >= 0)
+            if not finite.any():
+                break
+            released, satisfied = _trim(owner, serving, ctx.bits_per_rb, need, finite, retx_mask)
+            if p.trim and released.any():
+                owner[released] = -1
+            m = np.where(satisfied[:, None] | (owner[serving] >= 0), -np.inf, m)
+            if not (p.trim and released.any()):
+                break
+
+    @staticmethod
+    def complete(ctx: SlotContext, alloc: Allocation, retx_mask: np.ndarray | None = None) -> Allocation:
+        """Fill layers/MCS/TBS/modcod of the *new-data* UEs of ``alloc.rb_owner`` via the link
+        adaptation; UEs with TBS 0 lose their RBs."""
+        n_u = ctx.n_ues
+        retx_mask = np.zeros(n_u, dtype=bool) if retx_mask is None else retx_mask
+        mask = alloc.ue_rb_mask(ctx.serving_cell) & ~retx_mask[:, None]
+        new = mask.any(axis=1)
+        if not new.any():
+            return alloc
+        ri = np.asarray(ctx.csi.ri) if ctx.csi.ri is not None else np.ones(n_u)
+        layers = np.where(new, np.minimum(np.maximum(ri, 1), ctx.info.max_layers), 0).astype(np.int8)
+        dec = ctx.link_adaptation.decide(ctx.csi, mask, layers)
+        zero = new & (np.asarray(dec.tbs_bits) <= 0)
+        if zero.any():
+            alloc.rb_owner[np.isin(alloc.rb_owner, np.flatnonzero(zero))] = -1
+            new &= ~zero
+        alloc.layers = np.where(new, layers, alloc.layers).astype(np.int8)
+        alloc.mcs = np.where(new, dec.mcs, alloc.mcs).astype(np.int16)
+        alloc.tbs_bits = np.where(new, dec.tbs_bits, alloc.tbs_bits).astype(np.int64)
+        alloc.modcod = np.where(new, dec.modcod, alloc.modcod).astype(np.int32)
+        return alloc
+
+    @classmethod
+    def finalize(cls, ctx: SlotContext, rb_owner: np.ndarray) -> Allocation:
+        """Build a complete :class:`Allocation` (all new data) from ``rb_owner`` [C,B] — for
+        external deciders such as RL agents."""
+        alloc = Allocation.empty(ctx.info.n_cells, ctx.n_ues, ctx.info.n_rb)
+        alloc.rb_owner = np.asarray(rb_owner, dtype=np.int32).copy()
+        return cls.complete(ctx, alloc)

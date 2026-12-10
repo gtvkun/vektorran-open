@@ -1,0 +1,117 @@
+"""Per-UE drop attributes shared by the deployments (``deployment.md`` §4.4–4.6).
+
+Draw order (part of the reproducibility contract, ``deployment.md`` §5 step 4), after the
+horizontal positions: indoor/in-car → floor/height → d2D-in → building type (O2I loss).
+Every random variable is drawn for *all* UEs (common random numbers), then masked.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+import numpy as np
+from pydantic import Field, model_validator
+
+from vektorran.core.component import ParamsModel
+
+Array = np.ndarray
+
+FLOOR_HEIGHT_M = 3.0  # TR 36.873 Table 6-1: h_UT = 3 (n_fl - 1) + 1.5 m
+
+
+class UeAttributeParams(ParamsModel):
+    """UE indoor/in-car/height/O2I parameters (mixed into the deployment ``Params``)."""
+
+    indoor_ratio: float = Field(
+        0.8,
+        ge=0,
+        le=1,
+        description="Fraction of indoor UEs (TR 38.901 Tab. 7.2-1: 80 %).",
+        json_schema_extra={"unit": "-"},
+    )
+    in_car_ratio: float = Field(
+        0.0,
+        ge=0,
+        le=1,
+        description="Fraction of in-car UEs (TR 38.901 Tab. 7.2-3, RMa: 50 %).",
+        json_schema_extra={"unit": "-"},
+    )
+    o2i_high_loss_ratio: float = Field(
+        0.5,
+        ge=0,
+        le=1,
+        description="Fraction of indoor UEs in high-loss buildings (TR 38.901 Tab. 7.8-1).",
+        json_schema_extra={"unit": "-"},
+    )
+    ue_height_model: Literal["fixed", "tr36873_floors"] = Field(
+        "tr36873_floors", description="Indoor UE height: fixed h_ut_m or floors per TR 36.873 Tab. 6-1 (eq. D-6)."
+    )
+    h_ut_m: float = Field(
+        1.5, gt=0, le=300, description="Outdoor/in-car (and ground-floor) UE height.", json_schema_extra={"unit": "m"}
+    )
+    n_fl_min: int = Field(4, ge=1, le=30, description="Minimum building floors N_fl (TR 36.873).")
+    n_fl_max: int = Field(8, ge=1, le=30, description="Maximum building floors N_fl (TR 36.873).")
+    d2d_in_max_m: float = Field(
+        25.0, ge=0, description="d2D-in upper bound (TR 38.901 Tab. 7.4.3-2).", json_schema_extra={"unit": "m"}
+    )
+    o2i_model: Literal["38901", "tr36873"] = Field(
+        "38901", description="d2D-in = min(U1,U2) (38901) or a single U(0,d_max) (tr36873, Tab. 7.4.3-3)."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> UeAttributeParams:
+        if self.indoor_ratio + self.in_car_ratio > 1.0 + 1e-12:
+            raise ValueError("indoor_ratio + in_car_ratio must be <= 1")
+        if self.n_fl_min > self.n_fl_max:
+            raise ValueError("n_fl_min must be <= n_fl_max")
+        return self
+
+
+@dataclass
+class UeAttributes:
+    indoor: Array
+    in_car: Array
+    floor: Array
+    height_m: Array
+    d2d_in_m: Array
+    o2i_high_loss: Array
+
+
+def draw_ue_attributes(
+    rng: np.random.Generator, n: int, p: UeAttributeParams, d2d_nearest_m: Array | None = None
+) -> UeAttributes:
+    """Draw the per-UE attributes; ``d2d_nearest_m`` [n] enforces d2D-in ≤ d2D (§4.5)."""
+    # 1. indoor / in-car (global in-car fraction = in_car_ratio)
+    u_in, u_car = rng.random(n), rng.random(n)
+    indoor = u_in < p.indoor_ratio
+    p_car = p.in_car_ratio / (1.0 - p.indoor_ratio) if p.indoor_ratio < 1.0 else 0.0
+    in_car = ~indoor & (u_car < p_car)
+    # 2. floor / height (eq. D-6): N_fl ~ U{min..max}, n_fl ~ U{1..N_fl}
+    n_bld = rng.integers(p.n_fl_min, p.n_fl_max + 1, n)
+    n_fl = np.floor(rng.random(n) * n_bld).astype(np.int64) + 1
+    if p.ue_height_model == "tr36873_floors":
+        floor = np.where(indoor, n_fl, 1).astype(np.int16)
+    else:
+        floor = np.ones(n, dtype=np.int16)
+    height = p.h_ut_m + FLOOR_HEIGHT_M * (floor.astype(float) - 1.0)
+    # 3. d2D-in (eq. D-7), re-drawn where it would exceed the 2D distance to the nearest site
+    d_in = _draw_d2d_in(rng, n, p)
+    if d2d_nearest_m is not None and n:
+        lim = np.asarray(d2d_nearest_m, dtype=float)
+        for _ in range(100):
+            bad = np.flatnonzero(indoor & (d_in > lim))
+            if bad.size == 0:
+                break
+            d_in[bad] = _draw_d2d_in(rng, bad.size, p)
+        d_in = np.where(indoor, np.minimum(d_in, lim), d_in)
+    d_in = np.where(indoor, d_in, 0.0)
+    # 4. building type
+    high = indoor & (rng.random(n) < p.o2i_high_loss_ratio)
+    return UeAttributes(indoor, in_car, floor, height, d_in, high)
+
+
+def _draw_d2d_in(rng: np.random.Generator, n: int, p: UeAttributeParams) -> Array:
+    if p.o2i_model == "38901":
+        return np.minimum(rng.random(n), rng.random(n)) * p.d2d_in_max_m
+    return rng.random(n) * p.d2d_in_max_m

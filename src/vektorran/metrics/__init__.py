@@ -1,0 +1,1 @@
+"""Metric observers (kind `metric`)."""

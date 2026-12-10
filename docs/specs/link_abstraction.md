@@ -1,0 +1,409 @@
+# Spec: SINR por RB, abstração de enlace (EESM/MIESM) e curvas BLER
+
+> Módulos: `phy/sinr.py` (passo 7 do slot), `phy/link_abstraction/` (kind `link_abstraction`,
+> passo 8), `phy/bler/` (tabelas BLER + gerador `tools/gen_bler.py`, extra `[bler]`).
+> Clean-room: escrita a partir de normas/literatura citadas. Nenhuma tabela BLER de terceiros
+> é usada; todas as curvas são geradas pelo próprio projeto (§6).
+> Dependências: `phy_tables.md` (MCS, TBS, N_RE), `csi_harq_la.md` (CQI, HARQ).
+
+## 1. Propósito
+
+1. Calcular, a cada slot, a SINR **pós-receptor por RB e por camada** de cada UE escalonado,
+   com interferência **apenas** dos RBs efetivamente alocados nas células vizinhas
+   (e de co-escalonados MU-MIMO/NOMA na própria célula).
+2. Comprimir o vetor de SINRs de um transport block em uma SINR efetiva AWGN equivalente
+   (EESM ou MIESM).
+3. Mapear SINR efetiva → BLER pela curva AWGN da modulação/taxa (modcod) e do tamanho de bloco.
+4. Fornecer a mesma maquinaria ao relatório de CSI (CQI pelo BLER-alvo).
+
+## 2. Convenções e formas
+
+- `C` células, `U` UEs, `B` RBs lógicos, `R` antenas rx, `T` antenas tx, `L` camadas (≤ min(R,T)).
+- Lineares em `float64` internamente; interfaces públicas em dB quando o nome terminar em `_db`.
+- `serving[U]` (int, célula servidora), `rb_owner[C,B]` (int UE ou −1), para MU-MIMO
+  `rb_users[C,B,K_mu]` (−1 = vazio), `layers[U]`, `mcs[U]`.
+- Potência por RB: `p_rb[C,B]` [W]. Default: `P_tx / N_RB` em cada RB **alocado**; 0 nos não
+  alocados (modo `interference: "allocated"`). Modo `"full_load"`: todas as células transmitem em
+  todos os RBs (pior caso, útil para comparar com literatura que assume 100% de carga).
+- Ruído térmico por RB: `N_rb = k_B·T_0·(12·Δf)·F` → em dBm:
+  `N_rb_dBm = −174 + 10·log10(12·Δf[Hz]) + NF_dB` (k_B·T_0 = −174 dBm/Hz a 290 K;
+  NF default 9 dB para UE, TR 38.901/IMT-2020 eval. — **CONFERIR** por cenário).
+
+## 3. SINR por RB (passo 7)
+
+### 3.1 Modelo de sinal (por RB `b`, UE `u`, servidora `s = serving[u]`)
+
+    y = sqrt(p_{s,b}/ν_u)·H_{s,u,b}·W_u·x_u                         (sinal desejado)
+      + Σ_{v∈MU(s,b), v≠u} sqrt(p_{s,b}/ν_v)·H_{s,u,b}·W_v·x_v        (intra-célula: MU-MIMO)
+      + Σ_{c≠s, o=rb_owner[c,b]≥0} sqrt(p_{c,b}/ν_o)·H_{c,u,b}·W_o·x_o (inter-célula, real)
+      + n,    n ~ CN(0, N_rb·I_R)
+
+- `H_{c,u,b} ∈ C^{R×T}`: canal do kind `fading` já incluindo ganho de grande escala
+  `sqrt(10^{(−PL−SF+G_tx+G_rx)/10})` (convenção: `fading` entrega H normalizado com
+  E[‖H‖_F²]=R·T e o módulo `sinr` multiplica pelo ganho de grande escala `g_lin[C,U]`).
+- `W_u ∈ C^{T×ν_u}`, colunas com norma 1/… normalizadas de modo que ‖W_u‖_F² = ν_u
+  (potência dividida igualmente entre camadas: fator `1/ν_u` explícito acima). Vem do kind
+  `precoder` (`weights(H, csi)`), usando o **PMI reportado** (CSI atrasado) — não o canal atual.
+  Isso é o que gera perda por CSI desatualizado.
+- Divisão de potência de NOMA: ver `schedulers.md` §PF-NOMA (fatores `a_k` substituem `1/ν`).
+
+Defina por RB:
+
+    A_u = sqrt(p_{s,b}/ν_u)·H_{s,u,b}·W_u                 ∈ C^{R×ν_u}   (coluna l = a_l)
+    K_u = Σ_{interferentes j} (p_j/ν_j)·H_{c_j,u,b} W_j W_j^H H_{c_j,u,b}^H + N_rb·I_R   ∈ C^{R×R}
+
+### 3.2 Receptores (SINR pós-detecção por camada l)
+
+| Receptor | `receiver` | Fórmula | Referência |
+|---|---|---|---|
+| LMMSE (default) | `"mmse"` | γ_l = a_l^H (A_{−l}A_{−l}^H + K_u)^{−1} a_l  ≡  1/[(I_ν + A^H K_u^{−1} A)^{−1}]_{ll} − 1 | Tse & Viswanath (2005) §8.3.3; Kay (1993) |
+| Zero-forcing | `"zf"` | G = (A^H A)^{−1} A^H; γ_l = 1 / [G K_u G^H]_{ll} | Paulraj et al. (2003) §7 |
+| MRC (ν=1) | `"mrc"` | γ = (a^H a)² / (a^H K_u a) | Tse & Viswanath (2005) §3.3 |
+| SISO simplificado | `"siso"` | γ = p_{s,b} g_{s,u} |h_{s,u,b}|² / (Σ_{c≠s} p_{c,b} g_{c,u} |h_{c,u,b}|² + N_rb) | — |
+
+Notas:
+- A forma `1/[(I + A^H K^{-1} A)^{-1}]_{ll} − 1` é a recomendada (uma inversão R×R + uma ν×ν por
+  RB), numericamente estável; implementar com `np.linalg.solve` em lote `[U_s, B, R, R]`.
+- ZF exige ν ≤ R e A de posto cheio; se `cond(A^H A) > 1e8` → γ_l = 0 para aquela camada
+  (log `warning` contado em métrica `zf_ill_conditioned`).
+- MRC só é válido com ν=1; com ν>1 o config é rejeitado.
+- Modo `"siso"`: aceita `H[C,U,1,1,B]` ou ganho por RB `G[C,U,B]` (modos simplificados do `fading`).
+- Interferência intra-célula de MU-MIMO entra em `K_u` (para MMSE/ZF/MRC). NOMA: SIC tratado no
+  escalonador PF-NOMA (o módulo `sinr` recebe `sic_cancel[U,B]` = conjunto cancelado; ver `schedulers.md`).
+
+### 3.3 Algoritmo (vetorizado)
+
+```
+para cada RB b (ou em lote [B]):
+  ativos = {(c, o) : rb_owner[c,b] = o ≥ 0}  (+ co-escalonados MU)
+  para cada UE escalonado u em b:
+     A_u = sqrt(p/ν) H[s,u,:,:,b] @ W_u
+     K_u = N_rb I + Σ_{(c,o)≠(s,u)} (p_c/ν_o) H[c,u,:,:,b] W_o W_o^H H[c,u,:,:,b]^H
+```
+Complexidade: O(U_sched·B·C_int·R²T). Otimizações obrigatórias:
+- só calcular para pares (u,b) alocados (`mask[U,B]`);
+- `max_interferers` (default ∞; opcional K mais fortes por ganho de grande escala — documentar viés);
+- quando `T=R=1`, caminho escalar sem álgebra matricial.
+
+Saída: `sinr_layer[U,B,L_max]` (linear, NaN onde não alocado/camada inexistente) e
+`sinr_rb_db[U,B]` = média aritmética linear das camadas (só para métricas/plots).
+Também calcula `sinr_wideband_nominal[U]` usado por associação/plots.
+
+### 3.4 Casos de teste (SINR)
+
+| # | Configuração | Esperado |
+|---|---|---|
+| S1 | SISO, p_s=1, g_s=1, |h|²=1, N=0.1, sem interferência | γ = 10 (10 dB) |
+| S2 | S1 + interferente p=1, g=0.5, |h|²=1 alocado no RB | γ = 1/(0.5+0.1) = 1.6667 |
+| S3 | S2 mas interferente **não alocado** no RB (rb_owner=−1) | γ = 10 |
+| S4 | R=2, T=1, ν=1, H=[1, 1]^T, p=1, N=1, sem interf.; MRC e MMSE | γ = ‖h‖²/N = 2 (ambos) |
+| S5 | R=2, T=2, ν=2, H=I, W=I, p=2 (1 por camada), N=0.5; MMSE e ZF | γ_l = 2 por camada (sem interferência entre camadas) |
+| S6 | R=2, T=2, ν=2, H=[[1,0.5],[0.5,1]], W=I, p=2, N=0.1; ZF | G=(H^H H)^{-1}H^H; γ_l = 1/(0.1·[(H^H H)^{-1}]_{ll}) = 4.5 |
+| S7 | S6 com MMSE | γ_l = 1/[(I + H^H H/0.1)^{-1}]_{ll} − 1 = 82.25/13.5 − 1 = 5.0926 (≥ ZF) |
+| S8 | Propriedade: γ_MMSE ≥ γ_ZF e γ_MMSE ≥ γ_MRC (ν=1) para canais aleatórios (1000 sorteios, seed 0) | sempre verdadeiro (tolerância 1e−9 relativa) |
+| S9 | Ruído: μ=1, NF=9 dB | N_rb_dBm = −174 + 10·log10(360e3) + 9 = −109.44 dBm |
+
+(S6: H^H H = [[1.25,1],[1,1.25]], inversa = [[1.25,−1],[−1,1.25]]/0.5625 → diag 2.2222;
+γ = 1/(0.1·2.2222) = 4.5. S7: I + 10·H^H H = [[13.5,10],[10,13.5]], det 82.25.)
+
+## 4. Mapeamento de SINR efetivo (ESM)
+
+Entrada por TB do UE u: conjunto Ω_u = {(b,l)} de RBs alocados × camadas, γ_i (linear),
+modcod (Qm, R). Todos os REs de um RB são tratados com a mesma SINR (granularidade de RB).
+Se o TB é mapeado em ν camadas, todas as camadas entram no mesmo conjunto (um TB por UE, até
+4 camadas — TS 38.212 §7.3; >4 camadas = 2 TBs, **v1 modela 1 TB por UE e limita ν≤4** ou
+trata 2 TBs como um, documentado).
+
+### 4.1 EESM (Exponential Effective SINR Mapping)
+
+    γ_eff = −β · ln( (1/N) Σ_{i=1}^{N} exp(−γ_i / β) )
+
+Referências: Ericsson, "System-level evaluation of OFDM — further considerations", 3GPP
+TSG-RAN WG1 #35, R1-031303, 2003; Brueninghaus et al., PIMRC 2005.
+
+- β > 0 depende do modcod; γ_eff ≤ média aritmética; → min(γ_i) quando β→0; → média quando β→∞.
+- Implementar com log-sum-exp estável: `γ_eff = −β·(logsumexp(−γ/β) − ln N)`.
+- **β por modcod: calibrado pelo próprio projeto** (§4.4); não há valor normativo. Arquivo
+  `data/esm/eesm_beta_<curveset>.json`.
+
+### 4.2 MIESM (Mutual Information ESM) — default
+
+    I_eff = (1/N) Σ_i I_m(γ_i / α_1)
+    γ_eff = α_2 · I_m^{−1}(I_eff)
+
+com `I_m(γ)` = informação mútua **BICM por bit codificado** (∈[0,1]) da constelação de ordem m
+com mapeamento Gray, e α_1 = α_2 = 1 por default (fatores de calibração opcionais por modcod).
+Referências: Brueninghaus et al. (2005); IEEE 802.16m Evaluation Methodology Document
+(IEEE 802.16m-08/004r5, 2009), §"PHY abstraction"; Caire, Taricco & Biglieri (1998) para BICM.
+
+**Definição exata (normativa no simulador)**: para constelação X (|X| = 2^m, energia média 1),
+rótulo b_k(x), ruído CN(0, 1/γ):
+
+    I_m(γ) = 1 − (1/m) Σ_{k=1}^{m} E_{x,n}[ log2( Σ_{x'∈X} e^{−γ|y−x'|²} / Σ_{x'∈X: b_k(x')=b_k(x)} e^{−γ|y−x'|²} ) ],
+    y = x + n
+
+Calculada **deterministicamente** por quadratura de Gauss–Hermite 2-D (n_GH = 40 pontos por
+dimensão, nós escalados por `sqrt(1/γ)`) para cada ponto da constelação, numa grade
+γ_dB ∈ [−20, 40] com passo 0,05 dB; tabela pré-computada `data/esm/bicm_mi.npz`
+(gerada por `tools/gen_bicm_mi.py`, sem dependências extras). Constelações: QPSK, 16/64/256QAM
+quadradas com rótulo Gray separável em I/Q (equivalente em MI ao mapeamento de TS 38.211 §5.1,
+pois a MI média por bit é invariante à ordem dos bits — **CONFERIR** que o rótulo NR é Gray em
+cada eixo; é amplamente reportado assim).
+
+Valores de referência (calculados com a definição acima; tolerância de teste ±0,002):
+
+| γ [dB] | −5 | 0 | 5 | 10 | 15 | 20 | 25 |
+|---|---|---|---|---|---|---|---|
+| QPSK | 0.1977 | 0.4859 | 0.8592 | 0.9967 | 1.0000 | 1.0000 | 1.0000 |
+| 16QAM | 0.0843 | 0.2248 | 0.4829 | 0.7909 | 0.9821 | 1.0000 | 1.0000 |
+| 64QAM | 0.0533 | 0.1406 | 0.3004 | 0.5281 | 0.7797 | 0.9669 | 0.9999 |
+| 256QAM | 0.0394 | 0.1036 | 0.2195 | 0.3789 | 0.5715 | 0.7805 | 0.9521 |
+
+(validados também por Monte Carlo independente com 2·10⁵ amostras: diferença < 0,002.)
+
+**Aproximação fechada (fallback, não default)** — função J de ten Brink com ajuste de
+Brännström et al. (2005):
+
+    J(x) = a1 x³ + b1 x² + c1 x,                     0 ≤ x < 1.6363
+         = 1 − exp(a2 x³ + b2 x² + c2 x + d2),        1.6363 ≤ x < 10
+         = 1,                                         x ≥ 10
+    a1=−0.0421061, b1=0.209252, c1=−0.00640081, a2=0.00181491, b2=−0.142675, c2=−0.0822054, d2=0.0549608
+
+    QPSK:  I(γ) = J(2√γ)                                     (exata a menos do ajuste de J)
+    16QAM: I(γ) = ½J(0.8818√γ) + ¼J(1.6764√γ) + ¼J(0.9316√γ)
+    64QAM: I(γ) = ⅓J(1.1233√γ) + ⅓J(0.4381√γ) + ⅓J(0.4765√γ)
+
+(coeficientes 16/64QAM do IEEE 802.16m EMD — **CONFERIR**). Verificação feita por nós: QPSK
+coincide com a definição exata (erro < 2·10⁻⁴); 16QAM/64QAM têm erro de até ≈0,03/0,05 em
+γ ≤ 0 dB (ex. 16QAM 0 dB: 0.194 vs 0.225; 64QAM 10 dB: 0.487 vs 0.528). **Decisão**: usar a
+tabela exata por default; a aproximação existe só para comparação com literatura.
+
+Inversão I_m^{−1}: interpolação linear de γ_dB em função de I na tabela (I é estritamente
+crescente na grade até saturar; truncar I_eff em [I_m(−20 dB), I_m(40 dB) − 1e−9]).
+
+### 4.3 Escolha entre ESMs e parâmetros
+
+| Parâmetro (`link_abstraction`) | Default | Valores | Unidade |
+|---|---|---|---|
+| `esm` | `"miesm"` | `miesm`, `eesm`, `mean`, `min` | – |
+| `beta_file` | conjunto do curveset | caminho | – |
+| `alpha1`, `alpha2` | 1.0 | (0, 5] | – |
+| `curveset` | `"vektor-awgn-ldpc-v1"` | nome de conjunto BLER | – |
+| `bler_mode` | `"table"` | `table`, `analytic`, `threshold` | – |
+| `implementation_gap_db` (analytic) | 1.0 (**CONFERIR** por calibração §6.4) | 0..3 | dB |
+
+`mean` (média aritmética linear) e `min` são baselines para ablação.
+
+### 4.4 Calibração de β (EESM) e α (MIESM)
+
+Procedimento reprodutível (`tools/calibrate_esm.py`), para cada modcod m:
+1. Gerar N_ch = 500 realizações de canal seletivo em frequência (TDL-C 300 ns, 3 km/h, TR 38.901
+   §7.7.2, usando o próprio kind `fading`) sobre n_PRB = 16 RBs; para cada realização e SNR média
+   em grade de 1 dB, obter γ_i por RB.
+2. "Verdade" BLER_k: (a) com `[bler]`, simulação de enlace Sionna do TB sobre os γ_i (LLRs por RB
+   com a SINR de cada RB) — referência; (b) sem `[bler]`, usar MIESM exato como referência
+   (calibração EESM→MIESM).
+3. β* = argmin_β Σ_k [ log10 BLER_AWGN(γ_eff,k(β)) − log10 BLER_k ]², somente pontos com
+   10⁻³ ≤ BLER_k ≤ 0,9 (busca em grade log β ∈ [0.1, 200] + refinamento golden-section).
+4. Salvar β* e o RMSE em dB (ΔSNR equivalente) por modcod no JSON.
+
+Testes ESM:
+- E1: γ = [1, 10] (linear), β = 1 → γ_eff = 1.69302; β = 5 → 3.70085.
+- E2: γ constante (todos iguais) → γ_eff = γ para EESM (qualquer β) e MIESM (tolerância 1e−6 rel).
+- E3: MIESM QPSK, γ = [1, 10] → I_eff = (0.4859 + 0.9967)/2 = 0.7413 → γ_eff ≈ 2.125 (3.27 dB) (±0.02 dB).
+- E4: monotonicidade: aumentar qualquer γ_i não diminui γ_eff.
+- E5: min(γ) ≤ γ_eff ≤ mean(γ) para EESM e MIESM.
+
+## 5. BLER vs SINR efetiva
+
+### 5.1 Interface do kind `link_abstraction`
+
+```python
+class LinkAbstraction(Protocol):
+    def effective_sinr(self, sinr_layer: Float[U,B,L], mask: Bool[U,B,L],
+                       modcod: Int[U]) -> Float[U]            # dB; NaN se UE sem alocação
+    def bler(self, sinr_eff_db: Float[U], modcod: Int[U], n_re: Int[U],
+             harq_state: HarqCombineState | None = None) -> Float[U]   # ∈[0,1]
+    def decode(self, p: Float[U], rng: Generator) -> Bool[U]  # ACK = rng.random() >= p
+```
+`modcod` = índice no conjunto unificado de modcods (§5.3). `n_re` = N_RE do TB (para escolher a
+curva do tamanho de bloco). `rng` = stream dedicado `"link/decode"` (números aleatórios comuns:
+o sorteio de decodificação do UE u no slot t é independente das decisões do escalonador —
+implementar sorteando `U_max` uniformes por slot sempre, e usando o do índice u).
+
+### 5.2 Modos de BLER
+
+1. `table` (default): curvas AWGN pré-geradas (§6) BLER(γ_dB; modcod, tamanho de bloco).
+   Interpolação **linear em γ_dB de log10(BLER)**; fora da grade: γ abaixo → 1.0;
+   acima → 0.0 (abaixo de 1e−5 considerar 0). Tamanho de bloco: usar a curva do tamanho de
+   referência **mais próximo em log(N_RE) ≤** ao real (conservador); se `size_interp=true`,
+   interpolar linearmente em log(N_RE) entre os dois vizinhos.
+2. `analytic`: aproximação normal de bloco finito (§6.4).
+3. `threshold`: BLER = 0 se γ_eff ≥ γ_th(modcod), senão 1, com γ_th da curva de 10%.
+   (Útil para validação e para RL rápido.)
+
+### 5.3 Conjunto unificado de modcods
+
+Os pares (Qm, R×1024) das 3 tabelas CQI e 3 tabelas MCS são unidos e deduplicados, ordenados por
+eficiência, e cada um recebe `modcod_id`. Tabelas MCS/CQI mapeiam índice → `modcod_id`.
+Curvas são geradas por modcod (evita gerar duplicatas e permite a escolha de CQI usando
+exatamente a mesma família de curvas, §7).
+
+## 6. Geração de curvas BLER AWGN próprias
+
+### 6.1 Método de referência — Sionna (extra `[bler]`)
+
+Referência: Hoydis et al., "Sionna: An Open-Source Library for Next-Generation Physical Layer
+Research", arXiv:2203.11854 (2022); Sionna é Apache-2.0 (uso como dependência permitido).
+
+Cadeia por (modcod, tamanho de referência):
+1. Alocação de referência: n_PRB ∈ `ref_prbs` = {1, 2, 4, 8, 16, 32, 64, 128, 273}
+   (default), N'_RE = 132 (defaults de `phy_tables.md` §7.2), ν = 1 → N_RE, TBS (TS 38.214
+   §5.1.3.2), G = N_RE·Qm bits codificados.
+2. Transmissor: `TBEncoder` do Sionna (módulo `sionna.nr` em 0.x / `sionna.phy.nr` em 1.x —
+   **CONFERIR** a versão e a assinatura: parâmetros `target_tb_size=TBS`,
+   `num_coded_bits=G`, `target_coderate=R`, `num_bits_per_symbol=Qm`, `num_layers=1`) —
+   inclui CRC do TB, segmentação, CRC de CB, LDPC 5G (BG conforme TS 38.212 §7.2.2), rate
+   matching (RV0) e scrambling.
+3. Mapeamento QAM Gray (`Mapper("qam", Qm)`), canal AWGN complexo com `no = 1/γ`.
+4. Demapeador APP exato (`Demapper("app", ...)`) — não max-log (default; `maxlog` como opção
+   documentada).
+5. `TBDecoder` com LDPC BP (`num_bp_iter = 20`, decodificador padrão do Sionna); erro de bloco =
+   CRC do TB falha **ou** bits ≠ (usar comparação de bits, que é a verdade).
+6. Monte Carlo por ponto de SNR: parar com ≥ `min_errors = 200` erros de bloco **ou**
+   `max_blocks = 2·10⁵`; lotes de 1000 blocos em GPU/CPU.
+7. Grade de SNR adaptativa: começa em γ_start = γ_shannon_bicm(R·Qm) − 1 dB, passo 0,2 dB,
+   até BLER < 10⁻⁴ ou contagem com 0 erros em `max_blocks`; e para baixo até BLER > 0,99.
+8. Semente: `SeedSequence(curveset_seed).spawn` por (modcod, tamanho); registrar versões de
+   Python, TensorFlow/PyTorch, Sionna, GPU.
+
+Saída bruta: `errors[S]`, `trials[S]` por curva. Intervalo de confiança de Wilson 95% guardado.
+
+Custo estimado (CONFERIR em hardware real): ~70 modcods × 9 tamanhos × ~30 pontos.
+Tamanhos grandes (273 PRB, C > 1): pode-se simular um único code block e usar
+BLER_TB ≈ 1 − (1 − BLER_CB)^C (aproximação documentada, `cb_approx=true`) — CBs no AWGN são
+independentes, então a aproximação é exata em AWGN a menos da diferença de K' entre CBs.
+
+### 6.2 Pós-processamento
+- Monotonização: impor BLER não-crescente em γ (regressão isotônica sobre log10 BLER com pesos
+  = trials).
+- Ajuste suave opcional (guardado à parte): BLER(γ_dB) = ½·erfc((γ_dB − μ)/(√2·σ)) (dois
+  parâmetros por curva, mínimos quadrados ponderados em log-BLER). Usado para extrapolar e em RL
+  (derivável).
+- Validação: a curva de 10% deve ficar entre o limite BICM de Shannon de bloco finito (§6.4 com
+  Δ=0) e +3 dB dele. Violação → erro na geração.
+
+### 6.3 Formato de arquivo (`data/bler/<curveset>/`)
+
+```
+curveset.json      # metadados
+curves.npz         # arrays
+```
+`curveset.json`:
+```json
+{
+  "name": "vektor-awgn-ldpc-v1",
+  "format_version": 1,
+  "license": "CC-BY-4.0",
+  "generator": "tools/gen_bler.py",
+  "generator_git_hash": "...",
+  "method": "sionna-ldpc5g-awgn" ,
+  "versions": {"python": "...", "sionna": "...", "tensorflow": "..."},
+  "seed": 20260101,
+  "params": {"n_symb_sh": 12, "n_dmrs_prb": 12, "x_overhead": 0, "demapper": "app",
+             "bp_iterations": 20, "min_errors": 200, "max_blocks": 200000, "cb_approx": true},
+  "modcods": [{"id": 0, "qm": 2, "r1024": 30.0, "efficiency": 0.0586}, ...],
+  "ref_n_prb": [1, 2, 4, 8, 16, 32, 64, 128, 273],
+  "created_utc": "..."
+}
+```
+`curves.npz`: `snr_db[S]` (grade comum, NaN-padded não permitido → grade comum −10..35 dB passo
+0,2 dB; pontos não simulados = NaN em `bler`), `bler[M,K,S]`, `errors[M,K,S]` (int64),
+`trials[M,K,S]` (int64), `n_re[M,K]`, `tbs[M,K]`, `fit_mu_db[M,K]`, `fit_sigma_db[M,K]`.
+Licença dos dados: **CC-BY-4.0** (dados gerados pelo projeto; código Apache-2.0). Alternativa
+aceitável: Apache-2.0 também para os dados — decisão final do mantenedor (ver relatório).
+O carregador verifica `format_version`, checksum SHA-256 de `curves.npz` (campo `sha256`) e
+registra o nome do curveset na procedência dos resultados.
+
+Um curveset `analytic-v1` (gerado sem Sionna pelo método §6.4, mesmo formato,
+`method: "normal-approx-bicm"`) é distribuído com o pacote para que o núcleo funcione sem extras.
+
+### 6.4 Alternativa analítica (sem Sionna): aproximação normal de bloco finito para BICM
+
+Baseada em Polyanskiy, Poor & Verdú, "Channel coding rate in the finite blocklength regime",
+IEEE Trans. IT 56(5), 2010 (Eq. normal approximation), aplicada à densidade de informação BICM
+(Martinez et al., "Bit-interleaved coded modulation revisited: a mismatched decoding
+perspective", IEEE Trans. IT 55(6), 2009).
+
+Para N_s = N_RE·ν símbolos, k = TBS + L_CRC bits de informação:
+
+    BLER(γ) ≈ Q( (N_s · C_m(γ') − k + ½·log2 N_s) / sqrt(N_s · V_m(γ')) ),   γ'_dB = γ_dB − Δ
+
+- C_m(γ) = m · I_m(γ) (bits/símbolo, BICM), V_m(γ) = Var[ Σ_k i_k(x;y) ] — variância da
+  densidade de informação BICM por símbolo, i_k = 1 − log2(Σ_{x'} e^{…}/Σ_{x':b_k=b_k(x)} e^{…});
+  calculada na mesma quadratura de Gauss–Hermite que I_m e tabelada (`bicm_mi.npz` contém `C` e `V`).
+- Δ = `implementation_gap_db`: perda do LDPC 5G prático + demapeador; default 1,0 dB
+  (**CONFERIR**: valor de engenharia; deve ser substituído por Δ(modcod) ajustado às curvas
+  Sionna quando disponíveis, via mínimos quadrados no ponto BLER = 10%).
+- Erro esperado vs LDPC real: ±1 dB na SNR de BLER 10% com Δ fixo; tipicamente ±0,3 dB com
+  Δ(modcod) calibrado; inclinação da curva subestimada para blocos curtos (< 200 bits) — **CONFERIR**
+  após primeira geração Sionna e publicar a tabela de erros no card do curveset.
+
+Casos de teste (Δ = 0, valores calculados com a definição acima, tolerância ±0,05 dB):
+
+| # | Mod | N_s | k | γ@BLER=10% |
+|---|---|---|---|---|
+| B1 | QPSK | 1560 | 384 | −6,88 dB |
+| B2 | 16QAM | 8112 | 15696 | 5,10 dB |
+| B3 | 64QAM | 8112 | 45059 | 18,53 dB |
+
+Propriedades: B1 com γ±0,2 dB → BLER 0,227 / 0,035 (tolerância ±0,01); BLER monotônica
+decrescente em γ; crescer N_s com k/N_s fixo torna a curva mais íngreme.
+
+## 7. Escolha de CQI pelo BLER-alvo
+
+TS 38.214 §5.2.2.1: o UE reporta o **maior** CQI tal que um PDSCH ocupando o *CSI reference
+resource* (§5.2.2.5) com o modcod do CQI teria BLER de TB ≤ 0,1 (tabelas 1/2) ou ≤ 10⁻⁵ (tabela 3).
+
+Algoritmo (vetorizado em `[U]` ou `[U, n_subbands]`):
+```
+para q = 15..1 (decrescente):
+    m = modcod_of_cqi[table][q]
+    γ_eff = ESM(γ_i sobre os RBs do CSI reference resource (wideband ou sub-banda), m)
+    se BLER(γ_eff, m, n_re_ref) ≤ bler_target: CQI = q; parar
+se nenhum: CQI = 0
+```
+- `n_re_ref`: N_RE do CSI reference resource = N'_RE(defaults) × n_PRB da banda/sub-banda
+  (TS 38.214 §5.2.2.5 assume 2 símbolos de controle, sem CSI-RS etc. — usamos os defaults do
+  cenário; **CONFERIR** detalhes do reference resource).
+- `bler_target` default 0,1 (tabela 1/2), 1e−5 (tabela 3); configurável.
+- Com MIESM, γ_eff depende de m (função I_m), por isso o laço é por CQI.
+- Atalho para RL/alta velocidade: tabela γ_th(q) (SNR de BLER-alvo de cada CQI para o tamanho
+  de referência) e CQI = max{q: γ_eff,q ≥ γ_th(q)}.
+
+Testes:
+- Q1: com BLER modo `threshold` e γ_th(q) crescente, γ_eff entre γ_th(7) e γ_th(8) → CQI 7.
+- Q2: γ_eff abaixo de γ_th(1) → CQI 0.
+- Q3: BLER real no AWGN, escolhendo o modcod do CQI reportado → BLER ≤ alvo (Monte Carlo com
+  modo `table`, 10⁴ slots, tolerância estatística).
+- Q4: CQI monotônico não-decrescente em SNR AWGN.
+
+## 8. Referências
+- 3GPP TS 38.211 §5.1 (modulação); TS 38.212 §5.2.2, §7.2; TS 38.214 §5.1.3, §5.2.2.1, §5.2.2.5.
+- 3GPP TR 38.901 V17, §7.7.2 (TDL) — calibração.
+- Ericsson, R1-031303, "System-level evaluation of OFDM — further considerations", 3GPP RAN1#35, 2003 (EESM).
+- K. Brueninghaus, D. Astély, T. Sälzer, S. Visuri, A. Alexiou, S. Karger, G.-A. Seraji, "Link performance
+  models for system level simulations of broadband radio access systems", IEEE PIMRC 2005.
+- IEEE 802.16m-08/004r5, "IEEE 802.16m Evaluation Methodology Document (EMD)", 2009.
+- S. ten Brink, "Convergence behavior of iteratively decoded parallel concatenated codes", IEEE Trans.
+  Commun. 49(10), 2001; F. Brännström, L. K. Rasmussen, A. J. Grant, "Convergence analysis and optimal
+  scheduling for multiple concatenated codes", IEEE Trans. IT 51(9), 2005 (aproximação de J).
+- G. Caire, G. Taricco, E. Biglieri, "Bit-interleaved coded modulation", IEEE Trans. IT 44(3), 1998.
+- A. Martinez, A. Guillén i Fàbregas, G. Caire, F. Willems, "Bit-interleaved coded modulation revisited:
+  a mismatched decoding perspective", IEEE Trans. IT 55(6), 2009.
+- Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime", IEEE Trans.
+  IT 56(5), 2010.
+- J. Hoydis et al., "Sionna: An open-source library for next-generation physical layer research",
+  arXiv:2203.11854, 2022.
+- D. Tse, P. Viswanath, *Fundamentals of Wireless Communication*, Cambridge, 2005 (§3.3, §8.3).
+- A. Paulraj, R. Nabar, D. Gore, *Introduction to Space-Time Wireless Communications*, Cambridge, 2003.

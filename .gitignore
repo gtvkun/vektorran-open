@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# docs
+site/
+docs/catalog/
+
+# results / data
+results/
+runs/
+*.nc
+*.parquet
+*.npz
+!src/vektorran/phy/abstraction/data/*.npz
+*.onnx
+*.onnx.json
+vektor_workspace/
+mcp_workspace/
+.vektorran/
+# trained models (SB3 checkpoints) and profiler dumps
+models/
+*.prof
+*.pstats
+/prof
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+src/vektorran/_docs/
+!src/vektorran/phy/abstraction/data/**/*.npz
+*.zip
+
+# local maintainer notes
+CLEANROOM.local.md

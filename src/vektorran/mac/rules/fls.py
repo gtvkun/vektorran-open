@@ -1,0 +1,136 @@
+"""FLS — Frame Level Scheduler, two levels (``docs/specs/schedulers.md`` §4).
+
+Upper level (once per frame of ``frame_s``): for every RT UE i a data quota for the frame,
+u_i(k) [bits], from a linear filter over the queue. Default variant **"fls-deadline"** (own
+modelling decision, documented in the spec): data that arrived j frames ago (j = 0..N_i−1,
+N_i = ⌊τ_i / T_f⌋) and is still queued is spread uniformly over the frames left until its
+deadline,
+
+    u_i(k) = Σ_{j=0}^{N_i−1} B_i(k−j) / (N_i − j)  +  Σ_{j≥N_i} B_i(k−j),
+
+B_i(k−j) = bits still queued that arrived in frame k−j. Custom filter taps h_i(n) of the
+original paper can be given with ``fls_coeffs`` (u_i(k) = Σ_n h(n)·B_i(k−n), same for all RT UEs).
+
+Arrivals are inferred from the queue: arrivals over a frame = Δbuffer + bits taken by new TBs
+(min(TBS, buffer) at allocation); data leaves the per-frame cohorts oldest first.
+
+Lower level (every slot): RT UEs with quota left get RBs first by PF (r/R̄), with the quota
+as their need; the remaining RBs go to every eligible UE (NRT and RT) by PF. Without RT UEs
+FLS is exactly PF. The quota is decreased by the new-data TBS allocated to each RT UE.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.interfaces import Allocation, SlotContext, SystemInfo
+from vektorran.core.registry import register
+from vektorran.mac.proportional_fair import ProportionalFair
+
+
+@register(
+    "scheduler",
+    "fls",
+    summary="Frame Level Scheduler: per-frame RT data quotas (upper level) served first by PF, then PF.",
+    description=(
+        "Two-level FLS. Upper level every frame_s: RT quota u_i(k) = Σ_j B_i(k−j)/(N_i−j) "
+        "('fls-deadline' variant; or user taps fls_coeffs). Lower level per slot: PF among RT UEs "
+        "with quota left (need = quota), then PF among all eligible UEs on the remaining RBs."
+    ),
+    references=[
+        "G. Piro, L. A. Grieco, G. Boggia, R. Fortuna, P. Camarda, 'Two-level downlink scheduling for "
+        "real-time multimedia services in LTE networks', IEEE Trans. Multimedia 13(5), 2011",
+        "docs/specs/schedulers.md §4",
+    ],
+    status="tested",
+    author="VektorRAN contributors",
+    examples=[{"frame_s": 0.005}, {"fls_coeffs": [0.5, 0.25, 0.25]}],
+)
+class FLS(ProportionalFair):
+    """PF lower level with RT frame quotas from the upper level."""
+
+    class Params(ProportionalFair.Params):
+        frame_s: float = Field(
+            0.01, gt=0, description="Frame duration T_f of the upper level.", json_schema_extra={"unit": "s"}
+        )
+        fls_coeffs: list[float] | None = Field(None, description="Filter taps h(0..N) (None = fls-deadline).")
+        max_frames: int = Field(64, ge=1, le=4096, description="Max cohort depth (frames) tracked per UE.")
+
+    def reset(self, info: SystemInfo) -> None:
+        super().reset(info)
+        self._init(info.n_ues)
+
+    def _init(self, n_u: int) -> None:
+        self._cohort = np.zeros((n_u, self.params.max_frames))  # [U,J] bits by arrival age (frames)
+        self._quota = np.zeros(n_u)
+        self._frame = None
+        self._buf_ref = np.zeros(n_u)
+        self._taken = np.zeros(n_u)
+
+    # ---------------------------------------------------------------- upper level
+    def slots_per_frame(self, ctx: SlotContext) -> int:
+        return max(1, round(self.params.frame_s / ctx.info.slot_duration_s))
+
+    def _drain(self, bits: np.ndarray) -> None:
+        """Remove ``bits`` [U] from the cohorts, oldest first."""
+        c = self._cohort
+        rev = c[:, ::-1]
+        before = np.cumsum(rev, axis=1) - rev
+        take = np.clip(bits[:, None] - before, 0.0, rev)
+        self._cohort = (rev - take)[:, ::-1]
+
+    def _upper(self, ctx: SlotContext) -> None:
+        buf = np.where(np.isfinite(ctx.buffer_bits), ctx.buffer_bits, 0.0)
+        if self._frame is not None:
+            arrived = np.maximum(buf - self._buf_ref + self._taken, 0.0)
+            self._drain(self._taken)  # data taken during the previous frame, oldest first
+            old = self._cohort
+            aged = np.zeros_like(old)  # one frame older; the last column accumulates
+            aged[:, 1:] = old[:, :-1]
+            aged[:, -1] += old[:, -1]
+            aged[:, 0] += arrived
+            self._cohort = aged
+        else:
+            self._cohort[:, 0] = buf  # first frame: everything queued counts as fresh
+        self._buf_ref = buf.copy()
+        self._taken = np.zeros_like(buf)
+        J = self._cohort.shape[1]
+        j = np.arange(J)
+        if self.params.fls_coeffs is not None:
+            h = np.zeros(J)
+            k = min(J, len(self.params.fls_coeffs))
+            h[:k] = self.params.fls_coeffs[:k]
+            w = np.broadcast_to(h, self._cohort.shape)
+        else:
+            n = np.floor(np.asarray(ctx.qos.pdb_s, dtype=float) / self.params.frame_s + 1e-9)
+            n = np.minimum(n, J)[:, None]
+            w = np.where(j[None, :] < n, 1.0 / np.maximum(n - j[None, :], 1.0), 1.0)
+        rt = np.asarray(ctx.qos.is_rt, dtype=bool)
+        self._quota = np.where(rt, (self._cohort * w).sum(axis=1), 0.0)
+
+    # ---------------------------------------------------------------- lower level
+    def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
+        if getattr(self, "_quota", None) is None or self._quota.shape[0] != ctx.n_ues:
+            self._init(ctx.n_ues)
+        frame = ctx.slot // self.slots_per_frame(ctx)
+        if frame != self._frame:
+            self._upper(ctx)
+            self._frame = frame
+        metric = self.metric(ctx)
+        rt = np.asarray(ctx.qos.is_rt, dtype=bool) & (self._quota > 0) & elig
+        if rt.any():
+            need = np.where(rt, np.minimum(self._quota, ctx.buffer_bits), ctx.buffer_bits)
+            self._assign_new(ctx, owner, rt, retx_mask, metric=metric, need=need)
+        self._assign_new(ctx, owner, elig, retx_mask, metric=metric)
+
+    def post_allocate(self, ctx: SlotContext, alloc: Allocation) -> None:
+        new_bits = np.where(alloc.is_retx, 0, alloc.tbs_bits).astype(float)
+        self._quota = np.maximum(self._quota - new_bits, 0.0)
+        buf = np.where(np.isfinite(ctx.buffer_bits), ctx.buffer_bits, 0.0)
+        self._taken += np.minimum(new_bits, buf)
+
+    @property
+    def quota_bits(self) -> np.ndarray:
+        """Current RT quota [U] (bits) left in the frame."""
+        return self._quota

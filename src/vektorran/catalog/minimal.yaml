@@ -1,0 +1,37 @@
+# Minimal end-to-end scenario: 7 sites x 3 sectors (21 cells), 5 UEs per cell, 10 MHz @ 15 kHz.
+# Uses only the reference ("experimental") components; meant for smoke tests and examples.
+name: minimal
+description: 21-sector hexagonal layout, free-space pathloss, no fading, full buffer, PF.
+simulation:
+  n_slots: 200
+  numerology: 0
+  seed: 1
+carrier:
+  fc_ghz: 3.5
+  bandwidth_mhz: 10
+  bs_tx_power_dbm: 46
+  ue_noise_figure_db: 9
+deployment:
+  name: hex_simple
+  params:
+    n_rings: 1
+    isd_m: 500
+    ue_per_cell: 5
+mobility: static
+channel:
+  los: always_los
+  pathloss: free_space
+  shadowing: none
+  fading: flat
+antenna: sector_simple   # `omni` is also available (with 3 sectors/site it makes sectors indistinguishable)
+phy:
+  csi: ideal
+  link_abstraction: shannon
+  link_adaptation: shannon
+  harq: none
+mac:
+  scheduler: proportional_fair
+traffic: full_buffer
+rrm:
+  association: max_rx_power
+metrics: [throughput, sinr, jain]

@@ -1,0 +1,10 @@
+# Second level of inheritance: extends the file next to it (path relative to this file).
+# Only the bandwidth and the scheduler parameter change; the lineage is
+# catalog:3gpp_uma -> uma_small_ftp.yaml -> uma_small_ftp_40mhz.yaml.
+extends: ./uma_small_ftp.yaml
+name: uma_small_ftp_40mhz
+carrier:
+  bandwidth_mhz: 40     # n_rb derived from TS 38.101-1 Table 5.3.2-1 (106 PRB at 30 kHz)
+mac:
+  scheduler:
+    params: {alpha: 1.0}  # same component name: only this parameter changes

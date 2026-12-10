@@ -1,0 +1,16 @@
+# UMi-Street Canyon variant of 3gpp_uma (TR 38.901 Tab. 7.2-1): ISD 200 m, h_BS 10 m,
+# min d2D 10 m, UMi LOS/pathloss/LSP tables; BS power 44 dBm (Tab. 7.8-1).
+extends: 3gpp_uma
+name: 3gpp_umi
+description: TR 38.901 UMi-Street Canyon, 57 sectors, ISD 200 m, 3.5 GHz / 20 MHz / mu=1, PF, full buffer.
+carrier:
+  bs_tx_power_dbm: 44
+deployment:
+  name: umi
+  params:
+    n_rings: 2
+    isd_m: 200
+    ue_per_cell: 10
+    indoor_ratio: 0.8
+channel:
+  scenario: umi

@@ -1,0 +1,15 @@
+# 3gpp_uma with the full TR 38.901 §7.5 stochastic cluster channel instead of TDL:
+# `fading/stochastic_38901` (steps 4-11: clusters, rays, angles, XPR, BS element pattern, Doppler;
+# procedure A mobility update) on the `top_k_cells` strongest links of every UE, and
+# `shadowing/lsp_coupled`, which draws SF jointly with DS/ASD/ASA/ZSD/ZSA/K (Tab. 7.5-6
+# cross-correlations, §7.6.3.1 spatial correlation) so the shadowing and the cluster channel of a
+# link use the same LSP vector. ~3-5x slower than 3gpp_uma; MIMO: 3gpp_uma_mimo.
+name: 3gpp_uma_cdl
+extends: 3gpp_uma
+description: 3gpp_uma with the 38.901 §7.5 stochastic cluster channel and coupled LSPs (SF + DS/AS/ZS/K).
+channel:
+  shadowing: lsp_coupled
+  fading:
+    name: stochastic_38901
+    params:
+      top_k_cells: 8

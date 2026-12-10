@@ -1,0 +1,29 @@
+---
+name: Bug report
+about: Something crashes, gives wrong numbers or does not match the documentation
+title: "[bug] "
+labels: bug
+---
+
+**What happened**
+A clear description. Wrong numbers are bugs too: say what you expected and why (cite the standard or paper if relevant).
+
+**How to reproduce**
+Minimal scenario YAML (use `extends:` from a catalog scenario) and command or Python snippet:
+
+```yaml
+extends: minimal
+```
+
+```bash
+vektor run my.yaml --slots 50 --seed 1
+```
+
+**Provenance**
+Attach `provenance.json` of the run, or paste: `vektorran_version`, `git.commit`, `python`, `numpy`, `platform`
+(`python -c "import vektorran, numpy, sys; print(vektorran.__version__, numpy.__version__, sys.version)"`).
+
+**Traceback / output**
+
+```text
+```
