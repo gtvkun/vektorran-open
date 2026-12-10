@@ -4,6 +4,12 @@ repo_url: https://github.com/gtvkun/vektorran-open
 docs_dir: docs
 theme:
   name: material
+  logo: assets/favicon.png
+  favicon: assets/favicon.png
+  palette:
+    scheme: slate
+    primary: blue
+    accent: light blue
   features:
     - navigation.sections
     - content.code.copy
