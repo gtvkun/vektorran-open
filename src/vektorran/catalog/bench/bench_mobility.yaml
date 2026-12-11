@@ -1,0 +1,27 @@
+# DRL benchmark v1 — full buffer with vehicular mobility and aged CSI (docs/benchmark_drl.md).
+# bench_fullbuffer_7 with straight-line mobility in three equal speed groups 30 / 60 / 120 km/h
+# (wrap-around), event-A3 handover, and CQI reported every 10 slots with 4 slots of delay: at
+# 120 km/h and 3.5 GHz the channel decorrelates in ~1 ms (2 slots), so the CSI the scheduler
+# sees is 4–14 slots old. The csi_age feature tells the agent how stale each report is.
+# Same action / reward as bench_fullbuffer_7.
+extends: bench_fullbuffer_7
+name: bench_mobility
+description: "DRL benchmark v1: bench_fullbuffer_7 with 30/60/120 km/h mobility, A3 handover and aged CSI."
+mobility:
+  name: linear
+  params:
+    speed_dist: groups
+    speed_groups_kmh: [30.0, 60.0, 120.0]
+    boundary: auto
+channel:
+  los:
+    name: tr38901
+    params:
+      draw: spatial
+rrm:
+  association: max_rsrp
+  handover:
+    name: a3
+    # v1 keeps its original 30 ms preparation / 30 ms interruption (the component default is now
+    # 40 / 40 ms, TR 36.839 V11.1.0 Tab. 5.2.4.1).
+    params: {a3_offset_db: 3.0, hysteresis_db: 1.0, ttt_ms: 160, filter_k: 4, prep_delay_ms: 30, interruption_ms: 30}

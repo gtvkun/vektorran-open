@@ -71,8 +71,10 @@ A2 `nearest` coincide com `max_rsrp` sem shadowing, antenas omni, mesmo P_tx e P
   `FilterCoefficient`, default fc4). k = 0 ⇒ sem filtragem.
 - A norma pressupõe período de amostragem de referência (a UE adapta o filtro para preservar a
   característica temporal). Implementação: período de amostra L1 `l1_period_ms` (default 40 ms,
-  **CONFERIR** — período de medição típico em TS 38.133), período de referência
-  `l3_ref_period_ms` = 200 ms (**CONFERIR** valor citado em TS 38.331 §5.5.3.2), e
+  engenharia: com SMTC de 40 ms são as 5 amostras do período de medição do TS 38.133), período de referência
+  `l3_ref_period_ms` = 200 ms (conferido: o TS 38.331 V17.3.0 §5.5.3.2 diz que k assume taxa de amostragem igual a
+  um período de medição L1 intra-frequência do TS 38.133 sem DRX; o TS 38.133 V17.7.0 Tab. 9.2.5.2-1 (FR1) dá
+  max(200 ms, ⌈5·K_p⌉·SMTC)·CSSF = 200 ms para SMTC ≤ 40 ms; em FR2, Tab. 9.2.5.2-2, é ≥ 400 ms), e
   `a_eff = 1 − (1 − a)^{l1_period_ms / l3_ref_period_ms}`.
 - Amostras L1 ocorrem nos slots `t` com `t mod l1_period_slots == offset_u` (offset aleatório por UE).
 
@@ -108,11 +110,11 @@ Condição de entrada (A3-1) e saída (A3-2):
 | `hysteresis_db` | 1.0 | 0..15 (0,5) | dB | `hysteresis` |
 | `ttt_ms` | 160 | conjunto acima | ms | `timeToTrigger` |
 | `filter_k` | 4 | conjunto acima | – | `filterCoefficient` |
-| `cio_db[C]` | 0 | −24..24 | dB | `cellIndividualOffset` (**CONFERIR** faixa) |
+| `cio_db[C]` | 0 | −24..24 | dB | `cellIndividualOffset` (`Q-OffsetRange`, TS 38.331 V17.3.0 — conferido): valores discretos {−24, −22, …, −8, −6, −5, …, 5, 6, 8, …, 24} dB |
 | `l1_period_ms` | 40 | 1..200 | ms | engenharia |
-| `report_delay_ms` | 10 | 0..50 | ms | UE→gNB (MeasurementReport) — engenharia, **CONFERIR** |
-| `prep_delay_ms` | 30 | 0..200 | ms | preparação Xn (fonte→alvo→fonte) — engenharia, **CONFERIR** |
-| `interruption_ms` | 30 | 0..200 | ms | ver §7 |
+| `report_delay_ms` | 10 | 0..50 | ms | UE→gNB (MeasurementReport) — engenharia. A TR 36.839 V11.1.0 Tab. 5.2.4.1 usa 50 ms de "handover preparation (decision) delay", do disparo ao comando: `report_delay_ms + prep_delay_ms` = 50 |
+| `prep_delay_ms` | 40 | 0..200 | ms | preparação Xn (fonte→alvo→fonte). **Corrigido** de 30 para 40, para que report + prep = 50 ms (TR 36.839 V11.1.0 Tab. 5.2.4.1) |
+| `interruption_ms` | 40 | 0..200 | ms | ver §7. **Corrigido** de 30 para 40 (execução do HO, TR 36.839 Tab. 5.2.4.1) |
 
 (Defaults de offset/hys/TTT são escolhas de engenharia comuns na literatura de HO; não são
 "padrão" da norma — ver TR 36.839 para conjuntos de parâmetros avaliados.)
@@ -131,24 +133,27 @@ Linha do tempo para o UE u (slots via `ms_to_slots(ceil)`):
    (se configurado); R̄ do escalonador mantido (configurável).
 - A fila de tráfego do UE é transferida (data forwarding Xn, sem perda) — default.
 - Tempo de interrupção: TS 38.133 §6.1.1 define requisitos de interrupção de HO
-  (T_interrupt = T_search + T_IU + T_processing + T_Δ + T_margin, ordem de dezenas de ms —
-  **CONFERIR** fórmula e valores); default 30 ms. `interruption_ms=0` emula DAPS/make-before-break
+  (T_interrupt = T_search + T_IU + T_processing + T_Δ + T_margin, conferido no TS 38.133 V17.7.0 §6.1.1.2.2:
+  T_search = 0 com alvo conhecido, T_Δ = T_rs (periodicidade SMTC), T_processing ≤ 20 ms, T_margin ≤ 2 ms, T_IU ≤ período
+  de associação SSB→PRACH + 10 ms; ex.: alvo conhecido, SMTC 20 ms, associação 10 ms → ≤ 62 ms); default 40 ms
+  (execução do HO na TR 36.839 V11.1.0 Tab. 5.2.4.1). `interruption_ms=0` emula DAPS/make-before-break
   (Rel-16) — documentado como idealização.
 
 ## 8. Radio Link Failure (opcional, `rlf_enabled=true`)
 Baseado em TS 38.331 §5.3.10 e TS 38.133 §8.1 (RLM):
 - Qout: SINR wideband da servidora (médio em `rlm_out_window_ms`=200) abaixo de `q_out_db` (default
   −8 dB) ⇒ indicação out-of-sync; Qin: acima de `q_in_db` (default −6 dB, janela 100 ms) ⇒ in-sync.
-  (Limiares mapeiam BLER hipotético de PDCCH de 10% e 2%; valores em dB são convenção de literatura —
-  **CONFERIR**.)
+  (Limiares mapeiam BLER hipotético de PDCCH de 10% e 2%; valores em dB são convenção de literatura — conferido:
+  BLER_out = 10 % e BLER_in = 2 % no TS 38.133 V17.7.0 Tab. 8.1.1-1; janelas 200/100 ms = T_Evaluate_out/in sem DRX
+  (Tab. 8.1.2.2-1, FR1); −8/−6 dB, N310 = N311 = 1 e T310 = 1 s são os valores da TR 36.839 V11.1.0 Tab. 5.2.1.3.1.)
 - N310 out-of-sync consecutivos ⇒ inicia T310; N311 in-sync ⇒ para T310. T310 expira ⇒ RLF.
-  Defaults: N310 = 1, N311 = 1, T310 = 1000 ms (**CONFERIR** defaults do IE `RLF-TimersAndConstants`).
+  Defaults: N310 = 1, N311 = 1, T310 = 1000 ms (conferido: valores default do TS 38.331 V17.3.0 §9.2.3; T311 = 30 000 ms).
 - RLF ⇒ UE interrompido por `reestablish_ms` (default 100) e reassociado por `max_rsrp`.
 - HO failure: RLF na fonte entre t_trig e t_cmd, ou SINR do alvo < q_out em t_cmd + interrupção.
 
 ## 9. Métricas
 `ho_count`, `ho_rate_per_ue_per_s`, `pingpong_count` (HO de volta à célula anterior em
-`< t_pp` = 1 s; TR 36.839 — **CONFERIR**), `rlf_count`, `ho_failure_count`, `time_interrupted_s`
+`< t_pp` = 1 s; conferido: TR 36.839 V11.1.0 §5.2.2, Definição 5, MTS recomendado = 1 s), `rlf_count`, `ho_failure_count`, `time_interrupted_s`
 por UE, `time_of_stay` entre HOs.
 
 ## 10. Testes

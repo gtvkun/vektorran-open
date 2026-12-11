@@ -49,3 +49,10 @@ src/vektorran/_docs/
 
 # local maintainer notes
 CLEANROOM.local.md
+
+# validation: keep the comparison outputs; the local driver of the private reference is never versioned
+!validation/results/
+validation/*.local.py
+
+# DRL benchmark quick (CI) runs
+benchmarks/drl/results_quick/

@@ -147,9 +147,9 @@ Q_u = `buffer_bytes[u]`, τ_u = PDB do 5QI [s], δ_u = PER do 5QI, d̄_u = r̄ m
 | `alpha_fair` | r_{u,b} · R̄_u^{−α} (gradiente da utilidade α-justa) | α=1 (α=0 Max rate; 1 PF; →∞ max-min) | Mo & Walrand 2000; Stolyar 2005 |
 | `bet` Blind Equal Throughput | 1 / R̄_u | – | Capozzi et al. 2013 §IV-B |
 | `mlwdf` M-LWDF | a_u · W_u · r_{u,b} / R̄_u, a_u = −ln(δ_u)/τ_u (RT); NRT: r/R̄ | δ, τ do 5QI | Andrews et al. 2001 |
-| `exp_pf` EXP/PF | RT: exp((a_u W_u − χ)/(1 + √χ)) · r_{u,b}/R̄_u, χ = (1/N_rt)Σ_{j∈RT} a_j W_j; NRT: (w(t)/M(t))·r/R̄ (ver nota) | a_u como M-LWDF | Rhee et al. 2003 (**CONFERIR** autoria/forma) |
-| `exp_rule` EXP rule | b_u · exp( a_u W_u / (c + ((1/N)Σ_j a_j W_j)^η) ) · r_{u,b} | b_u=1/d̄_u, a_u ∈ [5/(0.99τ_u), 10/(0.99τ_u)] (default 5/(0.99τ_u)), c=1, η=½ | Shakkottai & Stolyar 2002; Sadiq, Baek & de Veciana 2011 (**CONFERIR** constantes) |
-| `log_rule` LOG rule | b_u · ln(c + a_u W_u) · r_{u,b} | b_u=1/d̄_u, c=1.1, a_u=5/(0.99τ_u) | Sadiq, Baek & de Veciana 2011 (**CONFERIR** constantes) |
+| `exp_pf` EXP/PF | RT: exp((a_u W_u − χ)/(1 + √χ)) · r_{u,b}/R̄_u, χ = (1/N_rt)Σ_{j∈RT} a_j W_j; NRT: (w(t)/M(t))·r/R̄ (ver nota) | a_u como M-LWDF | Rhee, Holtzman & Kim, IEEE VTC 2003-Spring (autoria conferida) |
+| `exp_rule` EXP rule | b_u · exp( a_u W_u / (c + ((1/N)Σ_j a_j W_j)^η) ) · r_{u,b} | b_u=1/d̄_u (d̄_u = taxa média suportada), a_u ∈ [5/τ_u, 10/τ_u] (default 6/τ_u), c=1, η=½; τ_u = meta de atraso de percentil 99 | Shakkottai & Stolyar 2002; constantes **corrigidas** (sem fator 0,99): Sadiq, Madan & Sampath 2009 §4.2.2; Piro et al. 2011 Tab. III |
+| `log_rule` LOG rule | b_u · ln(c + a_u W_u) · r_{u,b} | b_u=1/d̄_u, c=1.1, a_u=5/τ_u | Sadiq, Baek & de Veciana 2011 (regra); constantes **corrigidas** (sem fator 0,99): Sadiq, Madan & Sampath 2009 eq. (14); Piro et al. 2011 Tab. III. O artigo original (ToN 2011, Tab. II) usa fila em pacotes: a_n = 10, c = 10 (LOG); a_n = 0,05, c = 1, η = ½ (EXP) |
 | `fls` FLS (2 camadas) | ver §4 | T_frame=10 ms | Piro et al. 2011 |
 | `score` (externo) | `ctx.extra["scores"][u,b]` | – | interface de RL (`rl.md`) |
 | `weighted` | Σ_k w_k·f_k(u,b) de features normalizadas | w (vetor) | interface de RL/LLM |
@@ -159,7 +159,7 @@ Notas:
   aqui usa **HOL delay** (forma comum em LTE, Capozzi et al. 2013). Parâmetro
   `delay_signal ∈ {"hol", "queue"}`; com "queue" substituir W_u por Q_u e a_u por a_u/d̄_u.
 - EXP/PF NRT: na forma original o peso dos NRT é `w(t)/M(t)` com w(t) controlado por
-  limiar de atraso; v1 usa simplesmente r/R̄ para NRT e documenta. **CONFERIR**.
+  limiar de atraso; v1 usa simplesmente r/R̄ para NRT e documenta (desvio intencional, mantido).
 - Regras que dependem de RT/NRT usam `qos.is_rt[u]` (GBR ou delay-critical GBR → RT).
 - PF com t_c → ∞ e R̄ comum degenera para Max C/I; BET = PF com r constante.
 - Prioridade por 5QI (opcional, todos): `M ← M · priority_weight(5QI)` onde
@@ -188,10 +188,10 @@ R̄ = [0.99·100, 0.99·20 + 1.6] = [99.0, 21.4].
 UE0: RT, τ=0.1 s, δ=0.01, W=0.05 s; UE1: RT, τ=0.3 s, δ=10⁻⁶, W=0.01 s. r iguais = 100, R̄ iguais = 100.
 - a0 = −ln(0.01)/0.1 = 46.0517; a1 = −ln(1e−6)/0.3 = 46.0517 (coincidência proposital).
 - M-LWDF: M0 = 46.05·0.05·1 = 2.3026; M1 = 0.4605 → UE0.
-- LOG rule (b=1/100, c=1.1, a0=5/(0.099)=50.505, a1=5/(0.297)=16.835):
-  M0 = 0.01·ln(1.1+2.5253)·100 = 1.2880; M1 = 0.01·ln(1.1+0.16835)·100 = 0.2378 → UE0.
-- EXP rule (η=½, c=1, N=2): χ̄ = (2.5253+0.16835)/2 = 1.3468, den = 1 + √1.3468 = 2.1605;
-  M0 = 0.01·exp(2.5253/2.1605)·100 = 3.2180; M1 = exp(0.07792) = 1.0810 → UE0.
+- LOG rule (b=1/100, c=1.1, a0=5/0.1=50, a1=5/0.3=16.667):
+  M0 = 0.01·ln(1.1+2.5)·100 = 1.2809; M1 = 0.01·ln(1.1+0.16667)·100 = 0.2364 → UE0.
+- EXP rule (η=½, c=1, N=2, a = 6/τ: a0=60, a1=20): χ̄ = (3.0+0.2)/2 = 1.6, den = 1 + √1.6 = 2.2649;
+  M0 = 0.01·exp(3.0/2.2649)·100 = 3.7605; M1 = exp(0.08830) = 1.0923 → UE0.
 
 ### 3.3 Testes de contrato (todas as regras, `testing/scheduler_contract.py`)
 1. **Unicidade**: cada (c,b) tem ≤ 1 dono (≤ K com MU-MIMO/NOMA).
@@ -213,8 +213,11 @@ for real-time multimedia services in LTE networks", IEEE Trans. Multimedia 13(5)
 - **Camada superior** (a cada quadro de `T_f` = 10 ms = 10·2^μ slots): para cada fluxo RT i,
   calcula a cota de dados do quadro u_i(k) [bytes] por um filtro linear discreto sobre a
   ocupação/chegadas da fila: `u_i(k) = Σ_{n=0}^{N_i} h_i(n) · q_i(k − n)`, N_i = ⌊τ_i/T_f⌋.
-  Coeficientes do artigo dependem de τ_i (**CONFERIR** — tabela no artigo original; não reproduzida
-  aqui). Default do simulador (variante documentada **"fls-deadline"**, decisão própria):
+  Conferido no artigo (eqs. (4)–(8) e (11)): resposta ao impulso da fila h_s(k) = Σ_{n=0}^{M_i} c_i(n)δ(k−n), com
+  c_i(0) = 0 e c_i(n) = 1 − (n−1)/M_i (n = 1..M_i); atraso ≤ (M_i+1)·T_f, logo M_i = τ_i/T_f − 1; lei de controle
+  u_i(k) = q_i(k) + Σ_{n=2}^{M_i}[q_i(k−n+1) − q_i(k−n+2) − u_i(k−n+1)]·c_i(n). Cada chegada é drenada em parcelas
+  iguais de 1/M_i nos M_i quadros seguintes (equivale a `fls_coeffs` = [0, 1/M_i, …, 1/M_i] sobre as chegadas).
+  Default do simulador (variante documentada **"fls-deadline"**, decisão própria):
   cada byte que chegou no quadro k−j (j = 0..N_i−1) e ainda está na fila é distribuído
   uniformemente pelos quadros restantes até o prazo:
   `u_i(k) = Σ_{j=0}^{N_i−1} B_i(k−j) / (N_i − j)` (B_i(k−j) = bytes remanescentes chegados no quadro k−j);
@@ -245,7 +248,7 @@ W = H_S^H (H_S H_S^H)^{-1}; colunas normalizadas; potência P_b/|S| por UE
 ```
 - Aceitar o grupo S só se Σ_{k∈S} w_k r_k(S) > max_k w_k r_k(single) (comparação com SU; r_k(S) com
   SINR ZF estimada `p/|S| · 1/[(H_S H_S^H)^{-1}]_{kk} / N`) — `compare_su=true`.
-- Parâmetros: `epsilon` = 0.3 (faixa 0–1; Yoo & Goldsmith exploram vários; **CONFERIR**
+- Parâmetros: `epsilon` = 0.3 (faixa 0–1; Yoo & Goldsmith exploram vários; em aberto: o artigo não está em fonte aberta, e o código usa 0,4 — alinhar;
   valor ótimo depende de U, T), `K_max` = T, `csi_source="pmi"|"delayed_channel"|"perfect"`.
 - Saída: `rb_users[C,B,K]`, `precoder` por RB; SINR real calculada no passo 7 com o canal **atual**
   (interferência residual por CSI imperfeito aparece naturalmente).
@@ -262,7 +265,7 @@ ISPACS 2013.
 Por RB b, candidatos = UEs únicos e pares {i, j} (limite `max_pair_candidates`: top-N por PF single).
 Ordenação SIC por ganho normalizado ĝ_k = γ̂_k (SINR estimada sem NOMA): ĝ_i ≥ ĝ_j (i forte).
 Potência (fração do RB): FTPA `P_k = P·ĝ_k^{−α_F} / Σ_{l∈S} ĝ_l^{−α_F}` (α_F default 0.4,
-**CONFERIR**) ou conjunto fixo `power_split ∈ {(0.2,0.8), (0.3,0.7)}` (busca exaustiva).
+em aberto: não há valor padronizado; a literatura de FTPA trata α_F como compromisso eficiência × justiça) ou conjunto fixo `power_split ∈ {(0.2,0.8), (0.3,0.7)}` (busca exaustiva).
 SINRs pós-SIC estimadas:
 
     γ_i = P_i·ĝ_i                              (forte, após cancelar j; SIC perfeito)
@@ -282,8 +285,9 @@ N2 com ĝ iguais, PF escolhe single (Q de par menor) — verificar com r de Shan
 
 Objetivo: fornecer **limites superiores / referências ótimas** para escalonadores heurísticos e DRL,
 não para uso em tempo real. Implementados com CVXPY (Diamond & Boyd 2016) e solvers abertos:
-HiGHS (MILP/LP, MIT), SCIP (MILP/MINLP, Apache-2.0 desde a v8.0.3, 2022 — **CONFERIR**), Clarabel (cone, Apache-2.0).
-(`cvxpy` suporta HIGHS e CLARABEL nativamente e SCIP via PySCIPOpt — **CONFERIR** versões mínimas.)
+HiGHS (MILP/LP, MIT), SCIP (MILP/MINLP, Apache-2.0 desde a v8.0.3, 04/11/2022 — conferido em scipopt.org), Clarabel (cone, Apache-2.0).
+(Conferido nas notas de versão do CVXPY: CLARABEL desde a 1.3 (default desde a 1.5), interface nativa HIGHS desde a
+1.6, SCIP via PySCIPOpt. **Corrigido**: o extra `[optim]` deve exigir `cvxpy>=1.6`.)
 
 ### 7.1 OPT-1: MILP por slot com MCS única por UE (`optim_milp_slot`)
 Conjuntos: U_c (UEs elegíveis), B_c (RBs livres após retx), M (MCS válidas).
@@ -342,7 +346,9 @@ Testes de otimização:
 - M. Andrews, K. Kumaran, K. Ramanan, A. Stolyar, P. Whiting, R. Vijayakumar, "Providing quality of
   service over a shared wireless link", IEEE Commun. Mag. 39(2), 2001.
 - J.-H. Rhee, J. M. Holtzman, D. K. Kim, "Scheduling of real/non-real time services: adaptive EXP/PF
-  algorithm", IEEE VTC 2003-Spring (**CONFERIR**).
+  algorithm", IEEE VTC 2003-Spring, doi:10.1109/VETECS.2003.1207583 (conferido).
+- B. Sadiq, R. Madan, A. Sampath, "Downlink scheduling for multiclass traffic in LTE", EURASIP J. Wireless Commun.
+  Netw., 2009, art. 510617, doi:10.1155/2009/510617 (constantes EXP/LOG por meta de atraso).
 - S. Shakkottai, A. L. Stolyar, "Scheduling for multiple flows sharing a time-varying channel: the
   exponential rule", AMS Translations Series 2, vol. 207, 2002.
 - B. Sadiq, S. J. Baek, G. de Veciana, "Delay-optimal opportunistic scheduling and approximations: the

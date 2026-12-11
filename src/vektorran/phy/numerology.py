@@ -82,13 +82,13 @@ def ms_to_slots(t_ms: float | np.ndarray, mu: int, mode: Literal["ceil", "floor"
 
 _BW_FR1 = (5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100)
 _NA = None
-#: TS 38.101-1 Tab. 5.3.2-1: {scs_khz: {bw_mhz: N_RB}} (CONFERIR 35/45 MHz columns).
+#: TS 38.101-1 V17.7.0 Tab. 5.3.2-1: {scs_khz: {bw_mhz: N_RB}}.
 N_RB_FR1: dict[int, dict[int, int | None]] = {
     15: dict(zip(_BW_FR1, (25, 52, 79, 106, 133, 160, 188, 216, 242, 270, _NA, _NA, _NA, _NA, _NA), strict=True)),
     30: dict(zip(_BW_FR1, (11, 24, 38, 51, 65, 78, 92, 106, 119, 133, 162, 189, 217, 245, 273), strict=True)),
     60: dict(zip(_BW_FR1, (_NA, 11, 18, 24, 31, 38, 44, 51, 58, 65, 79, 93, 107, 121, 135), strict=True)),
 }
-#: TS 38.101-2 Tab. 5.3.2-1 (CONFERIR).
+#: TS 38.101-2 V17.7.0 Tab. 5.3.2-1.
 N_RB_FR2: dict[int, dict[int, int | None]] = {
     60: {50: 66, 100: 132, 200: 264, 400: _NA},
     120: {50: 32, 100: 66, 200: 132, 400: 264},
@@ -112,7 +112,7 @@ def n_rb(bw_mhz: float, scs_khz: float, fr: Literal["FR1", "FR2"] = "FR1") -> in
 
 
 def rbg_size_nominal(bwp_size_prb: int, config: Literal[1, 2] = 1) -> int:
-    """Nominal RBG size P (TS 38.214 Tab. 5.1.2.2.1-1; CONFERIR)."""
+    """Nominal RBG size P (TS 38.214 V17.5.0 Tab. 5.1.2.2.1-1)."""
     if not 1 <= bwp_size_prb <= 275:
         raise ValueError("BWP size must be in 1..275 PRB")
     for upper, p1, p2 in ((36, 2, 4), (72, 4, 8), (144, 8, 16), (275, 16, 16)):

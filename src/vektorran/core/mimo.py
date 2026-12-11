@@ -53,7 +53,11 @@ def is_mimo(mode: str, n_tx: int, n_rx: int, max_layers: int) -> bool:
 
 
 def _exp_sqrt(n: int, rho: float) -> np.ndarray:
-    """Hermitian square root of the exponential correlation matrix ρ^|i−j| (n×n)."""
+    """Hermitian square root of the exponential correlation matrix ρ^|i−j| (n×n).
+
+    This is the exponential (Loyka) model (S. L. Loyka, IEEE Commun. Lett. 5(9), 2001), not the
+    TS 36.101 Annex B.2.3 matrices (co-pol exponent ((i−j)/(N−1))², see docs/standards_check.md
+    item 27)."""
     if n == 1 or rho == 0.0:
         return np.eye(n)
     i = np.arange(n)

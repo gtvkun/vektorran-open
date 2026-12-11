@@ -27,7 +27,8 @@ Random variables are counter-based (keyed by site, UE, state, cluster, ray), so 
 gets the same realization whatever else is simulated. With ``spatial_consistency=True`` the
 cluster random variables (delay draws, cluster shadowing, angle offsets and signs) are read
 from spatially correlated fields with the correlation distances of Tab. 7.6.3.1-2
-(§7.6.3.1); ray variables (coupling, XPR, phases) stay per link (see CONFERIR in the report).
+(§7.6.3.1); ray variables (coupling, XPR, phases) stay per link (CONFERIR, see
+``docs/standards_check.md``).
 
 Mobility (``procedure_a=True``): when a UE has moved ``update_distance_m`` since the last
 update of a pair, the cluster delays, angles and powers evolve in ≤ 1 m steps following the

@@ -107,14 +107,14 @@ class _MobilityParams(ParamsModel):
         3.0,
         ge=0,
         le=500,
-        description="Indoor speed (per_class; M.2412 Dense Urban, CONFERIR).",
+        description="Indoor speed (per_class; M.2412-0 Tab. 5b Dense Urban: 3 km/h).",
         json_schema_extra={"unit": "km/h"},
     )
     speed_outdoor_kmh: float = Field(
         30.0,
         ge=0,
         le=500,
-        description="Outdoor/in-car speed (per_class; M.2412, CONFERIR).",
+        description="Outdoor/in-car speed (per_class; M.2412-0 Tab. 5b Dense Urban: 30 km/h).",
         json_schema_extra={"unit": "km/h"},
     )
     direction_dist: Literal["uniform", "fixed"] = Field(

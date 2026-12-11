@@ -485,6 +485,7 @@ def find_scenario(
             dirs.append(Path.cwd())
         dirs += [Path(s) for s in search_paths] + [catalog_dir()]
         if not explicit:
+            dirs.append(catalog_dir() / "bench")  # benchmark scenarios (catalog/bench/*.yaml)
             dirs.append(Path.cwd())
     candidates = [d / n for d in dirs for n in names]
     for c in candidates:

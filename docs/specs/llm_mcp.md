@@ -9,7 +9,7 @@
 ## 1. Servidor MCP
 
 ### 1.1 Transporte e execução
-- Implementado com o SDK Python oficial do MCP (`mcp` ≥ 1.x, classe `FastMCP` — **CONFERIR** API).
+- Implementado com o SDK Python oficial do MCP (`mcp` ≥ 1.x, classe `mcp.server.fastmcp.FastMCP` — conferido).
   Transportes: `stdio` (default, uso local por clientes como IDEs/assistentes) e `streamable-http`
   (opcional, bind em `127.0.0.1` por default).
 - Comando: `vektor mcp serve [--transport stdio|http] [--workspace DIR] [--max-workers N]`.
@@ -119,8 +119,8 @@ language models", Nature 625, 468–475, 2024 (publicado online dez. 2023).
   ("priorizar XR na célula 3 à noite mantendo p5 de vazão eMBB ≥ 5 Mb/s") para um **conjunto de
   parâmetros permitidos** (allowlist: pesos de prioridade por 5QI, CIO/A3 offset, `tc_slots`, escolha
   de escalonador do catálogo, frações de RB por fatia), nunca código.
-- Escala de tempo: ≥ segundos (non-RT, análogo ao laço non-RT RIC / rApps do O-RAN, **CONFERIR**
-  terminologia em O-RAN.WG2); aplicado como mudança de config em `t_apply` (eventos do motor).
+- Escala de tempo: ≥ segundos (non-RT, análogo ao laço non-RT RIC / rApps do O-RAN, > 1 s; em aberto:
+  conferir no documento primário O-RAN.WG1, cujo download exige aceitar a licença do O-RAN); aplicado como mudança de config em `t_apply` (eventos do motor).
 - Verificação: simulação "what-if" com a config proposta vs. atual (mesmas seeds); aplicada somente se
   os KPIs-restrição da intenção forem satisfeitos (verificador determinístico escrito a partir de
   `constraints` estruturadas, não do texto livre).
@@ -150,7 +150,7 @@ language models", Nature 625, 468–475, 2024 (publicado online dez. 2023).
 ## 6. Testes
 - M1 `list_catalog(kind="scheduler")` inclui `pf`, `rr`, `max_ci` com status.
 - M2 `run_scenario` com `wait=true` em cenário mínimo (10 slots) retorna `status="done"` e métricas.
-- M3 `compare` de RR vs PF em `bench-sc-fb-10ue` (3 seeds) → PF com vazão média ≥ RR (sanidade).
+- M3 `compare` de RR vs PF em `bench_fullbuffer_7` (3 seeds) → PF com vazão média ≥ RR (sanidade).
 - M4 `sweep` com grade que excede `max_runs_per_call` → erro `budget_exceeded` sem jobs criados.
 - M5 código gerado com `import os` → rejeitado na verificação AST.
 - M6 componente gerado que viola unicidade de RB → `test_component` falha o contrato 1 e status
@@ -159,11 +159,13 @@ language models", Nature 625, 468–475, 2024 (publicado online dez. 2023).
 - M8 cliente MCP de teste (SDK) lista ferramentas e seus schemas (snapshot).
 
 ## 7. Referências
-- Model Context Protocol, especificação, https://modelcontextprotocol.io (versão 2025-06-18 ou posterior — **CONFERIR**).
+- Model Context Protocol, especificação, https://modelcontextprotocol.io (versão 2025-06-18 ou posterior — conferido; a versão corrente em 12/2026 é 2026-07-28, e as versões até 2025-11-25
+  usam o handshake `initialize`).
 - Y. J. Ma, W. Liang, G. Wang, D.-A. Huang, O. Bastani, D. Jayaraman, Y. Zhu, L. Fan, A. Anandkumar,
   "Eureka: Human-level reward design via coding large language models", arXiv:2310.12931, 2023; ICLR 2024.
 - B. Romera-Paredes, M. Barekatain, A. Novikov, M. Balog, M. P. Kumar, E. Dupont, F. J. R. Ruiz,
   J. S. Ellenberg, P. Wang, O. Fawzi, P. Kohli, A. Fawzi, "Mathematical discoveries from program search
   with large language models", Nature 625, 468–475, 2024.
-- O-RAN Alliance, "O-RAN Architecture Description" (O-RAN.WG1) — laços non-RT / near-RT / RT (**CONFERIR** versão).
-- 3GPP TS 28.312, "Management and orchestration; Intent driven management services for mobile networks" (**CONFERIR**).
+- O-RAN Alliance, "O-RAN Architecture Description" (O-RAN.WG1) — laços non-RT / near-RT / RT (em aberto: fontes secundárias citam O-RAN.WG1.O-RAN-Architecture-Description-v06.00,
+  03/2022, com RT < 10 ms, near-RT 10 ms–1 s, non-RT > 1 s; documento primário não conferido).
+- 3GPP TS 28.312, "Management and orchestration; Intent driven management services for mobile networks" (conferido: mesmo título em ETSI TS 128 312 V18.6.0, 2025-01).

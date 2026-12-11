@@ -1,0 +1,23 @@
+# DRL benchmark v1 — multi-agent, three controlled cells (docs/benchmark_drl.md).
+# bench_fullbuffer_7 where the three sectors of the central site (cells 0, 1, 2) are agents
+# (PettingZoo VektorRanParallelEnv, one agent per cell, a shared policy is the default
+# protocol); the other 18 cells use proportional fair. Reward scope "mixed" (ρ = 0.5): each agent
+# gets half its own cell reward and half the mean over the three cells, so that agents are not
+# indifferent to the interference they cause. neighbor_obs = 0 keeps the observation identical to
+# the single-cell benchmark (a policy trained there can be reused here).
+extends: bench_fullbuffer_7
+name: bench_multicell
+description: "DRL benchmark v1: bench_fullbuffer_7 with 3 agent cells (PettingZoo, shared policy, mixed reward)."
+rl:
+  agent_cells: [0, 1, 2]
+  benchmark:
+    version: 1
+    env: pettingzoo
+    reward_scope: mixed
+    rho: 0.5
+    train_seeds: [0, 899]
+    val_seeds: [900, 904]
+    eval_seeds: [1000, 1019]
+    primary_metric: return
+    metrics: [return, cell_tput_mbps, tput_mean_mbps, tput_p5_mbps, jain, pf_utility, bler]
+    baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

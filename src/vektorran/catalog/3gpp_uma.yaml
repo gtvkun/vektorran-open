@@ -44,7 +44,7 @@ antenna:
 phy:
   csi:
     name: cqi
-    params: {period_slots: 10, delay_slots: 4}
+    params: {period_slots: 10}  # delay: default 4·2^mu slots = 4 ms (TS 38.214 §5.2.2.5)
   link_abstraction: miesm
   link_adaptation:
     name: olla

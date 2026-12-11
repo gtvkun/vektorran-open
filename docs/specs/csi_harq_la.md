@@ -44,7 +44,7 @@ class CsiReport:              # tudo [U] ou [U, S] (S sub-bandas), estado no gNB
 |---|---|---|---|---|
 | `period_slots` | 10 | {4,5,8,10,16,20,40,80,160,320} | slots | TS 38.331 `CSI-ReportPeriodicityAndOffset` |
 | `offset_mode` | `"random"` | `random`, `zero` | – | offset por UE ∈ [0, period) sorteado no reset (stream `csi/offset`) |
-| `delay_slots` | 4 | 0..20 | slots | atraso medida→uso no gNB (CSI-RS→processamento→PUCCH→gNB). Engenharia; **CONFERIR** (TS 38.214 §5.4 dá tempos mínimos Z/Z′ em símbolos) |
+| `delay_slots` | 4·2^μ (= 4 ms) | 0..256 | slots | atraso medida→uso no gNB. **Corrigido** (era 4 slots): para CSI periódico/semi-persistente o recurso de referência fica pelo menos n_CSI_ref = 4·2^μ_DL slots antes do slot do reporte (5·2^μ_DL com vários recursos), TS 38.214 V17.5.0 §5.2.2.5. Os tempos mínimos de cálculo Z/Z′ (§5.4, Tab. 5.4-1/-2; μ = 1: Z′ = 11 a 69 símbolos, até 5 slots) cabem nesse intervalo |
 | `mode` | `"3gpp"` | `3gpp`, `ideal_sinr`, `perfect` | – | `perfect` = sem atraso, medida no próprio slot (limite superior) |
 | `subband_size_prb` | conforme Tab. §3.4 | 4, 8, 16, 32 | PRB | TS 38.214 Tab. 5.2.1.4-2 |
 | `report_subband` | true | bool | – | |
@@ -70,7 +70,7 @@ o mais recente. Antes do primeiro: `valid=False`, e o escalonador trata o UE com
 | 73 – 144 | 8, 16 | 8 |
 | 145 – 275 | 16, 32 | 16 |
 
-S = ⌈N_RB / subband_size⌉ (última pode ser menor). **CONFERIR** a tabela na versão usada.
+S = ⌈N_RB / subband_size⌉ (última pode ser menor). Tabela conferida com o TS 38.214 V17.5.0 Tab. 5.2.1.4-2.
 
 ### 3.5 Cálculo do CQI
 1. SINR por RB/camada para o rank ν e PMI candidatos: γ_{u,b,l}(ν, pmi) — receptor do cenário,
@@ -91,7 +91,7 @@ S = ⌈N_RB / subband_size⌉ (última pode ser menor). **CONFERIR** a tabela na
    | 3 | ≤ −1 |
 
    Reconstrução no gNB (decisão de modelagem, a norma só define o reporte): ≥2 → +2; ≤−1 → −1;
-   resultado truncado em [0, 15]. **CONFERIR** a tabela.
+   resultado truncado em [0, 15]. Tabela conferida com o TS 38.214 V17.5.0 Tab. 5.2.2.1-1.
 5. Modo `ideal_sinr`: reporta também `sinr_eff_db` (não quantizado) — útil para DRL e para
    isolar o efeito da quantização.
 
@@ -137,7 +137,7 @@ Estado por UE e processo (arrays `[U, P]`): `active`, `tbs_bits`, `mcs`, `qm`, `
 | Parâmetro | Default | Faixa | Unidade | Fonte |
 |---|---|---|---|---|
 | `n_processes` | 16 | {2,4,6,8,10,12,16} (32 Rel-17) | – | TS 38.331 `nrofHARQ-ProcessesForPDSCH` (8 se ausente) |
-| `k1_slots` | 2 | 0..15 | slots | PDSCH→HARQ-ACK, TS 38.213 §9.2.3 `dl-DataToUL-ACK`. Valor de engenharia; **CONFERIR** vs. capacidade N1 (TS 38.214 §5.3) |
+| `k1_slots` | 2 | 0..15 | slots | PDSCH→HARQ-ACK, TS 38.213 §9.2.3 `dl-DataToUL-ACK`. Valor de engenharia, conferido: N1 da capacidade 1 (TS 38.214 V17.5.0 Tab. 5.3-1) é 8/10/17/20 símbolos (μ = 0..3, `pos0`) ou até 13/13/20/24, sempre < 2 slots, então K1 = 2 é viável |
 | `gnb_proc_slots` | 1 | 0..8 | slots | ACK recebido → retransmissão possível |
 | `max_tx` | 4 | 1..8 | transmissões | não normativo (configuração de rede); prática comum = 4 |
 | `rv_sequence` | [0, 2, 3, 1] | permutação de {0..3} | – | sequência usual (TS 38.214 Tab. 5.1.2.1-2) |
@@ -168,7 +168,9 @@ RTT HARQ mínimo = `k1_slots + gnb_proc_slots` (default 3 slots) + 1 (o próprio
      mudar (índices MCS reservados 29–31/28–31 indicam só Qm, TS 38.214 §5.1.3.1). Regra: o número
      de RBs n' deve satisfazer `TBS + CRC ≤ 0.95·N'_RE·n'·Qm'·ν'` (taxa efetiva ≤ 0,95; o limite
      de TS 38.214 §5.1.3.1 de 0,95 vale para a 1ª transmissão — aqui usado como regra de
-     elegibilidade; **CONFERIR**). Default: mesmo Qm, n' = n_orig.
+     elegibilidade). Conferido: o TS 38.214 V17.5.0 §5.1.3.1 só permite ao UE pular a decodificação de uma
+     transmissão **inicial** com taxa efetiva > 0,95; para retransmissões não há limite normativo e a regra é de
+     modelagem. Default: mesmo Qm, n' = n_orig.
    - Retransmissões são "obrigatórias": o `MetricScheduler` reserva RBs para elas antes das
      métricas (ver `schedulers.md` §2).
 

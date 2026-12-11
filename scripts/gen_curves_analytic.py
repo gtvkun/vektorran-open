@@ -42,7 +42,12 @@ def write_bicm_table(path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=DATA_DIR / NAME)
-    ap.add_argument("--gap-db", type=float, default=1.0, help="implementation gap Δ [dB] (CONFERIR)")
+    ap.add_argument(
+        "--gap-db",
+        type=float,
+        default=1.0,
+        help="implementation gap Δ [dB] (CONFERIR, see docs/standards_check.md item 31)",
+    )
     ap.add_argument("--seed", type=int, default=20260101)
     ap.add_argument("--no-beta", action="store_true", help="skip EESM β calibration")
     ap.add_argument("--no-bicm", action="store_true", help="do not (re)write bicm_mi.npz")

@@ -163,7 +163,7 @@ class A3Handover(Component):
         l3_ref_period_ms: float = Field(
             200.0,
             gt=0,
-            description="Sample period the filter coefficient refers to (TS 38.331 §5.5.3.2; CONFERIR).",
+            description="Sample period of the filter coefficient (TS 38.331 §5.5.3.2, TS 38.133 Tab. 9.2.5.2-1).",
             json_schema_extra={"unit": "ms"},
         )
         l1_offset: Literal["staggered", "zero"] = Field(
@@ -174,30 +174,42 @@ class A3Handover(Component):
         )
         seed: int = Field(0, ge=0, description="Seed of the measurement-error generator (if no rng is given).")
         cio_db: list[float] | None = Field(
-            None, description="cellIndividualOffset per cell [C] (−24..24 dB, CONFERIR range); None = 0."
+            None, description="cellIndividualOffset per cell [C] (Q-OffsetRange −24..24 dB, TS 38.331); None = 0."
         )
         report_delay_ms: float = Field(
-            10.0, ge=0, le=50, description="MeasurementReport delay (CONFERIR).", json_schema_extra={"unit": "ms"}
+            10.0,
+            ge=0,
+            le=50,
+            description="MeasurementReport delay (TR 36.839 Tab. 5.2.4.1).",
+            json_schema_extra={"unit": "ms"},
         )
         prep_delay_ms: float = Field(
-            30.0, ge=0, le=200, description="Xn HO preparation delay (CONFERIR).", json_schema_extra={"unit": "ms"}
-        )
-        interruption_ms: float = Field(
-            30.0,
+            40.0,
             ge=0,
             le=200,
-            description="HO interruption (TS 38.133 §6.1.1, CONFERIR; 0 = DAPS idealization).",
+            description="Xn HO preparation delay (TR 36.839 V11.1.0 Tab. 5.2.4.1).",
+            json_schema_extra={"unit": "ms"},
+        )
+        interruption_ms: float = Field(
+            40.0,
+            ge=0,
+            le=200,
+            description="HO interruption (TS 38.133 §6.1.1.2.2; TR 36.839 Tab. 5.2.4.1; 0 = DAPS idealization).",
             json_schema_extra={"unit": "ms"},
         )
         pingpong_window_ms: float = Field(
-            1000.0, gt=0, description="Ping-pong window t_pp (TR 36.839, CONFERIR).", json_schema_extra={"unit": "ms"}
+            1000.0, gt=0, description="Ping-pong window t_pp (TR 36.839 §5.2.2).", json_schema_extra={"unit": "ms"}
         )
         rlf_enabled: bool = Field(True, description="Radio link monitoring / RLF / HO failure.")
         q_out_db: float = Field(
-            -8.0, description="Qout SINR threshold (~10 % PDCCH BLER, CONFERIR).", json_schema_extra={"unit": "dB"}
+            -8.0,
+            description="Qout SINR threshold (~10 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
+            json_schema_extra={"unit": "dB"},
         )
         q_in_db: float = Field(
-            -6.0, description="Qin SINR threshold (~2 % PDCCH BLER, CONFERIR).", json_schema_extra={"unit": "dB"}
+            -6.0,
+            description="Qin SINR threshold (~2 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
+            json_schema_extra={"unit": "dB"},
         )
         rlm_out_window_ms: float = Field(
             200.0, gt=0, description="Out-of-sync evaluation window.", json_schema_extra={"unit": "ms"}
@@ -206,18 +218,23 @@ class A3Handover(Component):
             100.0, gt=0, description="In-sync evaluation window.", json_schema_extra={"unit": "ms"}
         )
         rlm_period_ms: float = Field(
-            10.0, gt=0, description="Indication period to higher layers (CONFERIR).", json_schema_extra={"unit": "ms"}
+            10.0,
+            gt=0,
+            description="Indication period to higher layers (CONFERIR, see docs/standards_check.md).",
+            json_schema_extra={"unit": "ms"},
         )
-        n310: int = Field(1, ge=1, le=20, description="N310 (CONFERIR default).")
-        n311: int = Field(1, ge=1, le=10, description="N311 (CONFERIR default).")
-        t310_ms: float = Field(1000.0, ge=0, description="T310 (CONFERIR default).", json_schema_extra={"unit": "ms"})
+        n310: int = Field(1, ge=1, le=20, description="N310 (TS 38.331 §9.2.3 default).")
+        n311: int = Field(1, ge=1, le=10, description="N311 (TS 38.331 §9.2.3 default).")
+        t310_ms: float = Field(
+            1000.0, ge=0, description="T310 (TS 38.331 §9.2.3 default).", json_schema_extra={"unit": "ms"}
+        )
         reestablish_ms: float = Field(
             100.0, ge=0, description="Interruption after an RLF / HO failure.", json_schema_extra={"unit": "ms"}
         )
         mro_window_ms: float = Field(
             1000.0,
             gt=0,
-            description="'Shortly after a HO' window for too-early / wrong-cell (CONFERIR).",
+            description="'Shortly after a HO' window for too-early / wrong cell (CONFERIR, docs/standards_check.md).",
             json_schema_extra={"unit": "ms"},
         )
 

@@ -41,6 +41,12 @@ DEFAULTS: dict[str, Any] = {
 }
 
 
+#: Keys of the scenario ``rl:`` section that describe the task but do not configure the
+#: environment (``benchmark``: evaluation protocol of the ``bench/`` scenarios, see
+#: :mod:`vektorran.rl.bench`).
+INFO_KEYS: tuple[str, ...] = ("benchmark",)
+
+
 def spec_of(x: Any) -> tuple[str, dict[str, Any]]:
     """``"name"`` or ``{"name": ..., "params": {...}}`` → ``(name, params)``."""
     if isinstance(x, str):
@@ -99,7 +105,7 @@ class SchedulingCore:
         cfg = load_scenario(self.scenario, overrides)
         conf = dict(DEFAULTS)
         conf.update({k: v for k, v in (cfg.rl or {}).items() if k in DEFAULTS})
-        unknown = set(cfg.rl or {}) - set(DEFAULTS)
+        unknown = set(cfg.rl or {}) - set(DEFAULTS) - set(INFO_KEYS)
         if unknown:
             raise ValueError(f"unknown keys in the scenario rl: section: {sorted(unknown)}")
         conf.update({k: v for k, v in self._given.items() if v is not None})
@@ -195,8 +201,27 @@ class SchedulingCore:
             "costs": np.zeros((self.n_agents, len(COST_NAMES))),
             "invalid": 0,
         }
+        self._q0 = self._queue_snapshot()
         self._begin()
         return self.observe(), self._info_reset()
+
+    def _queue(self) -> Any:
+        """The packet queue of the traffic model (``None`` for full buffer)."""
+        try:
+            return getattr(self.sim.traffic, "queue", None)
+        except AttributeError:  # pragma: no cover - traffic models without a queue
+            return None
+
+    def _queue_snapshot(self) -> dict[str, Any] | None:
+        q = self._queue()
+        if q is None:
+            return None
+        return {
+            "rec_n": int(q.rec.n),
+            "arrived_pkts": np.asarray(q.arrived_pkts).copy(),
+            "dropped_pkts": np.asarray(q.dropped_pkts).sum(axis=1).copy(),
+            "pdb_violations": np.asarray(q.pdb_violations).copy(),
+        }
 
     def _begin(self) -> None:
         self.ctx: SlotContext = self.sim.begin_slot()
@@ -318,6 +343,7 @@ class SchedulingCore:
         n_slots = max(st["slots"], 1)
         jain = float(tput.sum() ** 2 / (tput.size * np.sum(tput**2))) if tput.size and np.any(tput > 0) else 0.0
         dec = max(self.t // max(self.decision_period, 1), 1)
+        util = float(np.mean(np.log(np.maximum(tput, 1e-3)))) if tput.size else 0.0
         return {
             "return": float(st["return"].mean()),
             "tput_mean_mbps": float(tput.mean()) if tput.size else 0.0,
@@ -327,4 +353,33 @@ class SchedulingCore:
             "bler": float(st["nack"] / st["tx"]) if st["tx"] else 0.0,
             "delay_violation": float(st["costs"][:, 0].mean() / dec),
             "invalid_per_decision": float(st["invalid"] / dec),
+            "pf_utility": util,
+            **self._qos_metrics(),
         }
+
+    def _qos_metrics(self) -> dict[str, float]:
+        """Packet statistics of the episode (after warm-up) for the UEs that spent at least half of
+        the episode in the agent cells: delay p95 [ms] of delivered packets, packet loss ratio and
+        PDB-violation ratio (per arrived packet). NaN for full-buffer traffic."""
+        nan = float("nan")
+        out = {"delay_p95_ms": nan, "delay_mean_ms": nan, "plr": nan, "pdb_violation_ratio": nan}
+        q = self._queue()
+        q0 = getattr(self, "_q0", None)
+        if q is None or q0 is None:
+            return out
+        st = self.stats
+        mine = st["present_slots"] >= 0.5 * max(st["slots"], 1)
+        if not mine.any():
+            return out
+        rec_ue = q.rec["ue"][q0["rec_n"] :]
+        d = q.rec["delay_s"][q0["rec_n"] :][mine[rec_ue]]
+        arr = float((np.asarray(q.arrived_pkts) - q0["arrived_pkts"])[mine].sum())
+        drop = float((np.asarray(q.dropped_pkts).sum(axis=1) - q0["dropped_pkts"])[mine].sum())
+        viol = float((np.asarray(q.pdb_violations) - q0["pdb_violations"])[mine].sum())
+        if d.size:
+            out["delay_p95_ms"] = float(np.quantile(d, 0.95) * 1e3)
+            out["delay_mean_ms"] = float(d.mean() * 1e3)
+        if arr > 0:
+            out["plr"] = drop / arr
+            out["pdb_violation_ratio"] = viol / arr
+        return out

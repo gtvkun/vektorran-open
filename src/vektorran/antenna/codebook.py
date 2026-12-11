@@ -17,10 +17,11 @@ DFT vectors (TS 38.214 §5.2.2.2.1):
 * ranks 3/4, P < 16: ``[v v' v (v'); φv φv' −φv (−φv')]/√(νP)``, (k1, k2) from i13
   (Tab. 5.2.2.2.1-4), i2 ∈ {0, 1};
 * ranks 3/4, P ≥ 16: ṽ_{l,m} over the first N1/2 horizontal ports, i11 ∈ [0, N1O1/2),
-  i13 = p ∈ 0..3 (θ_p), i2 ∈ {0, 1} — **CONFERIR** the block structure against TS 38.214.
+  i13 = p ∈ 0..3 (θ_p), i2 ∈ {0, 1} — **CONFERIR** the block structure against TS 38.214
+  (not settled in ``docs/standards_check.md``).
 
 v_{l,m} is periodic in l (period N1O1) and m (period N2O2), so l' = l + k1 needs no explicit
-modulo (resolves the CONFERIR of the spec). The TS normalization gives ‖W‖_F = 1;
+modulo (TS 38.214 V17.5.0 §5.2.2.2.1; ``docs/standards_check.md`` item 2). The TS normalization gives ‖W‖_F = 1;
 :meth:`TypeICodebook.matrices` returns unit-norm **columns** (‖W‖²_F = ν, interfaces v1.2) unless
 ``ts_norm=True``. Flat PMI index: lexicographic over ``(i11, i12, i13, i2)`` (i2 fastest);
 :meth:`TypeICodebook.indices` gives the tuple of each PMI.
@@ -211,7 +212,7 @@ class TypeICodebook:
         return w, idx
 
     def _rank34_large(self, rank: int) -> tuple[np.ndarray, np.ndarray]:
-        """Ranks 3/4 with P ≥ 16 (TS 38.214 §5.2.2.2.1, ṽ and θ_p) — CONFERIR."""
+        """Ranks 3/4 with P ≥ 16 (TS 38.214 §5.2.2.2.1, ṽ and θ_p) — CONFERIR, see docs/standards_check.md."""
         lay = self.layout
         assert lay is not None
         n1, n2, o1, o2 = lay.n1, lay.n2, lay.o1, lay.o2

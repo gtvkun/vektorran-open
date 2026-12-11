@@ -280,8 +280,8 @@ class Rma(Hex38901):
 @register(
     "deployment",
     "imt2020_dense_urban",
-    summary="ITU-R M.2412 Dense Urban-eMBB macro layer: UMa grid, ISD 200 m, 80 % indoor / 20 % in car (CONFERIR).",
-    references=["ITU-R Report M.2412-0 (10/2017) §8, Table 8-2 (CONFERIR)", _REF_LAYOUT, _REF_WRAP],
+    summary="ITU-R M.2412 Dense Urban-eMBB macro: UMa grid, ISD 200 m, 80 % indoor / 20 % in car, 20 % high-loss O2I.",
+    references=["ITU-R Report M.2412-0 (10/2017) §8.4, Table 5b", _REF_LAYOUT, _REF_WRAP],
     status="experimental",
     author="VektorRAN contributors",
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
@@ -295,13 +295,16 @@ class Imt2020DenseUrban(Hex38901):
         )
         indoor_ratio: float = Field(0.8, ge=0, le=1, description="Fraction of indoor UEs (M.2412: 80 %).")
         in_car_ratio: float = Field(0.2, ge=0, le=1, description="Fraction of in-car UEs (M.2412: 20 %).")
+        o2i_high_loss_ratio: float = Field(
+            0.2, ge=0, le=1, description="Fraction of indoor UEs in high-loss buildings (M.2412-0 Tab. 5b: 20 %)."
+        )
 
 
 @register(
     "deployment",
     "imt2020_rural",
-    summary="ITU-R M.2412 Rural-eMBB: RMa grid, ISD 1732 m (6000 m config C), 50 % indoor / 50 % in car (CONFERIR).",
-    references=["ITU-R Report M.2412-0 (10/2017) §8, Table 8-4 (CONFERIR)", "3GPP TR 38.901 V17.0.0 Table 7.2-3"],
+    summary="ITU-R M.2412 Rural-eMBB: RMa grid, ISD 1732 m (6000 m config C), 50 % indoor / 50 % in car.",
+    references=["ITU-R Report M.2412-0 (10/2017) §8.4, Table 5c", "3GPP TR 38.901 V17.0.0 Table 7.2-3"],
     status="experimental",
     author="VektorRAN contributors",
     examples=[{"n_rings": 1, "ue_per_cell": 2}],

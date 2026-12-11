@@ -96,7 +96,7 @@ d_cor = 50 m comparada a P1 (probabilidade de low-loss).
 | `resolution_factor` | 10 | 4–50 | — | Δ = d_cor / resolution_factor |
 | `max_grid_points` | 4·10⁶ | — | pontos | acima disso aumenta Δ e emite aviso |
 | `padding_factor` | ≥ 3·d_cor de margem | — | m | evita correlação circular espúria |
-| `inter_site_corr` | 0.0 | 0–1 | — | TR 38.901 §7.5 passo 4: enlaces de sítios diferentes descorrelacionados; 0.5 é usado por ITU-R M.2135 (CONFERIR) |
+| `inter_site_corr` | 0.0 | 0–1 | — | TR 38.901 §7.5 passo 4: enlaces de sítios diferentes descorrelacionados; 0,5 entre células é o valor da 3GPP TR 36.814 V9.0.0 Tab. A.2.1.1.2-3 (**corrigido**: não vem da ITU-R M.2135-1) |
 | `per_floor_independent` | true | bool | — | Tab. 7.5-6 nota 3 |
 | `float_dtype` | float32 (campos) | — | — | memória |
 
@@ -146,7 +146,8 @@ $z(\mathbf x) = \sqrt{2/N_s}\sum_{k=1}^{N_s}\cos(\mathbf k_k\cdot\mathbf x + \ph
 $\mathbf k_k$ com direção uniforme e módulo amostrado da densidade espectral radial da covariância exponencial 2D,
 $S(k) \propto d_\text{cor}^2 / (1 + (k d_\text{cor})^2)^{3/2}$ — densidade radial $p(k) = k\,S(k)\,2\pi$ normalizada,
 amostrada por inversão: $k = \frac{1}{d_\text{cor}}\sqrt{(1-u)^{-2} - 1}$, u ~ U(0,1). N_s ≥ 500. (Derivação: transformada
-de Fourier 2D de $e^{-r/d}$ ∝ $d^2/(1+k^2d^2)^{3/2}$; CDF radial $1 - (1+k^2d^2)^{-1/2}$ — CONFERIR a derivação no teste T6.)
+de Fourier 2D de $e^{-r/d}$ ∝ $d^2/(1+k^2d^2)^{3/2}$; CDF radial $1 - (1+k^2d^2)^{-1/2}$ — derivação conferida analiticamente: $\int_0^\infty e^{-r/d}J_0(kr)\,r\,dr = d^2/(1+k^2d^2)^{3/2}$; o teste T6 verifica
+numericamente.)
 
 ## 5. Algoritmo
 
@@ -211,4 +212,5 @@ combinação de exponenciais (aproximação aceita no procedimento WINNER/3GPP).
    embedding of the covariance matrix", *SIAM J. Sci. Comput.*, 18(4), 1997.
 4. A. T. A. Wood, G. Chan, "Simulation of stationary Gaussian processes in [0,1]^d", *J. Comput. Graph. Stat.*, 3(4), 1994.
 5. M. Gudmundson, "Correlation model for shadow fading in mobile radio systems", *Electronics Letters*, 27(23), 1991.
-6. ITU-R Report M.2135-1 (2009) — correlação inter-sítio 0.5 (CONFERIR).
+6. 3GPP TR 36.814 V9.0.0 (2010-03), Tab. A.2.1.1.2-3 — correlação de sombreamento 0,5 entre células (corrigido; a
+   ITU-R M.2135-1 não fixa esse valor).

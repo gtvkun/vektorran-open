@@ -1,7 +1,7 @@
 # Especificação — `deployment` (layouts, cenários e posicionamento de UEs)
 
 Status: especificação para implementação (clean-room, a partir de 3GPP TR 38.901 v17.0.0, 3GPP TR 36.873
-e ITU-R M.2412). Itens marcados **CONFERIR** devem ser verificados contra a norma antes de `status: validated`.
+e ITU-R M.2412-0). Os itens antes marcados CONFERIR foram conferidos; ver `docs/standards_check.md`.
 
 ## 1. Propósito
 
@@ -61,14 +61,14 @@ para todos os enlaces do UE (§7.5 passo 2: "all the links from a UT have the sa
 | `sector_azimuths` | [30, 150, 270] | — | graus | TR 38.901 Tab. 7.8-1 |
 | `mech_downtilt` | 0 | 0–30 | graus | (tilt elétrico fica no `antenna`) |
 | `h_bs` | por cenário | 1–150 | m | Tab. 7.2-1/7.2-2/7.2-3 |
-| `ue_per_cell` | 10 | ≥0 | UEs/célula | ITU-R M.2412 (10 UEs/TRxP) — CONFERIR |
+| `ue_per_cell` | 10 | ≥0 | UEs/célula | ITU-R M.2412-0 Tab. 5 (10 UEs/TRxP em todos os ambientes; em mMTC/URLLC só para a CDF de SINR) — conferido |
 | `ue_drop` | `per_cell` | `per_cell`, `uniform_area` | — | TR 36.873 / TR 38.901 Tab. 7.2-1 ("Uniform") |
 | `min_d2d` | por cenário | ≥0 | m | Tab. 7.2-1/7.2-2/7.2-3 |
 | `indoor_ratio` | por cenário | 0–1 | — | Tab. 7.2-1 (80 %) |
 | `in_car_ratio` | por cenário | 0–1 | — | Tab. 7.2-3 (RMa: 50 % in car) |
 | `o2i_high_loss_ratio` | 0.5 | 0–1 | — | TR 38.901 Tab. 7.8-1 ("50% low loss and 50% high loss") |
-| `ue_height_model` | por cenário | `fixed`, `tr36873_floors` | — | TR 36.873 Tab. 6-1 (CONFERIR) |
-| `n_fl_min`, `n_fl_max` | 4, 8 | 1–30 | andares | TR 36.873 (N_fl ~ U{4..8}) — CONFERIR |
+| `ue_height_model` | por cenário | `fixed`, `tr36873_floors` | — | TR 36.873 V12.7.0 Tab. 6-1 — conferido |
+| `n_fl_min`, `n_fl_max` | 4, 8 | 1–30 | andares | TR 36.873 V12.7.0 Tab. 6-1 (N_fl ~ U{4..8}) — conferido |
 | `d2d_in_max` | 25 (UMa/UMi), 10 (RMa) | ≥0 | m | TR 38.901 Tab. 7.4.3-2 |
 | `wrap_around` | true (hex com 19 sítios) | bool | — | TR 38.901 Tab. 7.8-1 |
 | `ppp_density` | — | >0 | sítios/km² | — |
@@ -82,27 +82,30 @@ TR 38.901 Tab. 7.2-1 (UMi-Street Canyon e UMa), Tab. 7.2-2 (InH), Tab. 7.2-3 (RM
 |---|---|---|---|---|---|---|---|---|
 | `uma` | hex 19 sítios × 3 setores | 500 | 25 | outdoor 1.5 m; indoor 3(n_fl−1)+1.5 (TR 36.873 3D-UMa) | 80 % | 3 km/h | 35 | uniforme |
 | `umi` | hex 19 sítios × 3 setores | 200 | 10 | idem (TR 36.873 3D-UMi) | 80 % | 3 km/h | 10 | uniforme |
-| `rma` | hex 19 sítios × 3 setores | 1732 ou 5000 | 35 | 1.5 m | 50 % indoor, 50 % in car | — (M.2412: 120 km/h outdoor, CONFERIR) | 35 | uniforme |
+| `rma` | hex 19 sítios × 3 setores | 1732 ou 5000 | 35 | 1.5 m | 50 % indoor, 50 % in car | — (a Tab. 7.2-3 não especifica; M.2412-0 Tab. 5c: 3 km/h indoor, 120 km/h in car) | 35 | uniforme |
 | `inh_open` / `inh_mixed` | 12 sítios em 120×50×3 m, ISD 20 m | 20 | 3 (teto) | 1 m (Tab. 7.2-2) | 100 % (indoor, sem O2I) | 3 km/h | 0 | uniforme |
 
 Observações:
 - Tab. 7.2-2 diz h_UT = 1 m para InH; o modelo de pathloss foi derivado assumindo BS a 3 m (nota da Tab. 7.4.2-1).
-  M.2412 usa 1.5 m para InH (CONFERIR) — expor como parâmetro.
+  M.2412-0 Tab. 5a usa 1.5 m para InH (conferido) — expor como parâmetro.
 - RMa vale para fc ≤ 7 GHz (Tab. 7.2-3 e §7.5 passo 1a); o pathloss RMa até 30 GHz (Tab. 7.4.1-1 nota 5).
 - Para RMa, apenas o modelo O2I *low-loss* é aplicável (§7.4.3.1) → `o2i_high_loss_ratio = 0`.
 - Distância indoor: RMa `d2d_in_max = 10 m`; UMa/UMi 25 m.
 
-### 3.3 Ambientes de teste ITU-R M.2412 (presets `imt2020_*`) — todos CONFERIR
+### 3.3 Ambientes de teste ITU-R M.2412 (presets `imt2020_*`) — conferidos com M.2412-0 Tab. 5
 
-| Preset | Base 38.901 | ISD [m] | h_BS [m] | Indoor | Velocidades | UEs/TRxP | fc (configs) |
-|---|---|---|---|---|---|---|---|
-| `imt2020_inh_embb` | InH | 20 (12 TRxP em 120×50 m) | 3 | 100 % | 3 km/h | 10 | 4 / 30 / 70 GHz |
-| `imt2020_dense_urban_embb` | UMa (macro) | 200 | 25 | 80 % indoor, 20 % in car | 3 km/h indoor, 30 km/h outdoor | 10 | 4 / 30 GHz |
-| `imt2020_rural_embb` | RMa | 1732 (A, B), 6000 (C) | 35 | 50 % indoor, 50 % in car | 3 km/h indoor, 120 km/h outdoor | 10 | 0.7 / 4 / 0.7 GHz |
-| `imt2020_uma_mmtc` | UMa | 500 (A), 1732 (B) | 25 | 80 % | 3 km/h | — | 0.7 GHz |
-| `imt2020_uma_urllc` | UMa | 500 | 25 | 80 % | 3 km/h | — | 0.7 / 4 GHz |
+| Preset | Base 38.901 | ISD [m] | h_BS [m] | UEs indoor/outdoor | O2I alta perda | Velocidades | UEs/TRxP | fc (configs) | NF UE / BS |
+|---|---|---|---|---|---|---|---|---|---|
+| `imt2020_inh_embb` | InH | 20 (12 TRxP em 120×50 m) | 3 | 100 % indoor | — | 3 km/h | 10 | A 4 / B 30 / C 70 GHz | 7 / 10 / 10 dB; 5 / 7 / 7 dB |
+| `imt2020_dense_urban_embb` | UMa (macro) | 200 | 25 | 80 % indoor, 20 % in car | **20 %** | 3 km/h indoor, 30 km/h in car | 10 | A 4 / B 30 GHz | 7 / 10 dB; 5 / 7 dB |
+| `imt2020_rural_embb` | RMa | 1732 (A, B), 6000 (C, LMLC) | 35 | A, B: 50 % indoor, 50 % in car; C: 40 % indoor, 40 % pedestre outdoor, 20 % in car | 0 % (100 % baixa perda) | A, B: 3 km/h indoor, 120 km/h in car (500 km/h no caso de alta velocidade); C: 3 / 3 / 30 km/h | 10 | A 0.7 / B 4 / C 0.7 GHz | 7 dB; 5 dB |
+| `imt2020_uma_mmtc` | UMa | 500 (A), 1732 (B) | 25 | 80 % indoor, 20 % outdoor | 20 % | 3 km/h | 10 (só p/ CDF de SINR) | 0.7 GHz | 7 dB; 5 dB |
+| `imt2020_uma_urllc` | UMa | 500 | 25 | **20 % indoor, 80 % outdoor** | 0 % | 3 km/h indoor, **30 km/h outdoor** | 10 (só p/ CDF de SINR) | A 4 / B 0.7 GHz | 7 dB; 5 dB |
 
-(Valores de M.2412 §8 "Test environments", Tabelas 8-2/8-3/8-4 — fonte não acessível durante a redação; **CONFERIR todos**.)
+(Fonte: ITU-R M.2412-0 (10/2017) §8.3–8.4, Tabela 5 a)–e). O texto do relatório cita "Table 8-2/8-3/8-4", mas as
+tabelas impressas são numeradas 5a–5e. **Corrigido** em relação à versão anterior: URLLC é 80 % outdoor e 30 km/h
+outdoor (estava 80 % indoor e 3 km/h); Dense Urban e mMTC têm 20 % de prédios de alta perda (não 50 %); mMTC usa
+10 UEs/TRxP; colunas de O2I e de NF acrescentadas.)
 
 ## 4. Equações
 
@@ -150,7 +153,7 @@ d_\text{3D} = \sqrt{d_\text{2D}^2 + (h_\text{BS}-h_\text{UT})^2} \tag{D-5}$$
 Para UE indoor: `d2D-out = d2D − d2D-in` e `d3D-out + d3D-in = sqrt((d2D-out + d2D-in)² + (h_BS − h_UT)²)` (7.4-1).
 Este spec apenas fornece `d2d_in`; o cálculo vive em `pathloss_los.md` §4.1.
 
-### 4.4 Altura do UE (TR 36.873 Tab. 6-1, referenciada pela TR 38.901 Tab. 7.2-1) — CONFERIR
+### 4.4 Altura do UE (TR 36.873 Tab. 6-1, referenciada pela TR 38.901 Tab. 7.2-1) — conferido (TR 36.873 V12.7.0 Tab. 6-1; mesma fórmula em M.2412-0 Tab. 5b)
 
 $$h_\text{UT} = 3\,(n_\text{fl} - 1) + 1.5\ \text{m},\quad n_\text{fl} \sim \mathcal U\{1,\dots,N_\text{fl}\},\quad N_\text{fl} \sim \mathcal U\{4,\dots,8\} \tag{D-6}$$
 
@@ -244,6 +247,6 @@ Nota T10: E[n_fl] = E_N[(N+1)/2] com N ~ U{4..8} → E[N] = 6 → E[n_fl] = 3.5,
 
 1. 3GPP TR 38.901 v17.0.0 (2022-03), "Study on channel model for frequencies from 0.5 to 100 GHz", §7.1, §7.2
    (Tab. 7.2-1, 7.2-2, 7.2-3), §7.4.3 (Tab. 7.4.3-2, 7.4.3-3), §7.5 passos 1–2, §7.8 (Tab. 7.8-1).
-2. 3GPP TR 36.873 v12.7.0, "Study on 3D channel model for LTE", Tab. 6-1 (altura do UE indoor, 3D dropping) — CONFERIR.
-3. ITU-R Report M.2412-0 (10/2017), "Guidelines for evaluation of radio interface technologies for IMT-2020", §8 — CONFERIR.
+2. 3GPP TR 36.873 v12.7.0, "Study on 3D channel model for LTE", Tab. 6-1 (altura do UE indoor, 3D dropping) — conferido.
+3. ITU-R Report M.2412-0 (10/2017), "Guidelines for evaluation of radio interface technologies for IMT-2020", §8.3–8.4, Tab. 5a–5e — conferido.
 4. M. Haenggi, *Stochastic Geometry for Wireless Networks*, Cambridge Univ. Press, 2012, cap. 2 (PPP).

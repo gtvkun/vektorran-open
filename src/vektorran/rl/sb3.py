@@ -158,3 +158,53 @@ def train(
             except (ImportError, TypeError) as exc:  # no [onnx] extra / unsupported policy
                 info["onnx_error"] = str(exc)
     return info
+
+
+class NormalizedPolicy:
+    """An SB3 model with fixed observation normalization ``clip((obs − μ)/√(σ² + ε), ±c)`` (the
+    statistics of ``VecNormalize`` frozen at the end of training, stored as ``obs_norm.npz``).
+    ``predict(obs, deterministic=True)`` accepts one observation (or a batch) like SB3."""
+
+    def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,
+                 clip: float = 10.0, eps: float = 1e-8):  # fmt: skip
+        self.model = model
+        self.mean = None if mean is None else np.asarray(mean, dtype=np.float32)
+        self.var = None if var is None else np.asarray(var, dtype=np.float32)
+        self.clip = float(clip)
+        self.eps = float(eps)
+
+    def normalize(self, obs: Any) -> np.ndarray:
+        o = np.asarray(obs, dtype=np.float32)
+        if self.mean is None or self.var is None:
+            return o
+        return np.clip((o - self.mean) / np.sqrt(self.var + self.eps), -self.clip, self.clip).astype(np.float32)
+
+    def predict(self, obs: Any, state: Any = None, episode_start: Any = None, deterministic: bool = True) -> Any:
+        return self.model.predict(self.normalize(obs), state, episode_start, deterministic=deterministic)
+
+    @property
+    def policy(self) -> Any:
+        return self.model.policy
+
+
+def save_obs_norm(path: str | Path, vecnormalize: Any) -> None:
+    """Store the observation statistics of an SB3 ``VecNormalize`` as ``npz`` (no pickle)."""
+    rms = vecnormalize.obs_rms
+    np.savez(path, mean=rms.mean, var=rms.var, clip=vecnormalize.clip_obs, eps=vecnormalize.epsilon)
+
+
+def load_policy(model_path: str | Path, algo: str | None = None, obs_norm: str | Path | None = None) -> Any:
+    """:func:`load_model` + the frozen observation normalization (``obs_norm.npz`` next to the
+    model, when present) → :class:`NormalizedPolicy` (usable by :func:`vektorran.rl.evaluate`)."""
+    model_path = Path(model_path)
+    model = load_model(model_path, algo=algo)
+    if obs_norm is not None:
+        norm = Path(obs_norm)
+    else:  # <stem>_obs_norm.npz (e.g. td3_best_obs_norm.npz), else obs_norm.npz in the same folder
+        norm = model_path.with_name(model_path.stem + "_obs_norm.npz")
+        if not norm.is_file():
+            norm = model_path.with_name("obs_norm.npz")
+    if norm.is_file():
+        d = np.load(norm)
+        return NormalizedPolicy(model, d["mean"], d["var"], float(d["clip"]), float(d["eps"]))
+    return NormalizedPolicy(model)

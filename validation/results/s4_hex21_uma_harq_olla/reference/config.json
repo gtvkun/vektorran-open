@@ -1,0 +1,25 @@
+{
+ "seed": 1,
+ "fc_ghz": 2.0,
+ "bandwidth_mhz": 5.0,
+ "h_bs_m": 25.0,
+ "feedback_delay": 1,
+ "warmup_slots": 5,
+ "layout": "hex",
+ "isd_m": 500.0,
+ "roi_m": 1000.0,
+ "wrap": true,
+ "antenna": "sector",
+ "tx_power_dbm": 43.0,
+ "n_ues": 210,
+ "pathloss": "uma",
+ "channel_model": "PedA",
+ "speed_kmh": 30.0,
+ "n_slots": 300,
+ "harq": true,
+ "olla": true,
+ "bler_target": 0.1,
+ "schedulers": [
+  "pf"
+ ]
+}

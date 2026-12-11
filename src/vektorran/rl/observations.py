@@ -58,6 +58,35 @@ def sinr_norm(x_db: np.ndarray) -> np.ndarray:
     return _clip01((np.asarray(x_db, dtype=float) + 10.0) / 40.0)
 
 
+#: Optional within-cell relative columns of ``ue_features`` (``relative=True``): each value is
+#: divided by its maximum over the visible UEs of the cell (scale-free; 1 = best UE of the cell).
+REL_FEATURES: tuple[str, ...] = ("rate_rel", "tput_rel", "pf_rel", "hol_rel", "cell_load")
+
+
+def relative_feature_matrix(ctx: SlotContext, view: CellView) -> np.ndarray:
+    """[U_max, 5] float32 matrix of :data:`REL_FEATURES` for ``view`` (padding rows = 0).
+
+    ``rate_rel`` = r̂_u / max r̂ (r̂ = mean bits/RB of the LA estimate), ``tput_rel`` = R̄_u / max R̄,
+    ``pf_rel`` = (r̂_u/R̄_u) / max(r̂/R̄) (the wideband PF metric), ``hol_rel`` = W_u / max W
+    (0 when no UE has data waiting), ``cell_load`` = visible UEs / U_max (same in every row)."""
+    u = view.safe
+    valid = view.valid
+    nb = ctx.info.n_rb
+    bits = np.broadcast_to(np.asarray(ctx.bits_per_rb, dtype=float), (ctx.n_ues, nb))[u].mean(axis=1)
+    avg = np.maximum(np.asarray(ctx.avg_tput_bps, dtype=float)[u], 1.0)
+    hol = np.nan_to_num(np.asarray(ctx.hol_delay_s, dtype=float)[u], nan=0.0, posinf=0.0)
+
+    def rel(x: np.ndarray) -> np.ndarray:
+        x = np.where(valid, np.maximum(x, 0.0), 0.0)
+        m = float(x.max()) if x.size else 0.0
+        return x / m if m > 0 else np.zeros_like(x)
+
+    load = np.full(u.size, float(valid.sum()) / max(view.u_max, 1))
+    x = _clip01(np.stack([rel(bits), rel(avg), rel(bits / avg), rel(hol), load], axis=1))
+    x[~valid] = 0.0
+    return x.astype(np.float32)
+
+
 def ue_feature_matrix(ctx: SlotContext, view: CellView, csi_age_ref_slots: float = 10.0) -> np.ndarray:
     """[U_max, F] float32 matrix of :data:`UE_FEATURES` for ``view`` (padding rows = 0)."""
     info = ctx.info
@@ -113,30 +142,52 @@ def ue_feature_matrix(ctx: SlotContext, view: CellView, csi_age_ref_slots: float
         "rate = mean bits/RB over n_RE·SE_max·L_max (SE_max = 7.4063, TS 38.214 Tab. 5.1.3.1-2); "
         "log1p(R̄ [bit/s])/log1p(1e9); log1p(Q [B])/log1p(1e8) (full buffer = 1); HOL/PDB clip(·,0,2)/2; "
         "log10(PDB [ms])/log10(1100); GBR ratio clip(R̄/GBR,0,2)/2; RI/4; CSI age clip(age/ref,0,2)/2; "
-        "priority/100; OLLA offset (Δ+10)/20. Padding rows are 0. `flatten=True` returns [U_max·F]."
+        "priority/100; OLLA offset (Δ+10)/20. Padding rows are 0. `flatten=True` returns [U_max·F]. "
+        f"`relative=True` appends the within-cell relative columns {', '.join(REL_FEATURES)} (value / max over "
+        "the cell's UEs: scale-free, so a policy sees which UE is best now and which is starved); "
+        "`columns` keeps only the named columns (in the given order)."
     ),
     references=["docs/specs/rl.md §5.1", "3GPP TS 38.214 Table 5.1.3.1-2", "3GPP TS 23.501 Table 5.7.4-1"],
     status="tested",
     author="VektorRAN contributors",
     requires_extra="rl",
-    examples=[{"flatten": True}],
+    examples=[{"flatten": True}, {"flatten": True, "relative": True}, {"columns": ["valid", "cqi_wb", "avg_tput"]}],
 )
 class UeFeatures(RlComponent):
     class Params(RlComponent.Params):
         flatten: bool = Field(False, description="Return a 1-D vector [U_max·F].")
         csi_age_ref_slots: float = Field(10.0, gt=0, description="CSI age normalization (slots).")
+        relative: bool = Field(False, description=f"Append the within-cell relative columns {REL_FEATURES}.")
+        columns: list[str] | None = Field(None, description="Keep only these columns (None = all).")
 
-    features = UE_FEATURES
+    @property
+    def features(self) -> tuple[str, ...]:
+        """Column names of the observation matrix."""
+        allf = UE_FEATURES + (REL_FEATURES if self.params.relative else ())
+        return tuple(self.params.columns) if self.params.columns else allf
+
+    def reset(self, info: SystemInfo) -> None:
+        super().reset(info)
+        allf = UE_FEATURES + (REL_FEATURES if self.params.relative else ())
+        unknown = set(self.params.columns or ()) - set(allf)
+        if unknown:
+            raise ValueError(f"ue_features: unknown columns {sorted(unknown)} (available: {', '.join(allf)})")
+        self._cols = [allf.index(c) for c in self.params.columns] if self.params.columns else None
 
     def shape(self) -> tuple[int, ...]:
-        s = (self.u_max, len(UE_FEATURES))
+        s = (self.u_max, len(self.features))
         return (s[0] * s[1],) if self.params.flatten else s
 
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().Box(0.0, 1.0, self.shape(), dtype=np.float32)
 
     def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
-        x = ue_feature_matrix(ctx, self.view_of(ctx, view), self.params.csi_age_ref_slots)
+        v = self.view_of(ctx, view)
+        x = ue_feature_matrix(ctx, v, self.params.csi_age_ref_slots)
+        if self.params.relative:
+            x = np.concatenate([x, relative_feature_matrix(ctx, v)], axis=1)
+        if self._cols is not None:
+            x = np.ascontiguousarray(x[:, self._cols])
         return x.reshape(-1) if self.params.flatten else x
 
 

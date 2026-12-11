@@ -11,8 +11,9 @@ so that the time characteristic of the filter is preserved:
 
     a_eff = 1 − (1 − a)^(T / X)
 
-(``T = X`` ⇒ ``a_eff = a``). X is a parameter of the handover component (**CONFERIR** the value
-quoted in TS 38.331 §5.5.3.2 / TS 38.133 for NR).
+(``T = X`` ⇒ ``a_eff = a``). X is a parameter of the handover component (default 200 ms, one L1
+intra-frequency measurement period in FR1 without DRX: TS 38.331 V17.3.0 §5.5.3.2, TS 38.133
+V17.7.0 Tab. 9.2.5.2-1).
 """
 
 from __future__ import annotations

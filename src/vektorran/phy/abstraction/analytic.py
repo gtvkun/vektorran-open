@@ -6,7 +6,8 @@ the embedded ``analytic-v1`` curveset (``docs/specs/link_abstraction.md`` §6.4,
 Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime",
 IEEE Trans. IT 56(5), 2010 (normal approximation), applied to the BICM information density
 (A. Martinez et al., IEEE Trans. IT 55(6), 2009). Δ = implementation gap of practical LDPC
-decoding (engineering default 1 dB — CONFERIR against Sionna curves when available).
+decoding (engineering default 1 dB — CONFERIR against Sionna curves when available, see
+``docs/standards_check.md`` item 31).
 """
 
 from __future__ import annotations

@@ -10,7 +10,7 @@
 * Electrical tilt by column weights w_m = M^-1/2 exp(−j2π(m−1) d_V cos θ_etilt) (eq. 7.3-1, A-12).
   The array response is a_m = exp(j2π(m−1) d_V cos θ'); the port gain uses ``|Σ_m w_m a_m|²``,
   whose maximum lies at θ' = θ_etilt (applying the weights to the response as in the
-  channel coefficient of §7.5, i.e. without conjugation — see CONFERIR in the report).
+  channel coefficient of §7.5, i.e. without conjugation — CONFERIR, see ``docs/standards_check.md``).
 
 Angles in degrees; GCS zenith θ ∈ [0, 180], azimuth φ; orientation rows (α, β, γ).
 """

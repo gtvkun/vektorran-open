@@ -232,7 +232,7 @@ def _make_rules(names: list[Any], info: SystemInfo, layout: Any) -> tuple[list[s
     references=[
         "docs/specs/rl.md §4 (rule_choice), test A5",
         "I.-S. Comşa et al., 'Towards 5G: a reinforcement learning-based scheduling solution for data traffic "
-        "management', IEEE TNSM 15(4), 2018 (CONFERIR)",
+        "management', IEEE TNSM 15(4):1661–1675, 2018, doi:10.1109/TNSM.2018.2863563",
     ],
     status="tested",
     author="VektorRAN contributors",

@@ -338,3 +338,18 @@ def test_olla_offset_stable_rma() -> None:
         mean.append(float(sim.la.offset_db.mean()))
     assert abs(mean[-1] - mean[149]) < 0.1  # ≈ 0.28 dB drift without the guard
     assert np.all(sim.la.offset_db < 0.5 * sim.la.params.offset_max_db)  # ≈ 9.7 dB without
+
+
+@pytest.mark.parametrize("mu", [0, 1, 3])
+def test_default_csi_delay_is_4ms(mu) -> None:
+    """Default delay = n_CSI_ref = 4·2^μ slots (TS 38.214 §5.2.2.5); explicit delay_slots wins."""
+    info = make_info(n_ues=2, n_rb=8, numerology=mu)
+    csi = CqiCsi(period_slots=1, offset_mode="zero")
+    csi.reset(info)
+    assert csi._delay == 4 * 2**mu
+    csi.measure(0, _flat(info, np.full(2, 10.0)))
+    assert not csi.available(4 * 2**mu - 1).valid.any()
+    assert csi.available(4 * 2**mu).valid.all()
+    explicit = CqiCsi(period_slots=1, delay_slots=3)
+    explicit.reset(info)
+    assert explicit._delay == 3

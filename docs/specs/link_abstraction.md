@@ -27,7 +27,8 @@
   todos os RBs (pior caso, útil para comparar com literatura que assume 100% de carga).
 - Ruído térmico por RB: `N_rb = k_B·T_0·(12·Δf)·F` → em dBm:
   `N_rb_dBm = −174 + 10·log10(12·Δf[Hz]) + NF_dB` (k_B·T_0 = −174 dBm/Hz a 290 K;
-  NF default 9 dB para UE, TR 38.901/IMT-2020 eval. — **CONFERIR** por cenário).
+  NF default 9 dB para UE — conferido: é o valor da calibração da TR 38.901 V17.0.0 Tab. 7.8-1. Para IMT-2020
+  (M.2412-0 Tab. 5) usar 7 dB em 0,7/4 GHz e 10 dB em 30/70 GHz; NF da BS 5 dB (≤ 6 GHz) / 7 dB (30/70 GHz)).
 
 ## 3. SINR por RB (passo 7)
 
@@ -147,8 +148,8 @@ dimensão, nós escalados por `sqrt(1/γ)`) para cada ponto da constelação, nu
 γ_dB ∈ [−20, 40] com passo 0,05 dB; tabela pré-computada `data/esm/bicm_mi.npz`
 (gerada por `tools/gen_bicm_mi.py`, sem dependências extras). Constelações: QPSK, 16/64/256QAM
 quadradas com rótulo Gray separável em I/Q (equivalente em MI ao mapeamento de TS 38.211 §5.1,
-pois a MI média por bit é invariante à ordem dos bits — **CONFERIR** que o rótulo NR é Gray em
-cada eixo; é amplamente reportado assim).
+pois a MI média por bit é invariante à ordem dos bits — conferido: as fórmulas do TS 38.211 V17.4.0 §5.1.3–5.1.5
+(ex. 16QAM: parte real ∝ (1−2b0)(2−(1−2b2))) são Gray binário-refletido em cada eixo, bits pares em I e ímpares em Q).
 
 Valores de referência (calculados com a definição acima; tolerância de teste ±0,002):
 
@@ -167,13 +168,15 @@ Brännström et al. (2005):
     J(x) = a1 x³ + b1 x² + c1 x,                     0 ≤ x < 1.6363
          = 1 − exp(a2 x³ + b2 x² + c2 x + d2),        1.6363 ≤ x < 10
          = 1,                                         x ≥ 10
-    a1=−0.0421061, b1=0.209252, c1=−0.00640081, a2=0.00181491, b2=−0.142675, c2=−0.0822054, d2=0.0549608
+    a1=−0.04210661, b1=0.209252, c1=−0.00640081, a2=0.00181492, b2=−0.142675, c2=−0.0822054, d2=0.0549608
 
     QPSK:  I(γ) = J(2√γ)                                     (exata a menos do ajuste de J)
-    16QAM: I(γ) = ½J(0.8818√γ) + ¼J(1.6764√γ) + ¼J(0.9316√γ)
-    64QAM: I(γ) = ⅓J(1.1233√γ) + ⅓J(0.4381√γ) + ⅓J(0.4765√γ)
+    16QAM: I(γ) = ½J(0.8√γ) + ¼J(2.17√γ) + ¼J(0.965√γ)
+    64QAM: I(γ) = ⅓J(1.47√γ) + ⅓J(0.529√γ) + ⅓J(0.366√γ)
 
-(coeficientes 16/64QAM do IEEE 802.16m EMD — **CONFERIR**). Verificação feita por nós: QPSK
+(**corrigido**: coeficientes de J e de 16/64QAM conforme IEEE 802.16m-08/004r5 (EMD, 2009-01-15) §4.3.2, eq. (52)
+e Tab. 29. Os coeficientes da versão anterior deste spec não eram os do EMD, e os erros citados a seguir foram medidos
+com eles; refazer a verificação com os do EMD). Verificação feita por nós: QPSK
 coincide com a definição exata (erro < 2·10⁻⁴); 16QAM/64QAM têm erro de até ≈0,03/0,05 em
 γ ≤ 0 dB (ex. 16QAM 0 dB: 0.194 vs 0.225; 64QAM 10 dB: 0.487 vs 0.528). **Decisão**: usar a
 tabela exata por default; a aproximação existe só para comparação com literatura.
@@ -190,7 +193,7 @@ crescente na grade até saturar; truncar I_eff em [I_m(−20 dB), I_m(40 dB) −
 | `alpha1`, `alpha2` | 1.0 | (0, 5] | – |
 | `curveset` | `"vektor-awgn-ldpc-v1"` | nome de conjunto BLER | – |
 | `bler_mode` | `"table"` | `table`, `analytic`, `threshold` | – |
-| `implementation_gap_db` (analytic) | 1.0 (**CONFERIR** por calibração §6.4) | 0..3 | dB |
+| `implementation_gap_db` (analytic) | 1.0 (valor de engenharia; em aberto até a calibração §6.4 contra curvas Sionna) | 0..3 | dB |
 
 `mean` (média aritmética linear) e `min` são baselines para ablação.
 
@@ -261,7 +264,8 @@ Cadeia por (modcod, tamanho de referência):
    (default), N'_RE = 132 (defaults de `phy_tables.md` §7.2), ν = 1 → N_RE, TBS (TS 38.214
    §5.1.3.2), G = N_RE·Qm bits codificados.
 2. Transmissor: `TBEncoder` do Sionna (módulo `sionna.nr` em 0.x / `sionna.phy.nr` em 1.x —
-   **CONFERIR** a versão e a assinatura: parâmetros `target_tb_size=TBS`,
+   conferido na documentação do Sionna 1.x, `sionna.phy.nr.TBEncoder` (em 0.x, `sionna.nr.TBEncoder`; o código
+   exige `target_coderate` ≤ 948/1024): parâmetros `target_tb_size=TBS`,
    `num_coded_bits=G`, `target_coderate=R`, `num_bits_per_symbol=Qm`, `num_layers=1`) —
    inclui CRC do TB, segmentação, CRC de CB, LDPC 5G (BG conforme TS 38.212 §7.2.2), rate
    matching (RV0) e scrambling.
@@ -279,7 +283,7 @@ Cadeia por (modcod, tamanho de referência):
 
 Saída bruta: `errors[S]`, `trials[S]` por curva. Intervalo de confiança de Wilson 95% guardado.
 
-Custo estimado (CONFERIR em hardware real): ~70 modcods × 9 tamanhos × ~30 pontos.
+Custo estimado (a medir em hardware real; item empírico, não normativo): ~70 modcods × 9 tamanhos × ~30 pontos.
 Tamanhos grandes (273 PRB, C > 1): pode-se simular um único code block e usar
 BLER_TB ≈ 1 − (1 − BLER_CB)^C (aproximação documentada, `cb_approx=true`) — CBs no AWGN são
 independentes, então a aproximação é exata em AWGN a menos da diferença de K' entre CBs.
@@ -343,10 +347,10 @@ Para N_s = N_RE·ν símbolos, k = TBS + L_CRC bits de informação:
   densidade de informação BICM por símbolo, i_k = 1 − log2(Σ_{x'} e^{…}/Σ_{x':b_k=b_k(x)} e^{…});
   calculada na mesma quadratura de Gauss–Hermite que I_m e tabelada (`bicm_mi.npz` contém `C` e `V`).
 - Δ = `implementation_gap_db`: perda do LDPC 5G prático + demapeador; default 1,0 dB
-  (**CONFERIR**: valor de engenharia; deve ser substituído por Δ(modcod) ajustado às curvas
+  (valor de engenharia, em aberto: deve ser substituído por Δ(modcod) ajustado às curvas
   Sionna quando disponíveis, via mínimos quadrados no ponto BLER = 10%).
 - Erro esperado vs LDPC real: ±1 dB na SNR de BLER 10% com Δ fixo; tipicamente ±0,3 dB com
-  Δ(modcod) calibrado; inclinação da curva subestimada para blocos curtos (< 200 bits) — **CONFERIR**
+  Δ(modcod) calibrado; inclinação da curva subestimada para blocos curtos (< 200 bits) — em aberto, verificar
   após primeira geração Sionna e publicar a tabela de erros no card do curveset.
 
 Casos de teste (Δ = 0, valores calculados com a definição acima, tolerância ±0,05 dB):
@@ -375,7 +379,9 @@ se nenhum: CQI = 0
 ```
 - `n_re_ref`: N_RE do CSI reference resource = N'_RE(defaults) × n_PRB da banda/sub-banda
   (TS 38.214 §5.2.2.5 assume 2 símbolos de controle, sem CSI-RS etc. — usamos os defaults do
-  cenário; **CONFERIR** detalhes do reference resource).
+  cenário). Conferido (TS 38.214 V17.5.0 §5.2.2.5): 2 primeiros símbolos de controle, 12 símbolos de PDSCH+DM-RS,
+  sem SSB/PBCH, sem CSI-RS (NZP/ZP), RV 0, DM-RS front-loaded = `maxLength`; no tempo, n_CSI_ref ≥ 4·2^μ_DL slots
+  antes do reporte (CSI periódico/semi-persistente com um recurso).
 - `bler_target` default 0,1 (tabela 1/2), 1e−5 (tabela 3); configurável.
 - Com MIESM, γ_eff depende de m (função I_m), por isso o laço é por CQI.
 - Atalho para RL/alta velocidade: tabela γ_th(q) (SNR de BLER-alvo de cada CQI para o tamanho

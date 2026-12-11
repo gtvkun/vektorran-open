@@ -20,7 +20,7 @@
 ## 2. Ambiente Gymnasium (`VektorRanEnv`)
 
 ```python
-env = gymnasium.make("VektorRan-v0", scenario="bench-sc-fb-10ue",
+env = gymnasium.make("VektorRan-v0", scenario="bench_fullbuffer_7",
                      action="scores", observation="ue_features", reward="pf_utility",
                      agent_cells=[0], decision_period=1, episode_slots=1000, warmup_slots=200)
 obs, info = env.reset(seed=123)
@@ -193,21 +193,24 @@ com c = 0.05 < d a partir de λ=0.04: λ decresce 0.0025 por episódio até 0 (n
 
 ## 8. Cenários de benchmark padronizados (`catalog/bench/*.yaml`)
 
-| Nome | Descrição | Foco | Baselines obrigatórios |
+Benchmarks v1 no catálogo (`src/vektorran/catalog/bench/`, detalhes e resultados em
+`docs/benchmark_drl.md`):
+
+| Nome | Descrição | Foco | Baselines |
 |---|---|---|---|
-| `bench-sc-fb-10ue` | 1 célula, 10 UEs estáticos, full buffer, μ=1, 20 MHz (51 RB), UMa | vazão × justiça | RR, PF, Max C/I, MILP-PF (UB) |
-| `bench-sc-mixed-qos` | 1 célula, 20 UEs: 30% VoIP, 20% vídeo NGMN, 50% FTP3 | atraso/QoS | PF, M-LWDF, EXP-rule, LOG-rule, FLS |
-| `bench-sc-xr` | 1 célula, XR 30 Mb/s 60 fps, 5QI 89; varre nº de UEs | capacidade XR | PF, M-LWDF, EXP-rule |
-| `bench-mc-uma-21` | 7 sites × 3 setores wrap-around, 10 UEs/setor, FTP3 carga média 50% | interferência, multiagente | PF por célula |
-| `bench-mobility` | 21 setores, 30% UEs a 60 km/h, HO A3 | robustez a HO/CSI atrasado | PF |
-| `bench-mumimo` | 1 célula 32T (Type I), 20 UEs 1-rx | MU-MIMO | SUS-PF |
-| `bench-noma` | 1 célula, 20 UEs, pares NOMA | potência NOMA | PF-NOMA FTPA |
+| `bench_fullbuffer_7` | 7 sites × 3 setores wrap-around (21 células), 6 UEs/setor, full buffer, μ=1, 10 MHz (24 PRB), UMa + TDL; agente na célula 0 | vazão × justiça | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_qos_mixed` | rede de `bench_fullbuffer_7` com 8 UEs/setor: 25 % VoIP, 50 % vídeo NGMN (GBR), 25 % FTP3 (RLC AM) | atraso/QoS | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_mobility` | `bench_fullbuffer_7` com mobilidade 30/60/120 km/h, HO A3 e CSI envelhecido | robustez a HO/CSI atrasado | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_multicell` | `bench_fullbuffer_7` com 3 células agentes (PettingZoo, política compartilhada, recompensa mista ρ = 0,5) | multiagente, interferência | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+
+Planejados (ainda não no catálogo): XR (5QI 89, varredura do nº de UEs), MU-MIMO 32T (SUS-PF)
+e NOMA (PF-NOMA FTPA).
 
 Cada benchmark fixa: config resolvida (hash), `episode_slots`, `warmup_slots`, `eval_seeds`,
 métricas reportadas (vazão média, p5 de vazão, Jain, p95 de atraso, taxa de violação de PDB,
 perda) e o formato do resultado `leaderboard.json`:
 ```json
-{"benchmark": "bench-sc-fb-10ue", "config_hash": "...", "policy": "ppo-scores-v1",
+{"benchmark": "bench_fullbuffer_7", "config_hash": "...", "policy": "ppo-scores-v1",
  "seeds": [1000, ...], "metrics": {"tput_mean_mbps": [..per seed..], "tput_p5_mbps": [...], ...},
  "inference_ms_p99": 0.21, "vektorran_version": "...", "code_hash": "..."}
 ```
@@ -215,7 +218,7 @@ perda) e o formato do resultado `leaderboard.json`:
 ## 9. Orçamento de inferência e exportação ONNX
 - Duração do slot: 1 ms (μ=0), 0,5 ms (μ=1), 0,125 ms (μ=3). O escalonador real dispõe de
   fração disso. Parâmetro `inference_budget_us` (default = 0,2·slot, ex. 100 µs em μ=1 —
-  engenharia, **CONFERIR** com literatura de dApps/O-RAN de tempo real).
+  decisão de engenharia; não existe valor normativo. O laço RT do O-RAN é < 10 ms, ver abaixo).
 - O ambiente mede (opcional `time_policy=true`) o tempo de inferência por passo e reporta p50/p99.
 - `rl.export.to_onnx(policy, env, path, opset=17)`: exporta o ator (determinístico) com formas
   fixas `[1, U_max, F]` (ou dict achatado), incluindo a normalização das observações; valida com
@@ -224,7 +227,8 @@ perda) e o formato do resultado `leaderboard.json`:
   carrega o `.onnx` e roda no simulador **sem torch** (só `onnxruntime`) — permite comparar com
   regras clássicas e medir latência de CPU single-thread.
 - Contexto O-RAN: loops non-RT (> 1 s), near-RT RIC (10 ms–1 s), RT/dApps (< 10 ms) — O-RAN
-  Alliance WG1/WG2 (**CONFERIR** documentos). Decisões por slot correspondem ao laço de tempo real (MAC).
+  Alliance WG1 (em aberto: fontes secundárias atribuem esses limites a
+  O-RAN.WG1.O-RAN-Architecture-Description-v06.00; documento primário não conferido). Decisões por slot correspondem ao laço de tempo real (MAC).
 
 ## 10. Datasets offline
 Formato: **Minari** (Farama Foundation; HDF5) — padrão aberto para offline RL. Cada dataset:
@@ -249,7 +253,9 @@ Formato: **Minari** (Farama Foundation; HDF5) — padrão aberto para offline RL
   compartilhadas entre células (`policy_mapping_fn = lambda agent, *a, **k: "shared"`).
 - Wrappers fornecidos: `FlattenDictObs`, `LagrangianWrapper`, `ScalarizeReward(weights)`,
   `DecisionPeriod(n)`, `RecordSlotReports`.
-- Versões: Gymnasium ≥ 1.0, PettingZoo ≥ 1.24, SB3 ≥ 2.3 (**CONFERIR** no `pyproject`).
+- Versões (**corrigido**, conforme o `pyproject.toml` atual): `gymnasium>=0.29`, `pettingzoo>=1.24`,
+  `stable-baselines3>=2.2`, `torch>=2.1`. Este spec dizia Gymnasium ≥ 1.0 e SB3 ≥ 2.3; alinhar se a API do
+  Gymnasium 1.x for necessária.
 
 ## 12. Testes de contrato do ambiente
 1. `check_env` / `parallel_api_test` passam.
@@ -275,6 +281,6 @@ Formato: **Minari** (Farama Foundation; HDF5) — padrão aberto para offline RL
 - E. Altman, *Constrained Markov Decision Processes*, Chapman & Hall, 1999.
 - C. Tessler, D. J. Mankowitz, S. Mannor, "Reward constrained policy optimization", ICLR 2019.
 - I.-S. Comşa et al., "Towards 5G: A reinforcement learning-based scheduling solution for data traffic
-  management", IEEE TNSM 15(4), 2018 (seleção/parametrização de regras por RL — **CONFERIR** ano).
+  management", IEEE TNSM 15(4), pp. 1661–1675, 2018, doi:10.1109/TNSM.2018.2863563 (seleção/parametrização de regras por RL — conferido).
 - Farama Foundation, Minari (documentação), https://minari.farama.org.
 - ONNX / ONNX Runtime, https://onnx.ai, https://onnxruntime.ai.

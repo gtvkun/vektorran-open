@@ -1,0 +1,162 @@
+"""Validation tooling (docs/validation.md): explicit wrap-around, the black-box comparison
+re-run from the cached reference CSVs, and the full-calibration (TR 38.901 §7.8.2) metrics."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+VAL = ROOT / "validation"
+
+
+def _load(name: str):  # type: ignore[no-untyped-def]
+    spec = importlib.util.spec_from_file_location(f"vektorran_validation_{name}", VAL / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ct = _load("compare_translation")
+cf = _load("calibrate_full")
+
+
+# ----------------------------------------------------------------------------- explicit wrap-around
+def test_explicit_wrap_offsets() -> None:
+    from vektorran.core.engine import Simulator
+
+    over = {
+        "deployment": {
+            "name": "explicit",
+            "params": {
+                "cell_pos_m": [[-450.0, 0.0, 25.0], [0.0, 0.0, 25.0]],
+                "cell_azimuth_deg": [0.0, 0.0],
+                "ue_pos_m": [[450.0, 0.0, 1.5]],
+                "wrap_offsets_m": ct.torus_offsets(1000.0),
+            },
+        },
+        "antenna": {"name": "omni", "params": {}},
+        "channel.pathloss": {"name": "free_space", "params": {}},
+        "results.record": False,
+    }
+    sim = Simulator("minimal", seed=1, overrides=over)
+    d3d = np.asarray(sim.links.d3d_m)[:, 0]
+    # cell 0 at x = -450 has its image at +550: 100 m from the UE (not 900 m)
+    assert d3d[0] == pytest.approx(np.hypot(100.0, 23.5), rel=1e-9)
+    assert d3d[1] == pytest.approx(np.hypot(450.0, 23.5), rel=1e-9)
+    assert int(sim.ues.serving_cell[0]) == 0
+    from vektorran.deployment.explicit import Explicit
+
+    with pytest.raises(ValueError):
+        Explicit.Params(wrap_offsets_m=[[0.0, 0.0, 0.0]])
+
+
+# ----------------------------------------------------------------------------- comparison helpers
+def test_stats_and_ks() -> None:
+    x = np.arange(101.0)
+    s = ct.stats(x)
+    assert s["p50"] == 50.0 and s["mean"] == 50.0
+    assert ct.ks(x, x) == 0.0
+    assert ct.ks(x, x + 1000.0) == 1.0
+    assert len(ct.torus_offsets(10.0)) == 9 and ct.torus_offsets(10.0)[0] == [0.0, 0.0]
+
+
+@pytest.mark.skipif(
+    not (VAL / "results" / "s2_hex21_geometry" / "reference" / "links.csv").exists(), reason="no cached reference"
+)
+def test_cached_geometry_comparison_exact() -> None:
+    """Same geometry, free space, AWGN, sector antennas, torus wrap: every link and every UE's
+    wideband SINR must agree with the reference (constant 0.002 dB = free-space constant)."""
+    cfg = ct.SETUPS["s2_hex21_geometry"]
+    ref_dir = VAL / "results" / "s2_hex21_geometry" / "reference"
+    bs, ue = ct.read_csv(ref_dir / "bs.csv"), ct.read_csv(ref_dir / "ue.csv")
+    links = ct.read_csv(ref_dir / "links.csv")
+    ours = ct.run_ours({**cfg, "n_slots": 1}, bs, ue, "round_robin")
+    ref_cg = ct.reference_coupling(links, bs["x_m"].size, ue["x_m"].size)
+    assert np.max(np.abs(ours["_coupling_all"] - ref_cg)) < 0.01
+    ref = ct.read_csv(ref_dir / "ue_results_round_robin.csv")
+    assert np.max(np.abs(ours["wideband_sinr_db"] - ref["wideband_sinr_db"])) < 0.01
+
+
+@pytest.mark.skipif(
+    not (VAL / "results" / "s1_awgn_single_cell" / "se_vs_snr.csv").exists(), reason="no cached comparison"
+)
+def test_cached_awgn_se_matches_with_matched_overhead() -> None:
+    rows = ct.read_csv(VAL / "results" / "s1_awgn_single_cell" / "se_vs_snr.csv")
+    m = rows["snr_db"] >= 5.0
+    rel = np.abs(rows["se_ours_matched_overhead"][m] / rows["se_ref"][m] - 1.0)
+    assert np.max(rel) < 0.10 and np.median(rel) < 0.05
+
+
+# ----------------------------------------------------------------------------- full-calibration metrics
+def test_circular_as_t4() -> None:
+    p = np.array([[1.0, 1.0]])
+    assert cf.circular_as_deg(p, np.array([[-10.0, 10.0]]))[0] == pytest.approx(10.026, abs=1e-3)
+    assert cf.circular_as_deg(np.array([[1.0]]), np.array([[33.0]]))[0] == pytest.approx(0.0, abs=1e-4)
+    # wrap-around invariance (the reason for the circular definition)
+    assert cf.circular_as_deg(p, np.array([[175.0, -175.0]]))[0] == pytest.approx(
+        cf.circular_as_deg(p, np.array([[-5.0, 5.0]]))[0], abs=1e-9
+    )
+
+
+def test_ds_t5() -> None:
+    assert cf.rms_ds_s(np.array([[1.0, 1.0]]), np.array([[0.0, 100e-9]]))[0] == pytest.approx(50e-9)
+
+
+def test_prb_eigs_t8() -> None:
+    H = np.zeros((2, 1, 2, 4), dtype=complex)
+    H[0, 0, :, :2] = np.eye(2)
+    H[1, 0, :, :2] = np.diag([2.0, 1.0])
+    ev = 10.0 * np.log10(cf.prb_eigs(H))
+    assert ev[0, 0] == pytest.approx([0.0, 0.0], abs=1e-9)
+    assert ev[1, 0] == pytest.approx([6.0206, 0.0], abs=1e-4)
+
+
+def test_config1_port_gain() -> None:
+    """Port 0 of config 1 (16 elements, column tilt 102°): boresight gain at the tilt direction
+    = element gain at 12° off boresight + array 10log10(16) = 19.63 dBi; config 2 has 4 single-pol ports."""
+    arr = cf.bs_array(1, 102.0)
+    assert np.linalg.norm(arr.w) == pytest.approx(1.0)
+    orient = np.zeros((1, 3))
+    ft, fp = arr.field(np.array([[102.0]]), np.array([[0.0]]), orient)
+    g = 10.0 * np.log10(np.abs(ft[0, 0, 0]) ** 2 + np.abs(fp[0, 0, 0]) ** 2)
+    elem = 8.0 - 12.0 * (12.0 / 65.0) ** 2  # element pattern 12° below its boresight (Tab. 7.3-1)
+    assert g == pytest.approx(elem + 10.0 * np.log10(16.0), abs=0.01)
+    assert cf.bs_array(2, 102.0).n_elements == 4 and cf.ue_array().n_elements == 2
+
+
+@pytest.mark.slow
+def test_full_calibration_uma6_cfg1_properties() -> None:
+    """Self-consistency of the §7.8.2 campaign (no reference curves shipped yet): SIR
+    distribution of the right shape, serving-link DS median near the
+    O2I/NLOS medians of Tab. 7.5-6, AS capped by the circular definition."""
+    r = cf.run_campaign("uma", 6.0, 1, drops=2, seed=1)
+    assert -5.0 < np.percentile(r["sir_db"], 5) < 1.0
+    assert 2.0 < np.median(r["sir_db"]) < 10.0
+    # UMa NLOS/O2I µlgDS at 6 GHz ≈ -6.28 - 0.204 log10(6) ≈ -6.44; LOS -6.955 - 0.0963 log10(6) ≈ -7.03
+    assert -7.1 < np.median(r["ds_log10_s"]) < -6.2
+    assert np.all(r["asa_log10_deg"] <= np.log10(np.degrees(np.sqrt(-2 * np.log(1e-12)))) + 1e-9)
+
+
+@pytest.mark.skipif(
+    not (VAL / "results" / "s3_hex21_uma_fullbuffer" / "reference" / "links.csv").exists(), reason="no cached reference"
+)
+def test_cached_uma_pathloss_same_state_exact() -> None:
+    """UMa (TR 38.901) pathloss: on every link where both simulators drew the same LOS state the
+    coupling gain agrees with the reference to 0.01 dB (independent implementations)."""
+    cfg = ct.SETUPS["s3_hex21_uma_fullbuffer"]
+    ref_dir = VAL / "results" / "s3_hex21_uma_fullbuffer" / "reference"
+    bs, ue = ct.read_csv(ref_dir / "bs.csv"), ct.read_csv(ref_dir / "ue.csv")
+    links = ct.read_csv(ref_dir / "links.csv")
+    ours = ct.run_ours({**cfg, "n_slots": 1}, bs, ue, "round_robin")
+    b, u = links["bs"].astype(int), links["ue"].astype(int)
+    same = links["los"].astype(bool) == ours["_los_all"][b, u]
+    d = ours["_coupling_all"][b, u] - ct.reference_coupling(links, bs["x_m"].size, ue["x_m"].size)[b, u]
+    assert same.mean() > 0.8
+    assert np.max(np.abs(d[same])) < 0.01

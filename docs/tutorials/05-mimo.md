@@ -14,7 +14,7 @@ observer.
 carrier: {n_tx: 4, n_rx: 2}          # 4T2R: N1=2, N2=1 cross-polarized ports (TS 38.214 Tab. 5.2.2.2.1-2)
 phy:
   max_layers: 2
-  csi: {name: mimo, params: {period_slots: 10, delay_slots: 4}}   # RI / PMI / CQI reports
+  csi: {name: mimo, params: {period_slots: 10}}   # RI / PMI / CQI reports (delay 4 ms default)
   precoder: type1                                                 # Type I single-panel codebook
   mimo: {receiver: mmse}                                          # LMMSE (also zf, mrc)
 channel:

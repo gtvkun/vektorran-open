@@ -9,7 +9,8 @@ exactly proportional fair (the neutral policy).
 
 The inference time of every slot is measured (single-threaded CPU by default) and compared with
 the per-TTI budget ``inference_budget_us`` (default 0.2 · slot duration, e.g. 100 µs at μ=1 —
-engineering choice, **CONFERIR** with O-RAN dApp literature); see :meth:`inference_stats`.
+engineering choice with no normative value, ``docs/standards_check.md`` item 50); see
+:meth:`inference_stats`.
 """
 
 from __future__ import annotations

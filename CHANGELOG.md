@@ -77,6 +77,19 @@ First public development version. The APIs can still change between development 
   with the list of items still to be confirmed against the standards; example plugin
   package; `tests/test_examples.py`; CITATION.cff; issue and PR templates.
 
+### Standards alignment (docs/standards_check.md)
+- CQI CSI (`csi/cqi`, `csi/mimo`): default `delay_slots` is now 4·2^μ slots (4 ms, TS 38.214
+  §5.2.2.5) instead of 4 slots; `3gpp_uma` and the scenarios that extend it use 8 slots at μ = 1.
+- EXP rule / LOG rule: a_u = a_coeff/τ_u without the 0.99 factor; EXP default `a_coeff` = 6
+  (Sadiq, Madan, Sampath 2009; Piro et al. 2011).
+- A3 handover: default `prep_delay_ms` and `interruption_ms` 30 → 40 ms (TR 36.839 Tab. 5.2.4.1);
+  `3gpp_uma_mobility` uses 10/40/40 ms.
+- `imt2020_dense_urban`: 20 % high-loss O2I (M.2412-0 Tab. 5b); M.2412 table references fixed.
+- `[optim]` extra requires `cvxpy>=1.6`.
+- CONFERIR markers of confirmed values replaced by their sources.
+- DRL benchmark v1 scenarios pin the old CSI delay (4 slots) and HO delays (30/30 ms) so that
+  their definition does not change.
+
 ### Known issues
 - Full channel calibration (TR 38.901 §7.8.2) and system-level calibration are pending.
 - PyTorch 2.15 + Stable-Baselines3 2.9: `<Algo>.load()` fails on SB3 checkpoints

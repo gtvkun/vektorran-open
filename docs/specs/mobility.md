@@ -37,7 +37,7 @@ Contrato adicional:
 | `model` | `static` | `static`, `linear`, `random_walk`, `random_direction`, `gauss_markov` | — | — |
 | `speed` | 3.0 | 0–500 | km/h | TR 38.901 Tab. 7.2-1/7.2-2 (3 km/h) |
 | `speed_dist` | `fixed` | `fixed`, `uniform(vmin,vmax)`, `per_class` | — | — |
-| `speed_indoor`, `speed_outdoor` | 3, 30 | ≥0 | km/h | ITU-R M.2412 Dense Urban (3 km/h indoor, 30 km/h in car) — CONFERIR |
+| `speed_indoor`, `speed_outdoor` | 3, 30 | ≥0 | km/h | ITU-R M.2412-0 Tab. 5b Dense Urban-eMBB (3 km/h indoor, 30 km/h in car) — conferido |
 | `direction_dist` | `uniform` | `uniform`, `fixed(φ)` | graus | TR 38.901 Tab. 7.8-5 (Config2: "random direction and fixed speed") |
 | `epoch_time` | 1.0 | >0 | s | random walk: duração de cada perna |
 | `epoch_dist` | `fixed` | `fixed`, `exponential` | — | — |
@@ -145,4 +145,6 @@ RNG: usar somente o `rng` recebido (stream `mobility`), sorteios na ordem: dire�
    (Gauss-Markov).
 5. C. Bettstetter, G. Resta, P. Santi, "The node distribution of the random waypoint mobility model for wireless ad hoc
    networks", *IEEE Trans. Mobile Comput.*, 2(3), 2003.
-6. ITU-R Report M.2412-0, §8 (velocidades por ambiente de teste) — CONFERIR.
+6. ITU-R Report M.2412-0 (10/2017), §8.4, Tab. 5a–5e (velocidades por ambiente de teste: InH 3 km/h; Dense Urban
+   3 / 30 km/h; Rural 3 / 120 km/h, 500 km/h no caso de alta velocidade, LMLC 3 / 3 / 30 km/h; UMa-URLLC 3 / 30 km/h;
+   UMa-mMTC 3 km/h) — conferido.

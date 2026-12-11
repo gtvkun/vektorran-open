@@ -13,8 +13,9 @@ Post-processing (isotonic/monotone, fits, EESM β) and the file format are the s
 analytic curveset (:mod:`vektorran.phy.abstraction.curveset`).
 
 Sionna (Hoydis et al., arXiv:2203.11854, Apache-2.0) is used as a dependency only.
-CONFERIR: the API names below cover Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) and 1.x
-(``sionna.phy.*``); this script has not been run in CI (no GPU/TensorFlow there).
+The API names below cover Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) and 1.x
+(``sionna.phy.*``, e.g. ``sionna.phy.nr.TBEncoder``), as in the Sionna docs; this script has not
+been run in CI (no GPU/TensorFlow there).
 """
 
 from __future__ import annotations

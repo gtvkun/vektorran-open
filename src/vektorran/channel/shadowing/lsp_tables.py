@@ -158,7 +158,7 @@ def zsd_params(
             np.maximum(-1.0, -0.17 * d2d / 1000 - 0.01 * (hut - 1.5) + 0.22),
         )
         sg = np.where(nl, 0.30, 0.34)
-        # CONFERIR (fading.md §3.2): arctan taken in radians and converted to degrees
+        # arctan taken in radians and converted to degrees (TR 38.901 V17.0.0 Tab. 7.5-9, eq. 7.5-19)
         dd = np.maximum(d2d, 1e-3)
         off_n = np.degrees(np.arctan((35.0 - 3.5) / dd) - np.arctan((35.0 - 1.5) / dd))
         off = np.where(nl, off_n, 0.0)

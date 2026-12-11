@@ -1,0 +1,116 @@
+{
+ "selected": {
+  "bench_fullbuffer_7": {
+   "ddpg": "runs/bench_fullbuffer_7/ddpg_lr0.0003",
+   "td3": "runs/bench_fullbuffer_7/td3_lr0.0003",
+   "sac": "runs/bench_fullbuffer_7/sac_lr0.0003",
+   "ppo": "runs/bench_fullbuffer_7/ppo_lr0.0003"
+  },
+  "bench_qos_mixed": {
+   "ddpg": "runs/bench_qos_mixed/ddpg",
+   "td3": "runs/bench_qos_mixed/td3",
+   "sac": "runs/bench_qos_mixed/sac",
+   "ppo": "runs/bench_qos_mixed/ppo"
+  },
+  "bench_mobility": {
+   "sac": "runs/bench_mobility/sac"
+  },
+  "bench_multicell": {
+   "sac": "runs/bench_multicell/sac"
+  }
+ },
+ "runs": [
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "ddpg",
+   "run": "ddpg_lr0.0003",
+   "learning_rate": 0.0003,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "ddpg",
+   "run": "ddpg_lr0.001",
+   "learning_rate": 0.001,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "td3",
+   "run": "td3_lr0.0003",
+   "learning_rate": 0.0003,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "td3",
+   "run": "td3_lr0.001",
+   "learning_rate": 0.001,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "sac",
+   "run": "sac_lr0.0003",
+   "learning_rate": 0.0003,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "sac",
+   "run": "sac_lr0.001",
+   "learning_rate": 0.001,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "ppo",
+   "run": "ppo_lr0.0003",
+   "learning_rate": 0.0003,
+   "best_val": 233.79787096779705
+  },
+  {
+   "bench": "bench_fullbuffer_7",
+   "algo": "ppo",
+   "run": "ppo_lr0.001",
+   "learning_rate": 0.001,
+   "best_val": 233.4412771858055
+  },
+  {
+   "bench": "bench_qos_mixed",
+   "algo": "ddpg",
+   "run": "ddpg",
+   "best_val": 69.90640177620124
+  },
+  {
+   "bench": "bench_qos_mixed",
+   "algo": "td3",
+   "run": "td3",
+   "best_val": 69.90640177620124
+  },
+  {
+   "bench": "bench_qos_mixed",
+   "algo": "sac",
+   "run": "sac",
+   "best_val": 71.03234824669175
+  },
+  {
+   "bench": "bench_qos_mixed",
+   "algo": "ppo",
+   "run": "ppo",
+   "best_val": 70.2680026158482
+  },
+  {
+   "bench": "bench_mobility",
+   "algo": "sac",
+   "run": "sac",
+   "best_val": 156.29475871854058
+  },
+  {
+   "bench": "bench_multicell",
+   "algo": "sac",
+   "run": "sac",
+   "best_val": 233.5534237574458
+  }
+ ]
+}

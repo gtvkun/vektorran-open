@@ -89,7 +89,7 @@ def _qos_ctx():
 
 @pytest.mark.parametrize(
     ("cls", "m0", "m1"),
-    [(MLWDF, 2.3026, 0.4605), (LogRule, 1.2880, 0.2378), (ExpRule, 3.2180, 1.0810)],
+    [(MLWDF, 2.3026, 0.4605), (LogRule, 1.2809, 0.2364), (ExpRule, 3.7605, 1.0923)],
 )
 def test_hand_case_3_2(cls, m0, m1):
     ctx, info = _qos_ctx()
@@ -258,3 +258,10 @@ def test_weighted_mlwdf_form():
     m = np.exp(s.metric(ctx))
     ref = np.broadcast_to(_make(MLWDF, info, rt_only=False).metric(ctx), m.shape)
     np.testing.assert_allclose(m, ref, rtol=1e-6)
+
+
+def test_exp_log_default_constants():
+    """a_u = a_coeff/τ_u without the 0.99 factor; EXP a_coeff = 6, LOG a_coeff = 5, c = 1.1
+    (Sadiq, Madan, Sampath 2009; Piro et al. 2011)."""
+    assert ExpRule.Params().a_coeff == 6.0 and ExpRule.Params().c == 1.0
+    assert LogRule.Params().a_coeff == 5.0 and LogRule.Params().c == 1.1

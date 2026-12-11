@@ -2,7 +2,7 @@
 
 Status: especificação para implementação (clean-room). Fontes: 3GPP TR 38.901 v17.0.0 §7.1 (eq. 7.1-1 a 7.1-26),
 §7.3 (Tab. 7.3-1, eq. 7.3-1 a 7.3-5), Tab. 7.8-1/7.8-2; 3GPP TS 38.214 v17 §5.2.2.2.1 (codebook Type I single-panel,
-Tab. 5.2.2.2.1-1/-2/-3) — CONFERIR conferência final contra o TS 38.214 (não disponível localmente durante a redação).
+Tab. 5.2.2.2.1-1/-2/-3) — conferido contra o TS 38.214 V17.5.0 (ETSI TS 138 214 V17.5.0, 2023-04); ver `docs/standards_check.md`.
 
 ## 1. Propósito
 
@@ -115,7 +115,7 @@ Mapeamentos: `per_element` (cada elemento = porta, T = E); `column_tilt` (cada c
 (A-12): T = P·N·Mg·Ng, ex. Tab. 7.8-2 config. 1 com M=4,N=4,P=2: todos os 16 elementos por polarização → 1 porta);
 `subarray` (blocos K×1).
 
-### 4.6 Codebook Type I single-panel (TS 38.214 §5.2.2.2.1) — CONFERIR
+### 4.6 Codebook Type I single-panel (TS 38.214 §5.2.2.2.1) — conferido (V17.5.0)
 
 Portas CSI-RS: $P_\text{CSI-RS} = 2N_1N_2$ (dupla polarização; primeira metade = slant +45°, segunda = −45°).
 Índice de porta dentro de uma polarização: $i = n_1 N_2 + n_2$, n1 = 0..N1−1 (dimensão 1, horizontal: N1 = N·Ng),
@@ -150,7 +150,7 @@ $$W^{(1)}_{l,m,n} = \frac{1}{\sqrt{P_\text{CSI-RS}}}\begin{bmatrix}v_{l,m}\\ \va
 2 camadas, codebookMode = 1: $i_2\in\{0,1\}$; $l' = l + k_1$, $m' = m + k_2$ com (k1, k2) de $i_{1,3}$ (Tab. 5.2.2.2.1-3):
 $$W^{(2)}_{l,l',m,m',n} = \frac{1}{\sqrt{2P_\text{CSI-RS}}}\begin{bmatrix}v_{l,m} & v_{l',m'}\\ \varphi_n v_{l,m} & -\varphi_n v_{l',m'}\end{bmatrix} \tag{A-17}$$
 
-Tab. 5.2.2.2.1-3 (i13 → (k1, k2)) — CONFERIR:
+Tab. 5.2.2.2.1-3 (i13 → (k1, k2)) — conferida com o TS 38.214 V17.5.0 (as Tab. 5.2.2.2.1-1 e -2 acima também):
 
 | i13 | N1 > N2 > 1 | N1 = N2 | N1 = 2, N2 = 1 | N1 > 2, N2 = 1 |
 |---|---|---|---|---|
@@ -159,7 +159,9 @@ Tab. 5.2.2.2.1-3 (i13 → (k1, k2)) — CONFERIR:
 | 2 | (0, O2) | (0, O2) | — | (2O1, 0) |
 | 3 | (2O1, 0) | (O1, O2) | — | (3O1, 0) |
 
-Índices l' (e m') tomados módulo N1O1 (N2O2) — CONFERIR (o TS limita os intervalos de i11 de forma a não exceder).
+Índices l' (e m') tomados módulo N1O1 (N2O2). Conferido: o TS **não** limita i11 (i11 ∈ 0..N1O1−1, e l' = i11 + k1
+pode passar de N1O1−1), mas v_{l,m} de (A-14) é periódico em l com período N1O1 (e em m com período N2O2), então o
+módulo é exatamente equivalente.
 
 2 portas (Tab. 5.2.2.2.1-1): 1 camada, TPMI 0..3: $\frac{1}{\sqrt2}[1, 1]^T, \frac{1}{\sqrt2}[1, j]^T, \frac{1}{\sqrt2}[1, -1]^T, \frac{1}{\sqrt2}[1, -j]^T$;
 2 camadas, 0..1: $\frac12\begin{bmatrix}1&1\\1&-1\end{bmatrix}$, $\frac12\begin{bmatrix}1&1\\j&-j\end{bmatrix}$.
@@ -242,5 +244,6 @@ Seleção: $k^\* = \arg\max_k$ RSRP_k (com ou sem fading). Grade default: φ_k �
 ## 7. Referências
 1. 3GPP TR 38.901 v17.0.0: §7.1.1–7.1.4 (eq. 7.1-1 a 7.1-26), §7.3 (Tab. 7.3-1, Fig. 7.3-1, eq. 7.3-1 a 7.3-5),
    Tab. 7.8-1 e 7.8-2.
-2. 3GPP TS 38.214 v17.x, "NR; Physical layer procedures for data", §5.2.2.2.1, Tab. 5.2.2.2.1-1, -2, -3 — CONFERIR.
+2. 3GPP TS 38.214 V17.5.0 (ETSI TS 138 214 V17.5.0, 2023-04), "NR; Physical layer procedures for data", §5.2.2.2.1,
+   Tab. 5.2.2.2.1-1, -2, -3 — conferido.
 3. 3GPP TR 36.897 v13.0.0 (virtualização/DFT de portas, citado na Tab. 7.8-1).

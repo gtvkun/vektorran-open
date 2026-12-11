@@ -3,7 +3,9 @@
 Status: especificação para implementação (clean-room). Fontes: 3GPP TR 38.901 v17.0.0 §7.8 (Tab. 7.8-1 a 7.8-5);
 contribuições 3GPP R1-165974 (resultados de calibração de grande escala), R1-165975 (calibração completa),
 R1-1700990 (componentes adicionais) — **curvas de referência não incluídas aqui; devem ser obtidas do servidor público
-do 3GPP (ftp/www.3gpp.org, pastas TSGR1_86/TSGR1_86b/TSGR1_AH) e digitalizadas** (CONFERIR); ITU-R M.2412-0 e M.2410-0.
+do 3GPP: `tsg_ran/WG1_RL1/TSGR1_85/Docs/R1-165974.zip`, `TSGR1_85/Docs/R1-165975.zip` e
+`TSGR1_AH/NR_AH_1701/Docs/R1-1700990.zip`. As CDFs das empresas vêm em planilhas `.xlsx` anexas, então não é
+preciso digitalizar** (conferido); ITU-R M.2412-0 e M.2410-0.
 
 ## 1. Propósito
 
@@ -69,12 +71,15 @@ $$G_u = \frac{P_{c^\*,u}}{\sum_{c\ne c^\*}P_{c,u} + N}\ \text{(com ruído)},\qqu
 
 ### 3.3 Procedimento
 1. Para cada campanha: N_drops ≥ 20 drops (sementes independentes), 10 UEs por célula (57 células → 570 UEs/drop;
-   ≥ 11 400 amostras/métrica), ou o número equivalente usado nas referências (CONFERIR em R1-165974).
+   ≥ 11 400 amostras/métrica). Conferido: R1-165974/R1-165975 e a TR 38.901 §7.8 não fixam o número de drops
+   (cada empresa escolheu o seu), então o valor acima é decisão de projeto.
 2. Por drop: `deployment.place` → LOS → pathloss (UMa: sorteio de h_E) → O2I → shadowing (sem LSP acoplado) →
    ganhos de antena → CL, geometry.
 3. Agregar todas as amostras; CDF empírica; percentis 5, 10, 50, 90, 95.
 
-### 3.4 Critérios de aceitação (decisão de projeto; CONFERIR com prática do 3GPP)
+### 3.4 Critérios de aceitação (decisão de projeto)
+Conferido: o 3GPP não define critério numérico de aprovação. R1-165974/R1-165975 apenas sobrepõem as CDFs de
+19 empresas. O critério abaixo é nosso.
 Para cada métrica: seja $\bar F_\text{ref}^{-1}(p)$ a média das curvas das empresas e $s(p)$ o desvio entre elas no
 percentil p. Aceitar se, para p ∈ {0.05, 0.10, 0.50, 0.90, 0.95}:
 $$|F_\text{VR}^{-1}(p) - \bar F_\text{ref}^{-1}(p)| \le \max(1\ \text{dB},\ 2s(p)) \tag{C-3}$$
@@ -117,7 +122,7 @@ Propriedades esperadas qualitativas (verificação automática):
 | Antena UT | M_g = N_g = 1, M = N = 1, P = 2, X-pol (0°/+90°), padrão isotrópico |
 | Associação | RSRP (fórmula) da porta CRS 0 |
 | Polarização | modelo 2 (TR 36.873) = `pol_model=2` |
-| Orientação UT | Ω_UT,α ~ U[0°, 360°], Ω_UT,β = 90°, Ω_UT,γ = 0° (CONFERIR: Tab. 7.8-2 lista β = 90° — interpretar conforme a convenção da TR) |
+| Orientação UT | Ω_UT,α ~ U[0°, 360°], Ω_UT,β = 90°, Ω_UT,γ = 0° (conferido na Tab. 7.8-2 da V17.0.0; aplicar literalmente pela rotação de §7.1.3, sem reinterpretar) |
 
 ### 4.2 Métricas (Tab. 7.8-2)
 1) Coupling loss da servidora (C-1, mas com RSRP: média de |H|² sobre portas/RBs da porta 0 incluindo fading);
@@ -147,7 +152,7 @@ Coeficiente de correlação (Tab. 7.8-5 nota 1): real
 $\rho = \frac{E[XY]-E[X]E[Y]}{\sqrt{E[X^2]-E[X]^2}\sqrt{E[Y^2]-E[Y]^2}}$; complexo
 $\rho = \left|\frac{E[XY^\*]-E[X]E[Y]^\*}{\sqrt{E[XX^\*]-E[X]E[X]^\*}\sqrt{E[YY^\*]-E[Y]E[Y]^\*}}\right|$. (C-5)
 
-## 6. Avaliação IMT-2020 (ITU-R M.2412 / M.2410) — CONFERIR todos os valores
+## 6. Avaliação IMT-2020 (ITU-R M.2412 / M.2410) — valores conferidos (M.2410-0 Tab. 1 e 2; M.2412-0 Tab. 5)
 
 Ambientes: `deployment.md` §3.3. Métricas de nível de sistema (M.2410 §4; procedimentos M.2412 §7):
 - Eficiência espectral média por TRxP: $SE_\text{avg} = \frac{\sum_u R_u}{N_\text{TRxP}\cdot W}$ [bit/s/Hz/TRxP] (R_u = bits
@@ -155,7 +160,10 @@ Ambientes: `deployment.md` §3.3. Métricas de nível de sistema (M.2410 §4; pr
 - Eficiência espectral de 5º percentil do usuário: percentil 5 da CDF de $R_u/W$ [bit/s/Hz].
 - Capacidade de tráfego por área: $SE_\text{avg}\cdot W\cdot \rho_\text{TRxP}$ [bit/s/m²].
 - Requisitos mínimos de M.2410 (full buffer), DL/UL: média InH 9 / 6.75, Dense Urban 7.8 / 5.4, Rural 3.3 / 1.6
-  bit/s/Hz/TRxP; 5º percentil InH 0.3 / 0.21, Dense Urban 0.225 / 0.15, Rural 0.12 / 0.045 bit/s/Hz — CONFERIR.
+  bit/s/Hz/TRxP; 5º percentil InH 0.3 / 0.21, Dense Urban 0.225 / 0.15, Rural 0.12 / 0.045 bit/s/Hz — conferido
+  (M.2410-0 §4.4 Tab. 1 e §4.5 Tab. 2). Dense Urban vale para a camada macro. O 5º percentil Rural não se aplica à
+  config. LMLC. A média Rural deve ser atingida na config. C (ISD 6000 m) e numa das configs. com ISD 1732 m
+  (M.2412-0 §8.4).
 - Referência cruzada de resultados: 3GPP TR 37.910 (auto-avaliação 5G NR para IMT-2020) — usar como faixa de
   plausibilidade (não como critério de aprovação do canal).
 
@@ -175,10 +183,17 @@ Ambientes: `deployment.md` §3.3. Métricas de nível de sistema (M.2410 §4; pr
 
 ## 8. Referências
 1. 3GPP TR 38.901 v17.0.0 (ETSI TR 138 901 V17.0.0, 2022-04), §7.8.1–7.8.3, Tab. 7.8-1 a 7.8-5; Anexo A.
-2. 3GPP R1-165974, "Summary of large scale calibration" (RAN1#86, 2016) — CONFERIR título/número na fonte.
-3. 3GPP R1-165975, "Summary of full calibration" (RAN1#86, 2016) — CONFERIR.
-4. 3GPP R1-1700990 (calibração de componentes adicionais, 2017) — CONFERIR.
+2. 3GPP R1-165974, Samsung, "E-mail discussion summary of the large scale calibration", RAN1#85, Nanjing, maio 2016
+   (anexo `Phase1Calibration_v42_CMCC.xlsx`) — conferido (a versão anterior deste spec dizia RAN1#86).
+3. 3GPP R1-165975, Samsung, "E-mail discussion summary of the full scale calibration", RAN1#85, Nanjing, maio 2016
+   (anexos `Phase2Config1Calibration_v35_CMCC.xlsx`, `Phase2Config2Calibration_v28_CMCC.xlsx`) — conferido.
+4. 3GPP R1-1700990, Samsung, "e-mail discussion summary [87-35] on additional feature calibration", RAN1 NR Ad-Hoc#1,
+   Spokane, jan. 2017 (anexos `Phase3*.xlsx`: bloqueio, banda larga/array grande, absorção de oxigênio, consistência
+   espacial) — conferido.
 5. 3GPP TR 25.996 (definição circular de spread angular).
 6. 3GPP TR 36.873 v12.7.0 (3D dropping); TR 36.897 (virtualização).
-7. ITU-R Report M.2412-0 (2017), ITU-R Report M.2410-0 (2017) — CONFERIR.
-8. 3GPP TR 37.910 v16, "Study on self evaluation towards IMT-2020 submission" — CONFERIR.
+7. ITU-R Report M.2412-0 (10/2017), "Guidelines for evaluation of radio interface technologies for IMT-2020";
+   ITU-R Report M.2410-0 (11/2017), "Minimum requirements related to technical performance for IMT-2020 radio
+   interface(s)" — conferido.
+8. 3GPP TR 37.910 V16.1.0 (ETSI TR 137 910 V16.1.0, 2020-11), "Study on self evaluation towards IMT-2020
+   submission" — conferido.

@@ -104,7 +104,7 @@ FEATURES: tuple[str, ...] = ("rate", "avg_tput", "hol", "buffer", "inv_pdb", "pr
     references=[
         "docs/specs/rl.md §4.2 (metric_weights action)",
         "I.-S. Comşa et al., 'Towards 5G: a reinforcement learning-based scheduling solution for data "
-        "traffic management', IEEE TNSM 15(4), 2018 (CONFERIR)",
+        "traffic management', IEEE TNSM 15(4):1661–1675, 2018, doi:10.1109/TNSM.2018.2863563",
     ],
     status="tested",
     author="VektorRAN contributors",

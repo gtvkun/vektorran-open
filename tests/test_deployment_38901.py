@@ -176,6 +176,9 @@ def test_rma_preset():
 def test_dense_urban_in_car():
     lay = Imt2020DenseUrban(ue_per_cell=200).place(np.random.default_rng(8))
     assert abs(lay.ue_in_car.mean() - 0.2) < 0.015 and abs(lay.ue_indoor.mean() - 0.8) < 0.015
+    # M.2412-0 Tab. 5b: 20 % high-loss / 80 % low-loss O2I among indoor UEs
+    assert abs(lay.ue_o2i_high_loss[lay.ue_indoor].mean() - 0.2) < 0.02
+    assert not np.any(lay.ue_o2i_high_loss[~lay.ue_indoor])
 
 
 def test_t12_inh():

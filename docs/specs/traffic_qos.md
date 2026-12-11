@@ -48,8 +48,10 @@ sem atraso/descarte.
 - FIFO por UE (um fluxo por UE em v1; vários fluxos/UE é extensão: `flow` como 2ª dimensão).
 - `pull(n_bytes)`: retira da cabeça, segmentando o último pacote (RLC segmentation; TS 38.322).
   `n_bytes = floor(TBS/8) − header_bytes·(nº de SDUs/segmentos)`; `header_bytes` default 0
-  (overhead MAC/RLC/PDCP desconsiderado; parâmetro para estudos — **CONFERIR** valores típicos:
-  PDCP 2–3 B, RLC 1–3 B, MAC subheader 2–3 B por SDU, TS 38.321/38.322/38.323).
+  (overhead MAC/RLC/PDCP desconsiderado; parâmetro para estudos — valores conferidos:
+  PDCP 2 B (SN de 12 bits) ou 3 B (SN de 18 bits), TS 38.323 V17.5.0 §6.2.2; RLC UMD 1 B (SDU inteira) ou 1–2 B + 2 B
+  de SO (segmento), AMD 2–3 B (SN de 12/18 bits) + 2 B de SO por segmento, TS 38.322 V17.3.0 §6.2.2; subcabeçalho
+  MAC 2–3 B (campo L de 8/16 bits), TS 38.321 §6.1.2).
 - Pacote **entregue** quando todos os seus bytes tiverem ACK; atraso do pacote =
   `(t_ack_tx − arrival_slot + 1)·slot_s`, onde t_ack_tx = slot da transmissão (bem-sucedida) do
   último segmento (o "+1" conta o fim do slot). Atraso de feedback HARQ não entra (opção
@@ -77,8 +79,9 @@ Por 5QI: agregação das mesmas grandezas.
 
 ## 3. QoS: tabela 5QI (TS 23.501 Tab. 5.7.4-1)
 
-Transcrita de TS 23.501 (versão recente; **CONFERIR** contra a versão oficial citada no card —
-conferida com reprodução pública da V20.2.0). Colunas: tipo de recurso, nível de prioridade
+Conferida contra o TS 23.501 V19.5.0 (ETSI TS 123 501 V19.5.0, 2026-01) e V17.7.0, Tab. 5.7.4-1 (e reprodução
+pública da V20.2.0). Nota: na Rel-17 (V17.7.0) o 5QI 75 estava reservado (NOTE 14); na V19.5.0 voltou para V2X/A2X
+com os valores abaixo. Colunas: tipo de recurso, nível de prioridade
 default, PDB (Packet Delay Budget, CN+AN), PER (Packet Error Rate), MDBV (Maximum Data Burst
 Volume), janela de média, exemplos. As NOTAS da norma (ajustes de PDB, p.ex. subtrair o atraso
 da CN) não estão reproduzidas — ver §3.1.
@@ -125,7 +128,9 @@ Implementação: `QOS_TABLE: dict[int, Qos5qi]` (dataclass: `resource_type`, `pr
 
 ### 3.1 PDB no RAN
 A norma define PDB fim-a-fim entre UE e UPF; parte é da CN (TS 23.501 cita valores de
-1–20 ms conforme NOTE; **CONFERIR**). Parâmetro global `cn_delay_ms` (default 0, ex. 20 para
+1–20 ms conforme NOTE; conferido nas NOTEs 4–7 e 13 da Tab. 5.7.4-1: CN PDB estático de 1 ms para os 5QI
+82, 83, 87–90; 2 ms para 80, 85, 86; 5 ms para 84; 10 ms para 65, 69, 70; 20 ms para 1–10, 66, 67, 71–73, 75, 76, 79;
+nenhum para 74). Parâmetro global `cn_delay_ms` (default 0, ex. 20 para
 5QI GBR "clássicos"): `pdb_ran = PDB − cn_delay_ms` usado para descarte, métricas e escalonadores.
 
 ### 3.2 Arrays expostos ao escalonador (`QosArrays`)
@@ -158,37 +163,40 @@ Pacote de `size_bytes` a cada `period_ms` (+ jitter opcional ~ U[−j, j]).
 Teste T1: μ=1, 100 B a cada 20 ms, fase zero → chegadas nos slots 0, 40, 80, …; em 1 s: 50 pacotes, 5000 B.
 
 ### 4.3 FTP Model 3 (`ftp3`)
-Referência: 3GPP TR 36.872 V12.1.0 Annex A.2.1.3 e TR 36.889 V13 Annex A (definição de "FTP
-traffic model 3") — **CONFERIR** seção exata. Modelo: arquivos de tamanho fixo chegam a cada UE
+Referência: 3GPP TR 36.872 V12.1.0 Anexo A.1 e TR 36.889 V13.0.0 Anexo A.1 (definição de "FTP
+traffic model 3") — seções conferidas: linha "Traffic model" das tabelas de hipóteses (ex. TR 36.872 Tab. A.1.1-1;
+TR 36.889 A.1.1/A.1.2), arquivo de 0,5 Mbytes; FTP 1/2 em TR 36.814 V9.0.0 §A.2.1.3.1. Modelo: arquivos de tamanho fixo chegam a cada UE
 segundo processo de Poisson; cada arquivo vira um "pacote" grande (segmentado pela fila).
 
 | Parâmetro | Default | Faixa | Unidade | Fonte |
 |---|---|---|---|---|
-| `file_size_bytes` | 500 000 (0,5 MB) | 0,1 MB / 0,5 MB / 2 MB usuais | B | TR 36.872/36.889 (**CONFERIR** se MB = 10⁶ ou 2²⁰ B; parâmetro explícito em bytes) |
+| `file_size_bytes` | 500 000 (0,5 MB) | 0,1 MB / 0,5 MB / 2 MB usuais | B | TR 36.872/36.889 (conferido: MB = 10⁶ B; a TR 36.814 V9.0.0 §A.2.1.3.4 usa "500kbyte = 4 Mbit") |
 | `lambda_per_s` | 1.0 | >0 | arquivos/s por UE | escolhido para a carga ofertada |
 | `offered_load_bps` | – | – | bit/s | alternativa: λ = carga/(8·tamanho) |
 
 Decisão: o valor default é `file_size_bytes = 500_000` (0,5·10⁶) — explícito no YAML para evitar
-ambiguidade (**CONFERIR** convenção da norma).
+ambiguidade (convenção conferida: 10⁶ B).
 Métrica específica: **user perceived throughput** (UPT) por arquivo = `8·file_size / (t_last_byte_ack − t_arrival)`;
 reportar média, p5, p50, p95 de UPT (métrica 3GPP usual para FTP 3).
 Teste T2: λ = 2/s, 2000 s → nº de arquivos ≈ 4000 ± 3·√4000 (≈190); inter-chegadas com média 0,5 s
 (teste KS contra exponencial, p > 0,01).
 
 ### 4.4 VoIP (`voip`) — modelo on–off de 2 estados
-Referências: ITU-R M.2135-1 (2009), §8.? "VoIP traffic model" e 3GPP TR 36.814 Annex A
-(**CONFERIR** seções); modelo também em IEEE 802.16m EMD.
+Referências: ITU-R M.2135-1 (2009), Anexo 2 §2 ("VoIP traffic model", Tab. A2-1) e 3GPP TR 36.814 V9.0.0
+§A.2.1.3.2 (métricas VoIP) — seções conferidas; modelo também em IEEE 802.16m EMD.
 
 - Cadeia de Markov com estados ON (talk spurt) e OFF (silêncio), avaliada a cada quadro de voz
   de 20 ms; probabilidade de troca de estado por quadro `c = 0.01` em ambos → duração média de
   cada estado 2 s, fator de atividade 50%.
 - ON: um pacote a cada 20 ms com `payload_on_bytes` = 40 B (AMR 12,2 kbit/s: 244 bits ≈ 31 B
-  + cabeçalhos comprimidos RoHC/RTP/UDP/IP — **CONFERIR** decomposição).
-- OFF: SID a cada 160 ms com `payload_sid_bytes` = 15 B (**CONFERIR**).
+  + overhead, conferido na M.2135-1 Tab. A2-1: pré-cabeçalho RTP de 10 bits (244 + 10 = 254 bits → 32 B), RTP/UDP/IP
+  comprimido 4 B, RLC/segurança 2 B, CRC 2 B → 40 B).
+- OFF: SID a cada 160 ms com `payload_sid_bytes` = 15 B (conferido: M.2135-1 Tab. A2-1, "5 bytes + header").
 - Estado inicial: estacionário (ON com prob. 0,5). 5QI default 1.
 - Critério de capacidade VoIP usual: UE satisfeito se ≥ 98% dos pacotes entregues em ≤ 50 ms de
-  atraso no RAN; capacidade = nº de UEs/célula com ≥ 95% satisfeitos (3GPP TR 25.814 / TR 36.814 —
-  **CONFERIR**). Implementar como métrica `voip_satisfaction(threshold_ms=50, ratio=0.98)`.
+  atraso no RAN; capacidade = nº de UEs/célula com ≥ 95% satisfeitos (conferido: TR 36.814 V9.0.0
+  §A.2.1.3.2, valores entre colchetes [95 %], [98 %], [50 ms]; a ITU-R M.2135-1 §7.1.3 exige < 2 % de usuários em
+  outage, i.e. ≥ 98 % satisfeitos). Implementar como métrica `voip_satisfaction(threshold_ms=50, ratio=0.98)`.
 
 | Parâmetro | Default | Unidade |
 |---|---|---|
@@ -203,7 +211,9 @@ Teste T3: 10⁴ s simulados → fração de tempo ON ∈ [0,48, 0,52]; taxa méd
 
 ### 4.5 Vídeo — NGMN streaming (`video_ngmn`)
 Referência: NGMN Alliance, "NGMN Radio Access Performance Evaluation Methodology", v1.0, jan. 2008,
-Annex (Video streaming model) — **CONFERIR** tabela.
+Anexo A, Tab. 8 "Video Streaming Traffic Parameters" — conferido. O k da Pareto (40 B / 2,5 ms) foi confirmado na
+Tab. 40 do IEEE 802.16m-08/004r5 (EMD), que traz os mesmos parâmetros. Nota: o EMD descarta e re-sorteia x > máx;
+o NGMN (e este spec) satura em máx.
 
 - Quadros a cada 100 ms (10 fps); 8 pacotes (slices) por quadro.
 - Tamanho do pacote: Pareto truncada, K = 40 B, α = 1.2, máx 250 B (média ≈ 100 B).
@@ -217,7 +227,10 @@ Teste T4: 10⁵ amostras → médias 101,4 B ± 1% e 5,94 ms ± 1%.
 
 ### 4.6 XR / cloud gaming (`xr`) — 3GPP TR 38.838
 Referência: 3GPP TR 38.838 V17.0.0, "Study on XR (Extended Reality) evaluations for NR", §5.1
-(modelos de tráfego DL) — **CONFERIR** todos os valores.
+(modelos de tráfego DL) — conferido: §5.1.1 Tab. 5.1.1.1-1 (tamanho), 5.1.1.2-1 (jitter), 5.1.1.4-1 (X = 99 %);
+§5.3.1 Tab. 5.3.1-1 (VR: R = 30/45 Mb/s, opcional 60; F = 60 fps; PDB 10 ms, opcional 5/20); §5.4.1 Tab. 5.4.1-1
+(CG: R = 30/8 Mb/s, opcional 45; PDB 15 ms, opcional 10/30); §7.2.2 (capacidade com Y = 90 %, opcional 95 %).
+F = 30/90 fps são extensões nossas (a TR usa 60 fps e menciona 120).
 
 - Um pacote (frame/"PDU set") por quadro de vídeo a `fps` (default 60; opções 30, 90, 120).
 - Tamanho: Gaussiana truncada com média `S̄ = R/(8·fps)` bytes, desvio 10,5% de S̄, faixa

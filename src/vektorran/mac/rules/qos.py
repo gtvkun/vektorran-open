@@ -112,12 +112,12 @@ class MLWDF(DelayRule):
     summary="EXP/PF: RT UEs get exp((a_u W_u − χ)/(1+√χ))·r/R̄ (χ = cell mean of a W over RT); NRT PF.",
     description=(
         "RT: M = exp((a_u W_u − χ)/(1 + √χ)) · r_{u,b}/R̄_u, a_u = −ln(δ_u)/τ_u, χ = mean of a_j W_j "
-        "over the eligible RT UEs of the cell. NRT: M = r/R̄ (v1 simplification of the original "
-        "w(t)/M(t) weight; CONFERIR)."
+        "over the eligible RT UEs of the cell. NRT: M = r/R̄ (documented v1 simplification of the "
+        "original w(t)/M(t) weight, docs/standards_check.md item 65)."
     ),
     references=[
         "J.-H. Rhee, J. M. Holtzman, D. K. Kim, 'Scheduling of real/non-real time services: adaptive "
-        "EXP/PF algorithm', IEEE VTC 2003-Spring (CONFERIR)",
+        "EXP/PF algorithm', IEEE VTC 2003-Spring, doi:10.1109/VETECS.2003.1207583",
         "docs/specs/schedulers.md §3 (exp_pf)",
     ],
     status="tested",
@@ -143,14 +143,19 @@ class ExpPF(DelayRule):
     summary="EXP rule: b_u·exp(a_u W_u / (c + mean(a W)^η))·r with b_u = 1/d̄_u.",
     description=(
         "M = b_u exp(a_u W_u / (c + χ̄^η)) r_{u,b}, χ̄ = (1/N) Σ_j a_j W_j over the eligible UEs of "
-        "the cell, b_u = 1/d̄_u, a_u = a_coeff/(0.99 τ_u) with a_coeff ∈ [5, 10] (default 5), c = 1, "
-        "η = 1/2 (constants: CONFERIR). rt_only=true gives NRT UEs b_u·r instead."
+        "the cell, b_u = 1/d̄_u, a_u = a_coeff/τ_u with a_coeff ∈ [5, 10] (default 6), c = 1, "
+        "η = 1/2 (Sadiq, Madan, Sampath 2009 §4.2.2; Piro et al. 2011 Tab. III). "
+        "rt_only=true gives NRT UEs b_u·r instead."
     ),
     references=[
         "S. Shakkottai, A. L. Stolyar, 'Scheduling for multiple flows sharing a time-varying channel: "
         "the exponential rule', AMS Translations Series 2, vol. 207, 2002",
         "B. Sadiq, S. J. Baek, G. de Veciana, 'Delay-optimal opportunistic scheduling and approximations: "
         "the Log rule', IEEE/ACM ToN 19(2), 2011",
+        "B. Sadiq, R. Madan, A. Sampath, 'Downlink scheduling for multiclass traffic in LTE', "
+        "EURASIP J. Wireless Commun. Netw., 2009, §4.2.2",
+        "G. Piro, L. A. Grieco, G. Boggia, R. Fortuna, P. Camarda, 'Two-level downlink scheduling for "
+        "real-time multimedia services in LTE networks', IEEE Trans. Multimedia 13(5), 2011, Tab. III",
         "docs/specs/schedulers.md §3, §3.2",
     ],
     status="tested",
@@ -161,14 +166,14 @@ class ExpRule(DelayRule):
     """b·exp(aW/(c + χ̄^η))·r."""
 
     class Params(DelayRule.Params):
-        a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / (0.99 τ_u).")
+        a_coeff: float = Field(6.0, ge=0, description="a_u = a_coeff / τ_u (range 5..10, Sadiq et al. 2009).")
         c: float = Field(1.0, gt=0, description="Constant c in the denominator.")
         eta: float = Field(0.5, ge=0, description="Exponent η of the mean weighted delay.")
         rt_only: bool = Field(False, description="Apply the exponential weight only to RT UEs.")
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
-        a = p.a_coeff / (0.99 * self.pdb(ctx))
+        a = p.a_coeff / self.pdb(ctx)
         dbar = self.mean_rate(ctx)
         aw = self.delay(ctx, a, dbar)
         app = np.asarray(ctx.qos.is_rt, dtype=bool) if p.rt_only else np.ones(ctx.n_ues, dtype=bool)
@@ -181,14 +186,19 @@ class ExpRule(DelayRule):
 @register(
     "scheduler",
     "log_rule",
-    summary="LOG rule: b_u·ln(c + a_u W_u)·r with b_u = 1/d̄_u, a_u = 5/(0.99 τ_u), c = 1.1.",
+    summary="LOG rule: b_u·ln(c + a_u W_u)·r with b_u = 1/d̄_u, a_u = 5/τ_u, c = 1.1.",
     description=(
-        "M = b_u ln(c + a_u W_u) r_{u,b}, b_u = 1/d̄_u, a_u = a_coeff/(0.99 τ_u) (default a_coeff = 5), "
-        "c = 1.1 (constants: CONFERIR). rt_only=true gives NRT UEs b_u·r instead."
+        "M = b_u ln(c + a_u W_u) r_{u,b}, b_u = 1/d̄_u, a_u = a_coeff/τ_u (default a_coeff = 5), "
+        "c = 1.1 (Sadiq, Madan, Sampath 2009 §4.2.2; Piro et al. 2011 Tab. III). "
+        "rt_only=true gives NRT UEs b_u·r instead."
     ),
     references=[
         "B. Sadiq, S. J. Baek, G. de Veciana, 'Delay-optimal opportunistic scheduling and approximations: "
         "the Log rule', IEEE/ACM ToN 19(2), 2011 (INFOCOM 2009)",
+        "B. Sadiq, R. Madan, A. Sampath, 'Downlink scheduling for multiclass traffic in LTE', "
+        "EURASIP J. Wireless Commun. Netw., 2009, §4.2.2",
+        "G. Piro et al., 'Two-level downlink scheduling for real-time multimedia services in LTE "
+        "networks', IEEE Trans. Multimedia 13(5), 2011, Tab. III",
         "docs/specs/schedulers.md §3, §3.2",
     ],
     status="tested",
@@ -199,13 +209,13 @@ class LogRule(DelayRule):
     """b·ln(c + aW)·r."""
 
     class Params(DelayRule.Params):
-        a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / (0.99 τ_u).")
+        a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / τ_u (Sadiq et al. 2009).")
         c: float = Field(1.1, gt=1.0, description="Constant c (> 1 keeps the log positive).")
         rt_only: bool = Field(False, description="Apply the log weight only to RT UEs.")
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
-        a = p.a_coeff / (0.99 * self.pdb(ctx))
+        a = p.a_coeff / self.pdb(ctx)
         dbar = self.mean_rate(ctx)
         aw = self.delay(ctx, a, dbar)
         app = np.asarray(ctx.qos.is_rt, dtype=bool) if p.rt_only else np.ones(ctx.n_ues, dtype=bool)

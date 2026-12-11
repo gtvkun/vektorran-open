@@ -135,7 +135,7 @@ $$PL_1(d) = 20\log_{10}\!\left(\frac{40\pi\,d\,f_c}{3}\right) + \min(0.03h^{1.72
 $$PL_2 = PL_1(d_\text{BP}) + 40\log_{10}\!\left(\frac{d_\text{3D}}{d_\text{BP}}\right) \tag{P-15}$$
 $$PL_\text{RMa-LOS} = \begin{cases}PL_1(d_\text{3D}), & 10\,\text{m}\le d_\text{2D}\le d_\text{BP}, & \sigma_\text{SF}=4\\ PL_2, & d_\text{BP} < d_\text{2D}\le 10\,\text{km}, & \sigma_\text{SF}=6\end{cases}$$
 
-Decisão (CONFERIR): em (P-15) a norma escreve PL1(d_BP) e d3D/d_BP; avaliamos PL1 com d = d_BP diretamente (leitura
+Decisão (conferida com a TR 38.901 V17.0.0 Tab. 7.4.1-1): em (P-15) a norma escreve PL1(d_BP) e d3D/d_BP; avaliamos PL1 com d = d_BP diretamente (leitura
 literal). A alternativa (PL1 em d3D correspondente a d2D = d_BP) difere < 0.01 dB nos casos de teste.
 
 NLOS, 10 m ≤ d2D ≤ 5 km:
@@ -174,8 +174,10 @@ $$Pr_\text{LOS} = \begin{cases}1, & d_\text{2D-in}\le 5\\ \exp\!\left(-\frac{d_\
 Nota da tabela: derivada para alturas de antena 3 m (indoor), 10 m (UMi), 25 m (UMa).
 
 Soft LOS (opcional, §7.6.3.3, eq. 7.6-18/19): $LOS_\text{soft} = \frac12 + \frac1\pi\arctan\!\big(20\,(G + F(d))/\lambda\big)$,
-$F(d) = \sqrt2\,\mathrm{erf}^{-1}(2Pr_\text{LOS}(d)-1)$, G gaussiano espacialmente consistente — **CONFERIR** constantes
-(o texto extraído da norma está ilegível nesse ponto); implementar só após conferência.
+$F(d) = \sqrt2\,\mathrm{erf}^{-1}(2Pr_\text{LOS}(d)-1)$, G gaussiano espacialmente consistente — constantes conferidas
+(lidas do objeto de equação da fonte Word da TR 38.901 V17.0.0, `38901-h00.docx`, eq. 7.6-18:
+$LOS_\text{soft} = \tfrac12 + \tfrac1\pi\arctan\!\big(\tfrac{20}{\lambda}\,(G+F(d))\big)$, λ = comprimento de onda; a
+constante é 20 e λ entra com expoente 1).
 
 ### 4.9 Perda O2I em prédio (§7.4.3.1, eq. 7.4-2, 7.4-3)
 
@@ -211,8 +213,8 @@ por UE; válido em 0.6–60 GHz.
 Tab. 7.4.1-1: UMa 4/6 (LOS/NLOS); UMi 4/7.82; RMa LOS 4 (d2D ≤ d_BP) ou 6 (d2D > d_BP), NLOS 8; InH 3/8.03;
 opcionais 7.8 (UMa), 8.2 (UMi), 8.29 (InH). Para UEs **O2I** em UMa/UMi, Tab. 7.5-6 dá σ_SF = 7 dB (coluna O2I) e
 RMa O2I 8 dB — usar estes quando `indoor=True` e o modelo de fading estocástico estiver ativo; no modo só-grande-escala
-usar σ da Tab. 7.4.1-1 conforme o estado LOS do trecho externo (decisão; CONFERIR consistência com a calibração
-R1-165974).
+usar σ da Tab. 7.4.1-1 conforme o estado LOS do trecho externo (decisão de projeto; em aberto: a TR não dá σ_SF para O2I no modo só-grande-escala e R1-165974
+não documenta a hipótese usada por cada empresa).
 
 ## 5. Algoritmo
 

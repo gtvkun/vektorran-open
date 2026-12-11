@@ -24,9 +24,9 @@ Soft LOS (TR 38.901 §7.6.3.3, eq. 7.6-18/19 as transcribed in ``pathloss_los.md
     LOS_soft = 1/2 + (1/π)·arctan( c·(G + F(d)) / λ^q )
 
 with ``c = soft_los_c`` (20) and ``q = soft_los_lambda_power`` (1), λ the carrier wavelength [m].
-**CONFERIR**: the constants could not be read reliably from the standard text; they are
-parameters. ``LOS_soft ≥ 1/2`` ⇔ hard LOS, so the hard state of :meth:`sample` is consistent
-with :meth:`soft_los`.
+The constants (c = 20, q = 1) are those of TR 38.901 V17.0.0 eq. 7.6-18 (checked in
+``docs/standards_check.md`` item 43); they stay parameters. ``LOS_soft ≥ 1/2`` ⇔ hard LOS, so
+the hard state of :meth:`sample` is consistent with :meth:`soft_los`.
 
 The engine (interfaces v1.1) calls ``sample(prob, rng, cell_site)`` without UE identities;
 hash/spatial draws then need ``prob`` to cover all UEs (columns = global UE indices, true for
@@ -76,8 +76,10 @@ class LosParams(ParamsModel):
     margin_m: float = Field(
         100.0, ge=0, description="Margin around the drop area (spatial field).", json_schema_extra={"unit": "m"}
     )
-    soft_los_c: float = Field(20.0, gt=0, description="Soft-LOS constant c (eq. 7.6-18; CONFERIR).")
-    soft_los_lambda_power: float = Field(1.0, ge=0, description="Soft-LOS wavelength exponent q (CONFERIR).")
+    soft_los_c: float = Field(20.0, gt=0, description="Soft-LOS constant c (TR 38.901 eq. 7.6-18).")
+    soft_los_lambda_power: float = Field(
+        1.0, ge=0, description="Soft-LOS wavelength exponent q (TR 38.901 eq. 7.6-18)."
+    )
 
 
 def los_quantile(prob: Array) -> Array:
@@ -206,7 +208,7 @@ class ConsistentLosMixin(Component):
         ue_pos_m: Array | None = None,
         fc_hz: float | None = None,
     ) -> Array:
-        """Soft LOS weight in [0,1] (TR 38.901 §7.6.3.3; constants CONFERIR, see module docstring).
+        """Soft LOS weight in [0,1] (TR 38.901 §7.6.3.3, eq. 7.6-18; see module docstring).
         Requires a hash/spatial draw."""
         prob = np.asarray(prob, dtype=float)
         g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)  # type: ignore[arg-type]

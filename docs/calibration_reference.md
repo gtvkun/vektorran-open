@@ -76,9 +76,11 @@ the KS distance are in the last two columns.
 | InH 70 | +0.1 / +0.2 / +0.3 | −0.0 / −0.1 / +0.3 | −0.0 / −0.1 / +0.3 | 0.3 (1.0) | 0.010 |
 
 Observation: the UMa/UMi SIR runs about 0.5–0.7 dB below the reference mean around the median.
-That is inside the tolerance, but it is systematic. A candidate cause is the virtualization
-details of the 10-element port, which affect the side-lobe interference. It is worth checking
-when the full calibration (§7.8.2) is done.
+That is inside the tolerance, but it is systematic. It stays inside the spread of the 21
+companies (UMa 6 GHz p50: reference min 7.80 dB, ours 7.90 dB) and does not move with any
+Tab. 7.8-1-compliant modelling choice we tried (UE drop method, LOS and SF granularity,
+inter-site SF correlation); only interference-changing, non-compliant variants move it. The
+sensitivity study is in [Validation §3](validation.md#3-the-06-db-sir-offset-of-the-large-scale-calibration).
 
 Reproduce: `python scripts/calibrate.py` (about 1 min per campaign), or
 `VEKTORRAN_SLOW=1 pytest tests/calibration`. The fast tests in `tests/calibration` (reference

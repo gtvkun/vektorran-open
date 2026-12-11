@@ -1,0 +1,21 @@
+{
+ "seed": 1,
+ "fc_ghz": 2.0,
+ "bandwidth_mhz": 5.0,
+ "h_bs_m": 25.0,
+ "feedback_delay": 1,
+ "warmup_slots": 5,
+ "layout": "hex",
+ "isd_m": 500.0,
+ "roi_m": 1000.0,
+ "wrap": true,
+ "antenna": "sector",
+ "tx_power_dbm": 43.0,
+ "n_ues": 210,
+ "pathloss": "free",
+ "channel_model": "AWGN",
+ "n_slots": 3,
+ "schedulers": [
+  "round_robin"
+ ]
+}

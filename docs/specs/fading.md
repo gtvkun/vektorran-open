@@ -140,7 +140,8 @@ com a(f) = 0.208 l(f) − 0.782; b(f) = 25; c(f) = −0.13 l(f) + 2.03; e(f) = 7
 | c_ASD, c_ASA, c_ZSA | 2, 3, 3 | 2, 3, 3 | 2, 3, 3 |
 | ζ | 3 | 3 | 3 |
 
-(offset ZOD do RMa: a tabela não explicita a unidade; interpretar arctan em radianos convertido para graus — CONFERIR.)
+(offset ZOD do RMa, Tab. 7.5-9: a tabela não explicita a unidade. Como φ_offset,ZOD soma-se a ângulos em graus na
+eq. (7.5-19), o arctan (em radianos) é convertido para graus — conferido com a TR 38.901 V17.0.0.)
 
 **InH-Office**
 
@@ -258,7 +259,8 @@ decisão: usar as potências de (F-6) em LOS, pois o critério é "compared to t
 
 AOA (eq. 7.5-9 a 7.5-13), PAS wrapped Gaussian:
 $$\phi'_{n,\text{AOA}} = \frac{2(ASA/1.4)\sqrt{-\ln(P_n/\max P_n)}}{C_\phi} \tag{F-7}$$
-$C_\phi = C_\phi^\text{NLOS}$ (Tab. 7.5-2, N após poda? — usar N **da tabela de parâmetros**, antes da poda; CONFERIR)
+$C_\phi = C_\phi^\text{NLOS}$ (Tab. 7.5-2, com N **da tabela de parâmetros**, antes da poda — conferido: o §7.5 passo 6
+diz que os fatores de escala não mudam após a eliminação de clusters)
 em NLOS; em LOS $C_\phi = C_\phi^\text{NLOS}(1.1035 - 0.028K - 0.002K^2 + 0.0001K^3)$.
 $$\phi_{n,\text{AOA}} = X_n\phi'_{n,\text{AOA}} + Y_n + \phi_\text{LOS,AOA},\quad X_n\sim\mathcal U\{-1,1\},\ Y_n\sim\mathcal N(0,(ASA/7)^2) \tag{F-8}$$
 LOS: $\phi_{n,\text{AOA}} = (X_n\phi'_{n} + Y_n) - (X_1\phi'_{1} + Y_1 - \phi_\text{LOS,AOA})$ (F-9) — força o cluster 1 na
@@ -392,7 +394,12 @@ Tap LOS (TDL-D/E): $a_\text{LOS}(t) = \sqrt{\bar P_\text{LOS}}\,e^{j(2\pi f_S t 
 Resposta por RB: $H_b(t) = \sum_l a_l(t)e^{-j2\pi f_b\tau_l}$; saída `gain[c,u,b] = |H_b(t)|²`.
 MIMO (§7.7.5.2): (i) i.i.d. por par de antenas (correlação zero), ou (ii) Kronecker $\mathbf H_l = \mathbf R_{rx}^{1/2}\mathbf G_l\mathbf R_{tx}^{1/2}$
 com matrizes de correlação exponenciais de parâmetro α (BS), β (UE) ∈ {0, 0.7, 0.9, 0.99} (método TS 36.101/104
-Anexo B — CONFERIR forma exata para dupla polarização).
+Anexo B). Forma conferida (TS 36.101 V17.8.0 Anexo B.2.3 e B.2.3A): co-polar $[\mathbf R]_{ij} = \alpha^{((i-j)/(N-1))^2}$
+(**não** $\alpha^{|i-j|}$); dupla polarização $\mathbf R_\text{spat} = \mathbf P(\mathbf R_\text{BS}\otimes\boldsymbol\Gamma\otimes\mathbf R_\text{UE})\mathbf P^T$,
+$\boldsymbol\Gamma = \begin{bmatrix}1&0&-\gamma&0\\0&1&0&\gamma\\-\gamma&0&1&0\\0&\gamma&0&1\end{bmatrix}$, P = permutação de
+B.2.3A.1. Valores de referência (Tab. B.2.3A.3-1): média A α = 0,3, β = 0,6, γ = 0,2; alta α = 0,9, β = 0,9, γ = 0,3.
+A TR 38.901 §7.7.5.2 sugere α, β ∈ {0, 0.7, 0.9, 0.99}. O modelo $\rho^{|i-j|}$ (Loyka) pode continuar como opção,
+mas não deve ser chamado de "método TS 36.101".
 
 ### 6.3 Flat Rayleigh/Rice
 Um único tap (DS = 0): $g = |a(t)|^2$ com (F-19); Rice com K: $a = \sqrt{K/(K+1)}e^{j(2\pi f_S t+\varphi_0)} + \sqrt{1/(K+1)}\,a_\text{Ray}(t)$.
@@ -458,4 +465,5 @@ de implementação:
 4. Y. R. Zheng, C. Xiao, "Simulation models with correct statistical properties for Rayleigh fading channels",
    *IEEE Trans. Commun.*, 51(6), 2003.
 5. T. S. Rappaport, *Wireless Communications: Principles and Practice*, 2ª ed., Prentice Hall, 2002, §5.4.
-6. 3GPP TS 36.101 / 36.104, Anexo B (matrizes de correlação MIMO) — CONFERIR.
+6. 3GPP TS 36.101 V17.8.0 (ETSI TS 136 101 V17.8.0, 2023-01), Anexo B.2.3 e B.2.3A (matrizes de correlação MIMO,
+   inclusive polarização cruzada) — conferido.

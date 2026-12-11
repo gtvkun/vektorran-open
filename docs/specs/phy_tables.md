@@ -2,8 +2,8 @@
 
 > Status: especificação normativa para implementação. Fonte única para o implementador.
 > Clean-room: escrita a partir de 3GPP TS 38.211, TS 38.212, TS 38.214, TS 38.101-1/-2.
-> Itens marcados **CONFERIR** devem ser verificados contra a versão da norma citada antes de
-> marcar o componente como `validated`.
+> Os itens antes marcados CONFERIR foram conferidos contra TS 38.211 V17.4.0, TS 38.214 V17.5.0,
+> TS 38.101-1 V17.7.0 e TS 38.101-2 V17.7.0; ver `docs/standards_check.md`.
 
 ## 1. Propósito
 
@@ -75,8 +75,8 @@ Requisitos de implementação:
 | 5 | 480 | normal | 14 | 32 | 320 | 0,03125 | FR2-2 (Rel-17) |
 | 6 | 960 | normal | 14 | 64 | 640 | 0,015625 | FR2-2 (Rel-17) |
 
-Fontes: TS 38.211 Tab. 4.2-1, 4.3.2-1, 4.3.2-2. μ = 5, 6 introduzidos na Rel-17 (**CONFERIR** versão
-da TS 38.211 ≥ V17.0.0). O simulador aceita μ ∈ {0..6}; validação pydantic emite aviso se
+Fontes: TS 38.211 Tab. 4.2-1, 4.3.2-1, 4.3.2-2. μ = 5, 6 introduzidos na Rel-17 (conferido: presentes
+na Tab. 4.2-1 da TS 38.211 V17.4.0). O simulador aceita μ ∈ {0..6}; validação pydantic emite aviso se
 (μ, FR) não for combinação padronizada para dados.
 
 Duração de símbolo (com CP normal, média): T_symb ≈ slot_duration / 14. O simulador não modela
@@ -103,8 +103,8 @@ N_RB = máxima configuração de transmissão (RBs utilizáveis, já descontada 
 | 30 kHz | 11 | 24 | 38 | 51 | 65 | 78 | 92 | 106 | 119 | 133 | 162 | 189 | 217 | 245 | 273 |
 | 60 kHz | N/A | 11 | 18 | 24 | 31 | 38 | 44 | 51 | 58 | 65 | 79 | 93 | 107 | 121 | 135 |
 
-**CONFERIR**: colunas 35 MHz e 45 MHz (adicionadas em releases posteriores à Rel-15; valores da linha
-15 kHz até 40 MHz conferidos com cópia Rel-17 da norma; 242/92/119/44/58 não conferidos).
+Conferido: a tabela inteira, inclusive as colunas de 35 e 45 MHz (242/92/119/44/58), é igual à TS 38.101-1
+V17.7.0 Tab. 5.3.2-1.
 Larguras < 5 MHz (Rel-18, ex. 3 MHz) fora do escopo.
 
 ### 4.2 FR2 (TS 38.101-2 Tab. 5.3.2-1)
@@ -114,7 +114,8 @@ Larguras < 5 MHz (Rel-18, ex. 3 MHz) fora do escopo.
 | 60 kHz | 66 | 132 | 264 | N/A |
 | 120 kHz | 32 | 66 | 132 | 264 |
 
-**CONFERIR** (valores de memória da literatura; FR2-2 com 480/960 kHz não incluído).
+Conferido com a TS 38.101-2 V17.7.0 Tab. 5.3.2-1. Fora do escopo: SCS 480 kHz (400/800/1600 MHz → 66/124/248)
+e 960 kHz (400/800/1600/2000 MHz → 33/62/124/148), opcionais nesta release.
 
 `n_rb(bw, scs)` levanta `ValueError` para combinação N/A. Parâmetro de cenário alternativo
 `n_rb_override: int` permite qualquer valor (ex. estudos com 6G "genérico").
@@ -122,7 +123,7 @@ Larguras < 5 MHz (Rel-18, ex. 3 MHz) fora do escopo.
 ### 4.3 Agrupamento em RBGs / sub-bandas
 O simulador escalona com granularidade configurável `rbg_size` (default 1 = por PRB).
 Para referência, TS 38.214 Tab. 5.1.2.2.1-1 (tamanho P do RBG nominal pela largura do BWP:
-1–36 → 2/4; 37–72 → 4/8; 73–144 → 8/16; 145–275 → 16/16, configurações 1/2) — **CONFERIR**.
+1–36 → 2/4; 37–72 → 4/8; 73–144 → 8/16; 145–275 → 16/16, configurações 1/2) — conferido (TS 38.214 V17.5.0).
 Sub-bandas de CSI: ver `csi_harq_la.md`. Se `B % rbg_size != 0`, o último RBG é menor.
 Toda a cadeia usa `B = ceil(N_RB / rbg_size)` "RBs lógicos"; `n_prb` de cada RB lógico é
 guardado em `rb_width[B]` (int) para o cálculo de TBS.
@@ -196,7 +197,8 @@ CQI 0 = "out of range" (UE não deve ser escalonado com base nele).
 | 15 | 64QAM | 772 | 4.5234 |
 
 BLER-alvo associada (TS 38.214 §5.2.2.1): tabelas 1 e 2 → 0,1; tabela 3 → 10⁻⁵.
-Tabela 4 (Rel-17, 1024QAM, Tab. 5.2.2.1-5) **não incluída** (CONFERIR se necessária).
+Tabela 4 (Rel-17, 1024QAM, Tab. 5.2.2.1-5; existe na TS 38.214 V17.5.0, junto com a tabela MCS 5.1.3.1-4)
+**não incluída** (decisão de escopo).
 
 ## 6. Tabelas MCS para PDSCH (TS 38.214 §5.1.3.1)
 

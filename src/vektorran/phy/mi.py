@@ -7,7 +7,7 @@ Gray labelling, noise CN(0, 1/γ):
     I_m(γ) = 1 − (1/m) Σ_k E[ log2( Σ_{x'} e^{−γ|y−x'|²} / Σ_{x': b_k(x')=b_k(x)} e^{−γ|y−x'|²} ) ]
 
 (Caire, Taricco & Biglieri, IEEE Trans. IT 44(3), 1998). For square QAM with a Gray label
-separable in I/Q (TS 38.211 §5.1 mappings are reported to be Gray per axis — CONFERIR), every
+separable in I/Q (the TS 38.211 V17.4.0 §5.1.3–5.1.5 mappings are Gray per axis), every
 bit only depends on one real dimension, so the expectation reduces *exactly* to a 1-D
 √M-PAM problem (per-dimension energy ½, noise variance 1/(2γ)), integrated here with
 Gauss–Hermite quadrature (``N_GH`` nodes, deterministic).

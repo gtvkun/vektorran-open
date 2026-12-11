@@ -2,7 +2,9 @@
 (``docs/specs/csi_harq_la.md`` §3, ``docs/specs/link_abstraction.md`` §7).
 
 * UE u measures in slot t if ``(t − offset_u) mod period == 0``; the report is usable at the
-  gNB from ``t + delay_slots`` on; the latest delivered report wins.
+  gNB from ``t + delay_slots`` on; the latest delivered report wins. ``delay_slots = None``
+  (default) gives 4·2^μ slots = 4 ms, the CSI reference resource offset n_CSI_ref of
+  TS 38.214 V17.5.0 §5.2.2.5 (periodic / semi-persistent report, one resource).
 * CQI wideband / per sub-band = highest CQI whose modcod has BLER ≤ target on the CSI
   reference resource (ESM over the band's RBs, AWGN curves of the link abstraction).
 * Sub-band CQI is sent as the 2-bit differential of TS 38.214 Tab. 5.2.2.1-1 and
@@ -78,8 +80,11 @@ class CqiCsi(Component):
         offset_mode: Literal["staggered", "zero"] = Field(
             "staggered", description="Per-UE report offset: u mod period ('staggered') or 0."
         )
-        delay_slots: int = Field(4, ge=0, le=64, description="Measurement-to-use delay (CONFERIR).",
-                                 json_schema_extra={"unit": "slot"})  # fmt: skip
+        delay_slots: int | None = Field(
+            None, ge=0, le=256,
+            description="Measurement-to-use delay (None: n_CSI_ref = 4·2^μ slots = 4 ms, TS 38.214 §5.2.2.5).",
+            json_schema_extra={"unit": "slot"},
+        )  # fmt: skip
         mode: Literal["3gpp", "ideal_sinr", "perfect"] = Field("3gpp", description="Report contents/timing.")
         cqi_table: int = Field(1, ge=1, le=3, description="CQI table (TS 38.214 Tab. 5.2.2.1-2/-3/-4).")
         bler_target: float | None = Field(None, gt=0, le=0.5, description="BLER target (None: 0.1 / 1e-5 tab. 3).")
@@ -103,7 +108,7 @@ class CqiCsi(Component):
         n_u, n_b = info.n_ues, info.n_rb
         self._perfect = p.mode == "perfect"
         self._period = 1 if self._perfect else p.period_slots
-        self._delay = 0 if self._perfect else p.delay_slots
+        self._delay = 0 if self._perfect else self.default_delay(info) if p.delay_slots is None else p.delay_slots
         zero = self._perfect or p.offset_mode == "zero"
         self.offset = np.zeros(n_u, dtype=np.int64) if zero else np.arange(n_u, dtype=np.int64) % self._period
         sb = p.subband_size_prb if p.subband_size_prb is not None else default_subband_size(n_b)
@@ -126,6 +131,12 @@ class CqiCsi(Component):
         self._t_meas = np.full(n_u, -1, dtype=np.int64)
         self._valid = np.zeros(n_u, dtype=bool)
         self._queue: deque[_Pending] = deque()
+
+    @staticmethod
+    def default_delay(info: SystemInfo) -> int:
+        """Default measurement-to-use delay: n_CSI_ref = 4·2^μ slots (4 ms) for periodic /
+        semi-persistent CSI with one resource (TS 38.214 V17.5.0 §5.2.2.5)."""
+        return 4 * 2 ** int(info.numerology)
 
     # ------------------------------------------------------------------ measurement
     def measure(self, slot: int, meas: SinrMeasurement, rng: Any = None) -> None:

@@ -49,6 +49,11 @@ class Explicit(Component):
         ue_d2d_in_m: list[float] | None = Field(
             None, description="[U] indoor 2D distance.", json_schema_extra={"unit": "m"}
         )
+        wrap_offsets_m: list[list[float]] | None = Field(
+            None,
+            description="[K][2] wrap-around image offsets (x, y); the first should be [0, 0]. None = no wrap-around.",
+            json_schema_extra={"unit": "m"},
+        )
 
         @model_validator(mode="after")
         def _check(self) -> Explicit.Params:
@@ -64,6 +69,9 @@ class Explicit(Component):
             ):
                 if val is not None and len(val) != n:
                     raise ValueError(f"{name} must have {n} entries")
+            w = self.wrap_offsets_m
+            if w is not None and (len(w) == 0 or any(len(x) != 2 for x in w)):
+                raise ValueError("wrap_offsets_m must be a non-empty list of [dx, dy]")
             return self
 
     def place(self, rng: np.random.Generator) -> Layout:
@@ -92,5 +100,7 @@ class Explicit(Component):
             ue_floor=np.ones(n_u, dtype=np.int16),
             ue_d2d_in_m=np.asarray(p.ue_d2d_in_m, dtype=float) if p.ue_d2d_in_m is not None else np.zeros(n_u),
             ue_o2i_high_loss=np.zeros(n_u, dtype=bool),
-            wrap_offsets_m=np.zeros((1, 2)),
+            wrap_offsets_m=(
+                np.asarray(p.wrap_offsets_m, dtype=float) if p.wrap_offsets_m is not None else np.zeros((1, 2))
+            ),
         )

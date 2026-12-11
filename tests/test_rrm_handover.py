@@ -415,3 +415,9 @@ def test_catalog_scenario_loads_and_runs():
     np.testing.assert_allclose(speeds[:3], [30.0, 60.0, 120.0])
     s = sim.run(20).summary
     assert "ho_rate_per_ue_per_s_g2" in s
+
+
+def test_default_execution_delays_tr36839():
+    """Defaults: report 10 ms, preparation 40 ms, interruption 40 ms (TR 36.839 Tab. 5.2.4.1)."""
+    p = A3Handover.Params()
+    assert (p.report_delay_ms, p.prep_delay_ms, p.interruption_ms) == (10.0, 40.0, 40.0)

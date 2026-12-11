@@ -80,26 +80,19 @@ reviewed.
 
 ### Items still to be confirmed against the standards ("CONFERIR")
 
-The implementation specs (`docs/specs/`, in Portuguese) mark with **CONFERIR** ("to be
-confirmed") every value that was written without the exact standard version at hand, or
-that is an engineering choice. A component that depends on such an item cannot be
-`validated` until the item is checked. The open items are:
+The implementation specs (`docs/specs/`, in Portuguese) used to mark with **CONFERIR** ("to be
+confirmed") every value written without the exact standard at hand. All 83 items were checked
+against public primary sources: 54 confirmed, 20 corrected, 9 open. The full table, with
+document, version, section and the code changes it implies, is in
+[Standards check](standards_check.md). The items still open are:
 
-| spec | item to confirm |
-|---|---|
-| antenna | TS 38.214 Type I single-panel codebook: Tables 5.2.2.2.1-1/-2/-3 (i13 → (k1, k2)), and the modulo-N1O1 handling of the beam indices l′, m′ |
-| calibration | exact titles and numbers of R1-165974 / R1-165975 / R1-1700990, and the number of drops used in the references; the acceptance criterion (eq. C-3, a project decision) against 3GPP practice; the UT orientation β = 90° (Tab. 7.8-2); all ITU-R M.2412 / M.2410 values used for IMT-2020 evaluation; TR 37.910 version |
-| csi_harq_la | CSI delay default (4 slots) against the TS 38.214 §5.4 minimum Z/Z′ times; subband size table; CQI offset table; K1 default (2 slots) against UE capability N1 (TS 38.214 §5.3); MCS change rules for retransmissions |
-| deployment | UEs per TRxP (M.2412); UE height model and floor distribution N_fl ~ U{4..8} (TR 36.873 Tab. 6-1); RMa outdoor speed; InH UE height; all IMT-2020 test-environment presets (M.2412 Tables 8-2..8-4) |
-| fading | RMa ZOD offset units; cluster count N used in C_φ (before or after pruning); dual-polarized correlation matrices (TS 36.101/36.104 Annex B) |
-| link_abstraction | UE noise figure per scenario; Gray labelling assumption for NR constellations; 16/64QAM MI approximation coefficients; analytic implementation gap (1 dB); Sionna API used to generate the BLER curves; generation cost estimate; engineering Δ(modcod) offsets and short-block slope; CSI reference resource details |
-| llm_mcp | MCP SDK API (`FastMCP`), protocol version, O-RAN and TS 28.312 document versions |
-| mobility | Dense Urban speeds (3 km/h indoor, 30 km/h in car; M.2412) |
-| pathloss_los | evaluation of PL1 at the breakpoint distance in eq. (P-15); constants of the spatially consistent LOS procedure; σ_SF of the outdoor part for O2I links |
-| phy_tables | μ = 5, 6 (Rel-17) numerologies; 35/45 MHz N_RB columns; FR2 N_RB values; subband sizes; MCS table 4 (1024QAM) not included |
-| rl | real-time loop timing (dApps / O-RAN); O-RAN WG documents; library minimum versions; one reference year |
-| rrm | L1 measurement period (TS 38.133); L3 reference period; CIO range; report and preparation delays (engineering values); interruption time formula; RLF timer defaults (N310/N311/T310); ping-pong window (TR 36.839) |
-| schedulers | EXP/PF authorship and form; EXP-rule and LOG-rule constants (Sadiq, Baek & de Veciana 2011); NRT handling in EXP/PF; FLS coefficients; SUS ε default |
+| spec | open item | why |
+|---|---|---|
+| link_abstraction | analytic implementation gap (1 dB), Δ(modcod) offsets, short-block slope, BLER-table generation cost | empirical; need the Sionna reference curves |
+| llm_mcp, rl | O-RAN document for the RT / near-RT / non-RT loop timing | the O-RAN WG1 documents require accepting a licence to download |
+| pathloss_los | σ_SF of the outdoor part for O2I links in large-scale-only mode | not specified by TR 38.901 or the calibration TDocs |
+| schedulers | SUS ε default (Yoo & Goldsmith 2006) | paper not openly available; kept as a tunable parameter |
+| schedulers | NOMA FTPA α_F = 0.4 | no standardized value |
 
 Help is very welcome here. If you have access to the cited documents, please open an issue
 with the template "Standards conformance". Give the document, version, section and the
