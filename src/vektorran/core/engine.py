@@ -29,6 +29,35 @@ Interfaces v1.1 hooks: optional keywords (``pathloss.compute(ue_idx=, cell_site=
 passed to components whose signature accepts them; ``link_adaptation.reset_offset(ue)`` is called
 for UEs that change serving cell; sparse :class:`FadingOutput` is consumed without a dense
 [C,U,B] array (:class:`RxPower`).
+
+PT-BR: O motor de simulação slot a slot (interfaces v1, ``docs/INTERFACES.md``).
+
+Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
+
+1. mobilidade (a distância percorrida por UE é acumulada) → 2. grande escala para os UEs que se moveram mais que
+   ``simulation.ls_update_distance_m`` (geometria com wrap-around, LOS, perda de percurso, sombreamento,
+   antena) + associação/handover → 3. desvanecimento → 4. chegadas e descartes de tráfego →
+5. CSI: medição do canal deste slot com a interferência das alocações do slot *anterior* (ou plena carga,
+   ``phy.csi_interference``), depois ``csi.available`` → estimativas por RB da adaptação de enlace →
+   :class:`SlotContext` →
+6. escalonamento → 7. SINR por RB com a interferência das alocações *reais* →
+8. SINR efetiva → combinação HARQ → BLER → decodificação (ACK/NACK) →
+9. eventos de feedback HARQ → tráfego entregue/perdido/reenfileirado, atualização do OLLA, vazão EWMA →
+10. métricas e observadores.
+
+Os passos 1–5 são :meth:`Simulator.begin_slot`, os passos 7–10 :meth:`Simulator.end_slot`; um agente de RL pode
+decidir no meio (``ctx.action = ...``, ou ``step(action=...)`` / ``step(allocation=...)``). Downlink.
+
+Caminho MIMO (interfaces v1.2, :mod:`vektorran.core.mimo`): quando ``phy.mimo.mode`` resolve para MIMO
+(``phy.max_layers > 1`` ou ``carrier.n_tx/n_rx > 1``) o passo 3 usa ``fading.matrix`` (ou o fallback
+espacial), o passo 5 entrega o canal servidor branqueado ao modelo de CSI (RI/PMI/CQI) e o passo 7 calcula a
+SINR pós-receptor por RB e por camada (MMSE/ZF/MRC) com a interferência precodificada das alocações reais
+(``phy.precoder``, grupos MU com ``phy.mimo.mu_precoder``). O caminho SISO não é alterado.
+
+Hooks das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
+``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) só são passadas a
+componentes cuja assinatura as aceita; ``link_adaptation.reset_offset(ue)`` é chamado para UEs que mudam de
+célula servidora; um :class:`FadingOutput` esparso é consumido sem um array denso [C,U,B] (:class:`RxPower`).
 """
 
 from __future__ import annotations
@@ -65,7 +94,10 @@ Observer = Callable[[SlotReport], Any]
 
 
 def accepts(fn: Any, name: str) -> bool:
-    """True if callable ``fn`` takes a parameter ``name`` (or ``**kwargs``)."""
+    """True if callable ``fn`` takes a parameter ``name`` (or ``**kwargs``).
+
+    PT-BR: True se o callable ``fn`` recebe um parâmetro ``name`` (ou ``**kwargs``).
+    """
     try:
         params = inspect.signature(fn).parameters
     except (TypeError, ValueError):
@@ -81,6 +113,14 @@ class RxPower:
     * ``sparse``: ``rx`` [C,U] times ``background`` for every link, plus the detailed links
       ``(cells[k], ues[k])`` with gain ``gk`` [K,B'] (sparse :class:`FadingOutput`); the
       interference sum is ``bg·rxᵀa + S·(Δ ∘ a[cells])`` with the one-hot S [U,K].
+
+    PT-BR: Potência recebida por RB de todo enlace com desvanecimento de pequena escala, numa de três formas:
+
+    * ``flat``: ``p2`` [C,U] (ganho plano em frequência);
+    * ``full``: ``p3`` [C,U,B] (ganho denso);
+    * ``sparse``: ``rx`` [C,U] vezes ``background`` para todo enlace, mais os enlaces detalhados
+      ``(cells[k], ues[k])`` com ganho ``gk`` [K,B'] (:class:`FadingOutput` esparso); a soma de interferência é
+      ``bg·rxᵀa + S·(Δ ∘ a[cells])`` com a matriz one-hot S [U,K].
     """
 
     def __init__(self, rx: np.ndarray, fo: FadingOutput, info: SystemInfo, cache: dict[str, Any]):
@@ -118,7 +158,10 @@ class RxPower:
             self.p3 = rx[:, :, None] * np.broadcast_to(g, (info.n_cells, info.n_ues, info.n_rb))
 
     def _serving_gain(self, serv: np.ndarray) -> np.ndarray:
-        """[U,B'] gain of the serving link (background if not detailed)."""
+        """[U,B'] gain of the serving link (background if not detailed).
+
+        PT-BR: [U,B'] ganho do enlace servidor (background se não detalhado).
+        """
         n_u = serv.shape[0]
         key = serv.astype(np.int64) * n_u + np.arange(n_u)
         pos = np.searchsorted(self.link_key, key)
@@ -130,7 +173,10 @@ class RxPower:
         return out
 
     def sinr(self, serv: np.ndarray, active: np.ndarray | None, noise_mw: float) -> np.ndarray:
-        """[U,B] SINR of the serving links with interferers on ``active`` [C,B] (None = all)."""
+        """[U,B] SINR of the serving links with interferers on ``active`` [C,B] (None = all).
+
+        PT-BR: [U,B] SINR dos enlaces servidores com interferentes em ``active`` [C,B] (None = todos).
+        """
         n_u, n_b = serv.shape[0], self.n_rb
         u = np.arange(n_u)
         if self.mode == "flat":
@@ -145,7 +191,12 @@ class RxPower:
 
     def signal_interference(self, serv: np.ndarray, active: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
         """``(signal, interference)`` [U,B] received powers per RB of the serving links with the
-        interferers on ``active`` [C,B] (None = all cells on all RBs)."""
+        interferers on ``active`` [C,B] (None = all cells on all RBs).
+
+        PT-BR: ``(signal, interference)`` [U,B] potências recebidas por RB dos enlaces servidores com os interferentes
+        em
+        ``active`` [C,B] (None = todas as células em todos os RBs).
+        """
         n_u, n_b = serv.shape[0], self.n_rb
         u = np.arange(n_u)
         if self.mode == "flat":
@@ -168,6 +219,7 @@ class RxPower:
             a = active.astype(float)
             return s3, np.einsum("cub,cb->ub", p3, a) - s3 * a[serv]
         # sparse
+        # PT: esparso
         s = self.rx[serv, u][:, None] * self._serving_gain(serv)  # [U,B']
         s = np.broadcast_to(s, (n_u, n_b))
         if active is None:
@@ -180,18 +232,28 @@ class RxPower:
 
 class LargeScalePolicy:
     """When to refresh the large scale of each UE (``mobility.md`` §2: after
-    ``distance_m`` metres moved). Override ``due`` for other policies (time-based, ...)."""
+    ``distance_m`` metres moved). Override ``due`` for other policies (time-based, ...).
+
+    PT-BR: Quando atualizar a grande escala de cada UE (``mobility.md`` §2: após ``distance_m`` metros percorridos).
+    Sobrescreva ``due`` para outras políticas (baseadas em tempo, ...).
+    """
 
     def __init__(self, distance_m: float):
         self.distance_m = float(distance_m)
 
     def due(self, moved_m: np.ndarray, slot: int) -> np.ndarray:
-        """[U] bool — UEs whose large scale must be recomputed now."""
+        """[U] bool — UEs whose large scale must be recomputed now.
+
+        PT-BR: [U] bool — UEs cuja grande escala deve ser recalculada agora.
+        """
         return moved_m >= self.distance_m
 
 
 class Simulator:
-    """Downlink system-level simulator (see module docstring)."""
+    """Downlink system-level simulator (see module docstring).
+
+    PT-BR: Simulador sistêmico de downlink (ver a docstring do módulo).
+    """
 
     def __init__(
         self,
@@ -205,12 +267,15 @@ class Simulator:
         self.ls_policy = LargeScalePolicy(self.config.simulation.ls_update_distance_m)
         self.reset(seed)
 
-    # ================================================================== lifecycle
+    # ================================================================== lifecycle / ciclo de vida
     def _make(self, kind: str, spec: Any) -> Component:
         return registry.create(kind, spec.name, spec.params)
 
     def reset(self, seed: int | None = None) -> None:
-        """(Re)build every component and the initial state. Same seed → same run."""
+        """(Re)build every component and the initial state. Same seed → same run.
+
+        PT-BR: (Re)constrói todo componente e o estado inicial. Mesma semente → mesma execução.
+        """
         cfg = self.config
         self.seed = cfg.simulation.seed if seed is None else int(seed)
         self.rng = RngStreams(self.seed)
@@ -283,7 +348,7 @@ class Simulator:
         )
         self.cell_orientation_deg = layout.cell_orientation_deg()
         ue_pos = np.asarray(layout.ue_pos_m, dtype=float)
-        if mimo_on and comps.get("phy.precoder") is None:  # v1.2: default SU precoder
+        if mimo_on and comps.get("phy.precoder") is None:  # v1.2: default SU precoder / PT: v1.2: precoder SU default
             comps["phy.precoder"] = registry.create("precoder", "type1", {})
         self.precoder = comps.get("phy.precoder")
         for c in comps.values():
@@ -294,12 +359,14 @@ class Simulator:
         if mimo_on:
             self._mimo = MimoPath(info, mcfg, self.precoder, comps.get("phy.mimo.mu_precoder"), self.rng["mimo"])
         # optional mobility hook: initial positions (e.g. trajectories), after reset
+        # PT: hook opcional de mobilidade: posições iniciais (p.ex. trajetórias), após o reset
         init_pos = getattr(self.mobility, "init_position", None)
         if init_pos is not None:
             ue_pos = np.array(init_pos(ue_pos, self.rng["mobility"]), dtype=float)
             if ue_pos.shape != (info.n_ues, 3):
                 raise ValueError("mobility.init_position must return [U,3] positions")
         # v1.1: velocities are drawn after reset (mobility state may be created in reset)
+        # PT: v1.1: as velocidades são sorteadas após o reset (o estado da mobilidade pode ser criado no reset)
         self.ues = UeState(
             pos_m=ue_pos,
             vel_mps=np.array(
@@ -310,6 +377,7 @@ class Simulator:
             serving_cell=np.full(info.n_ues, -1, dtype=np.int32),
         )
         # optional v1.1 keywords, passed only to components that accept them
+        # PT: palavras-chave opcionais da v1.1, passadas só aos componentes que as aceitam
         self._pl_kw = {k for k in ("ue_idx", "cell_site") if accepts(self.pathloss.compute, k)}  # type: ignore[attr-defined]
         self._csi_rng = accepts(self.csi.measure, "rng")  # type: ignore[attr-defined]
         self._harq_modcod = accepts(self.harq.register_tx, "modcod")  # type: ignore[attr-defined]
@@ -336,7 +404,7 @@ class Simulator:
         self._next_tb = 0
         self.moved_m = np.zeros(info.n_ues)
         self.eligible_base = np.ones(info.n_ues, dtype=bool)
-        self.prev_active = np.ones((info.n_cells, info.n_rb), dtype=bool)  # slot 0: full load
+        self.prev_active = np.ones((info.n_cells, info.n_rb), dtype=bool)  # slot 0: full load / PT: slot 0: plena carga
         self.avg_tput_bps = np.full(info.n_ues, cfg.mac.avg_init_bits_per_slot / info.slot_duration_s)
         self._ho_events = HoEvents.empty()
         self._init_links()
@@ -358,16 +426,21 @@ class Simulator:
             if hook is not None:
                 hook(self)
 
-    # ================================================================== observers
+    # ================================================================== observers / observadores
     def add_observer(self, observer: Observer | Any) -> None:
         """Register a callable ``f(report)`` or an object with ``on_slot(report)``
-        (optional ``on_reset(sim)``), called at the end of every slot."""
+        (optional ``on_reset(sim)``), called at the end of every slot.
+
+        PT-BR: Registra um callable ``f(report)`` ou um objeto com ``on_slot(report)`` (``on_reset(sim)`` opcional),
+        chamado
+        ao fim de cada slot.
+        """
         self._observers.append(observer)
 
     def remove_observer(self, observer: Any) -> None:
         self._observers.remove(observer)
 
-    # ================================================================== large scale
+    # ================================================================== large scale / grande escala
     def _init_links(self) -> None:
         n_c, n_u = self.info.n_cells, self.info.n_ues
         z = np.zeros((n_c, n_u))
@@ -392,7 +465,12 @@ class Simulator:
 
     def update_large_scale(self, ue_idx: np.ndarray | None) -> None:
         """Recompute the [C,U] large-scale columns of ``ue_idx`` (``None`` = all UEs).
-        Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`)."""
+        Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`).
+
+        PT-BR: Recalcula as colunas [C,U] de grande escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
+        de
+        atualização parcial/periódica (ver :class:`LargeScalePolicy`).
+        """
         cells, ues, info, lay, L = self.cells, self.ues, self.info, self.layout, self.links
         cols = np.arange(info.n_ues) if ue_idx is None else np.asarray(ue_idx)
         if cols.size == 0:
@@ -418,6 +496,7 @@ class Simulator:
                 los_kw["ue_pos_m"] = pos
             los = np.asarray(self.los_model.sample(p_los, rng_ch, cells.site, **los_kw), dtype=bool)  # type: ignore[attr-defined]
         else:  # one U(0,1) per (site, UE): co-sited cells share the LOS state
+            # PT: um U(0,1) por (sítio, UE): células co-localizadas compartilham o estado LOS
             u = rng_ch.random((info.n_sites, cols.size))
             _, site_idx = np.unique(cells.site, return_inverse=True)
             los = u[site_idx] < p_los
@@ -472,18 +551,30 @@ class Simulator:
         L.version = self._links_version
 
     def rsrp_dbm(self) -> np.ndarray:
-        """[C,U] RSRP per RE (TS 38.215 §5.1.1): received power per RB − 10log10(12)."""
+        """[C,U] RSRP per RE (TS 38.215 §5.1.1): received power per RB − 10log10(12).
+
+        PT-BR: [C,U] RSRP por RE (TS 38.215 §5.1.1): potência recebida por RB − 10log10(12).
+        """
         return self.links.rx_rb_dbm() - 10.0 * np.log10(self.info.subcarriers_per_rb)
 
     def sinr_wb_matrix_db(self) -> np.ndarray:
-        """[C,U] full-load wideband SINR if each cell were serving."""
+        """[C,U] full-load wideband SINR if each cell were serving.
+
+        PT-BR: [C,U] SINR wideband a plena carga se cada célula fosse a servidora.
+        """
         rx = self.links.rx_rb_mw
         return lin2db(rx / (rx.sum(axis=0) - rx + self.noise_rb_mw))
 
     def _set_serving(self, new_serving: np.ndarray) -> None:
         """Change the serving cells (v1.1): updates ``links.serving_cell``, bumps
         ``links.version`` (fading re-selection) and resets the OLLA offset of UEs whose serving
-        cell changed (``link_adaptation.reset_offset``, if provided)."""
+        cell changed (``link_adaptation.reset_offset``, if provided).
+
+        PT-BR: Muda as células servidoras (v1.1): atualiza ``links.serving_cell``, incrementa ``links.version`` (nova
+        seleção
+        no desvanecimento) e zera o offset do OLLA dos UEs cuja célula servidora mudou
+        (``link_adaptation.reset_offset``, se fornecido).
+        """
         new = np.asarray(new_serving, dtype=np.int32)
         old = self.ues.serving_cell
         changed = np.flatnonzero((old >= 0) & (new != old)) if old.shape == new.shape else np.zeros(0, np.int64)
@@ -502,7 +593,13 @@ class Simulator:
     def _on_serving_change(self, ue: np.ndarray) -> None:
         """Handover side effects (rrm.md §7): HARQ of the source cell flushed per
         ``rrm.harq_on_ho`` (payload requeued — PDCP-like — or lost) and CSI invalid until the next
-        report. Optional component hooks ``harq.flush(ue)`` / ``csi.invalidate(ue)``."""
+        report. Optional component hooks ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
+
+        PT-BR: Efeitos colaterais do handover (rrm.md §7): HARQ da célula de origem esvaziado conforme
+        ``rrm.harq_on_ho``
+        (payload reenfileirado — à la PDCP — ou perdido) e CSI inválida até o próximo report. Hooks opcionais dos
+        componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
+        """
         mode = self.config.rrm.harq_on_ho
         if mode != "keep" and self._harq_flush is not None:
             fu, ftb, fbits = self._harq_flush(ue)
@@ -522,7 +619,10 @@ class Simulator:
 
     # ================================================================== slot
     def begin_slot(self) -> SlotContext:
-        """Steps 1–5; returns the context the scheduler (or an RL agent) decides on."""
+        """Steps 1–5; returns the context the scheduler (or an RL agent) decides on.
+
+        PT-BR: Passos 1–5; devolve o contexto sobre o qual o escalonador (ou um agente de RL) decide.
+        """
         if self._ctx is not None:
             raise RuntimeError("begin_slot() called twice without end_slot()")
         for ev in self.events.pop_due(self.slot):
@@ -532,6 +632,7 @@ class Simulator:
         slot = self.slot
 
         # 1. mobility  /  2. large scale for UEs that moved enough
+        # PT: 1. mobilidade  /  2. grande escala para os UEs que se moveram o suficiente
         if slot > 0:
             new_pos, new_vel = self.mobility.update(ues.pos_m, ues.vel_mps, T, self.rng["mobility"])  # type: ignore[attr-defined]
             if new_pos is not ues.pos_m:
@@ -565,6 +666,7 @@ class Simulator:
             self.eligible_base = ~np.asarray(self.handover.interrupted, dtype=bool)  # type: ignore[attr-defined]
 
         # 3. fading (MIMO path: channel matrices; the SISO-equivalent gains feed RxPower)
+        # PT: 3. desvanecimento (caminho MIMO: matrizes de canal; os ganhos SISO equivalentes alimentam o RxPower)
         if self._mimo is not None:
             fo = self._mimo.update_channel(self.fading, self.links, self.t_s, self.rng["fading"])
         else:
@@ -573,9 +675,11 @@ class Simulator:
         self._rxp = RxPower(self.links.rx_rb_mw, fo, info, self._rx_cache)
 
         # 4. traffic
+        # PT: 4. tráfego
         self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])  # type: ignore[attr-defined]
 
         # 5. CSI (measurement with the previous slot's load or full load) -> LA estimates
+        # PT: 5. CSI (medição com a carga do slot anterior ou plena carga) -> estimativas da LA
         full = self.config.phy.csi_interference == "full_load"
         active = None if full or self.prev_active.all() else self.prev_active
         kind = "full_load" if full else "previous_slot"
@@ -583,6 +687,9 @@ class Simulator:
             assert self._rxp is not None
             # CSI models with a report schedule (``measuring(slot)``) only read the rows of the UEs
             # that measure in this slot: the whitened channels of the others are not computed
+            # PT: modelos de CSI com agenda de reports (``measuring(slot)``) só leem as linhas dos UEs que medem neste
+            # slot: os
+            # canais branqueados dos demais não são calculados
             meas_fn = getattr(self.csi, "measuring", None)
             only = np.asarray(meas_fn(slot), dtype=np.int64) if callable(meas_fn) else None
             m = self._mimo.measurement(slot, ues.serving_cell, self._rxp, active, self.noise_rb_mw, kind, only=only)
@@ -625,7 +732,10 @@ class Simulator:
         return ctx
 
     def _retx_for(self, slot: int) -> Any:
-        """Pending retransmissions, without those of interrupted UEs (handover)."""
+        """Pending retransmissions, without those of interrupted UEs (handover).
+
+        PT-BR: Retransmissões pendentes, sem as dos UEs interrompidos (handover).
+        """
         r = self.harq.pending_retx(slot)  # type: ignore[attr-defined]
         if r.size == 0 or self.eligible_base.all():
             return r
@@ -636,12 +746,20 @@ class Simulator:
 
     def _sinr_rb(self, active: np.ndarray | None) -> np.ndarray:
         """[U,B] SINR on the serving link with interferers transmitting on ``active`` [C,B]
-        (``None`` = every cell on every RB). Frequency-flat results are broadcast views."""
+        (``None`` = every cell on every RB). Frequency-flat results are broadcast views.
+
+        PT-BR: [U,B] SINR no enlace servidor com interferentes transmitindo em ``active`` [C,B] (``None`` = toda célula
+        em
+        todo RB). Resultados planos em frequência são visões difundidas.
+        """
         assert self._rxp is not None
         return self._rxp.sinr(self.ues.serving_cell, active, self.noise_rb_mw)
 
     def end_slot(self, alloc: Allocation) -> SlotReport:
-        """Steps 7–10 for the given allocation; advances time by one slot."""
+        """Steps 7–10 for the given allocation; advances time by one slot.
+
+        PT-BR: Passos 7–10 para a alocação dada; avança o tempo em um slot.
+        """
         ctx = self._ctx
         if ctx is None:
             raise RuntimeError("end_slot() called without begin_slot()")
@@ -651,6 +769,7 @@ class Simulator:
         T = info.slot_duration_s
 
         # 7. SINR per RB with the interference of the actual allocations
+        # PT: 7. SINR por RB com a interferência das alocações reais
         mask = alloc.ue_rb_mask(serv)  # [U,B]
         active = alloc.cell_active()
         if self._mimo is None:
@@ -662,6 +781,7 @@ class Simulator:
         k = np.flatnonzero(scheduled)
 
         # 8. effective SINR -> HARQ combining -> BLER -> decode
+        # PT: 8. SINR efetiva -> combinação HARQ -> BLER -> decodificação
         modcod = np.asarray(alloc.modcod)
         eff_db = np.full(n_u, np.nan)
         bler = np.zeros(n_u)
@@ -696,6 +816,7 @@ class Simulator:
             if self._mimo is None:
                 e = np.asarray(self.link.effective_sinr(sinr_rb[k][..., None], mask[k][..., None], modcod[k]))  # type: ignore[attr-defined]
             else:  # [K,B,L] per-layer SINR (same UE order: k == m_sched)
+                # PT: [K,B,L] SINR por camada (mesma ordem de UEs: k == m_sched)
                 e = np.asarray(self.link.effective_sinr(m_sinr, m_mask, modcod[k]))  # type: ignore[attr-defined]
             e = np.asarray(self.harq.combine(k, procs, e), dtype=float)  # type: ignore[attr-defined]
             eff_db[k] = e
@@ -707,6 +828,7 @@ class Simulator:
         ack = np.asarray(self.link.decode(bler, self.rng["link"]), dtype=bool) & scheduled  # type: ignore[attr-defined]
 
         # 9. HARQ feedback -> traffic / OLLA / EWMA
+        # PT: 9. feedback HARQ -> tráfego / OLLA / EWMA
         ev = self.harq.feedback(slot, k, procs, ack[k])  # type: ignore[attr-defined]
         if ev.acked_ue.size:
             tx_slot = getattr(ev, "acked_tx_slot", None)
@@ -727,6 +849,7 @@ class Simulator:
         self.prev_active = active
 
         # 10. report, metrics, observers
+        # PT: 10. report, métricas, observadores
         report = SlotReport(
             slot=slot,
             t_s=self.t_s,
@@ -778,7 +901,11 @@ class Simulator:
     def step(self, allocation: Allocation | None = None, action: Any = None) -> SlotReport:
         """Simulate one slot. ``allocation`` overrides the configured scheduler; ``action``
         (v1.1) is placed in ``ctx.action`` for action-driven schedulers (``score``,
-        ``weighted``)."""
+        ``weighted``).
+
+        PT-BR: Simula um slot. ``allocation`` substitui o escalonador configurado; ``action`` (v1.1) é colocada em
+        ``ctx.action`` para escalonadores guiados por ação (``score``, ``weighted``).
+        """
         ctx = self.begin_slot()
         if action is not None:
             ctx.action = action
@@ -786,7 +913,10 @@ class Simulator:
         return self.end_slot(alloc)
 
     def run(self, n_slots: int | None = None, progress: Callable[[int], Any] | None = None) -> Results:
-        """Run ``n_slots`` (default ``simulation.n_slots``) slots and return :class:`Results`."""
+        """Run ``n_slots`` (default ``simulation.n_slots``) slots and return :class:`Results`.
+
+        PT-BR: Executa ``n_slots`` (default ``simulation.n_slots``) slots e devolve :class:`Results`.
+        """
         n = self.config.simulation.n_slots if n_slots is None else int(n_slots)
         for i in range(n):
             self.step()
@@ -794,7 +924,7 @@ class Simulator:
                 progress(i)
         return self.results()
 
-    # ================================================================== outputs
+    # ================================================================== outputs / saídas
     def summary(self) -> dict[str, float]:
         out: dict[str, float] = {"n_slots": float(self.slot)}
         for m in self.metrics:
@@ -822,7 +952,7 @@ class Simulator:
         return Results(summary=self.summary(), provenance=self.provenance(), dataset=ds)
 
 
-# ====================================================================== validation
+# ====================================================================== validation / validação
 def _check_layout(layout: Layout) -> None:
     c, u = layout.n_cells, layout.n_ues
     if layout.cell_pos_m.shape != (c, 3) or layout.ue_pos_m.shape != (u, 3):

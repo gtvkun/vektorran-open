@@ -6,6 +6,14 @@ one state per (site, UE) so that co-sited sectors share it (§7.5 step 2/4); by 
 is keyed by (site, UE index) and stays fixed under mobility (``draw``: hash / spatial / rng, see
 :mod:`vektorran.channel.los.consistent`).
 ``tr38901`` uses the model of ``SystemInfo.scenario`` (interfaces v1.1) or its ``scenario`` param.
+
+PT-BR: Probabilidade de LOS da TR 38.901 Tabela 7.4.2-1 (``docs/specs/pathloss_los.md`` §4.8).
+
+``p_los`` usa a distância 2D *externa* ``d2D-out`` (o motor passa ``d2D − d2D-in``); para InH a distância é a
+distância 2D BS-UT do enlace dentro do prédio. ``sample`` decide um estado por (sítio, UE) para que setores
+co-localizados o compartilhem (§7.5 passo 2/4); por default o sorteio é indexado por (sítio, índice do UE) e
+fica fixo sob mobilidade (``draw``: hash / spatial / rng, ver :mod:`vektorran.channel.los.consistent`).
+``tr38901`` usa o modelo de ``SystemInfo.scenario`` (interfaces v1.1) ou o seu parâmetro ``scenario``.
 """
 
 from __future__ import annotations
@@ -27,26 +35,38 @@ _REF_SC = "3GPP TR 38.901 V17.0.0 §7.6.3.3, Tab. 7.6.3.1-2 (spatially consisten
 
 
 def p_los_rma(d2d_out: Array) -> Array:
-    """Eq. (P-21)."""
+    """Eq. (P-21).
+
+    PT-BR: Eq. (P-21).
+    """
     d = np.asarray(d2d_out, dtype=float)
     return np.where(d <= 10.0, 1.0, np.exp(-(d - 10.0) / 1000.0))
 
 
 def p_los_umi(d2d_out: Array) -> Array:
-    """Eq. (P-22), UMi-Street Canyon."""
+    """Eq. (P-22), UMi-Street Canyon.
+
+    PT-BR: Eq. (P-22), UMi-Street Canyon.
+    """
     d = np.maximum(np.asarray(d2d_out, dtype=float), 1e-9)
     far = 18.0 / d + np.exp(-d / 36.0) * (1.0 - 18.0 / d)
     return np.where(d <= 18.0, 1.0, far)
 
 
 def c_prime_uma(h_ut_m: Array) -> Array:
-    """C'(h_UT) of eq. (P-23): 0 for h_UT <= 13 m, ((h_UT − 13)/10)^1.5 up to 23 m (clipped)."""
+    """C'(h_UT) of eq. (P-23): 0 for h_UT <= 13 m, ((h_UT − 13)/10)^1.5 up to 23 m (clipped).
+
+    PT-BR: C'(h_UT) da eq. (P-23): 0 para h_UT <= 13 m, ((h_UT − 13)/10)^1.5 até 23 m (saturado).
+    """
     h = np.clip(np.asarray(h_ut_m, dtype=float), 13.0, 23.0)
     return ((h - 13.0) / 10.0) ** 1.5
 
 
 def p_los_uma(d2d_out: Array, h_ut_m: Array) -> Array:
-    """Eq. (P-23); ``h_ut_m`` broadcastable to ``d2d_out``."""
+    """Eq. (P-23); ``h_ut_m`` broadcastable to ``d2d_out``.
+
+    PT-BR: Eq. (P-23); ``h_ut_m`` difundível para ``d2d_out``.
+    """
     d = np.maximum(np.asarray(d2d_out, dtype=float), 1e-9)
     base = 18.0 / d + np.exp(-d / 63.0) * (1.0 - 18.0 / d)
     corr = 1.0 + c_prime_uma(h_ut_m) * 1.25 * (d / 100.0) ** 3 * np.exp(-d / 150.0)
@@ -54,19 +74,28 @@ def p_los_uma(d2d_out: Array, h_ut_m: Array) -> Array:
 
 
 def p_los_inh_mixed(d2d: Array) -> Array:
-    """Eq. (P-24), InH-Mixed office."""
+    """Eq. (P-24), InH-Mixed office.
+
+    PT-BR: Eq. (P-24), escritório misto InH.
+    """
     d = np.asarray(d2d, dtype=float)
     return np.where(d <= 1.2, 1.0, np.where(d < 6.5, np.exp(-(d - 1.2) / 4.7), np.exp(-(d - 6.5) / 32.6) * 0.32))
 
 
 def p_los_inh_open(d2d: Array) -> Array:
-    """Eq. (P-25), InH-Open office (note the jump at 49 m, a property of the standard)."""
+    """Eq. (P-25), InH-Open office (note the jump at 49 m, a property of the standard).
+
+    PT-BR: Eq. (P-25), escritório aberto InH (note o salto em 49 m, uma propriedade da norma).
+    """
     d = np.asarray(d2d, dtype=float)
     return np.where(d <= 5.0, 1.0, np.where(d <= 49.0, np.exp(-(d - 5.0) / 70.8), np.exp(-(d - 49.0) / 211.7) * 0.54))
 
 
 def sample_site_shared(prob: Array, rng: np.random.Generator, cell_site: Array | None) -> Array:
-    """One U(0,1) per (site, UE): ``los = U[site(c), u] < prob[c, u]`` (co-sited cells agree)."""
+    """One U(0,1) per (site, UE): ``los = U[site(c), u] < prob[c, u]`` (co-sited cells agree).
+
+    PT-BR: Um U(0,1) por (sítio, UE): ``los = U[site(c), u] < prob[c, u]`` (células co-localizadas concordam).
+    """
     prob = np.asarray(prob, dtype=float)
     n_c, n_u = prob.shape
     if cell_site is None or np.shape(cell_site) != (n_c,):
@@ -79,7 +108,10 @@ def sample_site_shared(prob: Array, rng: np.random.Generator, cell_site: Array |
 
 
 class _LosBase(ConsistentLosMixin):
-    """LOS probability + consistent draw (``sample``/``soft_los`` of :mod:`.consistent`)."""
+    """LOS probability + consistent draw (``sample``/``soft_los`` of :mod:`.consistent`).
+
+    PT-BR: Probabilidade de LOS + sorteio consistente (``sample``/``soft_los`` de :mod:`.consistent`).
+    """
 
     Params = LosParams
 
@@ -96,7 +128,10 @@ class _LosBase(ConsistentLosMixin):
     author="VektorRAN contributors",
 )
 class LosUma(_LosBase):
-    """UMa LOS probability."""
+    """UMa LOS probability.
+
+    PT-BR: Probabilidade de LOS UMa.
+    """
 
     _scenario = "uma"
 
@@ -113,7 +148,10 @@ class LosUma(_LosBase):
     author="VektorRAN contributors",
 )
 class LosUmi(_LosBase):
-    """UMi-Street Canyon LOS probability."""
+    """UMi-Street Canyon LOS probability.
+
+    PT-BR: Probabilidade de LOS UMi-Street Canyon.
+    """
 
     _scenario = "umi"
 
@@ -130,7 +168,10 @@ class LosUmi(_LosBase):
     author="VektorRAN contributors",
 )
 class LosRma(_LosBase):
-    """RMa LOS probability."""
+    """RMa LOS probability.
+
+    PT-BR: Probabilidade de LOS RMa.
+    """
 
     _scenario = "rma"
 
@@ -148,7 +189,10 @@ class LosRma(_LosBase):
     examples=[{"variant": "open"}],
 )
 class LosInhOffice(_LosBase):
-    """InH-Office (mixed/open) LOS probability."""
+    """InH-Office (mixed/open) LOS probability.
+
+    PT-BR: Probabilidade de LOS InH-Office (misto/aberto).
+    """
 
     _scenario = "inh_office"
 
@@ -170,7 +214,10 @@ class LosInhOffice(_LosBase):
     examples=[{"scenario": "umi"}, {"scenario": "inh_office", "variant": "open"}, {"draw": "spatial"}],
 )
 class LosTr38901(_LosBase):
-    """Scenario-dispatching TR 38.901 LOS probability."""
+    """Scenario-dispatching TR 38.901 LOS probability.
+
+    PT-BR: Probabilidade de LOS da TR 38.901 com despacho por cenário.
+    """
 
     class Params(LosParams):
         scenario: _scn.Scenario | None = Field(None, description="Override SystemInfo.scenario (None = use it).")

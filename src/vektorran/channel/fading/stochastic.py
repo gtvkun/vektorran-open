@@ -37,6 +37,45 @@ seen from the moving UE at path length c·τ̃_n, departure angles through the m
 displacement (random sign X_n per cluster, fixed in the drop), LOS cluster/ray follow the
 exact LOS geometry, powers are recomputed from the new delays (step 6) with the drop's Z_n.
 The ray Doppler phases stay continuous across updates.
+
+PT-BR: Canal estocástico por clusters da TR 38.901 V17.0.0 §7.5 (``fading/stochastic_38901``), passos 4–11, com a
+atualização de mobilidade espacialmente consistente da §7.6.3.2 (procedimento A).
+
+Por par (sítio, UE, estado) — idêntico para setores co-localizados (§7.5: o resultado dos passos 1-9 deve ser
+idêntico ...) — o modelo sorteia:
+
+* passo 4: LSPs correlacionados (DS, ASD, ASA, ZSD, ZSA, K) do
+  :class:`~vektorran.channel.shadowing.lsp.LspGenerator` compartilhado (o mesmo vetor do SF de
+  ``shadowing/lsp_coupled`` quando esse componente é usado), limitados a ASA/ASD ≤ 104°, ZSA/ZSD ≤ 52°;
+* passo 5: atrasos dos clusters τ_n = sort(−r_τ DS ln X_n − min) (eq. 7.5-1/2), escalonamento LOS por C_τ
+  (eq. 7.5-3/4);
+* passo 6: potências P_n ∝ exp(−τ_n (r_τ−1)/(r_τ DS)) 10^{−Z_n/10} (eq. 7.5-5/6), LOS P_1,LOS = K_R/(K_R+1) e
+  as potências angulares da eq. 7.5-8; clusters 25 dB abaixo do mais forte (potências angulares em LOS) são
+  removidos, sem renormalização (opção);
+* passo 7: AOA/AOD (gaussiana enrolada, eq. 7.5-9..13) e ZOA/ZOD (laplaciana, eq. 7.5-14..20) com C_φ/C_θ das
+  Tab. 7.5-2/7.5-4 (N da tabela de parâmetros), imposição LOS (eq. 7.5-12/17), offset de ZOD (Tab. 7.5-7..10),
+  offsets de raio c·α_m (Tab. 7.5-3) e (3/8)10^{µlgZSD} para ZOD;
+* passo 8: acoplamento aleatório dos raios dentro de cada cluster, e dentro de cada sub-cluster para os dois
+  clusters mais fortes (Tab. 7.5-5);
+* passo 9: XPR por raio (eq. 7.5-21); passo 10: quatro fases iniciais por raio;
+* passo 11 (:mod:`~vektorran.channel.fading.rays`): coeficientes com o padrão de campo do elemento da BS,
+  polarização, Doppler; os dois clusters mais fortes divididos em três sub-clusters em
+  τ_n + {0, 1.28, 2.56}·c_DS (eq. 7.5-26/27); raio LOS (eq. 7.5-29/30).
+
+As variáveis aleatórias são baseadas em contador (indexadas por sítio, UE, estado, cluster, raio), então um
+enlace sempre recebe a mesma realização, independentemente do que mais é simulado. Com
+``spatial_consistency=True`` as variáveis aleatórias de cluster (sorteios de atraso, sombreamento de cluster,
+offsets e sinais de ângulo) são lidas de campos espacialmente correlacionados com as distâncias de correlação
+da Tab. 7.6.3.1-2 (§7.6.3.1); as variáveis de raio (acoplamento, XPR, fases) continuam por enlace (CONFERIR,
+ver ``docs/standards_check.md``).
+
+Mobilidade (``procedure_a=True``): quando um UE se moveu ``update_distance_m`` desde a última atualização de um
+par, os atrasos, ângulos e potências dos clusters evoluem em passos de ≤ 1 m seguindo a geometria do
+procedimento A da §7.6.3.2: os atrasos mudam de −r̂_rx·Δx/c, os ângulos de chegada giram como vistos do UE em
+movimento a um comprimento de percurso c·τ̃_n, os ângulos de partida pelo deslocamento espelhado (sinal
+aleatório X_n por cluster, fixo no drop), o cluster/raio LOS segue a geometria LOS exata, e as potências são
+recalculadas a partir dos novos atrasos (passo 6) com o Z_n do drop. As fases Doppler dos raios continuam
+contínuas entre atualizações.
 """
 
 from __future__ import annotations
@@ -70,6 +109,7 @@ M_RAYS = 20
 STATES = ("LOS", "NLOS", "O2I")
 _SALT = {"X": 601, "Z": 602, "Y": 603, "S": 604, "perm": 605, "xpr": 606, "phase": 607, "mirror": 608, "lsp": 609}
 _ALPHA_POS = RAY_OFFSETS[RAY_ORDER]  # offsets in canonical (sub-cluster contiguous) ray order
+# PT: offsets na ordem canônica de raios (sub-clusters contíguos)
 _ANG = ("aoa", "aod", "zoa", "zod")
 
 _REFS = [
@@ -81,7 +121,10 @@ _REFS = [
 
 
 class _Pairs:
-    """Struct-of-arrays store of the small-scale parameters of (site, UE, state) pairs."""
+    """Struct-of-arrays store of the small-scale parameters of (site, UE, state) pairs.
+
+    PT-BR: Armazenamento struct-of-arrays dos parâmetros de pequena escala de pares (sítio, UE, estado).
+    """
 
     def __init__(self) -> None:
         self.row: dict[int, int] = {}
@@ -139,7 +182,10 @@ class _Pairs:
     ],
 )
 class Stochastic38901Fading(RayFadingBase):
-    """TR 38.901 §7.5 stochastic cluster channel."""
+    """TR 38.901 §7.5 stochastic cluster channel.
+
+    PT-BR: Canal estocástico por clusters da TR 38.901 §7.5.
+    """
 
     class Params(RayFadingParams):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
@@ -157,6 +203,11 @@ class Stochastic38901Fading(RayFadingBase):
         ssp_sinusoids: int = Field(200, ge=50, le=2000, description="Sinusoids per cluster-variable field.")
         lsp_spatial: bool = Field(True, description="Spatially correlated LSPs when no lsp_coupled generator exists.")
         lsp_sinusoids: int = Field(400, ge=50, le=5000, description="Sinusoids per LSP field (own generator).")
+        table_version: Literal["v17", "2016"] = Field(
+            "v17",
+            description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
+            "of the 2016 calibration campaigns; UMa/UMi O2I only). Must match shadowing/lsp_coupled. Calibration only.",
+        )
 
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
         super().reset(info)
@@ -165,13 +216,13 @@ class Stochastic38901Fading(RayFadingBase):
         self._ssp_bank: CorrelatedFieldBank | None = None
         self._link_pair = np.zeros(0, dtype=np.int64)
         sc = self.scenario
-        self._n_max = max(cluster_params(sc, s, info.fc_ghz).n_clusters for s in STATES)
+        self._n_max = max(cluster_params(sc, s, info.fc_ghz, self.params.table_version).n_clusters for s in STATES)
 
     @property
     def scenario(self) -> str:
         return _scn.resolve(self.params.scenario, self.info)
 
-    # ------------------------------------------------------------------ structure
+    # ------------------------------------------------------------------ structure / estrutura
     def _structure(self) -> tuple[np.ndarray, int]:
         n = self._n_max
         starts = [0]
@@ -185,7 +236,7 @@ class Stochastic38901Fading(RayFadingBase):
             pos += M_RAYS
         return np.asarray(starts, dtype=np.intp), 1 + n * M_RAYS
 
-    # ------------------------------------------------------------------ pairs
+    # ------------------------------------------------------------------ pairs / pares
     def _prop_state(self, geo: LinkGeometry) -> np.ndarray:
         st = np.where(geo.los, 0, 1)
         if self.scenario != "inh_office":
@@ -217,13 +268,23 @@ class Stochastic38901Fading(RayFadingBase):
                     spatial=self.params.lsp_spatial,
                     bbox=bbox,
                     n_sinusoids=self.params.lsp_sinusoids,
+                    table_version=self.params.table_version,
+                )
+            elif getattr(gen, "table_version", "v17") != self.params.table_version:
+                raise ValueError(
+                    f"fading table_version {self.params.table_version!r} differs from the lsp_coupled generator's "
+                    f"{gen.table_version!r}"
                 )
             self._gen = gen
         return self._gen
 
     def _crv(self, var: str, sub: int, keys: np.ndarray, info: dict[str, np.ndarray], normal: bool) -> np.ndarray:
         """Cluster random variable [L, N_max] (U(0,1) or N(0,1)): hashed per pair, or spatially
-        consistent fields per (site, state, floor, cluster) (§7.6.3.1)."""
+        consistent fields per (site, state, floor, cluster) (§7.6.3.1).
+
+        PT-BR: Variável aleatória de cluster [L, N_max] (U(0,1) ou N(0,1)): hash por par, ou campos espacialmente
+        consistentes por (sítio, estado, andar, cluster) (§7.6.3.1).
+        """
         n = self._n_max
         if not self.params.spatial_consistency:
             f = hash_normal if normal else hash_uniform
@@ -246,13 +307,17 @@ class Stochastic38901Fading(RayFadingBase):
         return out
 
     def _make_pairs(self, geo: LinkGeometry, keys: np.ndarray) -> None:
-        """Steps 4-10 (cluster level) for new pairs (one representative link per pair)."""
+        """Steps 4-10 (cluster level) for new pairs (one representative link per pair).
+
+        PT-BR: Passos 4-10 (nível de cluster) para pares novos (um enlace representativo por par).
+        """
         info = self.info
         assert info is not None
         sc, fc = self.scenario, info.fc_ghz
         state = self._prop_state(geo)
         L, n_max = keys.size, self._n_max
         # ---- step 4: LSPs
+        # PT: ---- passo 4: LSPs
         gen = self._generator(geo)
         s_lsp = np.zeros((7, L))
         grp = np.stack([geo.sites, state, geo.floor], axis=1)
@@ -270,7 +335,7 @@ class Stochastic38901Fading(RayFadingBase):
             for j, n in zip((2, 3, 4, 6), ("DS", "ASD", "ASA", "ZSA"), strict=True):
                 mu, sg = ln[n]
                 lsp[n][m] = 10.0 ** (mu + sg * s_lsp[j, m])
-            p = cluster_params(sc, STATES[int(e)], fc)
+            p = cluster_params(sc, STATES[int(e)], fc, self.params.table_version)
             for n, v in (("r_tau", p.r_tau), ("xpr_mu", p.xpr_mu_db), ("xpr_sigma", p.xpr_sigma_db),
                          ("n_tab", p.n_clusters), ("c_ds", p.c_ds_ns * 1e-9), ("c_asd", p.c_asd_deg),
                          ("c_asa", p.c_asa_deg), ("c_zsa", p.c_zsa_deg), ("zeta", p.zeta_db)):  # fmt: skip
@@ -288,6 +353,7 @@ class Stochastic38901Fading(RayFadingBase):
         valid = np.arange(n_max)[None, :] < n_tab[:, None]
         cinfo = {"site": geo.sites, "state": state, "floor": geo.floor, "xy": geo.ue_xy}
         # ---- step 5: delays
+        # PT: ---- passo 5: atrasos
         x = np.clip(self._crv("X", 0, keys, cinfo, False), 1e-12, 1.0)
         tau_p = np.where(valid, -cp["r_tau"][:, None] * ds[:, None] * np.log(x), np.inf)
         tau_p = tau_p - np.min(tau_p, axis=1, keepdims=True)
@@ -295,6 +361,7 @@ class Stochastic38901Fading(RayFadingBase):
         tau = np.take_along_axis(tau_p, order, axis=1)
         tau = np.where(np.isfinite(tau), tau, 0.0)
         # ---- step 6: powers (unscaled delays)
+        # PT: ---- passo 6: potências (atrasos não escalonados)
         z = self._crv("Z", 0, keys, cinfo, True) * cp["zeta"][:, None]
         z = np.take_along_axis(z, order, axis=1)
         rt = cp["r_tau"][:, None]
@@ -308,9 +375,11 @@ class Stochastic38901Fading(RayFadingBase):
             pn = pn / pn.sum(axis=1, keepdims=True)
         ratio = np.where(keep, p_ang / p_ang.max(axis=1, keepdims=True), 1.0)
         # LOS delay scaling (eq. 7.5-3/4), used only in the impulse response
+        # PT: escalonamento de atraso LOS (eq. 7.5-3/4), usado só na resposta ao impulso
         ctau = np.where(is_los, c_tau(np.where(is_los, k_db, 0.0)), 1.0)
         tau_ir = tau / ctau[:, None]
         # ---- step 7: angles
+        # PT: ---- passo 7: ângulos
         kk = np.where(is_los, k_db, 0.0)
         cphi = np.array([c_phi(int(n), bool(lo), float(k)) for n, lo, k in zip(n_tab, is_los, kk, strict=True)])
         cth = np.array([c_theta(int(n), bool(lo), float(k)) for n, lo, k in zip(n_tab, is_los, kk, strict=True)])
@@ -337,6 +406,7 @@ class Stochastic38901Fading(RayFadingBase):
             a_los = core - core[:, :1] + los_dir[d][:, None]  # eq. 7.5-12 / 7.5-17
             ang[d] = np.where(is_los[:, None], a_los, a)
         # ---- cluster order in the ray layout: two strongest (by P_n) first, then by delay
+        # PT: ---- ordem dos clusters no layout de raios: os dois mais fortes (por P_n) primeiro, depois por atraso
         pk = np.where(keep, pn, -1.0)
         top2 = np.argsort(-pk, axis=1, kind="stable")[:, :2]
         rest_mask = np.ones((L, n_max), dtype=bool)
@@ -374,18 +444,19 @@ class Stochastic38901Fading(RayFadingBase):
     def _on_select(self, geo: LinkGeometry, new_rows: np.ndarray) -> None:
         self._link_pair = self._pair_rows(geo)
 
-    # ------------------------------------------------------------------ rays (steps 8-11 inputs)
+    # ------------------------------------------------------ rays (steps 8-11 inputs) / raios (entradas dos passos 8-11)
     def _rays(self, geo: LinkGeometry, t: float) -> RaySet:
         P = self._pairs
         pr = self._pair_rows(geo)
         keys = self._pair_keys(geo).astype(np.uint64)
         k, n = pr.size, self._n_max
         starts, n_r = self._structure()
-        slot = P["slot"][pr]  # [K,N] cluster index at each slot
+        slot = P["slot"][pr]  # [K,N] cluster index at each slot / PT: [K,N] índice do cluster em cada posição
         g = lambda name: np.take_along_axis(P[name][pr], slot, axis=1)  # noqa: E731
         kr = P["kr"][pr]
         is_los = P["state"][pr] == 0
         # ---- step 8: coupling (permutation of ray positions inside (sub-)clusters)
+        # PT: ---- passo 8: acoplamento (permutação das posições dos raios dentro dos (sub-)clusters)
         grp = np.where(np.arange(n)[:, None] < 2, RAY_SUBCLUSTER[None, :], 0)  # [N,20]
         cl = slot.astype(np.uint64)[:, :, None]
         qq = np.arange(M_RAYS, dtype=np.uint64)[None, None, :]
@@ -401,6 +472,7 @@ class Stochastic38901Fading(RayFadingBase):
             "zod": g("zod")[:, :, None] + (3.0 / 8.0) * (10.0 ** P["mu_zsd"][pr])[:, None, None] * alpha[perm["zod"]],
         }
         # LOS ray: current LOS geometry of the pair (procedure A keeps it exact)
+        # PT: raio LOS: geometria LOS atual do par (o procedimento A a mantém exata)
         los_zod, los_aod = P["los_zod"][pr], P["los_aod"][pr]
         los_vals = {"aod": los_aod, "aoa": los_aod + 180.0, "zod": los_zod, "zoa": 180.0 - los_zod}
         out = {}
@@ -410,11 +482,13 @@ class Stochastic38901Fading(RayFadingBase):
             a[:, 1:] = ray[d].reshape(k, -1)
             out[d] = fold_zenith(a) if d in ("zoa", "zod") else wrap_deg(a)
         # ---- powers
+        # PT: ---- potências
         scale = np.where(is_los, 1.0 / (kr + 1.0), 1.0)
         power = np.empty((k, n_r))
         power[:, 0] = np.where(is_los, kr / (kr + 1.0), 0.0)
         power[:, 1:] = np.repeat(g("p") * scale[:, None] / M_RAYS, M_RAYS, axis=1)
         # ---- step 9: XPR, step 10: phases
+        # PT: ---- passo 9: XPR, passo 10: fases
         xn = hash_normal(self._seed, _SALT["xpr"], keys[:, None, None], cl, qq)  # type: ignore[arg-type]
         x_db = P["xpr_mu"][pr][:, None, None] + P["xpr_sigma"][pr][:, None, None] * xn
         inv_xpr = np.empty((k, n_r))
@@ -427,6 +501,7 @@ class Stochastic38901Fading(RayFadingBase):
         lam = SPEED_OF_LIGHT / self.info.fc_hz  # type: ignore[union-attr]
         phases[:, 0, :] = (-2.0 * np.pi * P["d3d0"][pr] / lam)[:, None]  # eq. 7.5-29
         # ---- delays per path (eq. 7.5-26/27); relative to the pair's reference delay
+        # PT: ---- atrasos por caminho (eq. 7.5-26/27); relativos ao atraso de referência do par
         tau_c = g("tau_abs") - P["tau_ref"][pr][:, None]
         cds = P["c_ds"][pr][:, None]
         tau = np.empty((k, starts.size))
@@ -438,7 +513,7 @@ class Stochastic38901Fading(RayFadingBase):
         los[0] = True
         return RaySet(out["zoa"], out["aoa"], out["zod"], out["aod"], power, inv_xpr, phases, los, starts, tau)
 
-    # ------------------------------------------------------------------ procedure A
+    # ------------------------------------------------------------------ procedure A / procedimento A
     def _evolve(self, geo: LinkGeometry, t: float) -> np.ndarray:
         if not self.params.procedure_a or self._link_pair.size != geo.ues.size:
             return np.zeros(0, dtype=np.intp)
@@ -456,7 +531,10 @@ class Stochastic38901Fading(RayFadingBase):
         return np.flatnonzero(np.isin(pr_l, rows))
 
     def _procedure_a(self, rows: np.ndarray, disp: np.ndarray, dist: np.ndarray) -> None:
-        """Move pairs ``rows`` by ``disp`` [L,2] in ≤ 1 m steps (§7.6.3.2 procedure A)."""
+        """Move pairs ``rows`` by ``disp`` [L,2] in ≤ 1 m steps (§7.6.3.2 procedure A).
+
+        PT-BR: Move os pares ``rows`` por ``disp`` [L,2] em passos de ≤ 1 m (procedimento A da §7.6.3.2).
+        """
         P = self._pairs
         n_sub = np.maximum(1, np.ceil(dist / 1.0)).astype(int)
         for s in range(int(n_sub.max())):
@@ -467,6 +545,7 @@ class Stochastic38901Fading(RayFadingBase):
             aoa, zoa = np.radians(P["aoa"][r]), np.radians(P["zoa"][r])
             aod, zod = np.radians(P["aod"][r]), np.radians(P["zod"][r])
             # unit vectors at the UE (arrival) and BS (departure) [L,N,3]
+            # PT: vetores unitários no UE (chegada) e na BS (partida) [L,N,3]
             r_rx = np.stack([np.sin(zoa) * np.cos(aoa), np.sin(zoa) * np.sin(aoa), np.cos(zoa)], axis=-1)
             ph_rx = np.stack([-np.sin(aoa), np.cos(aoa), np.zeros_like(aoa)], axis=-1)
             th_rx = np.stack([np.cos(zoa) * np.cos(aoa), np.cos(zoa) * np.sin(aoa), -np.sin(zoa)], axis=-1)
@@ -477,16 +556,20 @@ class Stochastic38901Fading(RayFadingBase):
             tau = P["tau_abs"][r]
             path = np.maximum(SPEED_OF_LIGHT * tau, 1.0)
             # delays (eq. 7.6-9): path shortens when moving towards the last scatterer
+            # PT: atrasos (eq. 7.6-9): o percurso encurta ao se mover em direção ao último espalhador
             tau_new = tau - radial / SPEED_OF_LIGHT
             # arrival angles seen from the moving UE at distance c·τ̃ (eq. 7.6-11/12 geometry)
+            # PT: ângulos de chegada vistos do UE em movimento à distância c·τ̃ (geometria da eq. 7.6-11/12)
             sz = np.maximum(np.abs(np.sin(zoa)), 1e-3)
             aoa_n = aoa - tang_p / (path * sz)
             zoa_n = zoa - tang_t / path
             # departure angles: mirrored displacement (random sign X_n per cluster, eq. 7.6-10b/c)
+            # PT: ângulos de partida: deslocamento espelhado (sinal aleatório X_n por cluster, eq. 7.6-10b/c)
             szd = np.maximum(np.abs(np.sin(zod)), 1e-3)
             aod_n = aod + P["mirror"][r] * tang_p / (path * szd)
             zod_n = zod + tang_t / path
             # LOS pairs: exact LOS geometry for the new UE position, LOS cluster on the LOS path
+            # PT: pares LOS: geometria LOS exata para a nova posição do UE, cluster LOS no percurso LOS
             xy = P["xy"][r] + dlt[:, :2]
             rel = xy - P["bs_xy"][r]
             d2d = np.hypot(rel[:, 0], rel[:, 1])
@@ -512,6 +595,7 @@ class Stochastic38901Fading(RayFadingBase):
             P["los_aod"][r] = los_aod
             P["los_zod"][r] = los_zod
         # powers from the updated delays (step 6, eq. 7.6-10a), drop's cluster shadowing Z_n
+        # PT: potências a partir dos atrasos atualizados (passo 6, eq. 7.6-10a), sombreamento de cluster Z_n do drop
         tau = P["tau_abs"][rows]
         keep = P["keep"][rows]
         rel = (tau - np.min(np.where(keep, tau, np.inf), axis=1, keepdims=True)) * P["ctau"][rows][:, None]
@@ -524,15 +608,21 @@ class Stochastic38901Fading(RayFadingBase):
         p_old = P["p"][rows]
         P["p"][rows] = pp / np.maximum(tot, 1e-300) * p_old.sum(axis=1, keepdims=True)
 
-    # ------------------------------------------------------------------ introspection
+    # ------------------------------------------------------------------ introspection / introspecção
     def pair_parameters(self) -> dict[str, np.ndarray]:
-        """Copy of the stored pair parameters (rows = generated pairs; tests/analysis)."""
+        """Copy of the stored pair parameters (rows = generated pairs; tests/analysis).
+
+        PT-BR: Cópia dos parâmetros armazenados dos pares (linhas = pares gerados; testes/análise).
+        """
         n = self._pairs.n
         return {k: v[:n].copy() for k, v in self._pairs.data.items()}
 
     @staticmethod
     def realized_ds(tau_s: np.ndarray, power: np.ndarray) -> np.ndarray:
-        """RMS delay spread of power-delay profiles [K,P] (rows)."""
+        """RMS delay spread of power-delay profiles [K,P] (rows).
+
+        PT-BR: Espalhamento de atraso RMS de perfis potência-atraso [K,P] (linhas).
+        """
         p = power / power.sum(axis=1, keepdims=True)
         m = (p * tau_s).sum(axis=1)
         return np.sqrt(np.maximum((p * tau_s**2).sum(axis=1) - m**2, 0.0))

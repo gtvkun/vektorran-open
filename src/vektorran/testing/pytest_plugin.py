@@ -12,6 +12,15 @@ registered component (``(kind, name)`` tuples), so a project only needs::
 Components whose card declares ``requires_extra`` (e.g. ``optim``) are skipped when that
 extra is not installed. Options: ``--vektor-kind=scheduler`` (repeatable) restricts the kinds;
 ``--vektor-plugin=path/to/module.py`` (repeatable) imports extra component modules first.
+
+PT-BR: Plugin do pytest (carregado automaticamente pelo entry point ``pytest11``).
+
+Todo teste que pede a fixture ``vektor_component`` é parametrizado sobre todo componente registrado (tuplas
+``(kind, name)``), então um projeto só precisa do código mostrado acima.
+
+Componentes cuja ficha declara ``requires_extra`` (p.ex. ``optim``) são pulados quando esse extra não está
+instalado. Opções: ``--vektor-kind=scheduler`` (repetível) restringe os kinds; ``--vektor-plugin=path/to/module.py``
+(repetível) importa módulos de componentes extras primeiro.
 """
 
 from __future__ import annotations

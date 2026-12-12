@@ -1,292 +1,286 @@
-# Spec: CSI (CQI/PMI/RI), HARQ e Link Adaptation com OLLA
+# Spec: CSI (CQI/PMI/RI), HARQ and Link Adaptation with OLLA
 
-> Kinds: `csi`, `harq`, `link_adaptation`. Módulos: `phy/csi/`, `phy/harq/`, `phy/la/`.
-> Dependências: `phy_tables.md` (tabelas, TBS), `link_abstraction.md` (ESM, BLER, CQI pelo BLER-alvo).
-> Clean-room: TS 38.214, TS 38.331, TS 38.321 e literatura citada.
-> Escopo v1: **downlink (PDSCH)**, 1 TB por UE, ν ≤ 4. Uplink: mesma estrutura, spec futura.
+> Kinds: `csi`, `harq`, `link_adaptation`. Modules: `phy/csi/`, `phy/harq/`, `phy/la/`.
+> Dependencies: `phy_tables.md` (tables, TBS), `link_abstraction.md` (ESM, BLER, CQI from the BLER target).
+> Clean-room: TS 38.214, TS 38.331, TS 38.321 and the cited literature.
+> v1 scope: **downlink (PDSCH)**, 1 TB per UE, ν ≤ 4. Uplink: same structure, future spec.
 
-## 1. Propósito
-- `csi`: produzir, por UE, relatórios CQI (wideband e por sub-banda), PMI e RI, com
-  periodicidade, offset e atraso de entrega; manter "último CSI disponível no gNB".
-- `harq`: gerir processos HARQ por UE (novo TB / retransmissão), RV, combinação (Chase ou IR),
-  atraso de ACK/NACK, número máximo de transmissões, descarte.
-- `link_adaptation`: escolher MCS (e confirmar ν) a partir do CSI disponível + correção OLLA.
+## 1. Purpose
+- `csi`: produce, per UE, CQI reports (wideband and per subband), PMI and RI, with periodicity, offset and delivery
+  delay; keep the "last CSI available at the gNB".
+- `harq`: manage the HARQ processes per UE (new TB / retransmission), RV, combining (Chase or IR), ACK/NACK delay,
+  maximum number of transmissions, discard.
+- `link_adaptation`: choose the MCS (and confirm ν) from the available CSI + OLLA correction.
 
-## 2. Ordem no slot (de ARCHITECTURE.md)
-Passo 5 (CSI disponível) → 6 (escalonador usa `ctx.csi` e `ctx.harq`; LA escolhe MCS) →
-7–8 (SINR, BLER, sorteio ACK/NACK) → 9 (`harq.feedback`, `la.update` OLLA) →
-medida de CSI do slot é feita no passo 7 (com a interferência real do slot) e enfileirada
-para entrega futura.
+## 2. Order in the slot (from ARCHITECTURE.md)
+Step 5 (available CSI) → 6 (the scheduler uses `ctx.csi` and `ctx.harq`; the LA chooses the MCS) →
+7–8 (SINR, BLER, ACK/NACK draw) → 9 (`harq.feedback`, `la.update` OLLA) →
+the CSI measurement of the slot is made in step 7 (with the actual interference of the slot) and queued for future
+delivery.
 
 ## 3. CSI
 
 ### 3.1 Interface
 ```python
 class CsiModel(Protocol):                      # kind "csi"
-    def measure(self, t: int, sinr_meas: SinrMeasurement) -> None      # passo 7, se t é instante de medida do UE
-    def available(self, t: int) -> CsiReport                          # passo 5
+    def measure(self, t: int, sinr_meas: SinrMeasurement) -> None      # step 7, if t is a measurement instant of the UE
+    def available(self, t: int) -> CsiReport                          # step 5
 @dataclass
-class CsiReport:              # tudo [U] ou [U, S] (S sub-bandas), estado no gNB
+class CsiReport:              # all [U] or [U, S] (S subbands), state at the gNB
     cqi_wb: Int[U]            # 0..15
-    cqi_sb: Int[U, S]         # 0..15 (já reconstruído a partir do diferencial)
+    cqi_sb: Int[U, S]         # 0..15 (already rebuilt from the differential)
     ri: Int[U]                # 1..4
-    pmi: Int[U] | Int[U,S]    # índice de codebook (do kind precoder), −1 se sem PMI
-    sinr_eff_db: Float[U]     # opcional, só no modo "ideal_sinr" (não-3GPP, p/ pesquisa)
-    age_slots: Int[U]         # t − t_medida
-    valid: Bool[U]            # False até o 1º relatório chegar
+    pmi: Int[U] | Int[U,S]    # codebook index (of the precoder kind), −1 if no PMI
+    sinr_eff_db: Float[U]     # optional, only in "ideal_sinr" mode (non-3GPP, for research)
+    age_slots: Int[U]         # t − t_measurement
+    valid: Bool[U]            # False until the 1st report arrives
 ```
-`SinrMeasurement` contém, por UE e por RB, a SINR pós-receptor hipotética para cada rank
-ν ∈ {1..RI_max} e PMI candidato (calculada pelo módulo `sinr` com a interferência do slot).
+`SinrMeasurement` contains, per UE and per RB, the hypothetical post-receiver SINR for each rank ν ∈ {1..RI_max} and
+candidate PMI (computed by the `sinr` module with the interference of the slot).
 
-### 3.2 Parâmetros
+### 3.2 Parameters
 
-| Parâmetro | Default | Faixa | Unidade | Fonte |
+| Parameter | Default | Range | Unit | Source |
 |---|---|---|---|---|
 | `period_slots` | 10 | {4,5,8,10,16,20,40,80,160,320} | slots | TS 38.331 `CSI-ReportPeriodicityAndOffset` |
-| `offset_mode` | `"random"` | `random`, `zero` | – | offset por UE ∈ [0, period) sorteado no reset (stream `csi/offset`) |
-| `delay_slots` | 4·2^μ (= 4 ms) | 0..256 | slots | atraso medida→uso no gNB. **Corrigido** (era 4 slots): para CSI periódico/semi-persistente o recurso de referência fica pelo menos n_CSI_ref = 4·2^μ_DL slots antes do slot do reporte (5·2^μ_DL com vários recursos), TS 38.214 V17.5.0 §5.2.2.5. Os tempos mínimos de cálculo Z/Z′ (§5.4, Tab. 5.4-1/-2; μ = 1: Z′ = 11 a 69 símbolos, até 5 slots) cabem nesse intervalo |
-| `mode` | `"3gpp"` | `3gpp`, `ideal_sinr`, `perfect` | – | `perfect` = sem atraso, medida no próprio slot (limite superior) |
-| `subband_size_prb` | conforme Tab. §3.4 | 4, 8, 16, 32 | PRB | TS 38.214 Tab. 5.2.1.4-2 |
+| `offset_mode` | `"random"` | `random`, `zero` | – | offset per UE ∈ [0, period) drawn at reset (stream `csi/offset`) |
+| `delay_slots` | 4·2^μ (= 4 ms) | 0..256 | slots | measurement→use delay at the gNB. **Corrected** (was 4 slots): for periodic/semi-persistent CSI the reference resource is at least n_CSI_ref = 4·2^μ_DL slots before the report slot (5·2^μ_DL with several resources), TS 38.214 V17.5.0 §5.2.2.5. The minimum computation times Z/Z′ (§5.4, Tab. 5.4-1/-2; μ = 1: Z′ = 11 to 69 symbols, up to 5 slots) fit in that interval |
+| `mode` | `"3gpp"` | `3gpp`, `ideal_sinr`, `perfect` | – | `perfect` = no delay, measured in the same slot (upper bound) |
+| `subband_size_prb` | per Tab. §3.4 | 4, 8, 16, 32 | PRB | TS 38.214 Tab. 5.2.1.4-2 |
 | `report_subband` | true | bool | – | |
 | `subband_differential` | true | bool | – | TS 38.214 Tab. 5.2.2.1-1 |
-| `interference` | `"measured"` | `measured`, `full_load` | – | ver §3.5 |
+| `interference` | `"measured"` | `measured`, `full_load` | – | see §3.5 |
 | `ri_max` | min(R, T, `phy.max_layers`, 4) | 1..4 | – | |
 | `pmi_enabled` | T > 1 | bool | – | |
 | `bler_target` | 0.1 (tab. 1/2), 1e−5 (tab. 3) | (0, 0.5] | – | TS 38.214 §5.2.2.1 |
-| `cqi_error_std_db` | 0 | 0..3 | dB | ruído gaussiano opcional sobre γ_eff antes da quantização (estudos de robustez) |
+| `cqi_error_std_db` | 0 | 0..3 | dB | optional Gaussian noise on γ_eff before quantization (robustness studies) |
 
-### 3.3 Instantes de medida e entrega
-UE u mede no slot t se `(t − offset_u) mod period == 0`. O relatório medido em t fica
-disponível no gNB a partir de `t + delay_slots` (inclusive). Se vários relatórios chegarem, vale
-o mais recente. Antes do primeiro: `valid=False`, e o escalonador trata o UE com CQI_wb = 1
-(configurável `cqi_before_first_report`, default 1) — evita UE "invisível".
+### 3.3 Measurement and delivery instants
+UE u measures in slot t if `(t − offset_u) mod period == 0`. The report measured at t is available at the gNB from
+`t + delay_slots` (inclusive). If several reports arrive, the most recent one wins. Before the first one:
+`valid=False`, and the scheduler treats the UE with CQI_wb = 1 (configurable `cqi_before_first_report`, default 1) —
+this avoids an "invisible" UE.
 
-### 3.4 Sub-bandas (TS 38.214 §5.2.1.4, Tab. 5.2.1.4-2)
+### 3.4 Subbands (TS 38.214 §5.2.1.4, Tab. 5.2.1.4-2)
 
-| PRBs no BWP | Tamanhos de sub-banda possíveis (PRB) | Default do simulador |
+| PRBs in the BWP | Possible subband sizes (PRB) | Simulator default |
 |---|---|---|
-| < 24 | N/A (só wideband) | – |
+| < 24 | N/A (wideband only) | – |
 | 24 – 72 | 4, 8 | 4 |
 | 73 – 144 | 8, 16 | 8 |
 | 145 – 275 | 16, 32 | 16 |
 
-S = ⌈N_RB / subband_size⌉ (última pode ser menor). Tabela conferida com o TS 38.214 V17.5.0 Tab. 5.2.1.4-2.
+S = ⌈N_RB / subband_size⌉ (the last one may be smaller). Table checked against TS 38.214 V17.5.0 Tab. 5.2.1.4-2.
 
-### 3.5 Cálculo do CQI
-1. SINR por RB/camada para o rank ν e PMI candidatos: γ_{u,b,l}(ν, pmi) — receptor do cenário,
-   W = precoder do codebook com índice pmi, interferência:
-   - `measured`: das alocações reais do slot de medida (efeito "flashlight": a interferência no
-     slot de uso pode diferir — fenômeno realista);
-   - `full_load`: todas as células interferentes ativas em todos os RBs (conservador).
-2. **CQI wideband**: ESM sobre todos os RBs × ν camadas e algoritmo de `link_abstraction.md` §7
-   (maior CQI com BLER ≤ alvo), N_RE de referência = N'_RE·N_RB.
-3. **CQI sub-banda s**: idem restrito aos RBs de s, N_RE de referência = N'_RE·|s|.
-4. Diferencial (TS 38.214 Tab. 5.2.2.1-1, 2 bits): offset_s = CQI_s − CQI_wb quantizado:
+### 3.5 CQI computation
+1. SINR per RB/layer for the candidate rank ν and PMI: γ_{u,b,l}(ν, pmi) — receiver of the scenario,
+   W = codebook precoder with index pmi, interference:
+   - `measured`: from the actual allocations of the measurement slot ("flashlight" effect: the interference in the
+     slot of use may differ — a realistic phenomenon);
+   - `full_load`: all interfering cells active on all RBs (conservative).
+2. **Wideband CQI**: ESM over all RBs × ν layers and the algorithm of `link_abstraction.md` §7 (highest CQI with
+   BLER ≤ target), reference N_RE = N'_RE·N_RB.
+3. **Subband CQI s**: same, restricted to the RBs of s, reference N_RE = N'_RE·|s|.
+4. Differential (TS 38.214 Tab. 5.2.2.1-1, 2 bits): offset_s = CQI_s − CQI_wb quantized:
 
-   | valor reportado | offset |
+   | reported value | offset |
    |---|---|
    | 0 | 0 |
    | 1 | 1 |
    | 2 | ≥ 2 |
    | 3 | ≤ −1 |
 
-   Reconstrução no gNB (decisão de modelagem, a norma só define o reporte): ≥2 → +2; ≤−1 → −1;
-   resultado truncado em [0, 15]. Tabela conferida com o TS 38.214 V17.5.0 Tab. 5.2.2.1-1.
-5. Modo `ideal_sinr`: reporta também `sinr_eff_db` (não quantizado) — útil para DRL e para
-   isolar o efeito da quantização.
+   Reconstruction at the gNB (modelling decision; the standard only defines the report): ≥2 → +2; ≤−1 → −1;
+   result clipped to [0, 15]. Table checked against TS 38.214 V17.5.0 Tab. 5.2.2.1-1.
+5. `ideal_sinr` mode: also reports `sinr_eff_db` (not quantized) — useful for DRL and to isolate the effect of
+   quantization.
 
-### 3.6 RI e PMI
-- Codebook e índices de PMI vêm do kind `precoder` (Type I single-panel, TS 38.214 §5.2.2.2.1;
-  especificado na spec de antenas). Aqui só a regra de seleção.
-- Para cada ν ≤ `ri_max`: PMI*(ν) = argmax_pmi Σ_{b,l} log2(1 + γ_{b,l}(ν, pmi)) (wideband,
-  capacidade de Shannon; desempate pelo menor índice).
-- RI = argmax_ν [ ν · eff(CQI_wb(ν, PMI*(ν))) ] onde eff = eficiência da tabela CQI e CQI_wb(ν)
-  é calculado com todas as ν camadas no mesmo TB (1 codeword). Empate → menor ν.
-- PMI por sub-banda (opcional `pmi_subband=true`): argmax por sub-banda com ν = RI fixo.
-- Complexidade: limitar candidatos com `pmi_candidates_max` (default: todos do codebook).
+### 3.6 RI and PMI
+- The codebook and PMI indices come from the `precoder` kind (Type I single-panel, TS 38.214 §5.2.2.2.1; specified in
+  the antenna spec). Only the selection rule is here.
+- For each ν ≤ `ri_max`: PMI*(ν) = argmax_pmi Σ_{b,l} log2(1 + γ_{b,l}(ν, pmi)) (wideband, Shannon capacity; ties
+  broken by the lowest index).
+- RI = argmax_ν [ ν · eff(CQI_wb(ν, PMI*(ν))) ] where eff = efficiency of the CQI table and CQI_wb(ν) is computed with
+  all ν layers in the same TB (1 codeword). Tie → lowest ν.
+- PMI per subband (optional `pmi_subband=true`): argmax per subband with fixed ν = RI.
+- Complexity: limit the candidates with `pmi_candidates_max` (default: the whole codebook).
 
-### 3.7 Testes (CSI)
-- C1: period=5, delay=2, offset=0: medidas em t=0,5,10; `available(1).valid=False`;
-  `available(2)` reflete t=0; `available(6)` ainda t=0; `available(7)` reflete t=5.
-- C2: `perfect`: `available(t)` = medida no slot t com o canal de t.
-- C3: SINR plana igual em todos os RBs → todos `cqi_sb == cqi_wb`, diferencial 0.
-- C4: diferencial: CQI_wb=8, CQI_sb verdadeiros [8, 9, 12, 5] → reportados [0,1,2,3] →
-  reconstruídos [8, 9, 10, 7].
-- C5: RI: canal H = diag(10, 0.01) (SNR alta só numa camada) → RI = 1; H = I com SNR 25 dB → RI = 2.
-- C6: atraso aumenta erro de CQI com mobilidade: com TDL a 60 km/h, correlação entre CQI
-  reportado e CQI ideal decresce com `delay_slots` (teste estatístico, seed fixa).
+### 3.7 Tests (CSI)
+- C1: period=5, delay=2, offset=0: measurements at t=0,5,10; `available(1).valid=False`;
+  `available(2)` reflects t=0; `available(6)` still t=0; `available(7)` reflects t=5.
+- C2: `perfect`: `available(t)` = measurement in slot t with the channel of t.
+- C3: equal flat SINR on all RBs → all `cqi_sb == cqi_wb`, differential 0.
+- C4: differential: CQI_wb=8, true CQI_sb [8, 9, 12, 5] → reported [0,1,2,3] → rebuilt [8, 9, 10, 7].
+- C5: RI: channel H = diag(10, 0.01) (high SNR on only one layer) → RI = 1; H = I with 25 dB SNR → RI = 2.
+- C6: the delay increases the CQI error with mobility: with TDL at 60 km/h, the correlation between the reported CQI
+  and the ideal CQI decreases with `delay_slots` (statistical test, fixed seed).
 
 ## 4. HARQ
 
 ### 4.1 Interface
 ```python
 class Harq(Protocol):                                # kind "harq"
-    def pending_retx(self, t: int) -> RetxList        # passo 6: TBs aguardando retransmissão (prontos em t)
-    def free_process(self, t: int) -> Bool[U]        # UE pode receber TB novo?
+    def pending_retx(self, t: int) -> RetxList        # step 6: TBs waiting for retransmission (ready at t)
+    def free_process(self, t: int) -> Bool[U]        # can the UE receive a new TB?
     def register_tx(self, t, ue, proc, tbs, mcs, rbs, layers, is_new) -> None
-    def combine(self, ue, proc, sinr_layer_rb) -> EffectiveState   # usado pelo passo 8
-    def feedback(self, t: int, ack: Bool[U_tx]) -> HarqEvents      # passo 9
+    def combine(self, ue, proc, sinr_layer_rb) -> EffectiveState   # used by step 8
+    def feedback(self, t: int, ack: Bool[U_tx]) -> HarqEvents      # step 9
 ```
-Estado por UE e processo (arrays `[U, P]`): `active`, `tbs_bits`, `mcs`, `qm`, `n_tx`,
-`rv_idx`, `t_last_tx`, `ack_due_slot`, `combine_state` (Chase: `sinr_acc[U,P,B,L]` ou
-`sinr_eff_acc[U,P]`; IR: `mi_bits_acc[U,P]`, `coded_bits_acc[U,P]`), `bytes_payload`
-(ligação com os pacotes da fila — ver `traffic_qos.md`).
+State per UE and process (arrays `[U, P]`): `active`, `tbs_bits`, `mcs`, `qm`, `n_tx`, `rv_idx`, `t_last_tx`,
+`ack_due_slot`, `combine_state` (Chase: `sinr_acc[U,P,B,L]` or `sinr_eff_acc[U,P]`; IR: `mi_bits_acc[U,P]`,
+`coded_bits_acc[U,P]`), `bytes_payload` (link to the queue packets — see `traffic_qos.md`).
 
-### 4.2 Parâmetros
+### 4.2 Parameters
 
-| Parâmetro | Default | Faixa | Unidade | Fonte |
+| Parameter | Default | Range | Unit | Source |
 |---|---|---|---|---|
-| `n_processes` | 16 | {2,4,6,8,10,12,16} (32 Rel-17) | – | TS 38.331 `nrofHARQ-ProcessesForPDSCH` (8 se ausente) |
-| `k1_slots` | 2 | 0..15 | slots | PDSCH→HARQ-ACK, TS 38.213 §9.2.3 `dl-DataToUL-ACK`. Valor de engenharia, conferido: N1 da capacidade 1 (TS 38.214 V17.5.0 Tab. 5.3-1) é 8/10/17/20 símbolos (μ = 0..3, `pos0`) ou até 13/13/20/24, sempre < 2 slots, então K1 = 2 é viável |
-| `gnb_proc_slots` | 1 | 0..8 | slots | ACK recebido → retransmissão possível |
-| `max_tx` | 4 | 1..8 | transmissões | não normativo (configuração de rede); prática comum = 4 |
-| `rv_sequence` | [0, 2, 3, 1] | permutação de {0..3} | – | sequência usual (TS 38.214 Tab. 5.1.2.1-2) |
+| `n_processes` | 16 | {2,4,6,8,10,12,16} (32 Rel-17) | – | TS 38.331 `nrofHARQ-ProcessesForPDSCH` (8 if absent) |
+| `k1_slots` | 2 | 0..15 | slots | PDSCH→HARQ-ACK, TS 38.213 §9.2.3 `dl-DataToUL-ACK`. Engineering value, checked: N1 of capability 1 (TS 38.214 V17.5.0 Tab. 5.3-1) is 8/10/17/20 symbols (μ = 0..3, `pos0`) or up to 13/13/20/24, always < 2 slots, so K1 = 2 is feasible |
+| `gnb_proc_slots` | 1 | 0..8 | slots | ACK received → retransmission possible |
+| `max_tx` | 4 | 1..8 | transmissions | not normative (network configuration); common practice = 4 |
+| `rv_sequence` | [0, 2, 3, 1] | permutation of {0..3} | – | usual sequence (TS 38.214 Tab. 5.1.2.1-2) |
 | `combining` | `"ir"` | `ir`, `chase`, `none` | – | |
 | `retx_mode` | `"adaptive"` | `adaptive`, `non_adaptive` | – | |
-| `retx_priority` | true | bool | – | retx antes de dados novos |
-| `on_max_tx_failure` | `"drop"` | `drop`, `requeue` | – | `requeue` emula RLC AM (pacotes voltam à cabeça da fila) |
-| `feedback_error_prob` | 0 | [0, 0.01] | – | ACK→NACK / NACK→ACK (opcional) |
+| `retx_priority` | true | bool | – | retx before new data |
+| `on_max_tx_failure` | `"drop"` | `drop`, `requeue` | – | `requeue` emulates RLC AM (packets go back to the head of the queue) |
+| `feedback_error_prob` | 0 | [0, 0.01] | – | ACK→NACK / NACK→ACK (optional) |
 
-RTT HARQ mínimo = `k1_slots + gnb_proc_slots` (default 3 slots) + 1 (o próprio slot de tx).
+Minimum HARQ RTT = `k1_slots + gnb_proc_slots` (default 3 slots) + 1 (the tx slot itself).
 
-### 4.3 Comportamento
-1. **Novo TB**: requer processo livre; `n_tx=1`, `rv=rv_sequence[0]`; registra `tbs`, `mcs`, RBs,
-   ν e os bytes/pacotes retirados da fila.
-2. **ACK/NACK**: sorteado no passo 8 (`decode`), entregue ao gNB em `t + k1_slots`
-   (o processo fica ocupado até lá). Em `t + k1 + gnb_proc` o TB com NACK entra em
-   `pending_retx`.
-3. **ACK**: processo liberado; bytes contam como entregues em `t_ack` (para atraso: o pacote
-   foi entregue no slot da transmissão bem-sucedida `t_tx`; a métrica de atraso usa `t_tx + 1`
-   — fim do slot — e registra também `t_ack` à parte).
-4. **NACK** com `n_tx < max_tx`: retransmissão com `rv = rv_sequence[n_tx mod 4]`.
-5. **NACK** com `n_tx == max_tx`: falha residual. `drop` → pacotes contados como perdidos
-   (`loss_reason="harq"`); `requeue` → bytes voltam à cabeça da fila com tempo de chegada original.
-6. Retransmissões:
-   - `non_adaptive`: mesmos RBs, MCS e ν da 1ª transmissão (LTE-UL-like). Se algum RB já estiver
-     ocupado neste slot (por decisão do escalonador), a retx é adiada para o próximo slot.
-   - `adaptive` (NR default): o escalonador escolhe RBs; TBS é **mantido**; a modulação pode
-     mudar (índices MCS reservados 29–31/28–31 indicam só Qm, TS 38.214 §5.1.3.1). Regra: o número
-     de RBs n' deve satisfazer `TBS + CRC ≤ 0.95·N'_RE·n'·Qm'·ν'` (taxa efetiva ≤ 0,95; o limite
-     de TS 38.214 §5.1.3.1 de 0,95 vale para a 1ª transmissão — aqui usado como regra de
-     elegibilidade). Conferido: o TS 38.214 V17.5.0 §5.1.3.1 só permite ao UE pular a decodificação de uma
-     transmissão **inicial** com taxa efetiva > 0,95; para retransmissões não há limite normativo e a regra é de
-     modelagem. Default: mesmo Qm, n' = n_orig.
-   - Retransmissões são "obrigatórias": o `MetricScheduler` reserva RBs para elas antes das
-     métricas (ver `schedulers.md` §2).
+### 4.3 Behaviour
+1. **New TB**: needs a free process; `n_tx=1`, `rv=rv_sequence[0]`; records `tbs`, `mcs`, RBs, ν and the
+   bytes/packets taken from the queue.
+2. **ACK/NACK**: drawn in step 8 (`decode`), delivered to the gNB at `t + k1_slots` (the process stays busy until
+   then). At `t + k1 + gnb_proc` the NACKed TB enters `pending_retx`.
+3. **ACK**: process released; the bytes count as delivered at `t_ack` (for the delay: the packet was delivered in the
+   slot of the successful transmission `t_tx`; the delay metric uses `t_tx + 1` — end of the slot — and also records
+   `t_ack` separately).
+4. **NACK** with `n_tx < max_tx`: retransmission with `rv = rv_sequence[n_tx mod 4]`.
+5. **NACK** with `n_tx == max_tx`: residual failure. `drop` → packets counted as lost (`loss_reason="harq"`);
+   `requeue` → the bytes go back to the head of the queue with the original arrival time.
+6. Retransmissions:
+   - `non_adaptive`: same RBs, MCS and ν as the 1st transmission (LTE-UL-like). If any RB is already occupied in this
+     slot (by a scheduler decision), the retx is postponed to the next slot.
+   - `adaptive` (NR default): the scheduler chooses the RBs; the TBS is **kept**; the modulation may change (reserved
+     MCS indices 29–31/28–31 only indicate Qm, TS 38.214 §5.1.3.1). Rule: the number of RBs n' must satisfy
+     `TBS + CRC ≤ 0.95·N'_RE·n'·Qm'·ν'` (effective rate ≤ 0.95; the 0.95 limit of TS 38.214 §5.1.3.1 applies to the
+     1st transmission — used here as an eligibility rule). Checked: TS 38.214 V17.5.0 §5.1.3.1 only allows the UE to
+     skip decoding an **initial** transmission with effective rate > 0.95; for retransmissions there is no normative
+     limit and the rule is a modelling one. Default: same Qm, n' = n_orig.
+   - Retransmissions are "mandatory": the `MetricScheduler` reserves RBs for them before the metrics (see
+     `schedulers.md` §2).
 
-### 4.4 Combinação de soft bits
+### 4.4 Soft-bit combining
 
-**Chase combining** (Chase 1985): todas as transmissões são o mesmo conjunto de bits codificados;
-com MRC de LLRs, a SINR por recurso soma:
-- Se RBs e ν idênticos (non-adaptive): γ_acc,i = Σ_k γ_i^{(k)} por RE i, e o ESM/BLER é aplicado a γ_acc.
-- Se mudaram (adaptive): γ_eff,acc = Σ_k γ_eff^{(k)} (linear) — aproximação documentada.
+**Chase combining** (Chase 1985): all transmissions are the same set of coded bits; with MRC of the LLRs, the SINR per
+resource adds up:
+- If the RBs and ν are identical (non-adaptive): γ_acc,i = Σ_k γ_i^{(k)} per RE i, and the ESM/BLER is applied to γ_acc.
+- If they changed (adaptive): γ_eff,acc = Σ_k γ_eff^{(k)} (linear) — documented approximation.
 
-**Incremental Redundancy** via acumulação de informação mútua (Frenger et al. 2001; padrão
-de abstração em avaliações; também Sayana et al. 802.16m EMD §HARQ abstraction):
-- Por transmissão k: G_k = N_RE^{(k)}·Qm^{(k)}·ν^{(k)} bits codificados e Ī_k = MI média por bit
-  (MIESM: média de I_{Qm}(γ_i) nos REs).
-- RVs distintos transmitem partes distintas do buffer circular (simplificação: sem sobreposição
-  até cobrir N_cb; bits repetidos além de N_cb são combinados por Chase — ignorado em v1).
-- MI acumulada: M_acc = Σ_k G_k·Ī_k [bits].
-- Mapeamento para BLER (tabela-compatível): SINR equivalente da 1ª transmissão
-  `γ_eq = I_{Qm1}^{-1}( min(M_acc / G_1, 1 − 1e−9) )` e BLER = BLER_AWGN(γ_eq; modcod da 1ª tx,
-  N_RE da 1ª tx). (Equivalente a "a primeira transmissão com toda a informação acumulada".)
-- Com `bler_mode="analytic"`: BLER = Q((M_acc − k + ½log2 N_tot)/sqrt(Σ_k N_k V_k)) diretamente.
-- Para EESM (sem MI): IR cai para Chase com aviso.
+**Incremental Redundancy** through accumulation of mutual information (Frenger et al. 2001; the usual abstraction in
+evaluations; also Sayana et al. 802.16m EMD §HARQ abstraction):
+- Per transmission k: G_k = N_RE^{(k)}·Qm^{(k)}·ν^{(k)} coded bits and Ī_k = mean MI per bit (MIESM: mean of
+  I_{Qm}(γ_i) over the REs).
+- Distinct RVs transmit distinct parts of the circular buffer (simplification: no overlap until N_cb is covered; bits
+  repeated beyond N_cb are Chase-combined — ignored in v1).
+- Accumulated MI: M_acc = Σ_k G_k·Ī_k [bits].
+- Mapping to BLER (table-compatible): equivalent SINR of the 1st transmission
+  `γ_eq = I_{Qm1}^{-1}( min(M_acc / G_1, 1 − 1e−9) )` and BLER = BLER_AWGN(γ_eq; modcod of the 1st tx, N_RE of the
+  1st tx). (Equivalent to "the first transmission with all the accumulated information".)
+- With `bler_mode="analytic"`: BLER = Q((M_acc − k + ½log2 N_tot)/sqrt(Σ_k N_k V_k)) directly.
+- For EESM (no MI): IR falls back to Chase with a warning.
 
-`none`: cada transmissão decodificada isoladamente.
+`none`: each transmission is decoded on its own.
 
-### 4.5 Testes (HARQ)
-- H1: k1=2, gnb_proc=1, TB em t=0 com NACK: processo ocupado em t=0..2; retx elegível em t=3;
-  RV da retx = 2; terceira tx RV=3; quarta RV=1.
-- H2: max_tx=4, sempre NACK: após 4 tx o TB é descartado, `loss_reason="harq"`, processo livre.
-- H3: n_processes=2, sempre ocupados (ACK pendente) → `free_process` False → UE inelegível
-  para dado novo naquele slot.
-- H4 (Chase): γ = 1 (0 dB) nas duas transmissões, mesmos RBs → γ_acc = 2 (3,01 dB).
-- H5 (IR): QPSK, mesmos G, γ = 0 dB nas duas tx → Ī = 0.4859 cada; M_acc/G_1 = 0.9718 →
-  γ_eq = 7,79 dB (±0,05 dB). (IR > Chase: 7,79 dB vs 3,01 dB.)
-- H6: `requeue`: bytes de TB falho voltam à frente da fila com o `arrival_slot` original.
-- H7: taxa de entrega residual ≈ BLER1·BLER2·BLER3·BLER4 com BLERs fixos sintéticos (Monte
-  Carlo 10⁵, tolerância estatística).
+### 4.5 Tests (HARQ)
+- H1: k1=2, gnb_proc=1, TB at t=0 with NACK: process busy at t=0..2; retx eligible at t=3; RV of the retx = 2; third
+  tx RV=3; fourth RV=1.
+- H2: max_tx=4, always NACK: after 4 tx the TB is discarded, `loss_reason="harq"`, process free.
+- H3: n_processes=2, always busy (ACK pending) → `free_process` False → UE ineligible for new data in that slot.
+- H4 (Chase): γ = 1 (0 dB) in both transmissions, same RBs → γ_acc = 2 (3.01 dB).
+- H5 (IR): QPSK, same G, γ = 0 dB in both tx → Ī = 0.4859 each; M_acc/G_1 = 0.9718 → γ_eq = 7.79 dB (±0.05 dB).
+  (IR > Chase: 7.79 dB vs 3.01 dB.)
+- H6: `requeue`: the bytes of a failed TB go back to the front of the queue with the original `arrival_slot`.
+- H7: residual delivery rate ≈ BLER1·BLER2·BLER3·BLER4 with fixed synthetic BLERs (Monte Carlo 10⁵, statistical
+  tolerance).
 
-## 5. Link adaptation (MCS) e OLLA
+## 5. Link adaptation (MCS) and OLLA
 
 ### 5.1 Interface
 ```python
 class LinkAdaptation(Protocol):                     # kind "link_adaptation"
-    def select(self, csi: CsiReport, rbs: Bool[U,B], layers: Int[U]) -> Int[U]   # MCS por UE
+    def select(self, csi: CsiReport, rbs: Bool[U,B], layers: Int[U]) -> Int[U]   # MCS per UE
     def sinr_estimate_db(self, csi: CsiReport, rbs) -> Float[U]                  # γ_est + Δ_OLLA
     def update(self, ue: Int[K], ack: Bool[K], first_tx: Bool[K]) -> None         # OLLA
-    offset_db: Float[U]                                                          # estado
+    offset_db: Float[U]                                                          # state
 ```
 
-### 5.2 Estimativa de SINR a partir do CSI
-- Modo `3gpp`: γ_est(u) = γ_th(CQI) — SNR de BLER-alvo do CQI reportado (tabela γ_th do
-  curveset, `link_abstraction.md` §7). Com CQI por sub-banda: γ_est por sub-banda e, para a
-  alocação efetiva, ESM das sub-bandas alocadas (ponderado pelo nº de RBs).
-- Modo `ideal_sinr`: γ_est = `sinr_eff_db` reportado.
-- CQI = 0 → UE inelegível para dados novos (exceto se `cqi0_policy="lowest_mcs"`).
+### 5.2 SINR estimate from the CSI
+- `3gpp` mode: γ_est(u) = γ_th(CQI) — the BLER-target SNR of the reported CQI (γ_th table of the curveset,
+  `link_abstraction.md` §7). With per-subband CQI: γ_est per subband and, for the actual allocation, ESM of the
+  allocated subbands (weighted by the number of RBs).
+- `ideal_sinr` mode: γ_est = the reported `sinr_eff_db`.
+- CQI = 0 → UE ineligible for new data (unless `cqi0_policy="lowest_mcs"`).
 
 ### 5.3 OLLA (Outer Loop Link Adaptation)
-Referências: Nakamura, Awad & Vadgama (WPMC 2002); Pedersen et al. (VTC 2007-Fall).
+References: Nakamura, Awad & Vadgama (WPMC 2002); Pedersen et al. (VTC 2007-Fall).
 
     γ_adj(u) = γ_est(u) + Δ_u
-    ACK (1ª transmissão):  Δ_u ← min(Δ_u + s_up,   Δ_max)
-    NACK (1ª transmissão): Δ_u ← max(Δ_u − s_down, −Δ_max)
+    ACK (1st transmission):  Δ_u ← min(Δ_u + s_up,   Δ_max)
+    NACK (1st transmission): Δ_u ← max(Δ_u − s_down, −Δ_max)
     s_up = s_down · BLER_T / (1 − BLER_T)
 
-Justificativa: no equilíbrio E[ΔΔ] = 0 ⇒ (1−p)·s_up = p·s_down ⇒ p = BLER_T.
-Somente feedback de 1ª transmissão atualiza (Pedersen 2007; evita viés por retransmissões).
+Rationale: at equilibrium E[ΔΔ] = 0 ⇒ (1−p)·s_up = p·s_down ⇒ p = BLER_T.
+Only the feedback of 1st transmissions updates (Pedersen 2007; avoids a bias from retransmissions).
 
-**Anti-windup** (`anti_windup`, default true): a LA guarda a última MCS escolhida por `decide` para
-cada UE (`last_mcs`). Se ela é a MCS máxima da tabela, um ACK **não** aumenta Δ (um Δ maior não
-compra MCS mais alta e só atrasa a reação ao próximo desvanecimento); se é a MCS 0, um NACK **não**
-diminui Δ. Sem isso, UEs de SINR alta (p.ex. `3gpp_rma`) levam Δ até +Δ_max (deriva medida da média
-de Δ: ≈ +0,28 dB entre os slots 150 e 300 em `3gpp_rma` com 1 anel; com anti-windup < 0,1 dB).
+**Anti-windup** (`anti_windup`, default true): the LA stores the last MCS chosen by `decide` for each UE (`last_mcs`).
+If it is the maximum MCS of the table, an ACK does **not** increase Δ (a larger Δ does not buy a higher MCS and only
+delays the reaction to the next fade); if it is MCS 0, a NACK does **not** decrease Δ. Without this, high-SINR UEs
+(e.g. `3gpp_rma`) drive Δ up to +Δ_max (measured drift of the mean Δ: ≈ +0.28 dB between slots 150 and 300 in
+`3gpp_rma` with 1 ring; with anti-windup < 0.1 dB).
 
-| Parâmetro | Default | Faixa | Unidade |
+| Parameter | Default | Range | Unit |
 |---|---|---|---|
 | `olla_enabled` | true | bool | – |
 | `bler_target` | 0.1 | (0, 0.5) | – |
 | `s_down_db` | 0.5 | 0.01..2 | dB |
-| `s_up_db` | derivado | – | dB |
+| `s_up_db` | derived | – | dB |
 | `offset_max_db` | 10 | 0..20 | dB |
 | `offset_init_db` | 0 | ±Δ_max | dB |
 | `anti_windup` | true | bool | – |
 | `reset_on_handover` | true | bool | – |
 
-### 5.4 Escolha de MCS
-MCS(u) = max{ m válido : BLER(γ_adj(u), modcod(m), n_re(u)) ≤ BLER_T } (ou, rápido: γ_adj ≥ γ_th(m)),
-onde n_re(u) = N'_RE·|RBs alocados|; se nenhum → MCS 0. Restrição TS 38.214 §5.1.3.1:
-se a taxa efetiva da 1ª transmissão > 0,95 o UE pode não decodificar → recusar MCS com
-`(TBS + CRC)/(N_RE·Qm·ν) > 0.95` (descer um MCS).
-Chamada após a escolha de RBs pelo escalonador (o `MetricScheduler` usa uma MCS **provisória**
-por RB = MCS sobre γ_adj da sub-banda para a métrica, e a MCS final por UE depois da alocação).
+### 5.4 MCS choice
+MCS(u) = max{ valid m : BLER(γ_adj(u), modcod(m), n_re(u)) ≤ BLER_T } (or, fast: γ_adj ≥ γ_th(m)), where
+n_re(u) = N'_RE·|allocated RBs|; if none → MCS 0. Constraint of TS 38.214 §5.1.3.1: if the effective rate of the 1st
+transmission is > 0.95 the UE may not decode → refuse an MCS with `(TBS + CRC)/(N_RE·Qm·ν) > 0.95` (go down one MCS).
+Called after the scheduler has chosen the RBs (the `MetricScheduler` uses a **provisional** MCS per RB = MCS over the
+γ_adj of the subband for the metric, and the final MCS per UE after the allocation).
 
-### 5.5 Testes (LA/OLLA)
+### 5.5 Tests (LA/OLLA)
 - L1: s_down=0.5, BLER_T=0.1 → s_up = 0.055556 dB.
-- L2: Δ=0, sequência [NACK, ACK] → −0.5, −0.444444.
-- L3: 9 ACK + 1 NACK a partir de 0 → Δ = 0.0 (±1e−9).
-- L4: clamp: 200 ACK seguidos → Δ = 10 (Δ_max) (sem MCS registrada ou abaixo da máxima).
-- L4b (anti-windup): na MCS máxima, 50 ACK → Δ inalterado; na MCS 0, 50 NACK → Δ inalterado.
-- L5 (convergência): canal AWGN, γ_est com viés de +3 dB (otimista), BLER por curva `threshold`
-  suavizada; após 5000 slots a BLER média de 1ª tx nos últimos 2000 ∈ [0.08, 0.12] e Δ ≈ −3 dB (±0.5).
-- L6: retransmissões não alteram Δ.
-- L7: γ_adj entre γ_th(MCS 10) e γ_th(MCS 11) → MCS 10.
+- L2: Δ=0, sequence [NACK, ACK] → −0.5, −0.444444.
+- L3: 9 ACK + 1 NACK starting at 0 → Δ = 0.0 (±1e−9).
+- L4: clamp: 200 ACKs in a row → Δ = 10 (Δ_max) (with no recorded MCS, or below the maximum).
+- L4b (anti-windup): at the maximum MCS, 50 ACKs → Δ unchanged; at MCS 0, 50 NACKs → Δ unchanged.
+- L5 (convergence): AWGN channel, γ_est with a +3 dB (optimistic) bias, BLER from a smoothed `threshold` curve; after
+  5000 slots the mean 1st-tx BLER over the last 2000 ∈ [0.08, 0.12] and Δ ≈ −3 dB (±0.5).
+- L6: retransmissions do not change Δ.
+- L7: γ_adj between γ_th(MCS 10) and γ_th(MCS 11) → MCS 10.
 
-## 6. Referências
-- 3GPP TS 38.214, §5.1.2.1 (Tab. 5.1.2.1-2), §5.1.3.1, §5.2.1.4 (Tab. 5.2.1.4-2), §5.2.2.1
-  (Tab. 5.2.2.1-1), §5.2.2.2.1, §5.2.2.5, §5.3, §5.4.
+## 6. References
+- 3GPP TS 38.214, §5.1.2.1 (Tab. 5.1.2.1-2), §5.1.3.1, §5.2.1.4 (Tab. 5.2.1.4-2), §5.2.2.1 (Tab. 5.2.2.1-1),
+  §5.2.2.2.1, §5.2.2.5, §5.3, §5.4.
 - 3GPP TS 38.213, §9.2.3 (HARQ-ACK timing, K1).
-- 3GPP TS 38.321, §5.3.2 (HARQ entity DL).
+- 3GPP TS 38.321, §5.3.2 (DL HARQ entity).
 - 3GPP TS 38.331, IEs `CSI-ReportConfig`, `CSI-ReportPeriodicityAndOffset`, `PDSCH-ServingCellConfig`
   (`nrofHARQ-ProcessesForPDSCH`), `PUCCH-Config` (`dl-DataToUL-ACK`).
-- D. Chase, "Code combining — a maximum-likelihood decoding approach for combining an arbitrary number
-  of noisy packets", IEEE Trans. Commun. 33(5), 1985.
-- P. Frenger, S. Parkvall, E. Dahlman, "Performance comparison of HARQ with Chase combining and
-  incremental redundancy for HSDPA", IEEE VTC 2001-Fall.
-- M. Nakamura, Y. Awad, S. Vadgama, "Adaptive control of link adaptation for high speed downlink packet
-  access (HSDPA) in W-CDMA", Proc. WPMC 2002.
+- D. Chase, "Code combining — a maximum-likelihood decoding approach for combining an arbitrary number of noisy
+  packets", IEEE Trans. Commun. 33(5), 1985.
+- P. Frenger, S. Parkvall, E. Dahlman, "Performance comparison of HARQ with Chase combining and incremental
+  redundancy for HSDPA", IEEE VTC 2001-Fall.
+- M. Nakamura, Y. Awad, S. Vadgama, "Adaptive control of link adaptation for high speed downlink packet access
+  (HSDPA) in W-CDMA", Proc. WPMC 2002.
 - K. I. Pedersen, G. Monghal, I. Z. Kovács, T. E. Kolding, A. Pokhariyal, F. Frederiksen, P. Mogensen,
   "Frequency domain scheduling for OFDMA with limited and noisy channel feedback", IEEE VTC 2007-Fall.
-- IEEE 802.16m-08/004r5 EMD (abstração de HARQ por MI).
+- IEEE 802.16m-08/004r5 EMD (MI-based HARQ abstraction).

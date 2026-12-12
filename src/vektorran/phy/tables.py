@@ -10,6 +10,19 @@ Sources
 
 Everything here is pure and vectorized (NumPy broadcasting); the standard's ``round`` is
 implemented as ``floor(x + 0.5)``.
+
+PT-BR: Tabelas CQI/MCS, conjunto unificado de modcods e Transport Block Size (``docs/specs/phy_tables.md``).
+
+Fontes:
+
+* Tabelas CQI 1/2/3: 3GPP TS 38.214 §5.2.2.1, Tab. 5.2.2.1-2/-3/-4.
+* Tabelas MCS 1/2/3 (PDSCH): TS 38.214 §5.1.3.1, Tab. 5.1.3.1-1/-2/-3.
+* TBS: TS 38.214 §5.1.3.2 (passos 1–4, Tab. 5.1.3.2-1).
+* Comprimento do CRC, base graph LDPC, segmentação em code blocks: TS 38.212 §7.2.1, §7.2.2, §5.2.2.
+* REs de DMRS por PRB: TS 38.211 §7.4.1.1 (tipo 1: 6 REs / grupo CDM / símbolo; tipo 2: 4).
+
+Tudo aqui é puro e vetorizado (broadcasting do NumPy); o ``round`` da norma é implementado como
+``floor(x + 0.5)``.
 """
 
 from __future__ import annotations
@@ -19,7 +32,7 @@ from typing import Literal
 
 import numpy as np
 
-from vektorran.phy.numerology import Numerology, n_rb  # re-export (spec §2)
+from vektorran.phy.numerology import Numerology, n_rb  # re-export (spec §2) / PT: reexportação (spec §2)
 
 __all__ = [
     "CQI_TABLES",
@@ -50,6 +63,7 @@ _NAN = np.nan
 
 # ----------------------------------------------------------------------------- CQI tables
 # rows: (Qm, R*1024); row 0 = out of range.
+# PT: tabelas CQI — linhas: (Qm, R*1024); linha 0 = fora da faixa.
 _CQI_RAW = {
     1: [(2, 78), (2, 120), (2, 193), (2, 308), (2, 449), (2, 602), (4, 378), (4, 490), (4, 616),
         (6, 466), (6, 567), (6, 666), (6, 772), (6, 873), (6, 948)],
@@ -61,6 +75,7 @@ _CQI_RAW = {
 
 # ----------------------------------------------------------------------------- MCS tables
 # valid rows (Qm, R*1024), then the Qm of the reserved rows.
+# PT: tabelas MCS — linhas válidas (Qm, R*1024), depois o Qm das linhas reservadas.
 _MCS_RAW = {
     1: (
         [(2, 120), (2, 157), (2, 193), (2, 251), (2, 308), (2, 379), (2, 449), (2, 526), (2, 602),
@@ -93,10 +108,13 @@ def _table(rows: list[tuple[float, float]], head: list[tuple[float, float]], tai
 
 
 #: {table: [16, 3]} columns (Qm, R×1024, efficiency); row 0 (out of range) is NaN.
+# PT: {tabela: [16, 3]} colunas (Qm, R×1024, eficiência); a linha 0 (fora da faixa) é NaN.
 CQI_TABLES: dict[int, np.ndarray] = {t: _table(rows, [(_NAN, _NAN)], []) for t, rows in _CQI_RAW.items()}
 #: {table: [32, 3]} columns (Qm, R×1024, efficiency); reserved rows have R = NaN (Qm kept).
+# PT: {tabela: [32, 3]} colunas (Qm, R×1024, eficiência); linhas reservadas têm R = NaN (Qm mantido).
 MCS_TABLES: dict[int, np.ndarray] = {t: _table(rows, [], tail) for t, (rows, tail) in _MCS_RAW.items()}
 #: Highest non-reserved MCS index per table.
+# PT: Maior índice MCS não reservado por tabela.
 MCS_VALID_MAX: dict[int, int] = {t: len(rows) - 1 for t, (rows, _) in _MCS_RAW.items()}
 
 for _t in MCS_TABLES.values():
@@ -107,12 +125,15 @@ for _t in CQI_TABLES.values():
 # ----------------------------------------------------------------------------- unified modcods
 # Union of all valid (Qm, R×1024) pairs of the 3 CQI and 3 MCS tables, sorted by
 # efficiency then Qm (link_abstraction.md §5.3). Row index = modcod id.
+# PT: modcods unificados — união de todos os pares válidos (Qm, R×1024) das 3 tabelas CQI e 3 tabelas MCS,
+# ordenados por eficiência e depois por Qm (link_abstraction.md §5.3). Índice da linha = id do modcod.
 _pairs = sorted(
     {(int(q), float(r)) for rows in _CQI_RAW.values() for q, r in rows}
     | {(int(q), float(r)) for rows, _ in _MCS_RAW.values() for q, r in rows},
     key=lambda p: (p[0] * p[1], p[0]),
 )
 #: [M, 3] (Qm, R×1024, efficiency) of the unified modcod set.
+# PT: [M, 3] (Qm, R×1024, eficiência) do conjunto unificado de modcods.
 MODCODS: np.ndarray = np.array([(q, r, q * r / 1024.0) for q, r in _pairs], dtype=np.float64)
 MODCODS.flags.writeable = False
 _PAIR_ID = {p: i for i, p in enumerate(_pairs)}
@@ -127,11 +148,14 @@ def _map(table: np.ndarray) -> np.ndarray:
 
 
 #: {table: [32]} MCS index -> modcod id (-1 reserved).
+# PT: {tabela: [32]} índice MCS -> id do modcod (-1 reservado).
 MCS_TO_MODCOD: dict[int, np.ndarray] = {t: _map(v) for t, v in MCS_TABLES.items()}
 #: {table: [16]} CQI index -> modcod id (-1 for CQI 0).
+# PT: {tabela: [16]} índice CQI -> id do modcod (-1 para CQI 0).
 CQI_TO_MODCOD: dict[int, np.ndarray] = {t: _map(v) for t, v in CQI_TABLES.items()}
 
 #: TS 38.214 Tab. 5.1.3.2-1 (TBS for N_info ≤ 3824).
+# PT: TS 38.214 Tab. 5.1.3.2-1 (TBS para N_info ≤ 3824).
 TBS_TABLE_SMALL: np.ndarray = np.array(
     [24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176,
      184, 192, 208, 224, 240, 256, 272, 288, 304, 320, 336, 352, 368, 384, 408, 432, 456, 480,
@@ -144,7 +168,7 @@ TBS_TABLE_SMALL: np.ndarray = np.array(
 TBS_TABLE_SMALL.flags.writeable = False
 
 
-# ----------------------------------------------------------------------------- lookups
+# ----------------------------------------------------------------------------- lookups / consultas
 def _lookup(table: np.ndarray, idx: np.ndarray | int) -> tuple[np.ndarray, np.ndarray]:
     i = np.asarray(idx)
     bad = (i < 0) | (i >= table.shape[0])
@@ -155,23 +179,35 @@ def _lookup(table: np.ndarray, idx: np.ndarray | int) -> tuple[np.ndarray, np.nd
 
 
 def mcs_params(mcs: np.ndarray | int, table: int = 1) -> tuple[np.ndarray, np.ndarray]:
-    """Vectorized (Qm, R) of MCS indices (R already divided by 1024; NaN for reserved/invalid)."""
+    """Vectorized (Qm, R) of MCS indices (R already divided by 1024; NaN for reserved/invalid).
+
+    PT-BR: (Qm, R) vetorizado de índices MCS (R já dividido por 1024; NaN para reservados/inválidos).
+    """
     return _lookup(MCS_TABLES[table], mcs)
 
 
 def cqi_params(cqi: np.ndarray | int, table: int = 1) -> tuple[np.ndarray, np.ndarray]:
-    """Vectorized (Qm, R) of CQI indices (NaN for CQI 0)."""
+    """Vectorized (Qm, R) of CQI indices (NaN for CQI 0).
+
+    PT-BR: (Qm, R) vetorizado de índices CQI (NaN para CQI 0).
+    """
     return _lookup(CQI_TABLES[table], cqi)
 
 
 def modcod_params(modcod: np.ndarray | int) -> tuple[np.ndarray, np.ndarray]:
-    """Vectorized (Qm, R) of unified modcod ids (NaN for -1)."""
+    """Vectorized (Qm, R) of unified modcod ids (NaN for -1).
+
+    PT-BR: (Qm, R) vetorizado de ids de modcod unificados (NaN para -1).
+    """
     return _lookup(MODCODS, modcod)
 
 
 # ----------------------------------------------------------------------------- REs / DMRS
 def n_dmrs_prb(dmrs_type: int = 1, dmrs_symbols: int = 1, cdm_groups_no_data: int = 2) -> int:
-    """N_DMRS^PRB = symbols · (6 | 4) · CDM groups without data (phy_tables.md §7.2)."""
+    """N_DMRS^PRB = symbols · (6 | 4) · CDM groups without data (phy_tables.md §7.2).
+
+    PT-BR: N_DMRS^PRB = símbolos · (6 | 4) · grupos CDM sem dados (phy_tables.md §7.2).
+    """
     if dmrs_type not in (1, 2):
         raise ValueError("dmrs_type must be 1 or 2")
     max_groups = 2 if dmrs_type == 1 else 3
@@ -183,7 +219,10 @@ def n_dmrs_prb(dmrs_type: int = 1, dmrs_symbols: int = 1, cdm_groups_no_data: in
 
 
 def n_re_per_prb(n_symb_sh: int = 12, n_dmrs_prb: int = 12, n_oh_prb: int = 0) -> int:
-    """min(156, 12·N_symb^sh − N_DMRS^PRB − N_oh^PRB) (TS 38.214 §5.1.3.2 step 1)."""
+    """min(156, 12·N_symb^sh − N_DMRS^PRB − N_oh^PRB) (TS 38.214 §5.1.3.2 step 1).
+
+    PT-BR: min(156, 12·N_symb^sh − N_DMRS^PRB − N_oh^PRB) (TS 38.214 §5.1.3.2 passo 1).
+    """
     return int(min(156, 12 * n_symb_sh - n_dmrs_prb - n_oh_prb))
 
 
@@ -192,7 +231,12 @@ def tbs_from_rate(
     n_re: np.ndarray | float, rate: np.ndarray | float, qm: np.ndarray | float, layers: np.ndarray | float = 1
 ) -> np.ndarray:
     """TBS (int64) from N_RE (total, all PRBs), code rate R, Qm and ν (TS 38.214 §5.1.3.2
-    steps 2–4). Broadcasting; NaN rate/Qm or N_info ≤ 0 → 0."""
+    steps 2–4). Broadcasting; NaN rate/Qm or N_info ≤ 0 → 0.
+
+    PT-BR: TBS (int64) a partir de N_RE (total, todos os PRBs), taxa de código R, Qm e ν (TS 38.214 §5.1.3.2 passos
+    2–4).
+    Com broadcasting; taxa/Qm NaN ou N_info ≤ 0 → 0.
+    """
     n_re = np.asarray(n_re, dtype=np.float64)
     rate = np.asarray(rate, dtype=np.float64)
     qm = np.asarray(qm, dtype=np.float64)
@@ -202,12 +246,14 @@ def tbs_from_rate(
     n_info = np.where(valid, n_info, 1.0)
     small = n_info <= 3824
     # step 3
+    # PT: passo 3
     n_s = np.maximum(3.0, np.floor(np.log2(np.maximum(n_info, 1.0))) - 6.0)
     p_s = np.exp2(n_s)
     ni_s = np.maximum(24.0, p_s * np.floor(n_info / p_s))
     idx = np.clip(np.searchsorted(TBS_TABLE_SMALL, ni_s, side="left"), 0, TBS_TABLE_SMALL.size - 1)
     tbs_s = TBS_TABLE_SMALL[idx]
     # step 4
+    # PT: passo 4
     x = np.maximum(n_info - 24.0, 1.0)
     n_l = np.floor(np.log2(x)) - 5.0
     p_l = np.exp2(n_l)
@@ -240,26 +286,39 @@ def tbs(
     nre_prb: int | None = None,
 ) -> np.ndarray:
     """Vectorized TBS [bits] (TS 38.214 §5.1.3.2). ``nre_prb`` overrides N'_RE per PRB
-    (e.g. ``SystemInfo.n_re_per_rb``). Reserved/invalid MCS or ``n_prb = 0`` → 0."""
+    (e.g. ``SystemInfo.n_re_per_rb``). Reserved/invalid MCS or ``n_prb = 0`` → 0.
+
+    PT-BR: TBS vetorizado [bits] (TS 38.214 §5.1.3.2). ``nre_prb`` substitui N'_RE por PRB (p.ex.
+    ``SystemInfo.n_re_per_rb``). MCS reservado/inválido ou ``n_prb = 0`` → 0.
+    """
     nre = n_re_per_prb(n_symb_sh, n_dmrs_prb, n_oh_prb) if nre_prb is None else min(156, int(nre_prb))
     qm, r = mcs_params(mcs, table)
     return tbs_from_rate(nre * np.asarray(n_prb, dtype=np.float64), r, qm, layers)
 
 
 def crc_length(tbs_bits: np.ndarray | int) -> np.ndarray:
-    """TB CRC length L: 24 if A > 3824 else 16 (TS 38.212 §7.2.1)."""
+    """TB CRC length L: 24 if A > 3824 else 16 (TS 38.212 §7.2.1).
+
+    PT-BR: Comprimento do CRC do TB L: 24 se A > 3824, senão 16 (TS 38.212 §7.2.1).
+    """
     return np.where(np.asarray(tbs_bits) > 3824, 24, 16)
 
 
 def ldpc_base_graph(a: int, rate: float) -> Literal[1, 2]:
-    """LDPC base graph (TS 38.212 §7.2.2)."""
+    """LDPC base graph (TS 38.212 §7.2.2).
+
+    PT-BR: Base graph LDPC (TS 38.212 §7.2.2).
+    """
     if a <= 292 or (a <= 3824 and rate <= 0.67) or rate <= 0.25:
         return 2
     return 1
 
 
 def code_block_segmentation(b: int, bg: int) -> tuple[int, int, int]:
-    """(C, K', K_cb) for B = A + L bits (TS 38.212 §5.2.2; K_b/Z_c/filler not modelled)."""
+    """(C, K', K_cb) for B = A + L bits (TS 38.212 §5.2.2; K_b/Z_c/filler not modelled).
+
+    PT-BR: (C, K', K_cb) para B = A + L bits (TS 38.212 §5.2.2; K_b/Z_c/filler não modelados).
+    """
     k_cb = 8448 if bg == 1 else 3840
     if b <= k_cb:
         return 1, b, k_cb
@@ -270,7 +329,10 @@ def code_block_segmentation(b: int, bg: int) -> tuple[int, int, int]:
 
 @dataclass(frozen=True)
 class TbsInfo:
-    """Scalar TBS breakdown (``tbs_scalar``)."""
+    """Scalar TBS breakdown (``tbs_scalar``).
+
+    PT-BR: Detalhamento escalar do TBS (``tbs_scalar``).
+    """
 
     n_re: int
     n_info: float
@@ -285,12 +347,18 @@ class TbsInfo:
 
     @property
     def coded_bits(self) -> int:
-        """G = N_RE·Qm·ν."""
+        """G = N_RE·Qm·ν.
+
+        PT-BR: G = N_RE·Qm·ν.
+        """
         return self.n_re * self.qm * self.layers
 
     @property
     def effective_rate(self) -> float:
-        """(TBS + L + 24·C·(C>1)) / G (phy_tables.md §7.6)."""
+        """(TBS + L + 24·C·(C>1)) / G (phy_tables.md §7.6).
+
+        PT-BR: (TBS + L + 24·C·(C>1)) / G (phy_tables.md §7.6).
+        """
         g = self.coded_bits
         extra = 24 * self.C if self.C > 1 else 0
         return (self.tbs + self.crc_bits + extra) / g if g > 0 else float("inf")
@@ -309,7 +377,12 @@ def tbs_scalar(
     qm: int | None = None,
 ) -> TbsInfo:
     """Full scalar TBS computation with intermediate values (for tests/debugging). ``rate``/``qm``
-    override the MCS table (spec test T9)."""
+    override the MCS table (spec test T9).
+
+    PT-BR: Cálculo escalar completo do TBS com valores intermediários (para testes/depuração). ``rate``/``qm``
+    substituem
+    a tabela MCS (teste T9 da spec).
+    """
     nre_prb = n_re_per_prb(n_symb_sh, n_dmrs_prb, n_oh_prb)
     n_re = nre_prb * int(n_prb)
     if rate is None or qm is None:
@@ -342,7 +415,10 @@ def bits_per_rb_table(
     *,
     nre_prb: int | None = None,
 ) -> np.ndarray:
-    """[32, layers_max] N'_RE·Qm·R·ν (no TBS quantization; reserved MCS → 0) (§8)."""
+    """[32, layers_max] N'_RE·Qm·R·ν (no TBS quantization; reserved MCS → 0) (§8).
+
+    PT-BR: [32, layers_max] N'_RE·Qm·R·ν (sem quantização do TBS; MCS reservado → 0) (§8).
+    """
     nre = n_re_per_prb(n_symb_sh, n_dmrs_prb, n_oh_prb) if nre_prb is None else min(156, int(nre_prb))
     eff = np.nan_to_num(MCS_TABLES[table][:, 0] * MCS_TABLES[table][:, 1] / 1024.0, nan=0.0)
     return nre * eff[:, None] * np.arange(1, layers_max + 1, dtype=np.float64)[None, :]

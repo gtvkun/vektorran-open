@@ -1,5 +1,7 @@
 # Contributing to VektorRAN
 
+[Português (pt-BR)](CONTRIBUTING.pt-BR.md)
+
 Thank you for helping! Please read this whole page before opening a pull request.
 
 ## 1. Clean-room rule (mandatory)
@@ -73,4 +75,10 @@ entry point in group `vektorran.<kind>` (value `module:Class` or a module).
 * One topic per PR, with tests. Keep the public interfaces in `core/interfaces.py` stable;
   changes there need an issue/discussion first.
 * Code style: ruff (line length 120), type hints, docstrings with units.
+* Bilingual code: docstrings are written in English first, followed by a `PT-BR:` paragraph
+  with the full Brazilian Portuguese translation; comments are `# English text` followed by
+  `# PT: texto`. Identifiers, configuration keys, CLI names and error messages stay in English.
+  Use the terms of the [glossary](docs/glossary.md).
+* Documentation pages exist in both languages: `page.md` (English) and `page.pt.md`
+  (Brazilian Portuguese). Update both when you change one.
 * Commit messages in English, imperative mood.

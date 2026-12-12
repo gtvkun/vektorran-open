@@ -13,6 +13,22 @@
 * Before the first report: ``valid = False``, ``cqi_wb = cqi_before_first_report``.
 * Modes: ``3gpp`` (CQI only), ``ideal_sinr`` (+ unquantized wideband effective SINR
   ``sinr_eff_db``), ``perfect`` (period 1, delay 0, offsets 0, + per-RB SINR: upper bound).
+
+PT-BR: CSI realista: CQI wideband/sub-banda por alvo de BLER, periodicidade, offset e atraso
+(``docs/specs/csi_harq_la.md`` §3, ``docs/specs/link_abstraction.md`` §7).
+
+* O UE u mede no slot t se ``(t − offset_u) mod period == 0``; o report pode ser usado no gNB a partir de
+  ``t + delay_slots``; vale o último report entregue. ``delay_slots = None`` (default) dá 4·2^μ slots = 4 ms,
+  o offset do recurso de referência de CSI n_CSI_ref da TS 38.214 V17.5.0 §5.2.2.5 (report periódico /
+  semi-persistente, um recurso).
+* CQI wideband / por sub-banda = maior CQI cujo modcod tem BLER ≤ alvo no recurso de referência de CSI (ESM
+  sobre os RBs da banda, curvas AWGN da abstração de enlace).
+* O CQI de sub-banda é enviado como o diferencial de 2 bits da TS 38.214 Tab. 5.2.2.1-1 e reconstruído no gNB
+  (≥2 → +2, ≤−1 → −1), a menos que ``subband_differential=False``.
+* Rank 1, sem PMI na v1 (``ri = 1``, ``pmi = -1``).
+* Antes do primeiro report: ``valid = False``, ``cqi_wb = cqi_before_first_report``.
+* Modos: ``3gpp`` (só CQI), ``ideal_sinr`` (+ SINR efetiva wideband não quantizada ``sinr_eff_db``),
+  ``perfect`` (período 1, atraso 0, offsets 0, + SINR por RB: limite superior).
 """
 
 from __future__ import annotations
@@ -70,7 +86,10 @@ class _Pending:
     ],
 )
 class CqiCsi(Component):
-    """CQI-based CSI reporting."""
+    """CQI-based CSI reporting.
+
+    PT-BR: Report de CSI baseado em CQI.
+    """
 
     class Params(ParamsModel):
         period_slots: int = Field(
@@ -121,6 +140,7 @@ class CqiCsi(Component):
         self._with_sinr = self._perfect or p.include_sinr
         self._with_eff = p.mode in ("ideal_sinr", "perfect")
         # gNB state
+        # PT: estado do gNB
         c0 = p.cqi_before_first_report
         self._cqi_wb = np.full(n_u, c0, dtype=np.int16)
         self._cqi_sb = np.full((n_u, self.n_subbands), c0, dtype=np.int16) if self.subband_size else None
@@ -135,13 +155,23 @@ class CqiCsi(Component):
     @staticmethod
     def default_delay(info: SystemInfo) -> int:
         """Default measurement-to-use delay: n_CSI_ref = 4·2^μ slots (4 ms) for periodic /
-        semi-persistent CSI with one resource (TS 38.214 V17.5.0 §5.2.2.5)."""
+        semi-persistent CSI with one resource (TS 38.214 V17.5.0 §5.2.2.5).
+
+        PT-BR: Atraso default entre medição e uso: n_CSI_ref = 4·2^μ slots (4 ms) para CSI periódica / semi-persistente
+        com
+        um recurso (TS 38.214 V17.5.0 §5.2.2.5).
+        """
         return 4 * 2 ** int(info.numerology)
 
-    # ------------------------------------------------------------------ measurement
+    # ------------------------------------------------------------------ measurement / medição
     def measure(self, slot: int, meas: SinrMeasurement, rng: Any = None) -> None:
         """Measure the UEs whose report instance is ``slot`` (``rng`` reserved for optional
-        CQI measurement error — not used in v1)."""
+        CQI measurement error — not used in v1).
+
+        PT-BR: Mede os UEs cuja instância de report é ``slot`` (``rng`` reservado para um erro opcional de medição de
+        CQI —
+        não usado na v1).
+        """
         ue = self.measuring(slot)
         if ue.size == 0:
             return
@@ -150,24 +180,36 @@ class CqiCsi(Component):
         self._enqueue(slot, ue, s)
 
     def measuring(self, slot: int) -> np.ndarray:
-        """UEs whose report instance is ``slot``."""
+        """UEs whose report instance is ``slot``.
+
+        PT-BR: UEs cuja instância de report é ``slot``.
+        """
         return np.flatnonzero((slot - self.offset) % self._period == 0)
 
     def _pmi_width(self) -> int:
-        """Columns of the PMI state (1 = wideband; subclasses with sub-band PMI override)."""
+        """Columns of the PMI state (1 = wideband; subclasses with sub-band PMI override).
+
+        PT-BR: Colunas do estado de PMI (1 = wideband; subclasses com PMI de sub-banda sobrescrevem).
+        """
         return 1
 
     def _enqueue(
         self, slot: int, ue: np.ndarray, s: np.ndarray, ri: np.ndarray | None = None, pmi: np.ndarray | None = None
     ) -> None:
         """CQI of the measuring UEs ``ue`` from their per-RB (per-layer) SINR ``s`` [U',B], queued
-        for delivery with optional RI [U'] / PMI [U'] or [U',S] (MIMO models)."""
+        for delivery with optional RI [U'] / PMI [U'] or [U',S] (MIMO models).
+
+        PT-BR: CQI dos UEs medidores ``ue`` a partir da SINR por RB (por camada) ``s`` [U',B], enfileirado para entrega
+        com
+        RI [U'] / PMI [U'] ou [U',S] opcionais (modelos MIMO).
+        """
         cqi_wb, cqi_sb, eff_wb = self.mapper.cqi_matrix(s, self.subband_size)
         if cqi_sb is not None and self.params.subband_differential:
             cqi_sb = differential_decode(differential_encode(cqi_sb, cqi_wb), cqi_wb)
         eff = None
         if self._with_eff:
             # unquantized wideband effective SINR with the modulation of the reported CQI
+            # PT: SINR efetiva wideband não quantizada com a modulação do CQI reportado
             col = np.clip(cqi_wb.astype(np.int64) - 1, 0, 14)
             eff = eff_wb[np.arange(ue.size), col]
         self._queue.append(
@@ -176,10 +218,14 @@ class CqiCsi(Component):
             )
         )
 
-    # ------------------------------------------------------------------ delivery
+    # ------------------------------------------------------------------ delivery / entrega
     def invalidate(self, ue: np.ndarray) -> None:
         """Handover hook (rrm.md §7): the reports of ``ue`` become invalid until a report measured
-        after now arrives; reports still in flight (measured on the old cell) are discarded."""
+        after now arrives; reports still in flight (measured on the old cell) are discarded.
+
+        PT-BR: Hook de handover (rrm.md §7): os reports de ``ue`` ficam inválidos até chegar um report medido depois de
+        agora; reports ainda em trânsito (medidos na célula antiga) são descartados.
+        """
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:
             return

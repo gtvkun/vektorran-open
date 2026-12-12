@@ -12,7 +12,7 @@ from vektorran.core import registry
 from vektorran.core.config import load_scenario
 from vektorran.core.engine import Simulator
 from vektorran.core.interfaces import QosArrays
-from vektorran.rl.bench import BENCHMARKS, load_benchmark, shared_policy
+from vektorran.rl.bench import BENCHMARKS, BENCHMARKS_V2, load_benchmark, shared_policy
 from vektorran.rl.env import VektorRanEnv
 from vektorran.rl.observations import REL_FEATURES, UE_FEATURES
 from vektorran.testing.fixtures import make_context, make_info
@@ -31,6 +31,69 @@ def test_bench_scenarios_load_with_disjoint_seeds(name):
     assert not set(spec.val_seeds) & set(spec.eval_seeds)
     assert "proportional_fair" in spec.baselines and spec.primary_metric in spec.metrics
     assert len(spec.config_hash) == 12
+
+
+@pytest.mark.parametrize("name", BENCHMARKS_V2)
+def test_bench_v2_scenarios(name):
+    """v2: version 2, κ = 0.5, same seeds as v1, explicit reward terms (no inherited extras),
+    standard CSI delay (component default) and handover times."""
+    spec = load_benchmark(name)
+    assert spec.version == 2 and spec.eval_seeds == load_benchmark(name[:-3]).eval_seeds
+    cfg = load_scenario(name)
+    assert cfg.rl["action"]["params"]["kappa"] == 0.5
+    w = {k: v for k, v in cfg.rl["reward"].items() if v}
+    if "qos" in name:
+        assert w == {"throughput": 1.0, "delay_norm": 1.0, "gbr_deficit": 0.5, "drops": 1.0}
+    else:
+        assert w == {"throughput": 1.0, "jain": 1.0}
+    assert cfg.phy.csi.params.get("delay_slots") is None  # 4·2^μ slots (TS 38.214 §5.2.2.5)
+    if "mobility" in name:
+        assert cfg.rrm.handover.params["prep_delay_ms"] == 40.0
+        assert cfg.rrm.handover.params["interruption_ms"] == 40.0
+
+
+def test_set_policies_equivariant_and_pf_start():
+    sb3 = pytest.importorskip("stable_baselines3")
+    import torch as th
+
+    from vektorran.rl.policies import SetSACPolicy, SetTD3Policy
+
+    env = VektorRanEnv("bench_fullbuffer_7_v2", **SHORT)
+    u = env.action_space.shape[0]
+    f = env.observation_space.shape[0] // u
+    rng = np.random.default_rng(0)
+    x = rng.random((u, f)).astype(np.float32)
+    perm = rng.permutation(u)
+    kw = {"n_ues": u, "set_arch": [16, 16], "net_arch": [16]}
+    for cls, pol in ((sb3.TD3, SetTD3Policy), (sb3.SAC, SetSACPolicy)):
+        m = cls(pol, env, policy_kwargs=kw, buffer_size=100, seed=0, device="cpu")
+        a = m.predict(x.reshape(-1), deterministic=True)[0]
+        b = m.predict(x[perm].reshape(-1), deterministic=True)[0]
+        assert np.allclose(a[perm], b, atol=1e-5)
+        with th.no_grad():
+            h = pol.head(m.actor)
+            h.weight.zero_()
+            h.bias.zero_()
+        assert np.allclose(m.predict(x.reshape(-1), deterministic=True)[0], 0.0)  # a = 0 is PF
+
+
+def test_maskable_ppo_rb_discrete(tmp_path):
+    pytest.importorskip("sb3_contrib")
+    from sb3_contrib import MaskablePPO
+
+    from vektorran.rl.sb3 import NormalizedPolicy, load_model
+
+    env = VektorRanEnv("bench_fullbuffer_7_v2", action="rb_discrete", **SHORT)
+    model = MaskablePPO("MlpPolicy", env, n_steps=16, batch_size=8, n_epochs=1, seed=0, device="cpu",
+                        policy_kwargs={"net_arch": [16]})  # fmt: skip
+    model.learn(16)
+    model.save(tmp_path / "maskppo_best")
+    pol = NormalizedPolicy(load_model(tmp_path / "maskppo_best.zip"))
+    obs, _ = env.reset(seed=2)
+    mask = env.action_masks()
+    a, _ = pol.predict(obs, deterministic=True, action_masks=mask)
+    nb, k = env.action_space.nvec.size, int(env.action_space.nvec[0])
+    assert a.shape == (nb,) and mask.reshape(nb, k)[np.arange(nb), a].all()
 
 
 def test_load_benchmark_rejects_plain_scenario():
@@ -158,3 +221,29 @@ def test_run_all_quick():
     res = here / "results_quick"
     assert (res / "tables" / "summary.csv").is_file()
     assert (res / "figures" / "fig_primary.png").is_file()
+
+
+@pytest.mark.slow
+def test_run_v2_quick():
+    """benchmarks/drl/run_v2.py --quick: train (3 seeds → 1), evaluate, report and package."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    pytest.importorskip("stable_baselines3")
+    pytest.importorskip("sb3_contrib")
+    pytest.importorskip("matplotlib")
+    here = Path(__file__).resolve().parents[1] / "benchmarks" / "drl"
+    if not here.is_dir():
+        pytest.skip("benchmarks/ not available")
+    for phase in ("train", "eval", "report", "package"):
+        p = subprocess.run(
+            [sys.executable, "run_v2.py", "--quick", "--force", "--jobs", "4", "--phase", phase, "--only",
+             "bench_fullbuffer_7_v2"],
+            cwd=here, capture_output=True, text=True, timeout=3600,
+        )  # fmt: skip
+        assert p.returncode == 0, phase + p.stdout[-3000:] + p.stderr[-3000:]
+    res = here / "results_quick" / "v2"
+    assert (res / "tables" / "bench_fullbuffer_7_v2_agents.csv").is_file()
+    assert (res / "figures" / "fig_v2_primary.png").is_file()
+    assert (here / "release" / "vektorran_drl_benchmark_v2_models_quick.zip").is_file()

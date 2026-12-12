@@ -22,6 +22,27 @@ position at ``t = 0`` (trace time ``time_offset_s``), so the drop, the associati
 scale already start on the trace; UEs without rows keep their deployment position. With
 ``initial="deployment"`` the UEs start where the deployment put them and jump to the trace at
 the first ``update`` (``t = dt``). Indoor/O2I flags and heights still come from the deployment.
+
+PT-BR: Trajetórias lidas de um arquivo CSV (``mobility/trajectory``).
+
+Formato do arquivo (cabeçalho obrigatório, separado por vírgulas, linhas de comentário com ``#`` permitidas):
+ver o exemplo acima.
+
+* ``ue`` é o índice global do UE (0 … U−1); as linhas podem estar em qualquer ordem. UEs sem linhas mantêm a
+  posição da implantação (``missing="static"``) ou geram erro (``missing="error"``).
+* Entre waypoints a posição é interpolada linearmente (``interpolation="linear"``; a velocidade é a inclinação
+  do segmento atual) ou mantida (``"hold"``: saltos, velocidade zero).
+* Antes do primeiro waypoint o UE fica nele; depois do último ele para (``after_end="hold"``) ou a trajetória
+  recomeça (``"loop"``, período = último − primeiro instante).
+* O movimento é horizontal (TR 38.901 Tab. 7.2-1): ``z_m`` é ignorado a menos que ``use_z=true``.
+
+Posições iniciais: o motor posiciona os UEs com o componente ``deployment`` e depois chama o hook opcional de
+mobilidade ``init_position`` (interfaces v1.2) antes do primeiro cálculo de grande escala. Com
+``initial="trajectory"`` (default) ele move cada UE rastreado para a posição da trajetória em ``t = 0``
+(instante do traço ``time_offset_s``), de modo que o drop, a associação e a grande escala já começam no traço;
+UEs sem linhas mantêm a posição da implantação. Com ``initial="deployment"`` os UEs começam onde a implantação
+os colocou e saltam para o traço no primeiro ``update`` (``t = dt``). Flags indoor/O2I e alturas continuam
+vindo da implantação.
 """
 
 from __future__ import annotations
@@ -40,7 +61,10 @@ Array = np.ndarray
 
 
 def read_trajectory_csv(path: str | Path) -> dict[int, Array]:
-    """``{ue: array [K, 4] of (t_s, x_m, y_m, z_m)}`` sorted by time (z = nan if absent)."""
+    """``{ue: array [K, 4] of (t_s, x_m, y_m, z_m)}`` sorted by time (z = nan if absent).
+
+    PT-BR: ``{ue: array [K, 4] de (t_s, x_m, y_m, z_m)}`` ordenado por tempo (z = nan se ausente).
+    """
     rows: dict[int, list[tuple[float, float, float, float]]] = {}
     with open(path, newline="", encoding="utf-8") as fh:
         lines = (ln for ln in fh if ln.strip() and not ln.lstrip().startswith("#"))
@@ -77,7 +101,10 @@ def read_trajectory_csv(path: str | Path) -> dict[int, Array]:
     author="VektorRAN contributors",
 )
 class Trajectory(Component):
-    """Trace-driven mobility."""
+    """Trace-driven mobility.
+
+    PT-BR: Mobilidade guiada por traço.
+    """
 
     class Params(ParamsModel):
         path: str | None = Field(None, description="CSV file (None = every UE static; for tests/templates).")
@@ -100,7 +127,10 @@ class Trajectory(Component):
         self.moved_since_ls: Array = np.zeros(0)
 
     def set_trajectories(self, traj: dict[int, Array]) -> None:
-        """Programmatic alternative to ``path``: ``{ue: [K, 3 or 4] (t_s, x_m, y_m[, z_m])}``."""
+        """Programmatic alternative to ``path``: ``{ue: [K, 3 or 4] (t_s, x_m, y_m[, z_m])}``.
+
+        PT-BR: Alternativa programática a ``path``: ``{ue: [K, 3 ou 4] (t_s, x_m, y_m[, z_m])}``.
+        """
         out = {}
         for u, a in traj.items():
             a = np.asarray(a, dtype=float)
@@ -110,10 +140,13 @@ class Trajectory(Component):
         self._traj = out
 
     def initial_positions(self) -> dict[int, Array]:
-        """``{ue: (x, y, z)}`` of the first waypoint of each UE."""
+        """``{ue: (x, y, z)}`` of the first waypoint of each UE.
+
+        PT-BR: ``{ue: (x, y, z)}`` do primeiro waypoint de cada UE.
+        """
         return {u: a[0, 1:4] for u, a in self._traj.items()}
 
-    # ------------------------------------------------------------------ state
+    # ------------------------------------------------------------------ state / estado
     def _setup(self, n: int) -> None:
         self._n = n
         self.moved_since_ls = np.zeros(n)
@@ -126,6 +159,7 @@ class Trajectory(Component):
             if miss:
                 raise ValueError(f"no trajectory for UEs {miss[:5]}{'...' if len(miss) > 5 else ''}")
         # padded arrays [U, K]
+        # PT: arrays com padding [U, K]
         k = max((a.shape[0] for a in self._traj.values()), default=1)
         self._ue = np.array(sorted(self._traj), dtype=np.int64)
         m = self._ue.size
@@ -140,7 +174,10 @@ class Trajectory(Component):
             self._len[i] = a.shape[0]
 
     def _state_at(self, t: float) -> tuple[Array, Array]:
-        """Positions [M,3] (z may be nan) and velocities [M,3] of the traced UEs at trace time t."""
+        """Positions [M,3] (z may be nan) and velocities [M,3] of the traced UEs at trace time t.
+
+        PT-BR: Posições [M,3] (z pode ser nan) e velocidades [M,3] dos UEs rastreados no instante t do traço.
+        """
         m = self._ue.size
         rows = np.arange(m)
         t0 = self._tt[:, 0]
@@ -152,6 +189,7 @@ class Trajectory(Component):
             tq[ok] = t0[ok] + np.mod(tq[ok] - t0[ok], per[ok])
         tq = np.clip(tq, t0, t_last)
         last = (self._tt <= tq[:, None]).sum(axis=1) - 1  # index of the last waypoint <= tq (padding = inf)
+        # PT: índice do último waypoint <= tq (padding = inf)
         if self.params.interpolation == "hold":
             return self._xyz[rows, np.clip(last, 0, None)], np.zeros((m, 3))
         j = np.clip(last, 0, np.maximum(self._len - 2, 0))
@@ -164,6 +202,7 @@ class Trajectory(Component):
         pos = p0 + f * (p1 - p0)
         vel = np.where((tb > ta)[:, None], (p1 - p0) / span[:, None], 0.0)
         # stationary before the first / after the last waypoint (hold)
+        # PT: parado antes do primeiro / depois do último waypoint (hold)
         hold = (float(t) < t0) | ((self.params.after_end == "hold") & (float(t) >= t_last))
         vel[hold] = 0.0
         return pos, vel
@@ -183,7 +222,10 @@ class Trajectory(Component):
 
     # ------------------------------------------------------------------ interface
     def init_position(self, ue_pos_m: Array, rng: np.random.Generator) -> Array:
-        """[U,3] start positions (engine hook, called after ``reset`` and before ``init_velocity``)."""
+        """[U,3] start positions (engine hook, called after ``reset`` and before ``init_velocity``).
+
+        PT-BR: [U,3] posições iniciais (hook do motor, chamado depois de ``reset`` e antes de ``init_velocity``).
+        """
         pos = np.asarray(ue_pos_m, dtype=float)
         self._setup(pos.shape[0])
         if self.params.initial == "deployment":

@@ -1,4 +1,7 @@
-"""Code generation for ``vektor new``: a component folder derived from a catalog entry."""
+"""Code generation for ``vektor new``: a component folder derived from a catalog entry.
+
+PT-BR: Geração de código para ``vektor new``: uma pasta de componente derivada de uma entrada do catálogo.
+"""
 
 from __future__ import annotations
 
@@ -19,7 +22,10 @@ def camel(name: str) -> str:
 
 
 def _base_import(cls: type) -> tuple[str, str]:
-    """(import line, class expression) for the base class."""
+    """(import line, class expression) for the base class.
+
+    PT-BR: (linha de import, expressão de classe) da classe base.
+    """
     mod = cls.__module__
     if mod.startswith("vektorran_plugin_"):
         raise ValueError("deriving from a file-loaded plugin is not supported; install it as a package")
@@ -78,7 +84,10 @@ def _scenario_section(kind: str, name: str) -> str:
 
 
 def generate(kind: str, base_name: str, new_name: str, out_dir: Path) -> dict[str, Path]:
-    """Create ``out_dir/<new_name>/`` with the module, contract test and example scenario."""
+    """Create ``out_dir/<new_name>/`` with the module, contract test and example scenario.
+
+    PT-BR: Cria ``out_dir/<new_name>/`` com o módulo, o teste de contrato e o cenário de exemplo.
+    """
     if not _NAME_RE.match(new_name) or keyword.iskeyword(new_name):
         raise ValueError(f"invalid component name {new_name!r} (use lower_snake_case)")
     base = registry.get(kind, base_name)
@@ -186,7 +195,10 @@ def generate_scenario(
     overrides: dict | None = None,
     description: str = "",
 ) -> Path:
-    """Write ``out_dir/<new_name>.yaml`` = ``extends: <base>`` + ``overrides`` (validated)."""
+    """Write ``out_dir/<new_name>.yaml`` = ``extends: <base>`` + ``overrides`` (validated).
+
+    PT-BR: Escreve ``out_dir/<new_name>.yaml`` = ``extends: <base>`` + ``overrides`` (validado).
+    """
     import yaml
 
     from vektorran.core.config import apply_overrides, load_scenario
@@ -200,6 +212,7 @@ def generate_scenario(
     if path.exists():
         raise FileExistsError(f"{path} already exists")
     prepare_config(base, overrides or {})  # validates names/keys with suggestions
+    # PT: valida nomes/chaves com sugestões
     body = apply_overrides({}, normalize_overrides(overrides))
     data = {
         "extends": base,
@@ -213,5 +226,5 @@ def generate_scenario(
         f"# Only the keys that differ from the base are listed; see `vektor run {new_name}.yaml --show-config`.\n"
     )
     path.write_text(header + yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    load_scenario(path)  # round-trip check
+    load_scenario(path)  # round-trip check / PT: verificação de ida e volta
     return path

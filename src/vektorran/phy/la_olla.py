@@ -17,6 +17,28 @@ allocation's block size is ≤ BLER_T, and whose first-transmission effective co
 (TBS + CRC)/(N_RE·Qm·ν) ≤ 0.95 (TS 38.214 §5.1.3.1), the one with the largest TBS (ties →
 lowest index; this keeps TBS non-decreasing in SINR although MCS-table efficiency is not
 strictly monotonic). If none qualifies → MCS 0. TBS per TS 38.214 §5.1.3.2.
+
+PT-BR: Adaptação de enlace MCS/TBS com Outer-Loop Link Adaptation (``docs/specs/csi_harq_la.md`` §5).
+
+Estimativa de SINR a partir da CSI (§5.2), por RB:
+
+* SINR por RB se o report trouxer ``sinr_rb_lin`` (CSI ideal/perfeita);
+* senão a ``sinr_eff_db`` wideband não quantizada (modo ``ideal_sinr``);
+* senão γ_th(CQI): SNR na qual o modcod do CQI atinge o alvo de BLER do CQI no recurso de referência (CQI de
+  sub-banda → por sub-banda, com o N_RE da sub-banda).
+
+OLLA (Nakamura, Awad & Vadgama, WPMC 2002; Pedersen et al., VTC 2007-Fall): γ_adj = γ_est + Δ_u; ACK da
+primeira transmissão → Δ += s_up, NACK → Δ −= s_down, cortado em ±Δ_max, com s_up = s_down·BLER_T/(1 − BLER_T)
+para que a BLER da primeira transmissão convirja para BLER_T. Anti-windup (``anti_windup``, ligado por
+default): o último MCS dado a cada UE por ``decide`` é guardado; um ACK não aumenta Δ enquanto esse MCS for o
+MCS mais alto da tabela (um Δ maior não compra um MCS mais alto, só atrasa a reação ao próximo desvanecimento),
+e um NACK não diminui Δ enquanto ele for o MCS 0.
+
+MCS (§5.4): entre os MCS válidos cuja BLER em ESM(γ_adj sobre os RBs alocados) com o tamanho de bloco da
+alocação é ≤ BLER_T, e cuja taxa de código efetiva da primeira transmissão (TBS + CRC)/(N_RE·Qm·ν) ≤ 0.95
+(TS 38.214 §5.1.3.1), o de maior TBS (empates → menor índice; isso mantém o TBS não decrescente em SINR embora
+a eficiência da tabela MCS não seja estritamente monótona). Se nenhum se qualificar → MCS 0. TBS conforme a
+TS 38.214 §5.1.3.2.
 """
 
 from __future__ import annotations
@@ -69,7 +91,10 @@ _CQI0_BACKOFF_DB = 10.0
     examples=[{"olla_enabled": False}, {"mcs_table": 2, "selection": "threshold"}, {"esm": "eesm"}],
 )
 class OllaLinkAdaptation(LinkAdaptationBase):
-    """CSI-driven MCS selection with OLLA."""
+    """CSI-driven MCS selection with OLLA.
+
+    PT-BR: Seleção de MCS guiada pela CSI com OLLA.
+    """
 
     class Params(ParamsModel):
         mcs_table: int = Field(1, ge=1, le=3, description="PDSCH MCS table (TS 38.214 Tab. 5.1.3.1-1/-2/-3).")
@@ -102,12 +127,13 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             True, description="No OLLA up-step at the top MCS and no down-step at MCS 0 (last MCS of decide)."
         )
 
-    # ------------------------------------------------------------------ setup
+    # ------------------------------------------------------------------ setup / configuração
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         p = self.params
         self.offset_db = np.full(info.n_ues, float(np.clip(p.offset_init_db, -p.offset_max_db, p.offset_max_db)))
         self.last_mcs = np.full(info.n_ues, -1, dtype=np.int16)  # last MCS chosen by decide (-1 = none)
+        # PT: último MCS escolhido por decide (-1 = nenhum)
         self.curves = load_curveset(p.curveset)
         self.nre = int(min(156, info.n_re_per_rb))
         t = p.mcs_table
@@ -122,6 +148,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             raise ValueError("curveset has no EESM β")
         self._beta = None if beta is None else beta[self._mc]
         # per-RB provisional MCS: thresholds at the wideband reference size (ν = 1)
+        # PT: MCS provisório por RB: limiares no tamanho de referência wideband (ν = 1)
         th = self.curves.snr_at_bler(self._mc, self.nre * info.n_rb, p.bler_target, interp=p.bler_interp)
         order = np.argsort(th, kind="stable")
         self._th_sorted = th[order]
@@ -129,18 +156,23 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         best = np.empty(order.size, dtype=np.int64)
         cur = -1
         for i, m in enumerate(order):  # best (largest efficiency) MCS reachable up to threshold i
+            # PT: melhor MCS (maior eficiência) alcançável até o limiar i
             if cur < 0 or eff[m] > eff[cur] + 1e-12:
                 cur = int(m)
             best[i] = cur
         self._best_upto = best
         # CQI → SINR thresholds
+        # PT: limiares CQI → SINR
         ct = p.cqi_table if p.cqi_table is not None else p.mcs_table
         self._cqi_mc = CQI_TO_MODCOD[ct]
         self._cqi_target = p.cqi_bler_target if p.cqi_bler_target is not None else default_bler_target(ct)
 
-    # ------------------------------------------------------------------ estimates
+    # ------------------------------------------------------------------ estimates / estimativas
     def _gamma_db(self, csi: CsiReport) -> tuple[np.ndarray, np.ndarray]:
-        """(γ_est [U,B] dB, wideband-CQI-0 flag [U])."""
+        """(γ_est [U,B] dB, wideband-CQI-0 flag [U]).
+
+        PT-BR: (γ_est [U,B] dB, flag de CQI wideband 0 [U]).
+        """
         assert self.info is not None, "reset(info) must be called first"
         n_u, n_b = self.info.n_ues, self.info.n_rb
         src = self.params.estimate
@@ -151,6 +183,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         if src in ("auto", "sinr") and csi.sinr_eff_db is not None:
             e = np.asarray(csi.sinr_eff_db, dtype=np.float64)
             if csi.cqi_wb is not None:  # fall back to the CQI where no unquantized value exists
+                # PT: recai no CQI onde não existe valor não quantizado
                 e = np.where(np.isfinite(e), e, self._cqi_gamma(csi.cqi_wb[:, None], n_b * self.nre)[:, 0])
             e = np.clip(np.nan_to_num(e, nan=_GAMMA_MIN_DB), _GAMMA_MIN_DB, _GAMMA_MAX_DB)
             return np.broadcast_to(e[:, None], (n_u, n_b)).copy(), no_cqi0
@@ -188,9 +221,12 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         bits = np.where(mcs >= 0, self._bits[np.maximum(mcs, 0), nu - 1], 0.0)
         return RbEstimate(sinr_db=g, mcs=mcs.astype(np.int16), bits=bits)
 
-    # ------------------------------------------------------------------ selection
+    # ------------------------------------------------------------------ selection / seleção
     def _select(self, csi: CsiReport, rbs: np.ndarray, layers: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """(MCS [U] (-1 without RBs / CQI-0 ineligible), ESM of γ_adj with the chosen Qm [U] dB)."""
+        """(MCS [U] (-1 without RBs / CQI-0 ineligible), ESM of γ_adj with the chosen Qm [U] dB).
+
+        PT-BR: (MCS [U] (-1 sem RBs / inelegível por CQI 0), ESM de γ_adj com o Qm escolhido [U] dB).
+        """
         g, cqi0 = self._adj_db(csi)
         rbs = np.asarray(rbs, dtype=bool)
         n_u = rbs.shape[0]
@@ -227,6 +263,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         ok &= (tb + crc_length(tb)) / coded <= self.params.max_code_rate
         score = np.where(ok, tb, -1)
         # largest TBS; among equal TBS the most robust MCS (lowest BLER / largest SNR margin)
+        # PT: maior TBS; entre TBS iguais, o MCS mais robusto (menor BLER / maior margem de SNR)
         best = ok & (score == score.max(axis=1, keepdims=True))
         mcs = np.where(ok.any(axis=1), np.argmax(np.where(best, robust, -np.inf), axis=1), 0)
         has = n_rb > 0
@@ -275,11 +312,15 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         if np.unique(u).size == u.size:
             self.offset_db[u] = np.clip(self.offset_db[u] + step, -lim, lim)
         else:  # several feedbacks of one UE in the same call: apply in order
+            # PT: vários feedbacks de um UE na mesma chamada: aplicar em ordem
             for ui, si in zip(u, step, strict=True):
                 self.offset_db[ui] = min(max(self.offset_db[ui] + si, -lim), lim)
 
     def reset_offset(self, ue: np.ndarray | None = None) -> None:
-        """Reset Δ (e.g. after a handover, ``reset_on_handover``); ``None`` = every UE."""
+        """Reset Δ (e.g. after a handover, ``reset_on_handover``); ``None`` = every UE.
+
+        PT-BR: Zera Δ (p.ex. após um handover, ``reset_on_handover``); ``None`` = todos os UEs.
+        """
         init = float(np.clip(self.params.offset_init_db, -self.params.offset_max_db, self.params.offset_max_db))
         if ue is None:
             self.offset_db[:] = init

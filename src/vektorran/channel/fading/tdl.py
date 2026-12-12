@@ -19,6 +19,23 @@ detailed links than [C,U], the result is the sparse :class:`FadingOutput` (``cel
 ``gain[K,B]``), which the engine consumes without a dense [C,U,B] array.
 Per slot the cost is one complex multiply per sinusoid (phasor rotation) plus one complex
 GEMM ``a[K,L] @ E[L,B]`` per (profile, DS) group.
+
+PT-BR: Desvanecimento tapped-delay-line (TR 38.901 §7.7.2–7.7.3, §7.7.6) — o modelo default rápido.
+
+Por enlace (célula c, UE u), um perfil TDL-A..E escalado para um espalhamento de atraso DS (eq. 7.7-1), cujos
+taps de Rayleigh evoluem com um processo Doppler de soma de senoides de Zheng–Xiao
+(:mod:`vektorran.channel.fading.sos`). Saída: ganho de potência SISO por RB (fórmulas acima), normalizado para
+que E[gain] = 1 (tabelas normalizadas para Σ P_l = 1). Ganho de antena, perda de percurso e sombreamento *não*
+estão incluídos (``includes_antenna_gain = False``).
+
+Controle de complexidade (``fading.md`` §2): só as ``top_k_cells`` células mais fortes de cada UE (por potência
+recebida ``links.rx_rb_mw``; a célula servidora ``links.serving_cell`` é sempre incluída, interfaces v1.1)
+recebem um canal detalhado; os demais enlaces mantêm ganho médio 1. A seleção é atualizada quando o estado de
+grande escala muda (``links.version``); enlaces que continuam selecionados mantêm o estado (processos
+contínuos). Com ``output="auto"`` e menos enlaces detalhados que [C,U], o resultado é o :class:`FadingOutput`
+esparso (``cells``, ``ues``, ``gain[K,B]``), que o motor consome sem um array denso [C,U,B]. Por slot o custo é
+uma multiplicação complexa por senoide (rotação de fasor) mais um GEMM complexo ``a[K,L] @ E[L,B]`` por grupo
+(perfil, DS).
 """
 
 from __future__ import annotations
@@ -58,7 +75,10 @@ _REFS = [
 
 
 class _Bank:
-    """State of the detailed links of one TDL profile (rows sorted by link id)."""
+    """State of the detailed links of one TDL profile (rows sorted by link id).
+
+    PT-BR: Estado dos enlaces detalhados de um perfil TDL (linhas ordenadas pelo id do enlace).
+    """
 
     def __init__(self, prof: TdlProfile, n_sin: int):
         self.prof = prof
@@ -68,14 +88,15 @@ class _Bank:
         self.D = np.zeros((0, self.n_taps, 2, n_sin), dtype=np.float32)
         self.Z = np.zeros((0, self.n_taps, 2, n_sin), dtype=np.complex64)
         self.R: np.ndarray | None = None
-        self.R_fd: np.ndarray | None = None  # Doppler for which R is valid
+        self.R_fd: np.ndarray | None = None  # Doppler for which R is valid / PT: Doppler para o qual R é válido
         self.fd = np.zeros(0)
-        self.zl = np.zeros(0, dtype=np.complex128)  # LOS phasor
+        self.zl = np.zeros(0, dtype=np.complex128)  # LOS phasor / PT: fasor LOS
         self.cells = np.zeros(0, dtype=np.int64)
         self.ues = np.zeros(0, dtype=np.int64)
         self.ds_code = np.zeros(0, dtype=np.int64)
         self.order = np.zeros(0, dtype=np.int64)
         self.groups: list[tuple[int, int, int]] = []  # (start, stop, ds_code) in `order`
+        # PT: (início, fim, ds_code) em `order`
 
     @property
     def size(self) -> int:
@@ -97,6 +118,7 @@ class _Bank:
         keys, cells, ues, ds_code, fd = keys[srt], cells[srt], ues[srt], ds_code[srt], fd[srt]
         if np.array_equal(keys, self.keys) and np.array_equal(ds_code, self.ds_code):
             return  # same detailed links: keep the state untouched
+            # PT: mesmos enlaces detalhados: mantém o estado intacto
         pos = np.searchsorted(self.keys, keys)
         pos_c = np.minimum(pos, max(self.size - 1, 0))
         found = (pos < self.size) & (self.keys[pos_c] == keys) if self.size else np.zeros(keys.size, dtype=bool)
@@ -110,6 +132,7 @@ class _Bank:
         if self.R is not None and self.R_fd is not None and dt > 0:
             R = np.empty(shape, dtype=np.complex64)
             r_fd = np.full(keys.size, np.nan)  # NaN: R of new rows is computed by `advance`
+            # PT: NaN: o R das linhas novas é calculado por `advance`
         if found.any():
             src = pos[found]
             D[found], Z[found], zl[found] = self.D[src], self.Z[src], self.zl[src]
@@ -135,7 +158,13 @@ class _Bank:
         """Rotate the phasors by ``dt`` (if ``step``) with the Doppler ``fd`` [K] of each row.
 
         The rotation ``R`` is computed lazily (static links never need it) and refreshed only
-        for rows whose Doppler changed."""
+        for rows whose Doppler changed.
+
+        PT-BR: Gira os fasores por ``dt`` (se ``step``) com o Doppler ``fd`` [K] de cada linha.
+
+        A rotação ``R`` é calculada sob demanda (enlaces estáticos nunca precisam dela) e atualizada só nas linhas cujo
+        Doppler mudou.
+        """
         if self.size == 0:
             return
         self.fd = fd
@@ -189,7 +218,10 @@ class _Bank:
     ],
 )
 class TdlFading(Component):
-    """Tapped-delay-line fading with sum-of-sinusoids Doppler (SISO gain per RB)."""
+    """Tapped-delay-line fading with sum-of-sinusoids Doppler (SISO gain per RB).
+
+    PT-BR: Desvanecimento tapped-delay-line com Doppler por soma de senoides (ganho SISO por RB).
+    """
 
     class Params(ParamsModel):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
@@ -231,7 +263,7 @@ class TdlFading(Component):
             "auto", description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U)."
         )
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
         super().reset(info)
         self._seed: int | None = None
@@ -249,7 +281,7 @@ class TdlFading(Component):
     def scenario(self) -> str:
         return _scn.resolve(self.params.scenario, self.info)
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def _profile(self, name: str) -> TdlProfile:
         prof = self._profiles.get(name)
         if prof is None:
@@ -265,7 +297,10 @@ class TdlFading(Component):
         return [(p.profile_los, is_los), (p.profile_nlos, ~is_los)]
 
     def _ds_codes(self, state: np.ndarray, cells: np.ndarray, ues: np.ndarray) -> np.ndarray:
-        """Integer DS code per link (interpreted by :meth:`_ds_of_code`)."""
+        """Integer DS code per link (interpreted by :meth:`_ds_of_code`).
+
+        PT-BR: Código inteiro de DS por enlace (interpretado por :meth:`_ds_of_code`).
+        """
         p = self.params
         if p.ds_source == "fixed":
             return np.zeros(state.shape, dtype=np.int64)
@@ -292,7 +327,10 @@ class TdlFading(Component):
         return 10.0 ** (code * p.ds_quant_dex)
 
     def _kernel(self, name: str, code: int) -> np.ndarray:
-        """E [L, B·S] = exp(-j2π f τ_l) for profile ``name`` and DS code."""
+        """E [L, B·S] = exp(-j2π f τ_l) for profile ``name`` and DS code.
+
+        PT-BR: E [L, B·S] = exp(-j2π f τ_l) para o perfil ``name`` e o código de DS.
+        """
         key = (name, code)
         e = self._kernels.get(key)
         if e is None:
@@ -330,6 +368,7 @@ class TdlFading(Component):
                 ok = sv >= 0
                 rx = rx.copy()
                 rx[sv[ok], np.flatnonzero(ok)] = np.inf  # the serving link is always detailed
+                # PT: o enlace servidor é sempre detalhado
             top = np.argpartition(-rx, k - 1, axis=0)[:k]  # [k, U]
         else:
             top = np.broadcast_to(np.arange(n_c)[:, None], (n_c, n_u))
@@ -364,7 +403,7 @@ class TdlFading(Component):
                 del self._banks[name]
         self._sel_shape = (n_c, n_u)
 
-    # ------------------------------------------------------------------ channel
+    # ------------------------------------------------------------------ channel / canal
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:
         info = self.info
         assert info is not None, "reset(info) must be called first"
@@ -375,6 +414,7 @@ class TdlFading(Component):
         fd_u = self._doppler(links, n_u)
         dirty = False
         # 1. advance the kept processes to t
+        # PT: 1. avança os processos mantidos até t
         if self._t is not None and self._banks:
             dt = t - self._t
             step = dt != 0.0
@@ -392,6 +432,7 @@ class TdlFading(Component):
                     bank.renormalize()
         self._t = t
         # 2. (re)select the detailed links when the large scale changed
+        # PT: 2. (re)seleciona os enlaces detalhados quando a grande escala mudou
         version = getattr(links, "version", None)
         if version != self._version or self._sel_shape != (n_c, n_u) or not self._banks:
             self._select(links, fd_u, t)
@@ -400,6 +441,7 @@ class TdlFading(Component):
         if not dirty and self._cache is not None:
             return self._cache
         # 3. frequency response of the detailed links
+        # PT: 3. resposta em frequência dos enlaces detalhados
         flat = self.params.tdl_profile == "flat"
         n_b = 1 if flat else info.n_rb
         s = 1 if flat else self.params.subcarriers_per_rb_eval
@@ -439,13 +481,15 @@ class TdlFading(Component):
         self._cache = fo
         return fo
 
-    # ------------------------------------------------------------------ introspection
+    # ------------------------------------------------------------------ introspection / introspecção
     def n_detailed_links(self) -> int:
         return sum(b.size for b in self._banks.values())
 
 
 # The SISO CDL stub was replaced by the full CDL model (``vektorran.channel.fading.cdl``);
 # the old name is kept as an alias (entry point ``cdl = vektorran.channel.fading.tdl:CdlSisoStub``).
+# PT: O stub CDL SISO foi substituído pelo modelo CDL completo (``vektorran.channel.fading.cdl``); o nome antigo é
+# mantido como alias (entry point ``cdl = vektorran.channel.fading.tdl:CdlSisoStub``).
 from vektorran.channel.fading.cdl import CdlFading as CdlSisoStub  # noqa: E402
 
 __all__ = ["CdlSisoStub", "TdlFading"]

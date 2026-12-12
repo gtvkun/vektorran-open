@@ -14,6 +14,23 @@ channels (one row per co-scheduled stream):
 
 * ``zf`` — zero forcing (pseudo-inverse); ``rzf`` — regularized ZF (Peel, Hochwald &
   Swindlehurst, IEEE Trans. Commun. 53(1), 2005).
+
+PT-BR: Componentes ``precoder`` registrados (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2").
+
+Monousuário (``phy.precoder``), chamado pelo motor como ``weights(H, csi, ues=, layers=)`` com ``H`` [K,B,R,T]
+o canal servidor do slot dos UEs escalonados; devolve W [K,B',T,L_max] com colunas de norma unitária para
+``l < layers[k]`` e colunas zero além disso:
+
+* ``type1`` — codebook Type I de painel único (TS 38.214 §5.2.2.2.1) com o PMI **reportado** (``csi.pmi`` [U]
+  wideband ou [U,S] por sub-banda, CSI atrasada); ignora ``H``.
+* ``svd`` — eigen-beamforming: vetores singulares à direita do canal do slot por RB ou da covariância wideband
+  (CSIT ideal, limite superior; Telatar 1999).
+
+Multiusuário (``phy.mimo.mu_precoder``), ``weights(Heff [G,N,T]) -> [G,T,N]`` sobre canais efetivos empilhados
+(uma linha por fluxo co-escalonado):
+
+* ``zf`` — zero forcing (pseudo-inversa); ``rzf`` — ZF regularizado (Peel, Hochwald & Swindlehurst, IEEE
+  Trans. Commun. 53(1), 2005).
 """
 
 from __future__ import annotations
@@ -55,7 +72,10 @@ def _ues_layers(H: np.ndarray, csi: Any, ues: Any, layers: Any) -> tuple[np.ndar
     author="VektorRAN contributors",
 )
 class TypeIPrecoder(Component):
-    """Codebook (PMI) precoder."""
+    """Codebook (PMI) precoder.
+
+    PT-BR: Precoder por codebook (PMI).
+    """
 
     class Params(ParamsModel):
         pass
@@ -70,7 +90,7 @@ class TypeIPrecoder(Component):
         pmi = np.zeros(k, dtype=np.int64) if pmi_all is None else np.asarray(pmi_all)[u].astype(np.int64)
         ri_all = getattr(csi, "ri", None)
         ri = nu.copy() if ri_all is None else np.clip(np.asarray(ri_all)[u].astype(np.int64), 1, cb.max_rank)
-        if pmi.ndim == 2:  # sub-band PMI -> per RB
+        if pmi.ndim == 2:  # sub-band PMI -> per RB / PT: PMI de sub-banda -> por RB
             n_b = H.shape[1] if H.ndim >= 4 else self.info.n_rb
             size = getattr(csi, "subband_size_rb", None) or n_b
             sb, _ = subband_index(n_b, int(size))
@@ -97,7 +117,10 @@ class TypeIPrecoder(Component):
     examples=[{"granularity": "wideband"}],
 )
 class SvdPrecoder(Component):
-    """SVD/eigen precoder (equal power per layer)."""
+    """SVD/eigen precoder (equal power per layer).
+
+    PT-BR: Precoder SVD/eigen (potência igual por camada).
+    """
 
     class Params(ParamsModel):
         granularity: Literal["rb", "wideband"] = Field(
@@ -115,6 +138,7 @@ class SvdPrecoder(Component):
             cov = np.einsum("kbrt,kbrs->kts", np.conj(H), H)
             _, vec = np.linalg.eigh(cov)
             v = vec[:, None, :, ::-1]  # [K,1,T,T] descending eigenvalues
+            # PT: [K,1,T,T] autovalores em ordem decrescente
         else:
             v = svd_precoder(H, t)  # [K,B,T,T]
         l_max = int(nu.max()) if nu.size else 1
@@ -139,7 +163,10 @@ class _MuBase(Component):
     author="VektorRAN contributors",
 )
 class ZfPrecoder(_MuBase):
-    """W = H⁺ (columns normalized)."""
+    """W = H⁺ (columns normalized).
+
+    PT-BR: W = H⁺ (colunas normalizadas).
+    """
 
     class Params(ParamsModel):
         pass
@@ -155,7 +182,10 @@ class ZfPrecoder(_MuBase):
     examples=[{"alpha": 0.5}],
 )
 class RzfPrecoder(_MuBase):
-    """Regularized ZF."""
+    """Regularized ZF.
+
+    PT-BR: ZF regularizado.
+    """
 
     class Params(ParamsModel):
         alpha: float = Field(0.1, ge=0, le=100, description="Regularization relative to the mean channel power.")

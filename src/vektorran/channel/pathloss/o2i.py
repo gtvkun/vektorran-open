@@ -9,6 +9,18 @@ Building (eq. 7.4-2/7.4-3, Tab. 7.4.3-1/7.4.3-2): ``PL_tw + PL_in + N(0, σ_P²)
 TR 36.873 compatibility (Tab. 7.4.3-3, < 6 GHz): ``PL_tw = 20 dB``, σ_P = 0.
 Car (eq. 7.4-4, §7.4.3.2): ``N(μ, σ_P²)``, μ = 9 dB (20 dB for metallized windows), σ_P = 5 dB.
 The loss is UT-specific (one value per UE, added to all its links).
+
+PT-BR: Perda de penetração outdoor-to-indoor (O2I), TR 38.901 §7.4.3 (``pathloss_los.md`` §4.9–4.10).
+
+Prédio (eq. 7.4-2/7.4-3, Tab. 7.4.3-1/7.4.3-2): ``PL_tw + PL_in + N(0, σ_P²)`` com
+``PL_tw = PL_npi − 10log10 Σ p_i 10^(−L_i/10)``, ``PL_npi = 5 dB``, ``PL_in = 0.5·d2D-in``:
+
+* baixa perda: 30 % vidro comum + 70 % concreto, σ_P = 4.4 dB;
+* alta perda: 70 % vidro IRR + 30 % concreto, σ_P = 6.5 dB.
+
+Compatibilidade com a TR 36.873 (Tab. 7.4.3-3, < 6 GHz): ``PL_tw = 20 dB``, σ_P = 0. Carro (eq. 7.4-4,
+§7.4.3.2): ``N(μ, σ_P²)``, μ = 9 dB (20 dB para janelas metalizadas), σ_P = 5 dB. A perda é específica do UT
+(um valor por UE, somado a todos os seus enlaces).
 """
 
 from __future__ import annotations
@@ -25,22 +37,34 @@ PL_IN_DB_PER_M = 0.5
 
 
 def loss_glass_db(f_ghz: Array | float) -> Array:
-    """Standard multi-pane glass, Tab. 7.4.3-1."""
+    """Standard multi-pane glass, Tab. 7.4.3-1.
+
+    PT-BR: Vidro comum de múltiplas camadas, Tab. 7.4.3-1.
+    """
     return 2.0 + 0.2 * np.asarray(f_ghz, dtype=float)
 
 
 def loss_irr_glass_db(f_ghz: Array | float) -> Array:
-    """Infrared-reflective (metal-coated) glass, Tab. 7.4.3-1."""
+    """Infrared-reflective (metal-coated) glass, Tab. 7.4.3-1.
+
+    PT-BR: Vidro reflexivo a infravermelho (com revestimento metálico), Tab. 7.4.3-1.
+    """
     return 23.0 + 0.3 * np.asarray(f_ghz, dtype=float)
 
 
 def loss_concrete_db(f_ghz: Array | float) -> Array:
-    """Concrete, Tab. 7.4.3-1."""
+    """Concrete, Tab. 7.4.3-1.
+
+    PT-BR: Concreto, Tab. 7.4.3-1.
+    """
     return 5.0 + 4.0 * np.asarray(f_ghz, dtype=float)
 
 
 def loss_wood_db(f_ghz: Array | float) -> Array:
-    """Wood, Tab. 7.4.3-1."""
+    """Wood, Tab. 7.4.3-1.
+
+    PT-BR: Madeira, Tab. 7.4.3-1.
+    """
     return 4.85 + 0.12 * np.asarray(f_ghz, dtype=float)
 
 
@@ -50,12 +74,18 @@ def _mix_db(fractions: tuple[float, float], losses: tuple[Array, Array]) -> Arra
 
 
 def pl_tw_low_db(f_ghz: Array | float) -> Array:
-    """Low-loss building penetration through the external wall (Tab. 7.4.3-2)."""
+    """Low-loss building penetration through the external wall (Tab. 7.4.3-2).
+
+    PT-BR: Penetração de baixa perda em prédio pela parede externa (Tab. 7.4.3-2).
+    """
     return _mix_db((0.3, 0.7), (loss_glass_db(f_ghz), loss_concrete_db(f_ghz)))
 
 
 def pl_tw_high_db(f_ghz: Array | float) -> Array:
-    """High-loss building penetration through the external wall (Tab. 7.4.3-2)."""
+    """High-loss building penetration through the external wall (Tab. 7.4.3-2).
+
+    PT-BR: Penetração de alta perda em prédio pela parede externa (Tab. 7.4.3-2).
+    """
     return _mix_db((0.7, 0.3), (loss_irr_glass_db(f_ghz), loss_concrete_db(f_ghz)))
 
 
@@ -78,6 +108,12 @@ def o2i_loss_db(
     With ``rng`` one N(0,1) is drawn for every UE (common random numbers); without ``rng`` the
     deterministic mean is returned; ``z`` [U] (N(0,1) per UE, e.g. from a hash RNG) takes
     precedence over ``rng``. ``allow_high_loss=False`` (RMa, §7.4.3.1) forces low loss.
+
+    PT-BR: [U] perda O2I (dB) por UE: perda de prédio para ``indoor``, perda de carro para ``in_car``, senão 0.
+
+    Com ``rng`` um N(0,1) é sorteado para cada UE (números aleatórios comuns); sem ``rng`` é devolvida a média
+    determinística; ``z`` [U] (N(0,1) por UE, p.ex. de um RNG por hash) tem precedência sobre ``rng``.
+    ``allow_high_loss=False`` (RMa, §7.4.3.1) força baixa perda.
     """
     arrays = [a for a in (d2d_in_m, o2i_high_loss, in_car, indoor) if a is not None]
     if not arrays:

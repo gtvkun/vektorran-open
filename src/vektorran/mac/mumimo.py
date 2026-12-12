@@ -15,6 +15,24 @@ scheduling using zero-forcing beamforming", IEEE JSAC 24(3), 2006).
    OLLA-offset shift (``LinkAdaptationBase.offset_db``).
 
 In the SISO path (``info.mimo`` False) or with a single BS port the wrapper is transparent.
+
+PT-BR: Pareamento de usuários MU-MIMO como wrapper de escalonador: seleção de usuários semi-ortogonais (SUS) sobre os
+feixes de PMI Type I reportados (T. Yoo, A. Goldsmith, "On the optimality of multiantenna broadcast scheduling
+using zero-forcing beamforming", IEEE JSAC 24(3), 2006).
+
+1. O escalonador ``base`` (qualquer escalonador registrado) aloca o slot (SU).
+2. Por célula, todo UE primário (dados novos, rank 1, CSI válida) é a semente de um grupo nos seus RBs.
+   Candidatos = UEs elegíveis da célula ainda não escalonados, report de rank 1, CSI válida. SUS guloso: com a
+   base ortonormal Q dos feixes selecionados g (= vetor de codebook de rank 1 do PMI reportado, norma
+   unitária), o candidato k é admissível se ``|g_kᴴ g_j| ≤ ε`` para todo j selecionado; ele é ordenado por
+   ``m_k·‖(I − QQᴴ)g_k‖²`` com ``m_k`` o valor tipo PF da base Σ_b rate_rb / R̄ sobre os RBs do grupo; até
+   ``max_users`` por grupo.
+3. Os UEs pareados são listados em ``Allocation.rb_users`` (interfaces v1.2), transmitem 1 camada, e seus
+   MCS/TBS são recalculados pela adaptação de enlace com um back-off de ``10·log10(n) + backoff_db`` (potência
+   dividida entre n fluxos + interferência residual entre usuários), aplicado como um deslocamento temporário
+   do offset do OLLA (``LinkAdaptationBase.offset_db``).
+
+No caminho SISO (``info.mimo`` False) ou com uma única porta na BS o wrapper é transparente.
 """
 
 from __future__ import annotations
@@ -51,7 +69,10 @@ __all__ = ["SusMuMimo"]
     examples=[{"max_users": 3, "epsilon": 0.3}],
 )
 class SusMuMimo(Component):
-    """SUS MU-MIMO pairing wrapper."""
+    """SUS MU-MIMO pairing wrapper.
+
+    PT-BR: Wrapper de pareamento MU-MIMO por SUS.
+    """
 
     class Params(ParamsModel):
         base: dict[str, Any] = Field(
@@ -81,7 +102,7 @@ class SusMuMimo(Component):
     def observe(self, report: Any) -> None:
         self.base.observe(report)
 
-    # ------------------------------------------------------------------ main
+    # ------------------------------------------------------------------ main / principal
     def allocate(self, ctx: SlotContext) -> Allocation:
         alloc = self.base.allocate(ctx)  # type: ignore[attr-defined]
         info = ctx.info
@@ -95,8 +116,9 @@ class SusMuMimo(Component):
         pmi = np.asarray(csi.pmi)
         pmi_wb = pmi[:, 0] if pmi.ndim == 2 else pmi
         # rank-1 beams of every UE (from its report; other ranks: same (i11, i12) beam)
+        # PT: feixes de rank 1 de todo UE (a partir do seu report; outros ranks: mesmo feixe (i11, i12))
         conv = self.cb.convert(np.maximum(pmi_wb, 0), np.clip(ri, 1, self.cb.max_rank), 1)
-        g = self.cb.matrices(1)[conv][:, :, 0]  # [U,T] unit norm
+        g = self.cb.matrices(1)[conv][:, :, 0]  # [U,T] unit norm / PT: [U,T] norma unitária
         mask = alloc.ue_rb_mask(ctx.serving_cell)
         sched = mask.any(axis=1)
         new = sched & ~alloc.is_retx
@@ -120,7 +142,7 @@ class SusMuMimo(Component):
                 continue
             metric = rate[pool][:, rbs].sum(axis=1) / avg[pool]
             sel = [int(u1)]
-            q = g[u1][:, None]  # orthonormal basis [T,n]
+            q = g[u1][:, None]  # orthonormal basis [T,n] / PT: base ortonormal [T,n]
             while len(sel) < k_mu and pool.size:
                 corr = np.abs(np.conj(g[pool]) @ g[sel].T).max(axis=1)
                 proj = g[pool] - (g[pool] @ np.conj(q)) @ q.T
@@ -147,7 +169,10 @@ class SusMuMimo(Component):
         return alloc
 
     def _relink(self, ctx: SlotContext, alloc: Allocation, paired: np.ndarray, n: np.ndarray) -> None:
-        """MCS/TBS of the paired UEs on their (union) RBs with the MU back-off."""
+        """MCS/TBS of the paired UEs on their (union) RBs with the MU back-off.
+
+        PT-BR: MCS/TBS dos UEs pareados nos seus RBs (união) com o back-off MU.
+        """
         la = ctx.link_adaptation
         mask = alloc.ue_rb_mask(ctx.serving_cell) & paired[:, None]
         layers = np.where(paired, 1, 0).astype(np.int8)
@@ -167,10 +192,11 @@ class SusMuMimo(Component):
         alloc.tbs_bits = np.where(paired, dec.tbs_bits, alloc.tbs_bits).astype(np.int64)
         alloc.modcod = np.where(paired, dec.modcod, alloc.modcod).astype(np.int32)
         drop = paired & ~ok
-        if drop.any():  # paired UEs without a valid TBS leave the group
+        if drop.any():  # paired UEs without a valid TBS leave the group / PT: UEs pareados sem TBS válido saem do grupo
             ru = np.asarray(alloc.rb_users)
             ru[np.isin(ru, np.flatnonzero(drop))] = -1
             # keep [...,0] == rb_owner: compact each list to the front
+            # PT: mantém [...,0] == rb_owner: compacta cada lista para a frente
             order = np.argsort(ru < 0, axis=2, kind="stable")
             alloc.rb_users = np.take_along_axis(ru, order, axis=2)
             alloc.rb_owner = alloc.rb_users[:, :, 0].copy()

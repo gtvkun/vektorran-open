@@ -108,4 +108,4 @@ reproduced from the CLI:
 ## See also
 
 `docs/specs/llm_mcp.md`: the design of the tools, the scenario-from-text flow, the
-LLM-guided search loops and the safeguards (in Portuguese).
+LLM-guided search loops and the safeguards.

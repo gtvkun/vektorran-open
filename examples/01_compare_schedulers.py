@@ -7,6 +7,12 @@ the table come from the scheduler only.
     python examples/01_compare_schedulers.py                    # 3gpp_uma, 300 slots
     python examples/01_compare_schedulers.py --quick            # 7 sites, 30 slots (smoke test)
     python examples/01_compare_schedulers.py --plot cdf.png     # + CDF of the UE throughput
+
+PT-BR: Tutorial 1 — executar e comparar escalonadores no cenário 3GPP UMa.
+
+Todo escalonador vê as *mesmas* realizações de implantação, canal e tráfego (números aleatórios comuns: um stream
+aleatório por finalidade, ver docs/howto/reproducibility.md), então as diferenças na tabela vêm só do
+escalonador. Comandos de exemplo acima (``--quick``: 7 sítios, 30 slots; ``--plot``: + CDF da vazão por UE).
 """
 
 from __future__ import annotations

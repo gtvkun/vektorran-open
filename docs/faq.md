@@ -80,7 +80,7 @@ reviewed.
 
 ### Items still to be confirmed against the standards ("CONFERIR")
 
-The implementation specs (`docs/specs/`, in Portuguese) used to mark with **CONFERIR** ("to be
+The implementation specs (`docs/specs/`, originally written in Portuguese) used to mark with **CONFERIR** ("to be
 confirmed") every value written without the exact standard at hand. All 83 items were checked
 against public primary sources: 54 confirmed, 20 corrected, 9 open. The full table, with
 document, version, section and the code changes it implies, is in

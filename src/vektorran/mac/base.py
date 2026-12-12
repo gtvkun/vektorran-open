@@ -22,6 +22,30 @@ serving cell); only the (few) retransmissions are placed in a Python loop.
 
 Subclasses implement ``metric`` and optionally ``eligible``, ``post_allocate(ctx, alloc)``
 and ``observe(report)``. The framework (engine) keeps ``ctx.avg_tput_bps``.
+
+PT-BR: Framework de escalonamento: :class:`MetricScheduler` (``docs/specs/schedulers.md`` §2).
+
+Um escalonador por métrica calcula uma prioridade ``metric(ctx) -> [U, B]`` (a maior vence, ``-inf`` =
+proibido). Por slot e célula a classe base faz:
+
+1. **retransmissões primeiro** (``retx_priority``): toda retx de HARQ pendente recebe ``n_rb`` RBs livres
+   (adaptativa: os RBs livres com maior ``bits_per_rb``; não adaptativa: os RBs originais, senão espera),
+   mantendo TBS/MCS/camadas, a mais antiga primeiro;
+2. **dados novos**: por RB, o UE elegível (``ctx.eligible()`` menos os UEs com retx) da célula com a maior
+   métrica (empates → menor índice de UE, regra ``per_rb``); RBs em que a estimativa do UE é 0 bits
+   (``bits_per_rb``, p.ex. CQI 0) são pulados (``skip_zero_rate``) — caso contrário uma regra que ignora a
+   taxa (round robin) pode continuar desperdiçando os slots de uma célula com um UE que não pode ser servido;
+3. **consciência de buffer** (``buffer_aware`` + ``trim``): um UE mantém só os seus melhores RBs (maior
+   ``bits_per_rb``) necessários para esvaziar o buffer; os RBs liberados vão para os UEs restantes em até
+   ``max_passes`` passadas extras;
+4. **adaptação de enlace**: ``layers = min(csi.ri, max_layers)``; ``la.decide`` dá MCS, TBS e modcod sobre o
+   conjunto final de RBs; um UE cujo TBS é 0 perde os seus RBs.
+
+Tudo é vetorizado sobre UEs, RBs e células (``numpy.minimum.reduceat`` agrupando por célula servidora); só as
+(poucas) retransmissões são posicionadas num laço Python.
+
+As subclasses implementam ``metric`` e opcionalmente ``eligible``, ``post_allocate(ctx, alloc)`` e
+``observe(report)``. O framework (motor) mantém ``ctx.avg_tput_bps``.
 """
 
 from __future__ import annotations
@@ -39,7 +63,11 @@ from vektorran.core.state import group_by
 def per_cell_argmax(metric: np.ndarray, serving_cell: np.ndarray, n_cells: int) -> np.ndarray:
     """rb_owner [C,B]: for each cell and RB, the UE (served by that cell) with the largest
     finite metric; -1 if none. ``metric`` is [U,B]; ``-inf``/``nan`` mean "not allowed".
-    Ties are broken towards the lowest UE index."""
+    Ties are broken towards the lowest UE index.
+
+    PT-BR: rb_owner [C,B]: para cada célula e RB, o UE (servido por essa célula) com a maior métrica finita; -1 se
+    nenhum. ``metric`` é [U,B]; ``-inf``/``nan`` significam "não permitido". Empates vão para o menor índice de UE.
+    """
     n_u, n_b = metric.shape
     owner = np.full((n_cells, n_b), -1, dtype=np.int32)
     if n_u == 0:
@@ -57,6 +85,7 @@ def per_cell_argmax(metric: np.ndarray, serving_cell: np.ndarray, n_cells: int) 
     is_max = (ms == maxv[seg]) & np.isfinite(ms)
     pos = np.where(is_max, np.arange(n_u)[:, None], n_u)
     first = np.minimum.reduceat(pos, idx, axis=0)  # [Cn,B] position in sorted order
+    # PT: [Cn,B] posição na ordem classificada
     valid = first < n_u
     owner[cells] = np.where(valid, order[np.minimum(first, n_u - 1)], -1)
     return owner
@@ -71,7 +100,12 @@ def _trim(
     exclude: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Release, per UE with finite ``need``, the RBs beyond those (best first) that cover the
-    need. Returns ``(released_mask [C,B], satisfied [U])``."""
+    need. Returns ``(released_mask [C,B], satisfied [U])``.
+
+    PT-BR: Libera, por UE com ``need`` finito, os RBs além daqueles (melhores primeiro) que cobrem a necessidade.
+    Devolve
+    ``(released_mask [C,B], satisfied [U])``.
+    """
     n_u = need.shape[0]
     c, b = np.nonzero(owner >= 0)
     u = owner[c, b]
@@ -96,7 +130,10 @@ def _trim(
 
 
 class MetricScheduler(Component):
-    """Base class for per-RB metric schedulers (not registered itself)."""
+    """Base class for per-RB metric schedulers (not registered itself).
+
+    PT-BR: Classe base para escalonadores por métrica por RB (ela mesma não registrada).
+    """
 
     class Params(ParamsModel):
         buffer_aware: bool = Field(True, description="Stop giving RBs to a UE whose buffer is covered.")
@@ -112,16 +149,22 @@ class MetricScheduler(Component):
 
     # ------------------------------------------------------------------ hooks
     def metric(self, ctx: SlotContext) -> np.ndarray:
-        """Priority [U,B] (or broadcastable, e.g. [U,1]); larger wins."""
+        """Priority [U,B] (or broadcastable, e.g. [U,1]); larger wins.
+
+        PT-BR: Prioridade [U,B] (ou difundível, p.ex. [U,1]); a maior vence.
+        """
         raise NotImplementedError
 
     def eligible(self, ctx: SlotContext) -> np.ndarray:
         return ctx.eligible()
 
     def post_allocate(self, ctx: SlotContext, alloc: Allocation) -> None:
-        """Hook called after the allocation is built."""
+        """Hook called after the allocation is built.
 
-    # ------------------------------------------------------------------ main
+        PT-BR: Hook chamado depois que a alocação é montada.
+        """
+
+    # ------------------------------------------------------------------ main / principal
     def allocate(self, ctx: SlotContext) -> Allocation:
         info = ctx.info
         n_c, n_u, n_b = info.n_cells, ctx.n_ues, info.n_rb
@@ -170,7 +213,13 @@ class MetricScheduler(Component):
     def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
         """Fill the free entries of ``owner`` [C,B] (in place) with new-data UEs among ``elig``
         [U]. Default: metric passes of :meth:`_assign_new`. Override for non-metric deciders
-        (e.g. ``mac.optim``) or multi-stage rules (e.g. FLS)."""
+        (e.g. ``mac.optim``) or multi-stage rules (e.g. FLS).
+
+        PT-BR: Preenche as entradas livres de ``owner`` [C,B] (in place) com UEs de dados novos dentre ``elig`` [U].
+        Default:
+        passadas por métrica de :meth:`_assign_new`. Sobrescreva para decisores sem métrica (p.ex. ``mac.optim``) ou
+        regras de vários estágios (p.ex. FLS).
+        """
         self._assign_new(ctx, owner, elig, retx_mask)
 
     def _assign_new(
@@ -183,7 +232,11 @@ class MetricScheduler(Component):
         need: np.ndarray | None = None,
     ) -> None:
         """Metric passes over the free RBs. ``metric`` [U,B] defaults to ``self.metric(ctx)``,
-        ``need`` [U] (bits, ``inf`` = unlimited) to ``ctx.buffer_bits``."""
+        ``need`` [U] (bits, ``inf`` = unlimited) to ``ctx.buffer_bits``.
+
+        PT-BR: Passadas por métrica sobre os RBs livres. ``metric`` [U,B] tem default ``self.metric(ctx)``, ``need`` [U]
+        (bits, ``inf`` = ilimitado) tem default ``ctx.buffer_bits``.
+        """
         p = self.params
         n_c = ctx.info.n_cells
         serving = ctx.serving_cell
@@ -215,7 +268,12 @@ class MetricScheduler(Component):
     @staticmethod
     def complete(ctx: SlotContext, alloc: Allocation, retx_mask: np.ndarray | None = None) -> Allocation:
         """Fill layers/MCS/TBS/modcod of the *new-data* UEs of ``alloc.rb_owner`` via the link
-        adaptation; UEs with TBS 0 lose their RBs."""
+        adaptation; UEs with TBS 0 lose their RBs.
+
+        PT-BR: Preenche camadas/MCS/TBS/modcod dos UEs de *dados novos* de ``alloc.rb_owner`` pela adaptação de enlace;
+        UEs
+        com TBS 0 perdem os seus RBs.
+        """
         n_u = ctx.n_ues
         retx_mask = np.zeros(n_u, dtype=bool) if retx_mask is None else retx_mask
         mask = alloc.ue_rb_mask(ctx.serving_cell) & ~retx_mask[:, None]
@@ -238,7 +296,11 @@ class MetricScheduler(Component):
     @classmethod
     def finalize(cls, ctx: SlotContext, rb_owner: np.ndarray) -> Allocation:
         """Build a complete :class:`Allocation` (all new data) from ``rb_owner`` [C,B] — for
-        external deciders such as RL agents."""
+        external deciders such as RL agents.
+
+        PT-BR: Monta uma :class:`Allocation` completa (só dados novos) a partir de ``rb_owner`` [C,B] — para decisores
+        externos como agentes de RL.
+        """
         alloc = Allocation.empty(ctx.info.n_cells, ctx.n_ues, ctx.info.n_rb)
         alloc.rb_owner = np.asarray(rb_owner, dtype=np.int32).copy()
         return cls.complete(ctx, alloc)

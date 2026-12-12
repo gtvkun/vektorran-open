@@ -67,7 +67,7 @@ def run_pool(cmds: list[tuple[list[str], Path]], jobs: int) -> None:
         while pending and len(running) < jobs:
             argv, log = pending.pop(0)
             log.parent.mkdir(parents=True, exist_ok=True)
-            fh = open(log, "w", encoding="utf-8")
+            fh = open(log, "a", encoding="utf-8")  # append: a resumed training continues its log
             proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=HERE)
             running.append((proc, log, time.time(), fh))
             print(f"started {' '.join(argv[2:])}", flush=True)

@@ -18,6 +18,27 @@
 Subclasses implement :meth:`_rays` (deterministic in the link keys) and optionally
 :meth:`_signature` (rows whose signature changes are rebuilt) and :meth:`_evolve` (mobility
 update of the ray geometry, e.g. TR 38.901 §7.6.3.2 procedure A).
+
+PT-BR: Maquinaria comum dos componentes de desvanecimento baseados em raios (``cdl``, ``stochastic_38901``).
+
+* Seleção dos enlaces detalhados: as ``top_k_cells`` células mais fortes de cada UE (por ``links.rx_rb_mw``; a
+  célula servidora é sempre incluída), atualizada quando ``links.version`` muda. Enlaces que continuam
+  selecionados mantêm o estado (processos Doppler contínuos).
+* Geometria por enlace a partir de :class:`~vektorran.core.state.LinkState` (ângulos LOS, distâncias, alturas)
+  e do layout vinculado (sítios, orientação, indoor/andar).
+* Dois estados de coeficientes independentes construídos sob demanda: SISO (``channel``: um elemento na BS, um
+  elemento no UE) e MIMO (``matrix``, interfaces v1.2: ``info.n_tx`` portas da BS na ordem de
+  :class:`~vektorran.core.interfaces.PortLayout`, ``info.n_rx`` antenas do UE).
+* Normalização de antena ``mean`` (default): cada enlace é escalado para que sua potência incoerente de raios
+  Σ_r ‖c_r‖²_F seja igual a R·T (interfaces: ``E‖H_b‖²_F = R·T``, sem ganho de antena — o motor aplica
+  ``links.antenna_gain_db``); padrões e polarização (XPR) moldam apenas a estrutura espacial, em frequência e
+  Doppler. ``los``: divide pelo ganho de potência do elemento na direção LOS (mantém o ganho angular relativo ao
+  ganho da antena na direção LOS; p.ex. enlaces no lóbulo traseiro recebem mais do que o ganho de grande escala
+  prevê). ``none``: absoluto.
+
+As subclasses implementam :meth:`_rays` (determinístico nas chaves do enlace) e opcionalmente
+:meth:`_signature` (linhas cuja assinatura muda são reconstruídas) e :meth:`_evolve` (atualização da geometria
+dos raios por mobilidade, p.ex. procedimento A da TR 38.901 §7.6.3.2).
 """
 
 from __future__ import annotations
@@ -50,7 +71,10 @@ _SALT_UE_BEARING, _SALT_UE_HEADING = 401, 402
 
 @dataclass
 class LinkGeometry:
-    """Per-link quantities of K links (rows)."""
+    """Per-link quantities of K links (rows).
+
+    PT-BR: Grandezas por enlace de K enlaces (linhas).
+    """
 
     cells: np.ndarray
     ues: np.ndarray
@@ -133,11 +157,14 @@ class RayFadingParams(ParamsModel):
 
 
 class RayFadingBase(Component):
-    """Base of the ray-based fading components (see module docstring)."""
+    """Base of the ray-based fading components (see module docstring).
+
+    PT-BR: Base dos componentes de desvanecimento baseados em raios (ver a docstring do módulo).
+    """
 
     Params = RayFadingParams
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
         super().reset(info)
         self._seed: int | None = None
@@ -153,26 +180,38 @@ class RayFadingBase(Component):
         self._t: float | None = None
         self._stale = np.zeros(0, dtype=np.int64)
 
-    # ------------------------------------------------------------------ subclass hooks
+    # ------------------------------------------------------------------ subclass hooks / hooks das subclasses
     def _rays(self, geo: LinkGeometry, t: float) -> RaySet:  # pragma: no cover - abstract
         raise NotImplementedError
 
     def _structure(self) -> tuple[np.ndarray, int]:  # pragma: no cover - abstract
-        """(path_starts [P], number of ray slots R_r) of every link's :class:`RaySet`."""
+        """(path_starts [P], number of ray slots R_r) of every link's :class:`RaySet`.
+
+        PT-BR: (path_starts [P], número de posições de raio R_r) do :class:`RaySet` de cada enlace.
+        """
         raise NotImplementedError
 
     def _signature(self, geo: LinkGeometry) -> np.ndarray:
-        """Integer per link; a change rebuilds the link (default: LOS state)."""
+        """Integer per link; a change rebuilds the link (default: LOS state).
+
+        PT-BR: Inteiro por enlace; uma mudança reconstrói o enlace (default: estado LOS).
+        """
         return geo.los.astype(np.int64)
 
     def _evolve(self, geo: LinkGeometry, t: float) -> np.ndarray:
-        """Rows (into the current selection) whose rays changed since the last call."""
+        """Rows (into the current selection) whose rays changed since the last call.
+
+        PT-BR: Linhas (na seleção atual) cujos raios mudaram desde a última chamada.
+        """
         return np.zeros(0, dtype=np.intp)
 
     def _on_select(self, geo: LinkGeometry, new_rows: np.ndarray) -> None:
-        """Called after a (re)selection with the rows of links that are new."""
+        """Called after a (re)selection with the rows of links that are new.
 
-    # ------------------------------------------------------------------ geometry
+        PT-BR: Chamado após uma (re)seleção com as linhas dos enlaces novos.
+        """
+
+    # ------------------------------------------------------------------ geometry / geometria
     def _velocity(self, links: Any, n_u: int) -> np.ndarray:
         v = getattr(links, "ue_vel_mps", None)
         v = np.zeros((n_u, 3)) if v is None else np.asarray(v, dtype=float).reshape(n_u, 3)
@@ -236,7 +275,7 @@ class RayFadingBase(Component):
             ue_orient=ue_or[ues],
         )
 
-    # ------------------------------------------------------------------ selection
+    # ------------------------------------------------------------------ selection / seleção
     def _select(self, links: Any) -> tuple[np.ndarray, np.ndarray]:
         rx = np.asarray(links.rx_rb_mw, dtype=float)
         n_c, n_u = rx.shape
@@ -258,11 +297,15 @@ class RayFadingBase(Component):
         return cells[o], ues[o]
 
     def _refresh(self, links: Any, t: float) -> bool:
-        """(Re)select the detailed links if the large scale changed. True if anything changed."""
+        """(Re)select the detailed links if the large scale changed. True if anything changed.
+
+        PT-BR: (Re)seleciona os enlaces detalhados se a grande escala mudou. True se algo mudou.
+        """
         n_c, n_u = np.shape(links.rx_rb_mw)
         version = getattr(links, "version", None)
         if version == self._version and self._shape == (n_c, n_u) and self._geo is not None:
             # positions/velocities may change between versions (mobility): refresh cheaply
+            # PT: posições/velocidades podem mudar entre versões (mobilidade): atualizar de forma barata
             self._geo.vel = self._velocity(links, n_u)[self._geo.ues]
             upos = getattr(links, "ue_pos_m", None)
             if upos is not None:
@@ -333,7 +376,7 @@ class RayFadingBase(Component):
         self._arrays[mode] = (tx, rx)
         return tx, rx
 
-    # ------------------------------------------------------------------ states
+    # ------------------------------------------------------------------ states / estados
     def _freqs(self, mode: str) -> np.ndarray:
         info = self.info
         assert info is not None
@@ -341,7 +384,10 @@ class RayFadingBase(Component):
         return rb_frequencies(info.n_rb, info.scs_hz, s)
 
     def _coefficients(self, mode: str, geo: LinkGeometry, rs: RaySet) -> tuple[np.ndarray, np.ndarray]:
-        """(coef [K,Rr,Q], ν [K,Rr]) of ``rs`` for array ``mode``."""
+        """(coef [K,Rr,Q], ν [K,Rr]) of ``rs`` for array ``mode``.
+
+        PT-BR: (coef [K,Rr,Q], ν [K,Rr]) de ``rs`` para o arranjo ``mode``.
+        """
         info = self.info
         assert info is not None
         tx, rx = self._array_models(mode)
@@ -370,7 +416,10 @@ class RayFadingBase(Component):
         return coef, nu, E
 
     def _rebuild_state(self, mode: str, t: float) -> None:
-        """Make the ``mode`` state match the current selection (kept rows keep their phasors)."""
+        """Make the ``mode`` state match the current selection (kept rows keep their phasors).
+
+        PT-BR: Ajusta o estado ``mode`` à seleção atual (linhas mantidas preservam seus fasores).
+        """
         assert self._geo is not None and self.info is not None
         old = self._states.get(mode)
         old_keys = self._state_keys.get(mode, np.zeros(0, dtype=np.int64))
@@ -431,6 +480,7 @@ class RayFadingBase(Component):
                 s.update_rows(rows, c, v, t, e)
         else:
             # velocity changes (mobility) only change the Doppler of the rays
+            # PT: mudanças de velocidade (mobilidade) só alteram o Doppler dos raios
             for m, s in self._states.items():
                 if s.size:
                     nu = self._doppler_rows(m, s)
@@ -444,7 +494,10 @@ class RayFadingBase(Component):
         return st, changed
 
     def _doppler_rows(self, mode: str, st: RayState) -> np.ndarray | None:
-        """New Doppler [K,Rr] if the UE velocities changed (else None)."""
+        """New Doppler [K,Rr] if the UE velocities changed (else None).
+
+        PT-BR: Novo Doppler [K,Rr] se as velocidades dos UEs mudaram (senão None).
+        """
         geo = self._geo
         assert geo is not None and self.info is not None
         last = self._cache.get("vel_" + mode)
@@ -456,7 +509,7 @@ class RayFadingBase(Component):
         rs = self._rays(geo, st.t if st.t is not None else 0.0)
         return doppler_hz(rs, geo.vel, self.info.fc_hz)
 
-    # ------------------------------------------------------------------ outputs
+    # ------------------------------------------------------------------ outputs / saídas
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:
         st, changed = self._step(links, t_s, rng, "siso")
         cached = self._cache.get("siso_out")
@@ -486,7 +539,10 @@ class RayFadingBase(Component):
         return fo
 
     def matrix(self, links: Any, t_s: float, rng: np.random.Generator) -> ChannelMatrix:
-        """MIMO channel of the detailed links (interfaces v1.2): H [K, n_rx, n_tx, B]."""
+        """MIMO channel of the detailed links (interfaces v1.2): H [K, n_rx, n_tx, B].
+
+        PT-BR: Canal MIMO dos enlaces detalhados (interfaces v1.2): H [K, n_rx, n_tx, B].
+        """
         st, changed = self._step(links, t_s, rng, "mimo")
         cached = self._cache.get("mimo_out")
         if not changed and cached is not None:
@@ -503,7 +559,7 @@ class RayFadingBase(Component):
         self._cache["mimo_out"] = (float(t_s), cm)
         return cm
 
-    # ------------------------------------------------------------------ introspection
+    # ------------------------------------------------------------------ introspection / introspecção
     def n_detailed_links(self) -> int:
         return int(self._keys.size)
 

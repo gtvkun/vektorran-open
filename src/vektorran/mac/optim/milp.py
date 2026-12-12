@@ -18,6 +18,22 @@ the z ≥ x + y − 1 linearization). Weights w_u: ``"pf"`` 1/(R̄_u+ε) (normal
 After the MILP the usual :class:`MetricScheduler` assembly runs (``la.decide`` picks the final
 MCS on the chosen RBs, which is ≥ the conservative level). Solver: HiGHS through CVXPY
 (Diamond & Boyd 2016; Huangfu & Hall 2018). Not real-time: an upper-bound reference.
+
+PT-BR: OPT-1: MILP por slot com um único nível de taxa por UE (``docs/specs/schedulers.md`` §7.1).
+
+Para cada célula, sobre os UEs elegíveis U_c e os RBs B_c deixados livres pelas retransmissões: ver a
+formulação acima (um dono por RB; um nível = um MCS por UE; nível suportado em todo RB, "min-ESM"; buffer com
+um RB de folga; ``relax=True`` dá o limitante LP).
+
+Níveis β_{u,m}: os valores distintos de bits/RB r_{u,b} do UE (``ctx.bits_per_rb``; com uma tabela MCS são
+exatamente as taxas MCS para o rank do UE), reduzidos a no máximo ``n_levels`` quantis (tomados entre os
+valores existentes). Esta é a formulação MCS da spec tornada independente da tabela de adaptação de enlace;
+x_{u,b} = Σ_m z_{u,b,m} é implícito (mais apertado que a linearização z ≥ x + y − 1). Pesos w_u: ``"pf"``
+1/(R̄_u+ε) (normalizado), ``"sum_rate"`` 1.
+
+Depois do MILP roda a montagem usual de :class:`MetricScheduler` (``la.decide`` escolhe o MCS final nos RBs
+escolhidos, que é ≥ o nível conservador). Solver: HiGHS via CVXPY (Diamond & Boyd 2016; Huangfu & Hall 2018).
+Não é tempo real: é uma referência de limitante superior.
 """
 
 from __future__ import annotations
@@ -37,7 +53,11 @@ from vektorran.mac.optim import require_cvxpy
 @dataclass
 class MilpResult:
     """Solution of one cell: ``owner`` [B] local UE index (-1 free), ``level_bits`` [n] chosen
-    β per UE (0 = none), ``objective`` (nan if no solution), solver ``status``."""
+    β per UE (0 = none), ``objective`` (nan if no solution), solver ``status``.
+
+    PT-BR: Solução de uma célula: ``owner`` [B] índice local do UE (-1 livre), ``level_bits`` [n] β escolhido por UE
+    (0 = nenhum), ``objective`` (nan se não houver solução), ``status`` do solver.
+    """
 
     owner: np.ndarray
     level_bits: np.ndarray
@@ -47,7 +67,11 @@ class MilpResult:
 
 def rate_levels(bits: np.ndarray, n_levels: int) -> np.ndarray:
     """[n, M] candidate levels per UE (0-padded): the distinct positive values of each row,
-    or ``n_levels`` quantiles among them (method 'lower' → achievable values)."""
+    or ``n_levels`` quantiles among them (method 'lower' → achievable values).
+
+    PT-BR: [n, M] níveis candidatos por UE (preenchidos com 0): os valores positivos distintos de cada linha, ou
+    ``n_levels`` quantis entre eles (método 'lower' → valores alcançáveis).
+    """
     n = bits.shape[0]
     rows = []
     for u in range(n):
@@ -64,7 +88,11 @@ def rate_levels(bits: np.ndarray, n_levels: int) -> np.ndarray:
 
 def min_rule_value(bits: np.ndarray, owner: np.ndarray, weight: np.ndarray) -> float:
     """Objective of the MILP (without buffer rows) for a given allocation ``owner`` [B] (local
-    UE ids): every UE carries the minimum r over its RBs on each of them."""
+    UE ids): every UE carries the minimum r over its RBs on each of them.
+
+    PT-BR: Objetivo do MILP (sem as linhas de buffer) para uma alocação dada ``owner`` [B] (ids locais de UE): todo UE
+    carrega o mínimo de r sobre os seus RBs em cada um deles.
+    """
     total = 0.0
     for u in np.unique(owner[owner >= 0]):
         rbs = owner == u
@@ -84,7 +112,11 @@ def solve_milp_slot(
     solver: str = "HIGHS",
 ) -> MilpResult:
     """Solve OPT-1 for one cell. ``bits`` [n,B] bits/RB/slot (0 = unusable), ``weight`` [n],
-    ``need`` [n] bits (``inf``/None = no buffer limit)."""
+    ``need`` [n] bits (``inf``/None = no buffer limit).
+
+    PT-BR: Resolve o OPT-1 para uma célula. ``bits`` [n,B] bits/RB/slot (0 = inutilizável), ``weight`` [n], ``need`` [n]
+    bits (``inf``/None = sem limite de buffer).
+    """
     cp = require_cvxpy()
     import scipy.sparse as sp
 
@@ -135,6 +167,7 @@ def solve_milp_slot(
     level = np.zeros(n)
     if relax:
         # fractional solution: report the RB owner with the largest mass (informative only)
+        # PT: solução fracionária: reporta como dono do RB o de maior massa (só informativo)
         mass = np.zeros((n, n_b))
         np.add.at(mass, (ku, kb), zv)
         has = mass.max(axis=0) > 1e-9
@@ -167,7 +200,10 @@ def solve_milp_slot(
     examples=[{"weights": "sum_rate", "n_levels": 4}],
 )
 class MilpSlotScheduler(MetricScheduler):
-    """Optimal per-slot allocation (per cell) under the OPT-1 model."""
+    """Optimal per-slot allocation (per cell) under the OPT-1 model.
+
+    PT-BR: Alocação ótima por slot (por célula) sob o modelo OPT-1.
+    """
 
     class Params(MetricScheduler.Params):
         weights: Literal["pf", "sum_rate"] = Field("pf", description="w_u = 1/R̄_u (pf) or 1 (sum_rate).")
@@ -191,7 +227,10 @@ class MilpSlotScheduler(MetricScheduler):
         return 1.0 / (np.asarray(ctx.avg_tput_bps, dtype=float) + self.params.eps)
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
-        """Fallback metric (PF or Max C/I, matching ``weights``)."""
+        """Fallback metric (PF or Max C/I, matching ``weights``).
+
+        PT-BR: Métrica de fallback (PF ou Max C/I, conforme ``weights``).
+        """
         return np.asarray(ctx.rate_rb_bps, dtype=float) * self.weight(ctx)[:, None]
 
     def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
@@ -229,6 +268,9 @@ class MilpSlotScheduler(MetricScheduler):
         if p.buffer_aware and p.trim:
             # §2.4 trim (the MILP buffer row allows one RB of slack); freed RBs go to the
             # UEs still needing data by the fallback metric.
+            # PT: trim da §2.4 (a linha de buffer do MILP permite um RB de folga); os RBs liberados vão para os UEs que
+            # ainda
+            # precisam de dados pela métrica de fallback.
             finite = np.isfinite(need_all) & elig
             released, satisfied = _trim(owner, ctx.serving_cell, bits, need_all, finite, retx_mask)
             if released.any():

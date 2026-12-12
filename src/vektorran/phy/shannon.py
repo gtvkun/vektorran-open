@@ -9,6 +9,17 @@
   used (``mcs = modcod = -1``).
 * BLER: a TB fails only if its size exceeds the Shannon capacity ``N_RE·ν·log2(1+γ_eff)`` of
   the *actual* effective SINR (outage, BLER ∈ {0,1}); no BLER curve.
+
+PT-BR: Abstração e adaptação de enlace por Shannon truncado (componentes de referência/mínimos).
+
+* SINR efetiva: média equivalente em capacidade sobre os RBs/camadas alocados,
+  ``γ_eff = 2^{mean log2(1+γ)} - 1`` (média de informação mútua com a capacidade de entrada gaussiana como
+  medida de informação).
+* Adaptação de enlace: ``TBS = ⌊N'_RE · N_RB · ν · (1-η) · min(log2(1+γ_eff·10^{(Δ_OLLA-Δ_bo)/10}), S_max)⌋``
+  com overhead η, back-off Δ_bo e eficiência espectral máxima S_max (limitante de Shannon atenuado e truncado,
+  Mogensen et al., IEEE VTC-Spring 2007, eq. (1)). O MCS não é usado (``mcs = modcod = -1``).
+* BLER: um TB falha só se o seu tamanho excede a capacidade de Shannon ``N_RE·ν·log2(1+γ_eff)`` da SINR
+  efetiva *real* (outage, BLER ∈ {0,1}); sem curva de BLER.
 """
 
 from __future__ import annotations
@@ -32,10 +43,15 @@ _REFS = [
 
 def capacity_mean_sinr(sinr_lin: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """[U] capacity-equivalent effective SINR (linear) over the masked entries of
-    [U,B] or [U,B,L] arrays (0 where nothing is masked). Only masked entries are evaluated."""
+    [U,B] or [U,B,L] arrays (0 where nothing is masked). Only masked entries are evaluated.
+
+    PT-BR: [U] SINR efetiva equivalente em capacidade (linear) sobre as entradas mascaradas de arrays [U,B] ou [U,B,L]
+    (0 onde nada está mascarado). Só as entradas mascaradas são avaliadas.
+    """
     n_u = mask.shape[0]
     sb = np.broadcast_to(sinr_lin, mask.shape)
     if sb.ndim > 1 and all(st == 0 for st in sb.strides[1:]):  # frequency-flat (broadcast view)
+        # PT: plano em frequência (visão difundida)
         col = np.maximum(sb.reshape(n_u, -1)[:, 0] if sb.size else np.zeros(n_u), 0.0)
         return np.where(mask.reshape(n_u, -1).any(axis=1), col, 0.0)
     m2 = mask.reshape(n_u, -1)
@@ -61,7 +77,10 @@ def capacity_mean_sinr(sinr_lin: np.ndarray, mask: np.ndarray) -> np.ndarray:
     author="VektorRAN contributors",
 )
 class ShannonAbstraction(Component):
-    """Shannon link-to-system mapping."""
+    """Shannon link-to-system mapping.
+
+    PT-BR: Mapeamento enlace-sistema por Shannon.
+    """
 
     class Params(ParamsModel):
         tolerance: float = Field(1e-9, ge=0, description="Relative rate tolerance before outage.")
@@ -105,7 +124,10 @@ class ShannonAbstraction(Component):
     author="VektorRAN contributors",
 )
 class ShannonLinkAdaptation(LinkAdaptationBase):
-    """Shannon-bound link adaptation; needs ``csi.sinr_rb_lin``."""
+    """Shannon-bound link adaptation; needs ``csi.sinr_rb_lin``.
+
+    PT-BR: Adaptação de enlace pelo limitante de Shannon; precisa de ``csi.sinr_rb_lin``.
+    """
 
     class Params(ParamsModel):
         max_se_bps_hz: float = Field(
@@ -118,13 +140,17 @@ class ShannonLinkAdaptation(LinkAdaptationBase):
         backoff_db: float = Field(0.0, ge=0, description="SINR back-off.", json_schema_extra={"unit": "dB"})
 
     def _adj(self, csi: CsiReport) -> np.ndarray:
-        """γ_adj [U,B] (linear); keeps broadcast (frequency-flat) views cheap."""
+        """γ_adj [U,B] (linear); keeps broadcast (frequency-flat) views cheap.
+
+        PT-BR: γ_adj [U,B] (linear); mantém baratas as visões difundidas (planas em frequência).
+        """
         assert self.info is not None, "reset(info) must be called first"
         s = csi.sinr_rb_lin
         if s is None:
             raise ValueError("ShannonLinkAdaptation needs CSI with sinr_rb_lin")
         k = 10.0 ** ((self.offset_db - self.params.backoff_db) / 10.0)
         if s.ndim == 2 and s.shape[1] > 1 and s.strides[1] == 0:  # keep frequency-flat views flat
+            # PT: mantém planas as visões planas em frequência
             return np.broadcast_to(s[:, :1] * k[:, None], s.shape)
         return s * k[:, None]
 

@@ -12,6 +12,18 @@ collected with an observer (a callable that receives every SlotReport).
 
     python examples/05_mimo_study.py            # 200 slots per variant
     python examples/05_mimo_study.py --quick    # 7 sites, 20 slots
+
+PT-BR: Tutorial 5 — estudo MIMO: SISO vs SU-MIMO 4T2R vs MU-MIMO no layout 3GPP UMa.
+
+Variantes (mesma semente, portanto mesma implantação e mesmo canal de grande escala):
+
+* ``siso`` — 3gpp_uma do catálogo (1 porta);
+* ``su_mimo`` — 3gpp_uma_mimo do catálogo (4T2R, codebook Type I, rank <= 2, CSI RI/PMI/CQI, LMMSE);
+* ``mu_mimo`` — 3gpp_uma_mimo com o escalonador ``mu_sus`` (seleção de usuários semi-ortogonais);
+* ``su_mimo_rank1`` — 3gpp_uma_mimo limitado a uma camada (só ganho de beamforming).
+
+O número médio de camadas por UE escalonado e o número de UEs co-escalonados por RB são coletados com um
+observador (um callable que recebe todo SlotReport). Comandos de exemplo acima.
 """
 
 from __future__ import annotations
@@ -33,7 +45,10 @@ METRICS = ["mean_ue_tput_mbps", "p5_ue_tput_mbps", "mean_cell_tput_mbps", "mean_
 
 
 class LayerStats:
-    """Observer: mean layers per scheduled UE and scheduled UEs per used RB."""
+    """Observer: mean layers per scheduled UE and scheduled UEs per used RB.
+
+    PT-BR: Observador: média de camadas por UE escalonado e de UEs escalonados por RB usado.
+    """
 
     def __init__(self) -> None:
         self.layers, self.n_sched, self.rb_used, self.ue_rb = 0.0, 0.0, 0.0, 0.0

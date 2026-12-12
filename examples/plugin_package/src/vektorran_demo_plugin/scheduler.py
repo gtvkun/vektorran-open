@@ -4,6 +4,11 @@ metric[u,b] = r[u,b] / R̄[u] · (1 + k · max(0, R_min − R̄[u]) / R_min)
 
 UEs whose average throughput R̄ (the framework EWMA) is below ``min_rate_bps`` get their PF
 metric multiplied by up to (1 + k). With k = 0 this is proportional fair exactly.
+
+PT-BR: scheduler/pf_min_rate — proportional fair com reforço de taxa mínima.
+
+Fórmula acima. UEs cuja vazão média R̄ (a EWMA do framework) está abaixo de ``min_rate_bps`` têm a sua métrica PF
+multiplicada por até (1 + k). Com k = 0 é exatamente proportional fair.
 """
 
 from __future__ import annotations
@@ -28,7 +33,10 @@ from vektorran.mac.proportional_fair import ProportionalFair
     examples=[{}, {"k": 0.0}, {"min_rate_bps": 2e6, "k": 10.0}],
 )
 class PfMinRate(ProportionalFair):
-    """Proportional fair with a minimum-rate boost (example plugin)."""
+    """Proportional fair with a minimum-rate boost (example plugin).
+
+    PT-BR: Proportional fair com reforço de taxa mínima (plugin de exemplo).
+    """
 
     class Params(ProportionalFair.Params):
         min_rate_bps: float = Field(

@@ -14,6 +14,22 @@ eq. A-2) points to the link's LOS direction (AOD/ZOD from the cell, AOA/ZOA at t
 ``"table"`` uses the tabulated angles as GCS angles (link-level convention). Random values
 (coupling, phases) come from a counter-based generator keyed by the link, so a link always
 gets the same realization.
+
+PT-BR: Desvanecimento por clustered delay line CDL-A..E (TR 38.901 V17.0.0 §7.7.1) com padrões de campo de antena,
+escalonamento de atraso (§7.7.3, eq. 7.7-1), escalonamento/translação de ângulos (§7.7.5.1, eq. 7.7-5),
+escalonamento do fator K (§7.7.6) e Doppler por raio.
+
+Procedimento (§7.7.1): ângulos dos raios = ângulo do cluster + c_AS·α_m (eq. 7.7-0a, α_m da Tab. 7.5-3);
+acoplamento aleatório dos raios de um cluster (AOD↔AOA, ZOD↔ZOA, AOD↔ZOD; passo 2); XPR fixo κ = 10^{X/10} por
+modelo (eq. 7.7-0b); coeficientes pelos passos 10–11 da §7.5 com todo cluster tratado como cluster "mais fraco"
+(sem sub-clusters). CDL-D/E adicionam o raio LOS especular no cluster 1 (estrutura da eq. 7.5-29 com matriz de
+polarização diag(1, −1)).
+
+Uso sistêmico: com ``angle_reference = "los"`` (default) os ângulos tabelados (opcionalmente escalonados) são
+transladados para que o ângulo médio ponderado pela potência de cada domínio (Anexo A, eq. A-2) aponte para a
+direção LOS do enlace (AOD/ZOD a partir da célula, AOA/ZOA no UE); ``"table"`` usa os ângulos tabelados como
+ângulos GCS (convenção de nível de enlace). Os valores aleatórios (acoplamento, fases) vêm de um gerador
+baseado em contador indexado pelo enlace, então um enlace sempre recebe a mesma realização.
 """
 
 from __future__ import annotations
@@ -75,7 +91,10 @@ _REFS = [
     ],
 )
 class CdlFading(RayFadingBase):
-    """CDL-A..E fading with antenna patterns and Doppler."""
+    """CDL-A..E fading with antenna patterns and Doppler.
+
+    PT-BR: Desvanecimento CDL-A..E com padrões de antena e Doppler.
+    """
 
     class Params(RayFadingParams):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
@@ -124,7 +143,7 @@ class CdlFading(RayFadingBase):
     def scenario(self) -> str:
         return _scn.resolve(self.params.scenario, self.info)
 
-    # ------------------------------------------------------------------ models
+    # ------------------------------------------------------------------ models / modelos
     def _names(self) -> tuple[str, ...]:
         p = self.params
         return (p.cdl_model,) if p.cdl_model != "auto" else (p.profile_los, p.profile_nlos)
@@ -138,7 +157,12 @@ class CdlFading(RayFadingBase):
 
     def scaled_offsets(self, name: str) -> dict[str, np.ndarray]:
         """Per domain: (ray angle − model mean) after the angle scaling of eq. 7.7-5 [N,20], and
-        the model mean (key ``mean_<domain>``) — LOS ray (CDL-D/E) at index [n=0] cluster angle."""
+        the model mean (key ``mean_<domain>``) — LOS ray (CDL-D/E) at index [n=0] cluster angle.
+
+        PT-BR: Por domínio: (ângulo do raio − média do modelo) após o escalonamento de ângulos da eq. 7.7-5 [N,20], e a
+        média
+        do modelo (chave ``mean_<domain>``) — o raio LOS (CDL-D/E) fica no índice [n=0] com o ângulo do cluster.
+        """
         out = self._scaled.get(name)
         if out is not None:
             return out
@@ -171,7 +195,7 @@ class CdlFading(RayFadingBase):
         starts = np.concatenate([[0], 1 + M_RAYS * np.arange(n)]).astype(np.intp)
         return starts, 1 + n * M_RAYS
 
-    # ------------------------------------------------------------------ per link
+    # ------------------------------------------------------------------ per link / por enlace
     def _link_model(self, geo: LinkGeometry) -> np.ndarray:
         names = self._names()
         if len(names) == 1:
@@ -219,6 +243,7 @@ class CdlFading(RayFadingBase):
         n_idx = np.arange(n_max, dtype=np.uint64)
         m_idx = np.arange(M_RAYS, dtype=np.uint64)
         # random coupling (step 2): AOA, ZOA, ZOD offsets permuted w.r.t. the natural AOD order
+        # PT: acoplamento aleatório (passo 2): offsets de AOA, ZOA e ZOD permutados em relação à ordem natural de AOD
         perms = {}
         for j, d in enumerate(("aoa", "zoa", "zod")):
             u = hash_uniform(self._seed, _SALT_PERM, j, key[:, None, None].astype(np.uint64), n_idx[None, :, None],

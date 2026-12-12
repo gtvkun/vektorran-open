@@ -28,6 +28,33 @@ keeps the segments of HARQ-failed TBs (instead of dropping them) as *held* segme
 they are offered first by :meth:`PacketQueue.pull` (retransmissions before new data, TS 38.322
 §5.3.1) and count in :meth:`buffer_bits` / HOL delay; until then they count as in flight.
 A segment whose data would exceed ``max_retx`` retransmissions is lost (reason ``"rlc"``).
+
+PT-BR: Fila FIFO de pacotes por UE em forma struct-of-arrays (``traffic_qos.md`` §2).
+
+Layout: ring buffers ``[U, Q]`` (Q cresce ×2 quando necessário) guardam uma entrada por pacote: ``size``
+(bits), ``rem`` (bits ainda não entregues a um TB), ``infl`` (bits em trânsito no HARQ), ``dlv`` (bits com ACK),
+``arr_slot``, ``arr_t``, ``ddl_slot`` (prazo de descarte, ``-1`` nenhum), ``tag`` (p.ex. arquivo FTP / quadro
+de vídeo), ``done``, ``lost`` (+ motivo da perda). ``head[U]`` é a entrada não finalizada mais antiga e
+``count[U]`` o número de entradas a partir dela. As entradas são finalizadas fora de ordem (um TB posterior pode
+receber ACK antes de um anterior retransmitido) e liberadas quando a cabeça do anel passa por elas.
+
+Os dados entregues a um TB (``pull``) são registrados como *segmentos* ``(tb, ue, entry, bits)`` em arrays
+planos expansíveis — segmentação RLC, TS 38.322: um TB pode carregar o fim de um pacote e o começo do próximo.
+``delivered`` / ``lost`` / ``requeue`` agem sobre todos os segmentos dos ids de TB dados. Os bits reenfileirados
+voltam às suas entradas originais, isto é, para a cabeça da FIFO com o seu instante de chegada original (o
+próximo dado a enviar é sempre a primeira entrada com ``rem > 0``).
+
+Contabilidade (bits): ``arrived = delivered + dropped + queued + in_flight`` o tempo todo. Atraso de pacote =
+``(slot_delivered − arr_slot + 1)·slot_s`` (o "+1" conta o fim do slot). Descartes por prazo (discard timer do
+PDCP, TS 38.323 §5.2.2.2, modelado no gNB) removem só pacotes que estão inteiramente na fila (nunca enviados
+parcialmente). UEs full-buffer (flag) têm backlog infinito e nenhuma estatística de atraso.
+
+ARQ (RLC AM, TS 38.322 §5.3.2) — usado pelo wrapper ``rlc_am``: :meth:`PacketQueue.arq_hold` guarda os
+segmentos de TBs que falharam no HARQ (em vez de descartá-los) como segmentos *retidos* (``rdy`` = slot a partir
+do qual podem ser reenviados, ``nrtx`` = retransmissões RLC até agora). A partir desse slot eles são oferecidos
+primeiro por :meth:`PacketQueue.pull` (retransmissões antes de dados novos, TS 38.322 §5.3.1) e contam em
+:meth:`buffer_bits` / atraso HOL; até lá contam como em trânsito. Um segmento cujos dados excederiam
+``max_retx`` retransmissões é perdido (motivo ``"rlc"``).
 """
 
 from __future__ import annotations
@@ -39,7 +66,10 @@ _R = {r: i for i, r in enumerate(REASONS)}
 
 
 class _Grow:
-    """Flat growable column store."""
+    """Flat growable column store.
+
+    PT-BR: Armazenamento plano e expansível por colunas.
+    """
 
     def __init__(self, dtypes: dict[str, type], cap: int = 256):
         self.n = 0
@@ -68,7 +98,10 @@ class _Grow:
 
 
 class PacketQueue:
-    """FIFO packet queues of ``n_ue`` UEs (see module docstring)."""
+    """FIFO packet queues of ``n_ue`` UEs (see module docstring).
+
+    PT-BR: Filas FIFO de pacotes de ``n_ue`` UEs (ver a docstring do módulo).
+    """
 
     def __init__(
         self,
@@ -100,6 +133,8 @@ class PacketQueue:
         self.pdb_s = np.full(self.n_ue, np.inf) if pdb_s is None else np.asarray(pdb_s, dtype=float)
         # segments in flight
         # ``rdy`` = -1: attached to TB ``tb``; >= 0: held for ARQ, ready from slot ``rdy`` (``tb`` = -1)
+        # PT: segmentos em trânsito; ``rdy`` = -1: ligado ao TB ``tb``; >= 0: retido para ARQ, pronto a partir do slot
+        # ``rdy`` (``tb`` = -1)
         self.seg = _Grow(
             {
                 "tb": np.int64,
@@ -112,12 +147,17 @@ class PacketQueue:
             }
         )
         # ARQ (RLC AM) state
+        # PT: estado do ARQ (RLC AM)
         self.now = 0
         self.held_bits = np.zeros(self.n_ue)  # bits of held segments (ready or not)
+        # PT: bits dos segmentos retidos (prontos ou não)
         self.held_ready_bits = np.zeros(self.n_ue)  # ... of which ready at slot ``now``
+        # PT: ... dos quais prontos no slot ``now``
         self.rlc_retx_bits = np.zeros(self.n_ue)  # bits scheduled for RLC retransmission
+        # PT: bits programados para retransmissão RLC
         self.rlc_retx_segments = np.zeros(self.n_ue, dtype=np.int64)
         # cumulative counters [U]
+        # PT: contadores acumulados [U]
         z = np.zeros(self.n_ue)
         self.arrived_bits = np.where(self.full_buffer, np.inf, 0.0)
         self.delivered_bits = z.copy()
@@ -134,13 +174,17 @@ class PacketQueue:
         self.hist_edges_s = np.geomspace(hist_range_s[0], hist_range_s[1], n_hist_bins + 1)
         self.delay_hist = np.zeros((self.n_ue, n_hist_bins), dtype=np.int64)
         # per delivered packet records
+        # PT: registros por pacote entregue
         self.rec = _Grow(
             {"ue": np.int64, "delay_s": np.float64, "bits": np.float64, "arr_t": np.float64, "tag": np.int64}
         )
 
-    # ------------------------------------------------------------------ ring helpers
+    # ------------------------------------------------------------------ ring helpers / auxiliares do anel
     def _window(self, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Ring indices [R, W] in FIFO order and validity mask for the given UE rows."""
+        """Ring indices [R, W] in FIFO order and validity mask for the given UE rows.
+
+        PT-BR: Índices do anel [R, W] em ordem FIFO e máscara de validade para as linhas de UE dadas.
+        """
         w = int(self.count[rows].max()) if rows.size else 0
         j = np.arange(w)
         idx = (self.head[rows, None] + j[None, :]) % self.cap
@@ -189,7 +233,7 @@ class PacketQueue:
         self.head[rows] = (self.head[rows] + n) % self.cap
         self.count[rows] -= n
 
-    # ------------------------------------------------------------------ arrivals / drops
+    # ------------------------------------------------------------------ arrivals / drops / chegadas / descartes
     def push(
         self,
         ue: np.ndarray,
@@ -199,7 +243,10 @@ class PacketQueue:
         tag: np.ndarray | None = None,
         max_queue_bits: np.ndarray | None = None,
     ) -> None:
-        """Append packets (any order; sorted by (ue, t) here). Tail-drop on overflow."""
+        """Append packets (any order; sorted by (ue, t) here). Tail-drop on overflow.
+
+        PT-BR: Acrescenta pacotes (em qualquer ordem; ordenados aqui por (ue, t)). Descarte na cauda em overflow.
+        """
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:
             return
@@ -210,7 +257,7 @@ class PacketQueue:
         ddl = np.broadcast_to(np.asarray(ddl_slot, dtype=np.int64), o.shape)[o]
         tg = np.zeros(ue.size, np.int64) if tag is None else np.asarray(tag, dtype=np.int64)[o]
         fb = self.full_buffer[ue]
-        if fb.any():  # full-buffer UEs ignore arrivals
+        if fb.any():  # full-buffer UEs ignore arrivals / PT: UEs full-buffer ignoram chegadas
             keep = ~fb
             ue, t_s, size, ddl, tg = ue[keep], t_s[keep], size[keep], ddl[keep], tg[keep]
             if ue.size == 0:
@@ -257,7 +304,12 @@ class PacketQueue:
 
     def drop_expired(self, slot: int) -> int:
         """Discard packets entirely in the queue whose deadline passed (``slot > ddl_slot``).
-        Also advances the ARQ clock (:meth:`tick`)."""
+        Also advances the ARQ clock (:meth:`tick`).
+
+        PT-BR: Descarta pacotes inteiramente na fila cujo prazo passou (``slot > ddl_slot``). Também avança o relógio do
+        ARQ
+        (:meth:`tick`).
+        """
         self.tick(slot)
         rows = np.flatnonzero((self.count > 0) & ~self.full_buffer)
         if rows.size == 0:
@@ -289,15 +341,21 @@ class PacketQueue:
         self._advance(np.unique(u))
         return int(u.size)
 
-    # ------------------------------------------------------------------ views
+    # ------------------------------------------------------------------ views / visões
     def buffer_bits(self) -> np.ndarray:
-        """Bits ready to be sent: new data + held ARQ data that is ready."""
+        """Bits ready to be sent: new data + held ARQ data that is ready.
+
+        PT-BR: Bits prontos para envio: dados novos + dados ARQ retidos que estão prontos.
+        """
         if self.held_bits.any():
             return self.queued_bits + self.held_ready_bits
         return self.queued_bits
 
     def _head_arrival(self) -> tuple[np.ndarray, np.ndarray]:
-        """[U] arrival slot of the first entry with unsent bits, and whether one exists."""
+        """[U] arrival slot of the first entry with unsent bits, and whether one exists.
+
+        PT-BR: [U] slot de chegada da primeira entrada com bits não enviados, e se ela existe.
+        """
         has = np.zeros(self.n_ue, dtype=bool)
         arr = np.zeros(self.n_ue, dtype=np.int64)
         rows = np.flatnonzero((self.count > 0) & ~self.full_buffer & (self.queued_bits > 0))
@@ -309,6 +367,7 @@ class PacketQueue:
             has[rows] = h
             arr[rows] = self.arr_slot[rows, idx[np.arange(rows.size), first]]
         if self.held_ready_bits.any():  # ready ARQ data is older than (or as old as) the new data
+            # PT: dados ARQ prontos são mais antigos que (ou tão antigos quanto) os dados novos
             h = self._held_ready()
             if h.size:
                 u, q = self.seg["ue"][h], self.seg["q"][h]
@@ -331,10 +390,14 @@ class PacketQueue:
         hol = np.maximum(slot - arr, 0) * self.slot_s
         return np.where(has, self.pdb_s - hol, np.inf)
 
-    # ------------------------------------------------------------------ TB interaction
+    # ------------------------------------------------------------------ TB interaction / interação com TBs
     def pull(self, bits: np.ndarray, slot: int, tb_id: np.ndarray) -> np.ndarray:
-        """Move up to ``bits`` [U] from each queue head into TB ``tb_id`` [U]; return bits taken."""
+        """Move up to ``bits`` [U] from each queue head into TB ``tb_id`` [U]; return bits taken.
+
+        PT-BR: Move até ``bits`` [U] da cabeça de cada fila para o TB ``tb_id`` [U]; devolve os bits levados.
+        """
         # whole bits only: keeps every counter an exact integer (no floating-point drift)
+        # PT: só bits inteiros: mantém todo contador como inteiro exato (sem deriva de ponto flutuante)
         req = np.floor(np.maximum(np.nan_to_num(np.asarray(bits, dtype=float), posinf=0.0), 0.0))
         tb_id = np.asarray(tb_id, dtype=np.int64)
         out = np.zeros(self.n_ue)
@@ -391,7 +454,12 @@ class PacketQueue:
 
     def _finish(self, sel: np.ndarray, slot: int, seg_slot: np.ndarray | None = None) -> None:
         """Finalize packets touched by segments ``sel``; drop the segments. ``seg_slot`` [len(sel)]
-        optional completion slot per segment (a packet ends at the latest of its segments)."""
+        optional completion slot per segment (a packet ends at the latest of its segments).
+
+        PT-BR: Finaliza os pacotes tocados pelos segmentos ``sel``; descarta os segmentos. ``seg_slot`` [len(sel)] slot
+        de
+        conclusão opcional por segmento (um pacote termina no mais tardio dos seus segmentos).
+        """
         ue, q = self.seg["ue"][sel], self.seg["q"][sel]
         end_slot = None if seg_slot is None else np.asarray(seg_slot, dtype=np.int64)[q >= 0]
         keep = np.ones(self.seg.n, dtype=bool)
@@ -436,7 +504,12 @@ class PacketQueue:
         self, ue: np.ndarray, tb_id: np.ndarray, bits: np.ndarray, slot: int, tx_slot: np.ndarray | None = None
     ) -> None:
         """ACK of TBs ``tb_id`` [K]. With ``tx_slot`` [K] (slot of the successful transmission)
-        the packet delay ends at that slot instead of the feedback slot ``slot``."""
+        the packet delay ends at that slot instead of the feedback slot ``slot``.
+
+        PT-BR: ACK dos TBs ``tb_id`` [K]. Com ``tx_slot`` [K] (slot da transmissão bem-sucedida) o atraso do pacote
+        termina
+        nesse slot em vez do slot de feedback ``slot``.
+        """
         sel = self._segments(ue, tb_id)
         if sel.size == 0:
             return
@@ -456,13 +529,17 @@ class PacketQueue:
         np.add.at(self.infl, (u, q), -b)
         ls = self.lost[u, q]
         # bits of an already-lost packet are useless: counted as dropped with the packet's reason
+        # PT: bits de um pacote já perdido são inúteis: contados como descartados com o motivo do pacote
         np.add.at(self.dropped_bits, (u[ls], self.lost_reason[u[ls], q[ls]]), b[ls])
         np.add.at(self.dlv, (u[~ls], q[~ls]), b[~ls])
         np.add.at(self.delivered_bits, u[~ls], b[~ls])
         self._finish(sel, slot, seg_slot)
 
     def lost_tb(self, ue: np.ndarray, tb_id: np.ndarray, bits: np.ndarray, slot: int, reason: str) -> None:
-        """Data of the TBs is lost; the rest of every affected packet is dropped as well."""
+        """Data of the TBs is lost; the rest of every affected packet is dropped as well.
+
+        PT-BR: Os dados dos TBs são perdidos; o resto de todo pacote afetado também é descartado.
+        """
         sel = self._segments(ue, tb_id)
         if sel.size == 0:
             return
@@ -472,7 +549,12 @@ class PacketQueue:
 
     def _lose(self, sel: np.ndarray, code: int, slot: int) -> None:
         """Drop segments ``sel`` (already removed from the in-flight/held counters) and the
-        unsent rest of their packets."""
+        unsent rest of their packets.
+
+        PT-BR: Descarta os segmentos ``sel`` (já removidos dos contadores em trânsito/retidos) e o resto não enviado dos
+        seus
+        pacotes.
+        """
         u, q, b = self.seg["ue"][sel], self.seg["q"][sel], self.seg["bits"][sel]
         np.add.at(self.dropped_bits[:, code], u, b)
         ok = q >= 0
@@ -482,6 +564,7 @@ class PacketQueue:
         self.lost_reason[u[newly], q[newly]] = code
         self.lost[u, q] = True
         # discard the unsent remainder of the affected packets
+        # PT: descarta o restante não enviado dos pacotes afetados
         key = np.unique(u * self.cap + q)
         pu, pq = key // self.cap, key % self.cap
         r = self.rem[pu, pq]
@@ -492,7 +575,10 @@ class PacketQueue:
 
     # ------------------------------------------------------------------ ARQ (RLC AM)
     def tick(self, slot: int) -> None:
-        """Set the current slot (ready state of held ARQ segments)."""
+        """Set the current slot (ready state of held ARQ segments).
+
+        PT-BR: Define o slot atual (estado de prontidão dos segmentos ARQ retidos).
+        """
         self.now = int(slot)
         self.held_ready_bits = np.zeros(self.n_ue)
         if self.held_bits.any():
@@ -508,7 +594,12 @@ class PacketQueue:
     ) -> tuple[np.ndarray, np.ndarray]:
         """HARQ failure of TBs ``tb_id`` under RLC AM: their segments are held for retransmission
         from ``ready_slot``; segments already retransmitted ``max_retx`` times are lost (reason
-        ``"rlc"``, the rest of the packet with them). Returns per-UE ``(held_bits, lost_bits)``."""
+        ``"rlc"``, the rest of the packet with them). Returns per-UE ``(held_bits, lost_bits)``.
+
+        PT-BR: Falha de HARQ dos TBs ``tb_id`` sob RLC AM: seus segmentos ficam retidos para retransmissão a partir de
+        ``ready_slot``; segmentos já retransmitidos ``max_retx`` vezes são perdidos (motivo ``"rlc"``, junto com o
+        resto do pacote). Devolve por UE ``(held_bits, lost_bits)``.
+        """
         held = np.zeros(self.n_ue)
         gone = np.zeros(self.n_ue)
         sel = self._segments(ue, tb_id)
@@ -518,6 +609,7 @@ class PacketQueue:
         np.add.at(self.inflight_bits, u, -b)
         n = self.seg["nrtx"][sel] + 1
         fb = q < 0  # full-buffer data is synthetic: nothing to retransmit
+        # PT: dados full-buffer são sintéticos: nada a retransmitir
         out = (n > max_retx) | fb
         k = sel[~out]
         if k.size:
@@ -531,13 +623,16 @@ class PacketQueue:
         if out.any():
             np.add.at(gone, u[out], b[out])
             self._lose(sel[out], _R["rlc"], slot)
-            if fb.any():  # full-buffer losses keep the HARQ reason
+            if fb.any():  # full-buffer losses keep the HARQ reason / PT: perdas full-buffer mantêm o motivo HARQ
                 np.add.at(self.dropped_bits[:, _R["rlc"]], u[fb], -b[fb])
                 np.add.at(self.dropped_bits[:, _R["harq"]], u[fb], b[fb])
         return held, gone
 
     def _pull_held(self, req: np.ndarray, slot: int, tb_id: np.ndarray) -> np.ndarray:
-        """Serve ready held segments first (FIFO by packet), re-tagging them to ``tb_id``."""
+        """Serve ready held segments first (FIFO by packet), re-tagging them to ``tb_id``.
+
+        PT-BR: Serve primeiro os segmentos retidos prontos (FIFO por pacote), reetiquetando-os para ``tb_id``.
+        """
         got = np.zeros(self.n_ue)
         h = self._held_ready()
         h = h[req[self.seg["ue"][h]] > 0]
@@ -566,6 +661,7 @@ class PacketQueue:
         c["slot"][hw] = slot
         hp = h[~whole]
         if hp.size:  # split: the taken part goes into the TB, the rest stays held
+            # PT: divisão: a parte levada vai para o TB, o resto continua retido
             up, tp = u[~whole], take[~whole]
             q_p, n_p = c["q"][hp].copy(), c["nrtx"][hp].copy()
             c["bits"][hp] -= tp
@@ -579,7 +675,10 @@ class PacketQueue:
         return got
 
     def requeue(self, ue: np.ndarray, tb_id: np.ndarray, bits: np.ndarray, slot: int) -> None:
-        """Return the TBs' data to their packets (head of the FIFO, original arrival time)."""
+        """Return the TBs' data to their packets (head of the FIFO, original arrival time).
+
+        PT-BR: Devolve os dados dos TBs aos seus pacotes (cabeça da FIFO, instante de chegada original).
+        """
         sel = self._segments(ue, tb_id)
         if sel.size == 0:
             return
@@ -590,14 +689,18 @@ class PacketQueue:
         np.add.at(self.infl, (u, q), -b)
         lost = self.lost[u, q]
         # data of packets already lost is not resent
+        # PT: dados de pacotes já perdidos não são reenviados
         np.add.at(self.dropped_bits, (u[lost], self.lost_reason[u[lost], q[lost]]), b[lost])
         np.add.at(self.rem, (u[~lost], q[~lost]), b[~lost])
         np.add.at(self.queued_bits, u[~lost], b[~lost])
         self._finish(sel, slot)
 
-    # ------------------------------------------------------------------ statistics
+    # ------------------------------------------------------------------ statistics / estatísticas
     def delay_quantile_s(self, q: float, per_ue: bool = True) -> np.ndarray | float:
-        """Exact delay quantile of delivered packets, per UE ([U], ``nan`` if none) or overall."""
+        """Exact delay quantile of delivered packets, per UE ([U], ``nan`` if none) or overall.
+
+        PT-BR: Quantil exato do atraso dos pacotes entregues, por UE ([U], ``nan`` se nenhum) ou global.
+        """
         d, u = self.rec["delay_s"], self.rec["ue"]
         if not per_ue:
             return float(np.quantile(d, q)) if d.size else float("nan")

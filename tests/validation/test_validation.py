@@ -109,6 +109,20 @@ def test_ds_t5() -> None:
     assert cf.rms_ds_s(np.array([[1.0, 1.0]]), np.array([[0.0, 100e-9]]))[0] == pytest.approx(50e-9)
 
 
+def test_annex_a_as_matches_circular_for_small_spreads() -> None:
+    """TR 25.996 Annex A spread: equals the plain rms for a compact cluster anywhere on the
+    circle (Δ removes the ±180° wrap) and ~ the eq. A-1 circular std for small spreads."""
+    rng = np.random.default_rng(1)
+    ang = rng.normal(0.0, 5.0, (3, 400)) + np.array([[0.0], [179.0], [-90.0]])
+    pw = rng.uniform(0.5, 1.5, ang.shape)
+    a1 = cf.annex_a_as_deg(pw, ang, step_deg=0.5)
+    p = pw / pw.sum(axis=1, keepdims=True)
+    rel = ang - ang[:, :1]
+    rms = np.sqrt((p * rel**2).sum(1) - (p * rel).sum(1) ** 2)
+    np.testing.assert_allclose(a1, rms, rtol=1e-3)
+    np.testing.assert_allclose(a1, cf.circular_as_deg(pw, ang), rtol=0.01)
+
+
 def test_prb_eigs_t8() -> None:
     H = np.zeros((2, 1, 2, 4), dtype=complex)
     H[0, 0, :, :2] = np.eye(2)
@@ -212,6 +226,20 @@ def test_full_calibration_6ghz_vs_r1_165975(scen: str, cfg: int) -> None:
     r = cf.run_campaign(scen, 6.0, cfg, drops=3, seed=1)
     for m in _FULL_PASS[cfg]:
         c = cf.compare_metric(m, r[m], ref[(scen, 6.0, cfg, m)])
+        assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("scen", ["uma", "umi"])
+def test_full_calibration_6ghz_2016_variant_spreads(scen: str) -> None:
+    """With the parameter set of the 2016 campaigns (TR 38.900 V14.0.0 O2I column) and a
+    coupling-gain SF independent of the LSPs, DS/ASA/ZSA also meet the C-3 percentile rule
+    (1.5x margin for 3 drops; docs/validation.md §2.1)."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    r = cf.run_campaign(scen, 6.0, 1, drops=3, seed=1, variant="2016_sf_indep")
+    for m in ("ds_log10_s", "asa_log10_deg", "zsa_log10_deg", "asd_log10_deg", "zsd_log10_deg"):
+        c = cf.compare_metric(m, r[m], ref[(scen, 6.0, 1, m)])
         assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
 
 

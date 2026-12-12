@@ -1,1 +1,4 @@
-"""Deployment layouts (kind `deployment`)."""
+"""Deployment layouts (kind `deployment`).
+
+PT-BR: Layouts de implantação (kind `deployment`).
+"""

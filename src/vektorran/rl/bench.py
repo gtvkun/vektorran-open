@@ -22,8 +22,10 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-#: Benchmark scenarios shipped in ``catalog/bench/`` (version 1).
+#: Benchmark scenarios shipped in ``catalog/bench/`` (version 1, kept unchanged for reproducibility).
 BENCHMARKS: tuple[str, ...] = ("bench_fullbuffer_7", "bench_qos_mixed", "bench_mobility", "bench_multicell")
+#: Version 2 (recalibrated fairness weight, κ = 0.5, standard CSI delay / handover times).
+BENCHMARKS_V2: tuple[str, ...] = tuple(f"{b}_v2" for b in BENCHMARKS)
 
 
 def _seed_range(x: Any) -> list[int]:

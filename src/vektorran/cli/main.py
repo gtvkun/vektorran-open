@@ -3,12 +3,21 @@
 Commands: ``catalog``, ``show``, ``scenarios``, ``new``, ``test``, ``run``, ``compare``,
 ``sweep``, ``rl``, ``gui``, ``mcp``. The heavy lifting lives in :mod:`vektorran.studies` (shared with
 the MCP server); this module only parses arguments and renders output.
+
+PT-BR: Interface de linha de comando ``vektor`` (typer + rich).
+
+Comandos: ``catalog``, ``show``, ``scenarios``, ``new``, ``test``, ``run``, ``compare``, ``sweep``, ``rl``,
+``gui``, ``mcp``. O trabalho pesado fica em :mod:`vektorran.studies` (compartilhado com o servidor MCP); este
+módulo só interpreta argumentos e renderiza a saída. A ajuda dos comandos segue ``VEKTORRAN_LANG`` (``pt`` mostra
+a parte PT-BR das docstrings).
 """
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -36,8 +45,12 @@ STATUS_STYLE = {"validated": "green", "tested": "cyan", "experimental": "yellow"
 
 @app.callback()
 def _root() -> None:
-    """VektorRAN - open-source system-level simulator for 5G/6G RANs."""
+    """VektorRAN - open-source system-level simulator for 5G/6G RANs.
+
+    PT-BR: VektorRAN - simulador sistêmico de código aberto para RANs 5G/6G.
+    """
     for stream in (sys.stdout, sys.stderr):  # never crash on a legacy (cp1252) Windows console
+        # PT: nunca quebrar num console Windows legado (cp1252)
         reconf = getattr(stream, "reconfigure", None)
         if reconf is not None:
             try:
@@ -46,7 +59,7 @@ def _root() -> None:
                 pass
 
 
-# ============================================================================ helpers
+# ============================================================================ helpers / auxiliares
 def _console(stderr: bool = False) -> Any:
     from rich.console import Console
 
@@ -56,7 +69,10 @@ def _console(stderr: bool = False) -> Any:
 
 
 def _fail(msg: str, code: int = 2) -> typer.Exit:
-    """Print an error to stderr and return the Exit to raise."""
+    """Print an error to stderr and return the Exit to raise.
+
+    PT-BR: Imprime um erro em stderr e devolve o Exit a ser levantado.
+    """
     _console(stderr=True).print(f"[bold red]error:[/] {escape(msg)}", markup=True, soft_wrap=True)
     return typer.Exit(code)
 
@@ -119,7 +135,10 @@ def catalog_cmd(
     plugin: list[str] = PluginOpt,
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
-    """List registered components (optionally of one kind / status)."""
+    """List registered components (optionally of one kind / status).
+
+    PT-BR: Lista os componentes registrados (opcionalmente de um kind / status).
+    """
     _load_plugins(plugin)
     try:
         if kind:
@@ -165,7 +184,10 @@ def _lineage(card: registry.ComponentCard) -> list[str]:
 
 
 def _used_by(card: registry.ComponentCard) -> list[str]:
-    """Catalog scenarios whose resolved config selects this component."""
+    """Catalog scenarios whose resolved config selects this component.
+
+    PT-BR: Cenários do catálogo cuja config resolvida seleciona este componente.
+    """
     from vektorran.core.config import COMPONENT_FIELDS, find_scenario, load_raw
 
     paths = [p for p, k in COMPONENT_FIELDS if k == card.kind]
@@ -197,7 +219,10 @@ def show_cmd(
     plugin: list[str] = PluginOpt,
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Show the card (ficha) of a component: parameters, references, lineage, scenarios using it."""
+    """Show the card (ficha) of a component: parameters, references, lineage, scenarios using it.
+
+    PT-BR: Mostra a ficha de um componente: parâmetros, referências, linhagem, cenários que o usam.
+    """
     _load_plugins(plugin)
     try:
         if name is None:
@@ -263,7 +288,10 @@ def scenarios_cmd(
     directory: list[Path] = typer.Option(None, "--dir", help="Extra folder(s) with scenario YAML files."),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Show the scenarios as a tree of `extends` (catalog + optional folders)."""
+    """Show the scenarios as a tree of `extends` (catalog + optional folders).
+
+    PT-BR: Mostra os cenários como uma árvore de `extends` (catálogo + pastas opcionais).
+    """
     from vektorran.core.config import find_scenario
 
     files: dict[str, Path] = {n: find_scenario(n) for n in _scenario_names()}
@@ -317,7 +345,10 @@ def run_cmd(
     as_json: bool = typer.Option(False, "--json", help="Print the summary as JSON."),
     quiet: bool = typer.Option(False, "--quiet", help="No progress bar."),
 ) -> None:
-    """Run a scenario (one or several seeds) and print the summary metrics."""
+    """Run a scenario (one or several seeds) and print the summary metrics.
+
+    PT-BR: Executa um cenário (uma ou várias sementes) e imprime as métricas de resumo.
+    """
     from vektorran.studies import StudyResult, Variant, make_jobs, prepare_config, run_jobs
 
     _load_plugins(plugin)
@@ -418,9 +449,9 @@ def _report_study(res: Any, metrics: list[str] | None, as_json: bool, title: str
     else:
         con = _console()
         rows = res.table(metrics)
-        if len(rows) == 1:  # one configuration: one metric per line
+        if len(rows) == 1:  # one configuration: one metric per line / PT: uma configuração: uma métrica por linha
             rows = [{"metric": k, "mean ± 95% CI": v} for k, v in rows[0].items() if k != "variant"]
-        elif len(rows[0]) > 6:  # many metrics: variants as columns
+        elif len(rows[0]) > 6:  # many metrics: variants as columns / PT: muitas métricas: variantes como colunas
             rows = [{"metric": m, **{r["variant"]: r[m] for r in rows}} for m in rows[0] if m != "variant"]
         con.print(_rich_table(rows, list(rows[0]) if rows else ["variant"], title=title))
         con.print(f"[dim]mean ± 95% CI over {len(res.seeds)} seed(s); same seeds for every variant (CRN)[/]")
@@ -472,7 +503,10 @@ def compare_cmd(
     plugin: list[str] = PluginOpt,
     quiet: bool = typer.Option(False, "--quiet"),
 ) -> None:
-    """Compare schedulers / variants on the same seeds: mean ± 95% CI (paired vs the first)."""
+    """Compare schedulers / variants on the same seeds: mean ± 95% CI (paired vs the first).
+
+    PT-BR: Compara escalonadores / variantes nas mesmas sementes: média ± IC de 95% (pareado contra o primeiro).
+    """
     from vektorran.studies import Variant, compare
 
     _load_plugins(plugin)
@@ -517,7 +551,10 @@ def sweep_cmd(
     plugin: list[str] = PluginOpt,
     quiet: bool = typer.Option(False, "--quiet"),
 ) -> None:
-    """Parameter sweep, e.g. --grid mac.scheduler=pf,rr --grid deployment.params.ue_per_cell=5,10"""
+    """Parameter sweep, e.g. --grid mac.scheduler=pf,rr --grid deployment.params.ue_per_cell=5,10
+
+    PT-BR: Varredura de parâmetros, p.ex. --grid mac.scheduler=pf,rr --grid deployment.params.ue_per_cell=5,10
+    """
     from vektorran.studies import parse_grid, sweep
 
     _load_plugins(plugin)
@@ -559,7 +596,10 @@ def test_cmd(
     plugin: list[str] = PluginOpt,
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Run the contract tests of a component and suggest a status upgrade."""
+    """Run the contract tests of a component and suggest a status upgrade.
+
+    PT-BR: Roda os testes de contrato de um componente e sugere uma promoção de status.
+    """
     from vektorran.testing.contracts import run_contracts
 
     _load_plugins(plugin)
@@ -628,7 +668,10 @@ def new_cmd(
     description: str = typer.Option("", "--description", help="(scenario) description."),
     plugin: list[str] = PluginOpt,
 ) -> None:
-    """Create a component folder (module + card, contract test, example) or a derived scenario."""
+    """Create a component folder (module + card, contract test, example) or a derived scenario.
+
+    PT-BR: Cria uma pasta de componente (módulo + ficha, teste de contrato, exemplo) ou um cenário derivado.
+    """
     _load_plugins(plugin)
     if kind == "scenario":
         from vektorran.cli.scaffold import generate_scenario
@@ -724,7 +767,10 @@ def rl_train(
     env: list[str] = RlEnvOpt,
     sets: list[str] = RlSetOpt,
 ) -> None:
-    """Train an SB3 agent on the scheduling environment, save it, evaluate it vs baselines."""
+    """Train an SB3 agent on the scheduling environment, save it, evaluate it vs baselines.
+
+    PT-BR: Treina um agente SB3 no ambiente de escalonamento, salva-o e o avalia contra as referências.
+    """
     kw = _rl_env_kwargs(scenario, env, sets)
     from vektorran.rl.sb3 import ALGOS, train
 
@@ -775,7 +821,10 @@ def rl_evaluate(
     env: list[str] = RlEnvOpt,
     sets: list[str] = RlSetOpt,
 ) -> None:
-    """Evaluate a policy and baselines on the same seeds (mean, bootstrap CI, paired difference)."""
+    """Evaluate a policy and baselines on the same seeds (mean, bootstrap CI, paired difference).
+
+    PT-BR: Avalia uma política e as referências nas mesmas sementes (média, IC por bootstrap, diferença pareada).
+    """
     kw = _rl_env_kwargs(scenario, env, sets)
     from vektorran.rl import evaluate
     from vektorran.rl.env import VektorRanEnv
@@ -821,7 +870,10 @@ def rl_record_dataset(
     env: list[str] = RlEnvOpt,
     sets: list[str] = RlSetOpt,
 ) -> None:
-    """Record an offline-RL dataset (observations, actions, rewards, costs, masks)."""
+    """Record an offline-RL dataset (observations, actions, rewards, costs, masks).
+
+    PT-BR: Grava um dataset de RL offline (observações, ações, recompensas, custos, máscaras).
+    """
     kw = _rl_env_kwargs(scenario, env, sets)
     from vektorran.rl.dataset import record_dataset
     from vektorran.rl.env import VektorRanEnv
@@ -851,7 +903,10 @@ def gui_cmd(
         None, "--workspace", help="Folder for scenarios/results/components (default ./vektor_workspace)."
     ),
 ) -> None:
-    """Start the graphical interface (needs the `gui` extra)."""
+    """Start the graphical interface (needs the `gui` extra).
+
+    PT-BR: Inicia a interface gráfica (precisa do extra `gui`).
+    """
     miss = registry.missing_extra("gui")
     if miss:
         raise _fail(
@@ -880,7 +935,10 @@ def _mcp_missing() -> typer.Exit | None:
 
 @mcp_app.callback(invoke_without_command=True)
 def mcp_main(ctx: typer.Context) -> None:
-    """Without a subcommand: `vektor mcp` = `vektor mcp serve`."""
+    """Without a subcommand: `vektor mcp` = `vektor mcp serve`.
+
+    PT-BR: Sem subcomando: `vektor mcp` = `vektor mcp serve`.
+    """
     if ctx.invoked_subcommand is None:
         mcp_serve()
 
@@ -894,7 +952,10 @@ def mcp_serve(
     max_workers: int = typer.Option(2, "--max-workers", help="Simulation processes."),
     port: int = typer.Option(8765, "--port", help="Port for --transport http."),
 ) -> None:
-    """Start the MCP server (stdio by default)."""
+    """Start the MCP server (stdio by default).
+
+    PT-BR: Inicia o servidor MCP (stdio por default).
+    """
     err = _mcp_missing()
     if err is not None:
         raise err
@@ -909,10 +970,66 @@ def mcp_serve(
 def mcp_config(
     workspace: Path = typer.Option(None, "--workspace", help="Workspace folder to put in the config."),
 ) -> None:
-    """Print a `.mcp.json` / Claude Desktop snippet that starts this server."""
+    """Print a `.mcp.json` / Claude Desktop snippet that starts this server.
+
+    PT-BR: Imprime um trecho de `.mcp.json` / Claude Desktop que inicia este servidor.
+    """
     from vektorran.mcp.config import client_config
 
     typer.echo(json.dumps(client_config(workspace), indent=2))
+
+
+# ============================================================================ help language
+# EN: Command help follows VEKTORRAN_LANG: "pt" shows the PT-BR part of each docstring, anything else the English
+# part. Option help strings stay in English.
+# PT: A ajuda dos comandos segue VEKTORRAN_LANG: "pt" mostra a parte PT-BR de cada docstring, qualquer outro valor
+# a parte em inglês. Os textos de ajuda das opções continuam em inglês.
+_GROUP_HELP_PT = {
+    "rl": "Aprendizado por reforço: treinar / avaliar agentes SB3, gravar datasets (precisa de `rl`).",
+    "mcp": "Servidor Model Context Protocol para clientes LLM (precisa do extra `mcp`).",
+}
+
+
+def _help_lang() -> str:
+    """``"pt"`` if ``VEKTORRAN_LANG`` starts with ``pt`` (case-insensitive), else ``"en"``.
+
+    PT-BR: ``"pt"`` se ``VEKTORRAN_LANG`` começar com ``pt`` (sem diferenciar maiúsculas), senão ``"en"``.
+    """
+    return "pt" if os.environ.get("VEKTORRAN_LANG", "").strip().lower().startswith("pt") else "en"
+
+
+def _pick_help(doc: str | None, lang: str) -> str | None:
+    """English or PT-BR half of a bilingual docstring (split at ``PT-BR:``).
+
+    PT-BR: Metade em inglês ou em PT-BR de uma docstring bilíngue (dividida em ``PT-BR:``).
+    """
+    if not doc:
+        return doc
+    en, sep, pt = inspect.cleandoc(doc).partition("PT-BR:")
+    return (pt if lang == "pt" and sep else en).strip()
+
+
+def _localize_help(tapp: typer.Typer, lang: str) -> None:
+    """Set the help of every command / group of ``tapp`` from its docstring in ``lang`` (recursive).
+
+    PT-BR: Define a ajuda de todo comando / grupo de ``tapp`` a partir da sua docstring em ``lang`` (recursivo).
+    """
+    cb = tapp.registered_callback
+    if cb is not None and cb.callback is not None:
+        if cb.help is None:
+            cb.help = _pick_help(cb.callback.__doc__, lang)
+        if lang == "pt":
+            tapp.info.help = _pick_help(cb.callback.__doc__, lang)
+    for cmd in tapp.registered_commands:
+        if cmd.help is None and cmd.callback is not None:
+            cmd.help = _pick_help(cmd.callback.__doc__, lang)
+    for grp in tapp.registered_groups:
+        if lang == "pt" and grp.name in _GROUP_HELP_PT:
+            grp.typer_instance.info.help = _GROUP_HELP_PT[grp.name]
+        _localize_help(grp.typer_instance, lang)
+
+
+_localize_help(app, _help_lang())
 
 
 def main() -> None:  # pragma: no cover

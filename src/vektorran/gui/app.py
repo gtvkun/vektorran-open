@@ -6,6 +6,14 @@ with Panel).
 
 ``build_app(workspace=None)`` returns the root Panel object (one per browser session);
 ``serve(port=5006, show=True, workspace=None)`` starts the server.
+
+PT-BR: Aplicação Panel do VektorRAN (``vektor gui``; precisa de ``pip install 'vektorran[gui]'``).
+
+Abas: Catalog, Scenario editor, New component, Run, Compare, Results. Toda a lógica fica em
+:mod:`vektorran.gui.backend`; este módulo só monta widgets e gráficos (Bokeh, distribuído com o Panel).
+
+``build_app(workspace=None)`` devolve o objeto Panel raiz (um por sessão de navegador);
+``serve(port=5006, show=True, workspace=None)`` inicia o servidor.
 """
 
 from __future__ import annotations
@@ -48,11 +56,15 @@ CSS = """
 
 # ============================================================================ helpers
 #: Panel >= 1.5 labels widgets with ``label`` (``name`` is deprecated); older versions use ``name``.
+# PT: auxiliares — o Panel >= 1.5 rotula widgets com ``label`` (``name`` está obsoleto); versões antigas usam ``name``.
 LABEL = "label" if "label" in pn.widgets.Select.param else "name"
 
 
 def _w(cls: Any, label: str | None, **kw: Any) -> Any:
-    """Widget ``cls`` with a label (version-independent; ``button_type`` -> ``color`` when supported)."""
+    """Widget ``cls`` with a label (version-independent; ``button_type`` -> ``color`` when supported).
+
+    PT-BR: Widget ``cls`` com um rótulo (independente da versão; ``button_type`` -> ``color`` quando suportado).
+    """
     if "button_type" in kw and "color" in cls.param:
         kw["color"] = kw.pop("button_type")
     if label is not None:
@@ -69,7 +81,10 @@ def _esc(x: Any) -> str:
 
 
 def card_html(c: dict[str, Any]) -> str:
-    """HTML card of a component (summary, params table, references, lineage)."""
+    """HTML card of a component (summary, params table, references, lineage).
+
+    PT-BR: Ficha HTML de um componente (resumo, tabela de parâmetros, referências, linhagem).
+    """
     rows = "".join(
         f"<tr><td><b>{_esc(p['name'])}</b></td><td>{_esc(p['type'])}</td><td>{_esc(p['default'])}</td>"
         f"<td>{_esc(p['unit'])}</td><td>{_esc(p['range'])}</td><td>{_esc(p['description'])}</td></tr>"
@@ -159,7 +174,10 @@ def _update_layout(src: dict[str, ColumnDataSource], lay: dict[str, Any] | None)
 
 
 def _param_widget(spec: be.WidgetSpec, value: Any) -> Any:
-    """Panel widget for a :class:`~vektorran.gui.backend.WidgetSpec` (tooltip = description)."""
+    """Panel widget for a :class:`~vektorran.gui.backend.WidgetSpec` (tooltip = description).
+
+    PT-BR: Widget Panel para um :class:`~vektorran.gui.backend.WidgetSpec` (tooltip = descrição).
+    """
     unit = f" [{spec.unit}]" if spec.unit else ""
     label = f"{spec.name}{unit}"
     desc = (spec.description + (f" ({spec.range_text})" if spec.range_text else "")).strip() or None
@@ -186,7 +204,10 @@ def _param_widget(spec: be.WidgetSpec, value: Any) -> Any:
 
 
 class ParamsForm:
-    """Widgets of a list of WidgetSpecs; ``values()`` parses them (raising on errors)."""
+    """Widgets of a list of WidgetSpecs; ``values()`` parses them (raising on errors).
+
+    PT-BR: Widgets de uma lista de WidgetSpecs; ``values()`` os interpreta (gerando erro se inválidos).
+    """
 
     def __init__(self, specs: list[be.WidgetSpec], values: dict[str, Any] | None = None, ncols: int = 2):
         values = values or {}
@@ -230,9 +251,12 @@ def _scenario_options(workspace: Path) -> dict[str, str]:
     return opts
 
 
-# ============================================================================ app
+# ============================================================================ app / aplicação
 class VektorApp:
-    """One GUI session. Attributes ``tabs`` and ``root`` hold the Panel objects."""
+    """One GUI session. Attributes ``tabs`` and ``root`` hold the Panel objects.
+
+    PT-BR: Uma sessão da GUI. Os atributos ``tabs`` e ``root`` guardam os objetos Panel.
+    """
 
     def __init__(self, workspace: str | Path | None = None):
         self.ws = be.ensure_workspace(workspace)
@@ -272,7 +296,10 @@ class VektorApp:
         self._render_scenarios()
 
     def refresh_components(self) -> None:
-        """Update every component selector (after a new component was registered)."""
+        """Update every component selector (after a new component was registered).
+
+        PT-BR: Atualiza todo seletor de componente (depois que um novo componente foi registrado).
+        """
         scheds = be.component_names("scheduler")
         self.cmp_scheds.options = scheds
         self.run_sched.options = ["(scenario)", *scheds]
@@ -283,7 +310,7 @@ class VektorApp:
             e["select"].options = opts
         self.new_base.options = be.component_names(self.new_kind.value)
 
-    # ------------------------------------------------------------------ catalog
+    # ------------------------------------------------------------------ catalog / catálogo
     def _catalog_tab(self) -> Any:
         kinds = [k for k in KINDS if be.catalog_counts()[k]]
         self.cat_kind = _w(pn.widgets.Select, "Kind", options=["(all)", *kinds], value="(all)", width=200)
@@ -479,7 +506,10 @@ class VektorApp:
         e["holder"].objects = [info, form.panel] if specs else [info]
 
     def editor_child(self) -> dict[str, Any]:
-        """Child scenario dict from the current editor widgets (raises ValueError on bad input)."""
+        """Child scenario dict from the current editor widgets (raises ValueError on bad input).
+
+        PT-BR: Dict do cenário filho a partir dos widgets atuais do editor (levanta ValueError com entrada inválida).
+        """
         comps: dict[str, Any] = {}
         errs = []
         for path, e in self._ed_comp.items():
@@ -544,7 +574,7 @@ class VektorApp:
             self.run_scn.value = str(path.resolve())
             self.tabs.active = 3
 
-    # ------------------------------------------------------------------ new component
+    # ------------------------------------------------------------------ new component / novo componente
     def _new_tab(self) -> Any:
         kinds = [k for k in KINDS if be.catalog_counts()[k]]
         self.new_kind = _w(
@@ -657,7 +687,7 @@ class VektorApp:
             pn.pane.Markdown(f"```\n{res['output'][-4000:]}\n```", sizing_mode="stretch_width"),
         ]
 
-    # ------------------------------------------------------------------ run
+    # ------------------------------------------------------------------ run / execução
     def _run_tab(self) -> Any:
         opts = _scenario_options(self.ws)
         self.run_scn = _w(pn.widgets.Select, "Scenario", options=opts, value=opts.get("minimal"))
@@ -780,7 +810,7 @@ class VektorApp:
                 objs.append(_alert(f"save failed: {exc}", "warning"))
         self.run_summary.objects = objs
 
-    # ------------------------------------------------------------------ compare
+    # ------------------------------------------------------------------ compare / comparação
     def _compare_tab(self) -> Any:
         opts = _scenario_options(self.ws)
         self.cmp_scn = _w(pn.widgets.Select, "Scenario", options=opts, value=opts.get("minimal"))
@@ -903,7 +933,7 @@ class VektorApp:
 
         return io.StringIO(be.compare_to_csv(self.cmp_result) if self.cmp_result else "")
 
-    # ------------------------------------------------------------------ results
+    # ------------------------------------------------------------------ results / resultados
     def _results_tab(self) -> Any:
         self.res_pick = _w(pn.widgets.Select, "Saved results (workspace)", options={}, sizing_mode="stretch_width")
         self.res_path = _w(pn.widgets.TextInput, "... or a folder / results.nc path", sizing_mode="stretch_width")
@@ -1004,7 +1034,10 @@ class VektorApp:
 
 
 def build_app(workspace: str | Path | None = None) -> Any:
-    """Build the GUI for one session and return its root Panel object."""
+    """Build the GUI for one session and return its root Panel object.
+
+    PT-BR: Monta a GUI para uma sessão e devolve o seu objeto Panel raiz.
+    """
     pn.extension("tabulator", "codeeditor", notifications=True, sizing_mode="stretch_width")
     app = VektorApp(workspace)
     app.root.vektor_app = app  # type: ignore[attr-defined]  # access from tests / notebooks
@@ -1012,7 +1045,10 @@ def build_app(workspace: str | Path | None = None) -> Any:
 
 
 def serve(port: int = 5006, show: bool = True, workspace: str | Path | None = None, **kwargs: Any) -> Any:
-    """Start the Panel server (blocking unless ``threaded=True`` is passed)."""
+    """Start the Panel server (blocking unless ``threaded=True`` is passed).
+
+    PT-BR: Inicia o servidor Panel (bloqueante, a menos que ``threaded=True`` seja passado).
+    """
     return pn.serve(
         lambda: build_app(workspace),
         port=port,

@@ -8,6 +8,15 @@ Checks, on a small scenario:
 3. a run can be rebuilt from its saved ``provenance.json`` (the resolved config is stored).
 
     python examples/reproducibility.py
+
+PT-BR: How-to — reprodutibilidade: sementes, números aleatórios comuns (CRN) e proveniência.
+
+Verifica, num cenário pequeno:
+
+1. mesmo cenário + mesma semente -> resultados idênticos bit a bit;
+2. CRN: dois escalonadores com a mesma semente veem a mesma implantação e o mesmo canal (posições dos UEs e SINR
+   wideband idênticas no primeiro slot), então a diferença entre eles é do escalonador;
+3. uma execução pode ser reconstruída a partir do seu ``provenance.json`` salvo (a config resolvida é guardada).
 """
 
 from __future__ import annotations
@@ -32,6 +41,7 @@ def main(argv: list[str] | None = None) -> None:
     rec = {"results.record": True}
 
     # 1. Same seed -> identical
+    # PT: 1. Mesma semente -> idêntico
     r1 = Simulator(a.scenario, seed=7, overrides=rec).run(n)
     r2 = Simulator(a.scenario, seed=7, overrides=rec).run(n)
     same = all(np.array_equal(r1.dataset[v].values, r2.dataset[v].values, equal_nan=True) for v in r1.dataset)
@@ -39,6 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     assert same
 
     # 2. Common random numbers across schedulers
+    # PT: 2. Números aleatórios comuns entre escalonadores
     rr = Simulator(a.scenario, seed=7, overrides={**rec, "mac.scheduler": "round_robin"})
     pf = Simulator(a.scenario, seed=7, overrides={**rec, "mac.scheduler": "proportional_fair"})
     same_pos = np.array_equal(rr.ues.pos_m, pf.ues.pos_m)
@@ -48,12 +59,14 @@ def main(argv: list[str] | None = None) -> None:
     assert same_pos and same_sinr
 
     # 3. Rebuild from provenance
+    # PT: 3. Reconstrução a partir da proveniência
     with tempfile.TemporaryDirectory() as tmp:
         r1.save(tmp)
         prov = json.loads((Path(tmp) / "provenance.json").read_text(encoding="utf-8"))
     print(f"3. provenance keys: {sorted(prov)}")
     print(f"   version {prov['vektorran_version']}, git {prov['git']}, seed {prov['rng']['master_seed']}")
     resolved = prov["config"]  # the fully resolved configuration (every parameter, lineage)
+    # PT: a configuração totalmente resolvida (todo parâmetro, linhagem)
     cfg = load_scenario(resolved)
     r3 = Simulator(cfg, seed=prov["rng"]["master_seed"], overrides=rec).run(n)
     rebuilt = np.array_equal(r3.dataset["ue_served_bits"].values, r1.dataset["ue_served_bits"].values)

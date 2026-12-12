@@ -1,4 +1,8 @@
-# DRL scheduler benchmark (v1)
+# DRL scheduler benchmark
+
+> Two versions: **v1** (sections 1–3, discussion, cost, files: unchanged, reproduced by
+> `run_all.py`) and **[v2](#benchmark-v2)** (recalibrated reward, smaller action scale,
+> per-UE shared actor, 100 000 training steps and three training seeds, `run_v2.py`).
 
 This page is the reference result for deep-reinforcement-learning (DRL) schedulers in
 VektorRAN: four benchmark scenarios with a fixed evaluation protocol, four agents (DDPG, TD3,
@@ -146,12 +150,14 @@ all four algorithms; for DDPG, TD3 and SAC this is because both rates tied at th
 | PF | 113.2 | 12.2 | 83.8 | 0.040 | reference |
 | Max C/I | 98.3 | 13.5 | 59.8 | 0.068 | **-14.8 [-23.9, -6.864]** |
 | M-LWDF | 112.0 | 11.1 | 76.4 | 0.027 | -1.163 [-3.936, +1.594] |
-| EXP rule | 76.9 | 10.0 | 87.8 | 0.030 | **-36.3 [-48.7, -24.8]** |
-| LOG rule | 80.8 | 10.5 | 85.9 | 0.033 | **-32.4 [-42.7, -22.5]** |
+| EXP rule | 74.3 | 9.9 | 85.8 | 0.030 | **-38.8 [-51.3, -26.9]** |
+| LOG rule | 80.9 | 10.5 | 85.8 | 0.033 | **-32.3 [-42.6, -22.4]** |
 
-The EXP rule and LOG rule rows above were measured with the old constants a_u = a_coeff/(0.99 τ_u)
-and EXP `a_coeff` = 5; the rules now use a_u = a_coeff/τ_u with EXP `a_coeff` = 6
-(`docs/standards_check.md` items 63–64). These two rows are pending a re-run.
+The EXP rule and LOG rule rows were re-run with the corrected constants a_u = a_coeff/τ_u and
+EXP `a_coeff` = 6 (`docs/standards_check.md` items 63–64; the first v1 run used
+a_coeff/(0.99 τ_u) and `a_coeff` = 5: EXP −36.3, LOG −32.4). The conclusion does not change.
+In the three full-buffer benchmarks the rows did not change (without delays both rules reduce to
+the same rate-over-average metric).
 
 ### bench_mobility
 

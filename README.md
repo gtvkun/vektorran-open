@@ -14,7 +14,7 @@ classic, QoS-aware, optimization-based and **deep-reinforcement-learning** (DDPG
 schedulers, all evaluated on 3GPP-style multi-cell scenarios. No MATLAB and no license
 server. NumPy is the only heavy dependency.
 
-[Português (pt-BR)](README.pt-BR.md) · [Documentation](docs/index.md) · [Tutorials](docs/tutorials/index.md) · [Catalog](docs/catalog/index.md)
+[Português (pt-BR)](README.pt-BR.md) · [Documentation](docs/index.md) · [Tutorials](docs/tutorials/index.md) · [Catalog](docs/catalog/index.md) · [Glossary](docs/glossary.md)
 
 > **Status: pre-alpha (0.1.0.dev0).** The APIs can still change. The large-scale channel
 > passes the TR 38.901 §7.8.1 calibration against 3GPP R1-165974 (9 of 9 campaigns). The full
@@ -120,10 +120,13 @@ script in [`examples/`](examples/).
 
 ## Documentation
 
-`pip install -e ".[dev]" && mkdocs serve`, then open <http://127.0.0.1:8000>. The main pages are:
+The documentation is bilingual (English and Brazilian Portuguese, with a language switcher on the
+site). `pip install -e ".[dev]" && mkdocs serve`, then open <http://127.0.0.1:8000> (Portuguese at
+<http://127.0.0.1:8000/pt/>). The main pages are:
 [getting started](docs/getting-started.md), [tutorials](docs/tutorials/index.md),
 [how-to guides](docs/howto/index.md), [extending](docs/extending.md),
-[interfaces](docs/INTERFACES.md), [catalog](docs/catalog/index.md), [FAQ](docs/faq.md).
+[interfaces](docs/INTERFACES.md), [catalog](docs/catalog/index.md), [FAQ](docs/faq.md),
+[glossary](docs/glossary.md).
 
 ## Citing
 

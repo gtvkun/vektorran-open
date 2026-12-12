@@ -12,6 +12,20 @@
 
 Both: co-sited sectors get the same value (§7.5 step 4), sites are independent unless
 ``inter_site_corr = ρ > 0`` (``z_s = √ρ z_common + √(1-ρ) z_s``, ``shadowing.md`` §5.1).
+
+PT-BR: Sombreamento log-normal da TR 38.901 (kind ``shadowing``, spec ``shadowing.md``).
+
+``sf_db = σ_SF(scenario, state) · z`` com ``z ~ N(0,1)``; estado = O2I para UEs indoor (não se aplica a InH),
+senão o estado LOS/NLOS do enlace. Positivo = ganho.
+
+* ``spatial`` (modelo default): ``z`` é lido de um campo espacialmente correlacionado por (sítio, estado,
+  andar) com autocorrelação ``exp(-Δx/d_cor)`` (eq. 7.4-5, d_cor da Tab. 7.5-6) gerado por circulant embedding
+  (:class:`CorrelatedFieldBank`). O valor depende só da posição do UE: mesmo ponto -> mesmo valor, e um UE em
+  movimento lê o mesmo campo (consistência temporal).
+* ``iid``: sem correlação espacial; um valor por (sítio, índice do UE, estado), fixo no drop.
+
+Ambos: setores co-localizados recebem o mesmo valor (§7.5 passo 4), sítios são independentes a menos que
+``inter_site_corr = ρ > 0`` (``z_s = √ρ z_common + √(1-ρ) z_s``, ``shadowing.md`` §5.1).
 """
 
 from __future__ import annotations
@@ -65,14 +79,17 @@ class _LogNormalBase(Component):
         )
         per_floor_independent: bool = Field(True, description="Independent fields per floor (Tab. 7.5-6 note 3).")
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
         super().reset(info)
         self._seed: int | None = None
 
     @property
     def scenario(self) -> str:
-        """Scenario in use: the ``scenario`` param, else ``SystemInfo.scenario``, else ``uma``."""
+        """Scenario in use: the ``scenario`` param, else ``SystemInfo.scenario``, else ``uma``.
+
+        PT-BR: Cenário em uso: o parâmetro ``scenario``, senão ``SystemInfo.scenario``, senão ``uma``.
+        """
         return _scn.resolve(self.params.scenario, self.info)
 
     def _base_seed(self, rng: np.random.Generator) -> int:
@@ -91,7 +108,10 @@ class _LogNormalBase(Component):
         return st
 
     def _sigma_table(self) -> np.ndarray:
-        """[3] σ for LOS (≤ d_BP), NLOS, O2I, with overrides."""
+        """[3] σ for LOS (≤ d_BP), NLOS, O2I, with overrides.
+
+        PT-BR: [3] σ para LOS (≤ d_BP), NLOS, O2I, com substituições.
+        """
         p = self.params
         sig = np.array([sigma_sf_db(self.scenario, s, optional=p.optional_nlos) for s in STATES])
         for i, ov in enumerate((p.sigma_los_db, p.sigma_nlos_db, p.sigma_o2i_db)):
@@ -107,7 +127,10 @@ class _LogNormalBase(Component):
         h_bs_m: np.ndarray | None = None,
         h_ut_m: np.ndarray | None = None,
     ) -> np.ndarray:
-        """σ_SF [dB] per link [C,U] (RMa LOS: 4 dB up to d_BP, 6 dB beyond; needs ``d2d``)."""
+        """σ_SF [dB] per link [C,U] (RMa LOS: 4 dB up to d_BP, 6 dB beyond; needs ``d2d``).
+
+        PT-BR: σ_SF [dB] por enlace [C,U] (RMa LOS: 4 dB até d_BP, 6 dB além; precisa de ``d2d``).
+        """
         los = np.asarray(los, dtype=bool)
         st = self._states(los, indoor)
         sig = self._sigma_table()[st]
@@ -130,7 +153,7 @@ class _LogNormalBase(Component):
             hb = cp[:, 2]
         return self.sigma_db(los, indoor, d2d, hb, ue_pos[:, 2] if ue_pos.shape[1] > 2 else None)
 
-    # ------------------------------------------------------------------ sample
+    # ------------------------------------------------------------------ sample / amostragem
     def _sites(self, n_cells: int, cell_site: np.ndarray | None) -> np.ndarray:
         if cell_site is not None:
             return np.asarray(cell_site)
@@ -149,7 +172,10 @@ class _LogNormalBase(Component):
         floor: np.ndarray | None = None,
         cell_site: np.ndarray | None = None,
     ) -> np.ndarray:
-        """ue_pos_m [U',3], los [C,U'] -> sf_db [C,U'] (positive = gain)."""
+        """ue_pos_m [U',3], los [C,U'] -> sf_db [C,U'] (positive = gain).
+
+        PT-BR: ue_pos_m [U',3], los [C,U'] -> sf_db [C,U'] (positivo = ganho).
+        """
         pos = np.atleast_2d(np.asarray(ue_pos_m, dtype=float))
         los = np.asarray(los, dtype=bool)
         n_c, n_u = los.shape
@@ -213,7 +239,10 @@ class _LogNormalBase(Component):
     ],
 )
 class SpatialShadowing(_LogNormalBase):
-    """Spatially correlated log-normal shadow fading (circulant embedding)."""
+    """Spatially correlated log-normal shadow fading (circulant embedding).
+
+    PT-BR: Sombreamento log-normal espacialmente correlacionado (circulant embedding).
+    """
 
     class Params(_LogNormalBase.Params):
         dcor_los_m: float | None = Field(
@@ -291,7 +320,10 @@ class SpatialShadowing(_LogNormalBase):
     examples=[{"scenario": "umi", "inter_site_corr": 0.5}],
 )
 class IidShadowing(_LogNormalBase):
-    """Spatially uncorrelated log-normal shadow fading."""
+    """Spatially uncorrelated log-normal shadow fading.
+
+    PT-BR: Sombreamento log-normal espacialmente descorrelacionado.
+    """
 
     def _z(self, seed: int, site: int | None, state: int, floor: int, pos: np.ndarray, idx: np.ndarray) -> np.ndarray:
         s = 0 if site is None else int(site) + 1

@@ -4,6 +4,13 @@ Horizontal cut of the TR 38.901 single-element pattern (Table 7.3-1):
 A_H(φ) = -min(12 (φ/φ_3dB)², A_m), plus the maximum directional gain G_max.
 Uses the GCS azimuth relative to the bearing α. The vertical pattern is ignored
 (it is implemented by the full TR 38.901 antenna model).
+
+PT-BR: Antena setorial simples (componente de referência/mínimo).
+
+Corte horizontal do padrão de elemento único da TR 38.901 (Tabela 7.3-1):
+A_H(φ) = -min(12 (φ/φ_3dB)², A_m), mais o ganho direcional máximo G_max.
+Usa o azimute GCS relativo à orientação α. O padrão vertical é ignorado (ele é implementado pelo modelo de
+antena completo da TR 38.901).
 """
 
 from __future__ import annotations
@@ -24,7 +31,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class SectorSimple(Component):
-    """G(φ) = G_max - min(12 (φ/φ_3dB)², A_m)."""
+    """G(φ) = G_max - min(12 (φ/φ_3dB)², A_m).
+
+    PT-BR: G(φ) = G_max - min(12 (φ/φ_3dB)², A_m).
+    """
 
     class Params(ParamsModel):
         hpbw_deg: float = Field(65.0, gt=0, description="Horizontal 3 dB beamwidth.", json_schema_extra={"unit": "deg"})

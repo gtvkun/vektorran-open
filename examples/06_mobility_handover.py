@@ -8,6 +8,13 @@ more handovers and ping-pongs; long TTTs cause late handovers and radio link fai
     python examples/06_mobility_handover.py                # 4000 slots (2 s) per TTT value
     python examples/06_mobility_handover.py --quick        # 100 slots (smoke test)
     python examples/06_mobility_handover.py --ttt 0,80,320,1280 --slots 10000
+
+PT-BR: Tutorial 6 — estudo de mobilidade e handover: varredura do time-to-trigger (TTT) do A3.
+
+Parte do cenário 3gpp_uma_mobility do catálogo (mobilidade retilínea a 30/60/120 km/h, handover por evento A3
+com filtragem L3, RLF e estatísticas de handover por grupo de velocidade) num layout menor (7 sítios, 5 UEs por
+setor) e varre ``rrm.handover.params.ttt_ms``. TTTs curtos causam mais handovers e ping-pongs; TTTs longos causam
+handovers tardios e falhas de enlace de rádio. Comandos de exemplo acima.
 """
 
 from __future__ import annotations

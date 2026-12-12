@@ -25,6 +25,30 @@ modulo (TS 38.214 V17.5.0 §5.2.2.2.1; ``docs/standards_check.md`` item 2). The 
 :meth:`TypeICodebook.matrices` returns unit-norm **columns** (‖W‖²_F = ν, interfaces v1.2) unless
 ``ts_norm=True``. Flat PMI index: lexicographic over ``(i11, i12, i13, i2)`` (i2 fastest);
 :meth:`TypeICodebook.indices` gives the tuple of each PMI.
+
+PT-BR: Codebook Type I de painel único, ``codebookMode = 1``, ranks 1–4 (3GPP TS 38.214 V17 §5.2.2.2.1;
+``docs/specs/antenna.md`` §4.6).
+
+Layout de portas ``(N1, N2, O1, O2)`` conforme a Tab. 5.2.2.2.1-2 (:func:`port_layout`); 2 portas conforme a
+Tab. 5.2.2.2.1-1. Ordem das portas (interfaces v1.2, :class:`~vektorran.core.interfaces.PortLayout`):
+``t = pol·N1N2 + n1·N2 + n2`` — a primeira metade das portas é a polarização inclinada de +45°.
+
+Vetores DFT (TS 38.214 §5.2.2.2.1): u_m, v_{l,m}, φ_n e θ_p como nas fórmulas acima.
+
+* rank 1: ``W = [v_{l,m}; φ_n v_{l,m}]/√P``, i11 ∈ [0, N1O1), i12 ∈ [0, N2O2), i2 ∈ 0..3;
+* rank 2: ``W = [v_{l,m} v_{l',m'}; φ_n v_{l,m} −φ_n v_{l',m'}]/√(2P)``, (l', m') = (l+k1, m+k2) com (k1, k2) dado
+  por i13 (Tab. 5.2.2.2.1-3), i2 ∈ {0, 1};
+* ranks 3/4, P < 16: ``[v v' v (v'); φv φv' −φv (−φv')]/√(νP)``, (k1, k2) dado por i13 (Tab. 5.2.2.2.1-4),
+  i2 ∈ {0, 1};
+* ranks 3/4, P ≥ 16: ṽ_{l,m} sobre as primeiras N1/2 portas horizontais, i11 ∈ [0, N1O1/2), i13 = p ∈ 0..3 (θ_p),
+  i2 ∈ {0, 1} — **CONFERIR** a estrutura de blocos contra a TS 38.214 (não resolvido em
+  ``docs/standards_check.md``).
+
+v_{l,m} é periódico em l (período N1O1) e em m (período N2O2), então l' = l + k1 dispensa módulo explícito
+(TS 38.214 V17.5.0 §5.2.2.2.1; ``docs/standards_check.md`` item 2). A normalização da TS dá ‖W‖_F = 1;
+:meth:`TypeICodebook.matrices` devolve **colunas** de norma unitária (‖W‖²_F = ν, interfaces v1.2), a menos que
+``ts_norm=True``. Índice PMI plano: lexicográfico sobre ``(i11, i12, i13, i2)`` (i2 varia mais rápido);
+:meth:`TypeICodebook.indices` dá a tupla de cada PMI.
 """
 
 from __future__ import annotations
@@ -38,6 +62,7 @@ from vektorran.core.interfaces import PortLayout
 __all__ = ["SUPPORTED_LAYOUTS", "TypeICodebook", "codebook_for", "port_layout"]
 
 #: TS 38.214 Tab. 5.2.2.2.1-2 — supported (N1, N2) per number of CSI-RS ports (first = default).
+# PT: TS 38.214 Tab. 5.2.2.2.1-2 — (N1, N2) suportados por número de portas CSI-RS (o primeiro é o default).
 SUPPORTED_LAYOUTS: dict[int, tuple[tuple[int, int], ...]] = {
     4: ((2, 1),),
     8: ((2, 2), (4, 1)),
@@ -53,7 +78,13 @@ def port_layout(
 ) -> PortLayout | None:
     """Port layout of ``n_tx`` BS ports: ``None`` for 1 port, the 2-port codebook for 2, else
     (N1, N2) of Tab. 5.2.2.2.1-2 (``n1``/``n2`` override the first row) and (O1, O2) = (4, 4), or
-    (4, 1) when N2 = 1 (Tab. 5.2.2.2.1-2)."""
+    (4, 1) when N2 = 1 (Tab. 5.2.2.2.1-2).
+
+    PT-BR: Layout das ``n_tx`` portas da BS: ``None`` para 1 porta, o codebook de 2 portas para 2; caso contrário (N1,
+    N2)
+    da Tab. 5.2.2.2.1-2 (``n1``/``n2`` substituem a primeira linha) e (O1, O2) = (4, 4), ou (4, 1) quando N2 = 1
+    (Tab. 5.2.2.2.1-2).
+    """
     n_tx = int(n_tx)
     if n_tx == 1:
         return None
@@ -75,6 +106,7 @@ def port_layout(
 
 
 # TS 38.214 Tab. 5.2.2.2.1-3 (rank 2): i13 -> (k1, k2) in units of (O1, O2)
+# PT: TS 38.214 Tab. 5.2.2.2.1-3 (rank 2): i13 -> (k1, k2) em unidades de (O1, O2)
 def _k_rank2(n1: int, n2: int) -> list[tuple[int, int]]:
     if n1 > n2 > 1:
         return [(0, 0), (1, 0), (0, 1), (2, 0)]
@@ -88,6 +120,7 @@ def _k_rank2(n1: int, n2: int) -> list[tuple[int, int]]:
 
 
 # TS 38.214 Tab. 5.2.2.2.1-4 (ranks 3-4, P < 16): i13 -> (k1, k2) in units of (O1, O2)
+# PT: TS 38.214 Tab. 5.2.2.2.1-4 (ranks 3-4, P < 16): i13 -> (k1, k2) em unidades de (O1, O2)
 _K_RANK34: dict[tuple[int, int], list[tuple[int, int]]] = {
     (2, 1): [(1, 0)],
     (4, 1): [(1, 0), (2, 0), (3, 0)],
@@ -100,7 +133,10 @@ _K_RANK34: dict[tuple[int, int], list[tuple[int, int]]] = {
 def _v(
     l_idx: np.ndarray, m_idx: np.ndarray, n1: int, n2: int, o1: int, o2: int, n1_len: int | None = None
 ) -> np.ndarray:
-    """[..., n1_len·N2] DFT vectors v_{l,m} (n1_len = N1, or N1/2 for ṽ with phase step 4π)."""
+    """[..., n1_len·N2] DFT vectors v_{l,m} (n1_len = N1, or N1/2 for ṽ with phase step 4π).
+
+    PT-BR: Vetores DFT v_{l,m} [..., n1_len·N2] (n1_len = N1, ou N1/2 para ṽ com passo de fase 4π).
+    """
     step = 1
     if n1_len is not None and n1_len != n1:
         step = 2  # ṽ: e^{j4πl·i/(O1N1)}
@@ -113,7 +149,10 @@ def _v(
 
 
 class TypeICodebook:
-    """Type I single-panel codebook (mode 1) for a :class:`PortLayout`; ``None`` = 1 port."""
+    """Type I single-panel codebook (mode 1) for a :class:`PortLayout`; ``None`` = 1 port.
+
+    PT-BR: Codebook Type I de painel único (modo 1) para um :class:`PortLayout`; ``None`` = 1 porta.
+    """
 
     def __init__(self, layout: PortLayout | None):
         self.layout = layout
@@ -136,17 +175,24 @@ class TypeICodebook:
 
     def matrices(self, rank: int, ts_norm: bool = False) -> np.ndarray:
         """[n_pmi, T, rank] complex. Unit-norm columns (‖W‖²_F = rank), or the TS 38.214
-        normalization ‖W‖_F = 1 with ``ts_norm``. Read-only (cached)."""
+        normalization ‖W‖_F = 1 with ``ts_norm``. Read-only (cached).
+
+        PT-BR: [n_pmi, T, rank] complexo. Colunas de norma unitária (‖W‖²_F = rank), ou a normalização da TS 38.214
+        ‖W‖_F = 1 com ``ts_norm``. Somente leitura (em cache).
+        """
         w = self._build(rank)[0]
         if ts_norm:
             return w / np.sqrt(rank)
         return w
 
     def indices(self, rank: int) -> np.ndarray:
-        """[n_pmi, 4] int: (i11, i12, i13, i2) of each flat PMI (i13 = 0 where unused)."""
+        """[n_pmi, 4] int: (i11, i12, i13, i2) of each flat PMI (i13 = 0 where unused).
+
+        PT-BR: [n_pmi, 4] int: (i11, i12, i13, i2) de cada PMI plano (i13 = 0 onde não é usado).
+        """
         return self._build(rank)[1]
 
-    # ------------------------------------------------------------------ construction
+    # ------------------------------------------------------------------ construction / construção
     def _build(self, rank: int) -> tuple[np.ndarray, np.ndarray]:
         rank = int(rank)
         if not 1 <= rank <= self.max_rank:
@@ -155,6 +201,7 @@ class TypeICodebook:
         if key not in self._cache:
             w, idx = self._generate(rank)
             # unit-norm columns: every TS column has the same norm, rescale to 1
+            # PT: colunas de norma unitária: toda coluna da TS tem a mesma norma; reescalar para 1
             w = w / np.linalg.norm(w, axis=1, keepdims=True)
             w.flags.writeable = False
             idx.flags.writeable = False
@@ -212,7 +259,10 @@ class TypeICodebook:
         return w, idx
 
     def _rank34_large(self, rank: int) -> tuple[np.ndarray, np.ndarray]:
-        """Ranks 3/4 with P ≥ 16 (TS 38.214 §5.2.2.2.1, ṽ and θ_p) — CONFERIR, see docs/standards_check.md."""
+        """Ranks 3/4 with P ≥ 16 (TS 38.214 §5.2.2.2.1, ṽ and θ_p) — CONFERIR, see docs/standards_check.md.
+
+        PT-BR: Ranks 3/4 com P ≥ 16 (TS 38.214 §5.2.2.2.1, ṽ e θ_p) — CONFERIR, ver docs/standards_check.md.
+        """
         lay = self.layout
         assert lay is not None
         n1, n2, o1, o2 = lay.n1, lay.n2, lay.o1, lay.o2
@@ -225,6 +275,7 @@ class TypeICodebook:
         th = np.exp(1j * np.pi * p_ / 4)[:, None]
         ph = np.exp(1j * np.pi * n_ / 2)[:, None]
         # sign pattern per column: (θ block, φ block, φθ block)
+        # PT: padrão de sinais por coluna: (bloco θ, bloco φ, bloco φθ)
         signs = [(1, 1, 1), (-1, 1, -1), (1, -1, -1), (-1, -1, 1)][:rank]
         cols = [
             np.concatenate([vt, s_t * th * vt, s_p * ph * vt, s_pt * ph * th * vt], axis=1) for s_t, s_p, s_pt in signs
@@ -233,10 +284,14 @@ class TypeICodebook:
         idx = np.column_stack([l_, m_, p_, n_]).astype(np.int64)
         return w, idx
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def convert(self, pmi: np.ndarray, from_rank: np.ndarray, to_rank: np.ndarray) -> np.ndarray:
         """Map PMIs reported for ``from_rank`` to the closest PMI of ``to_rank`` (same beam
-        (i11, i12), i13 = 0, i2 clipped) — used when a transmission rank differs from the RI."""
+        (i11, i12), i13 = 0, i2 clipped) — used when a transmission rank differs from the RI.
+
+        PT-BR: Mapeia os PMIs reportados para ``from_rank`` no PMI mais próximo de ``to_rank`` (mesmo feixe (i11, i12),
+        i13 = 0, i2 saturado) — usado quando o rank de transmissão difere do RI.
+        """
         pmi = np.asarray(pmi, dtype=np.int64).copy()
         fr = np.broadcast_to(np.asarray(from_rank, dtype=np.int64), pmi.shape)
         tr = np.broadcast_to(np.asarray(to_rank, dtype=np.int64), pmi.shape)
@@ -270,5 +325,8 @@ class TypeICodebook:
 
 @lru_cache(maxsize=32)
 def codebook_for(layout: PortLayout | None) -> TypeICodebook:
-    """Shared (cached) codebook instance for a layout."""
+    """Shared (cached) codebook instance for a layout.
+
+    PT-BR: Instância de codebook compartilhada (em cache) para um layout.
+    """
     return TypeICodebook(layout)

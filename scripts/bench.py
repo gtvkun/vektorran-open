@@ -1,6 +1,10 @@
 """Benchmark: slots/s of a scenario (default: minimal_dense = 21 cells, 210 UEs, 50 RBs).
 
 Usage: python scripts/bench.py [scenario] [--slots N] [--record]
+
+PT-BR: Benchmark: slots/s de um cenário (default: minimal_dense = 21 células, 210 UEs, 50 RBs).
+
+Uso: python scripts/bench.py [scenario] [--slots N] [--record]
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ def main() -> None:
     t0 = time.perf_counter()
     sim = Simulator(a.scenario, overrides=ov)
     t_init = time.perf_counter() - t0
-    for _ in range(20):  # warm-up
+    for _ in range(20):  # warm-up / PT: aquecimento
         sim.step()
     t0 = time.perf_counter()
     for _ in range(a.slots):

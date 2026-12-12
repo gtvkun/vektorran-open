@@ -23,6 +23,30 @@ Public utilities shared by the shadowing and fading components (``shadowing.md``
 
 Same key + same base seed -> the same field, independently of creation order (the field
 seed is derived from a stable digest of the key with ``numpy.random.SeedSequence``).
+
+PT-BR: Campos aleatórios gaussianos espacialmente correlacionados e números aleatórios baseados em contador.
+
+Utilitários públicos compartilhados pelos componentes de sombreamento e desvanecimento (``shadowing.md`` §2):
+
+* :class:`CorrelatedFieldBank` — campos N(0,1) estacionários, indexados e criados sob demanda, com a
+  autocorrelação exponencial ``R(d) = exp(-d/d_cor)`` da TR 38.901 §7.4.4 (eq. 7.4-5). Método default:
+  circulant embedding em grade regular (Dietrich & Newsam 1997; Wood & Chan 1994) + interpolação bilinear
+  normalizada para variância unitária (``shadowing.md`` eq. S-2). Opção ``"sos"``: soma de senoides com números
+  de onda sorteados da densidade espectral radial da covariância exponencial 2-D (``shadowing.md`` §4.4); área
+  ilimitada. Opção ``"auto"``: circulant quando a grade na resolução pedida cabe em ``max_grid_points``, senão
+  sos (d_cor pequeno sobre áreas grandes, p.ex. O2I d_cor = 7 m).
+
+  Nota de precisão: a normalização de variância da eq. (S-2) restaura a variância unitária entre os nós da
+  grade, mas escala a covariância pelo mesmo fator, então a correlação entre pontos fora da grade fica um pouco
+  acima de ``exp(-d/d_cor)`` (medido, d_cor = 50 m: +0.04 a 10 m com resolution_factor 10, +0.02 com 20). O
+  método sos é exato no ensemble em qualquer distância.
+* :func:`hash_uniform` / :func:`hash_normal` — números aleatórios baseados em contador (sem estado) a partir de
+  uma semente de 64 bits e contadores inteiros (finalizador SplitMix64, Steele et al. 2014). Usados onde um
+  valor deve depender apenas *do que* ele descreve (enlace, tap, ...) e não da ordem em que os valores são
+  pedidos.
+
+Mesma chave + mesma semente base -> o mesmo campo, independentemente da ordem de criação (a semente do campo é
+derivada de um digest estável da chave com ``numpy.random.SeedSequence``).
 """
 
 from __future__ import annotations
@@ -54,7 +78,10 @@ Method = Literal["circulant", "sos", "auto"]
 
 
 class FieldResolutionWarning(UserWarning):
-    """The grid step was enlarged because the field would exceed ``max_grid_points``."""
+    """The grid step was enlarged because the field would exceed ``max_grid_points``.
+
+    PT-BR: O passo da grade foi aumentado porque o campo excederia ``max_grid_points``.
+    """
 
 
 # =============================================================================== hashing
@@ -65,7 +92,10 @@ _S30, _S27, _S31 = np.uint64(30), np.uint64(27), np.uint64(31)
 
 
 def _splitmix64(x: np.ndarray) -> np.ndarray:
-    """SplitMix64 output function applied element-wise (uint64, wrapping arithmetic)."""
+    """SplitMix64 output function applied element-wise (uint64, wrapping arithmetic).
+
+    PT-BR: Função de saída do SplitMix64 aplicada elemento a elemento (uint64, aritmética com overflow).
+    """
     z = x + _GOLDEN
     z = (z ^ (z >> _S30)) * _M1
     z = (z ^ (z >> _S27)) * _M2
@@ -73,23 +103,33 @@ def _splitmix64(x: np.ndarray) -> np.ndarray:
 
 
 def hash_u64(seed: int, *counters: Any) -> np.ndarray:
-    """uint64 hash of ``seed`` and integer counters (broadcast together)."""
+    """uint64 hash of ``seed`` and integer counters (broadcast together).
+
+    PT-BR: Hash uint64 de ``seed`` e contadores inteiros (difundidos juntos).
+    """
     with np.errstate(over="ignore"):
         h = _splitmix64(np.array([seed & 0xFFFFFFFFFFFFFFFF], dtype=np.uint64))
         for c in counters:  # broadcasting grows progressively (cheap leading stages)
+            # PT: a difusão cresce progressivamente (estágios iniciais baratos)
             p = np.atleast_1d(np.asarray(c)).astype(np.uint64)
             h = _splitmix64(h ^ (p * _M1))
     return h
 
 
 def hash_uniform(seed: int, *counters: Any) -> np.ndarray:
-    """U(0,1) (open interval, 53-bit) from ``seed`` and integer counters."""
+    """U(0,1) (open interval, 53-bit) from ``seed`` and integer counters.
+
+    PT-BR: U(0,1) (intervalo aberto, 53 bits) a partir de ``seed`` e contadores inteiros.
+    """
     h = hash_u64(seed, *counters)
     return ((h >> np.uint64(11)).astype(np.float64) + 0.5) * (1.0 / 9007199254740992.0)
 
 
 def hash_normal(seed: int, *counters: Any) -> np.ndarray:
-    """N(0,1) from ``seed`` and integer counters (inverse-CDF of :func:`hash_uniform`)."""
+    """N(0,1) from ``seed`` and integer counters (inverse-CDF of :func:`hash_uniform`).
+
+    PT-BR: N(0,1) a partir de ``seed`` e contadores inteiros (CDF inversa de :func:`hash_uniform`).
+    """
     return ndtri(hash_uniform(seed, *counters))
 
 
@@ -102,17 +142,25 @@ def _canon(key: Any) -> Any:
 
 
 def stable_key_words(key: Hashable) -> list[int]:
-    """Four 32-bit words of a process-independent digest of ``key`` (ints, str, tuples)."""
+    """Four 32-bit words of a process-independent digest of ``key`` (ints, str, tuples).
+
+    PT-BR: Quatro palavras de 32 bits de um digest de ``key`` independente do processo (ints, str, tuplas).
+    """
     d = hashlib.blake2b(repr(_canon(key)).encode(), digest_size=16).digest()
     return [int.from_bytes(d[i : i + 4], "little") for i in range(0, 16, 4)]
 
 
-# =============================================================================== helpers
+# =============================================================================== helpers / auxiliares
 def bilinear_variance(fx: np.ndarray, fy: np.ndarray, rho1: float, rho2: float) -> np.ndarray:
     """``w^T R w`` of eq. (S-2) for bilinear weights at fractional offsets ``fx, fy``.
 
     ``rho1 = exp(-step/d_cor)`` (axis neighbours), ``rho2 = exp(-sqrt(2) step/d_cor)``
-    (diagonal neighbours)."""
+    (diagonal neighbours).
+
+    PT-BR: ``w^T R w`` da eq. (S-2) para pesos bilineares nos offsets fracionários ``fx, fy``.
+
+    ``rho1 = exp(-step/d_cor)`` (vizinhos no eixo), ``rho2 = exp(-sqrt(2) step/d_cor)`` (vizinhos na diagonal).
+    """
     w00 = (1 - fx) * (1 - fy)
     w10 = fx * (1 - fy)
     w01 = (1 - fx) * fy
@@ -129,16 +177,24 @@ def bilinear_variance(fx: np.ndarray, fy: np.ndarray, rho1: float, rho2: float) 
 
 def exact_exponential_field(xy: np.ndarray, dcor: float, rng: np.random.Generator) -> np.ndarray:
     """Reference sampler (Cholesky, exact at the points; O(N^3)): N(0,1) with
-    ``Cov = exp(-||x_u - x_v|| / dcor)`` (``shadowing.md`` §4.3)."""
+    ``Cov = exp(-||x_u - x_v|| / dcor)`` (``shadowing.md`` §4.3).
+
+    PT-BR: Amostrador de referência (Cholesky, exato nos pontos; O(N^3)): N(0,1) com ``Cov = exp(-||x_u - x_v|| /
+    dcor)``
+    (``shadowing.md`` §4.3).
+    """
     xy = np.asarray(xy, dtype=float)[:, :2]
     d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
     r = np.exp(-d / dcor) + 1e-10 * np.eye(len(xy))
     return np.linalg.cholesky(r) @ rng.standard_normal(len(xy))
 
 
-# =============================================================================== fields
+# =============================================================================== fields / campos
 class CirculantField:
-    """One realization on a regular grid (float32) + normalized bilinear interpolation."""
+    """One realization on a regular grid (float32) + normalized bilinear interpolation.
+
+    PT-BR: Uma realização em grade regular (float32) + interpolação bilinear normalizada.
+    """
 
     def __init__(self, x0: float, y0: float, step: float, dcor: float, values: np.ndarray):
         self.x0, self.y0, self.step, self.dcor = float(x0), float(y0), float(step), float(dcor)
@@ -170,7 +226,10 @@ class CirculantField:
 
 
 class SosField:
-    """Sum-of-sinusoids field (``shadowing.md`` §4.4); exact covariance in the ensemble."""
+    """Sum-of-sinusoids field (``shadowing.md`` §4.4); exact covariance in the ensemble.
+
+    PT-BR: Campo por soma de senoides (``shadowing.md`` §4.4); covariância exata no ensemble.
+    """
 
     def __init__(self, dcor: float, rng: np.random.Generator, n_sinusoids: int = 1000):
         self.dcor = float(dcor)
@@ -204,6 +263,13 @@ class CorrelatedFieldBank:
     (queries outside are clamped to the border). ``rng`` (or an explicit integer ``seed``)
     provides the base seed; each field's generator is derived from the base seed and a
     stable digest of ``(key, d_cor)``, so fields do not depend on creation order.
+
+    PT-BR: Banco indexado de campos N(0,1) com autocorrelação exponencial (``shadowing.md`` §2).
+
+    ``area_bbox = (x_min, y_min, x_max, y_max)`` [m] é a região coberta pelos campos em grade (consultas fora dela
+    são saturadas na borda). ``rng`` (ou uma ``seed`` inteira explícita) fornece a semente base; o gerador de cada
+    campo é derivado da semente base e de um digest estável de ``(key, d_cor)``, então os campos não dependem da
+    ordem de criação.
     """
 
     def __init__(
@@ -237,13 +303,19 @@ class CorrelatedFieldBank:
         self._fields: dict[tuple[Any, float], CirculantField | SosField] = {}
         self._eigs: dict[tuple[int, int, float], np.ndarray] = {}
 
-    # ------------------------------------------------------------------ queries
+    # ------------------------------------------------------------------ queries / consultas
     def normal(self, key: Hashable, dcor: float, xy: np.ndarray) -> np.ndarray:
-        """N(0,1) values of field ``key`` (autocorrelation ``exp(-d/dcor)``) at ``xy[...,2]``."""
+        """N(0,1) values of field ``key`` (autocorrelation ``exp(-d/dcor)``) at ``xy[...,2]``.
+
+        PT-BR: Valores N(0,1) do campo ``key`` (autocorrelação ``exp(-d/dcor)``) em ``xy[...,2]``.
+        """
         return self.field(key, dcor)(np.asarray(xy, dtype=float)[..., :2])
 
     def uniform(self, key: Hashable, dcor: float, xy: np.ndarray) -> np.ndarray:
-        """U(0,1) marginals: ``Phi(normal(key, dcor, xy))``."""
+        """U(0,1) marginals: ``Phi(normal(key, dcor, xy))``.
+
+        PT-BR: Marginais U(0,1): ``Phi(normal(key, dcor, xy))``.
+        """
         return ndtr(self.normal(key, dcor, xy))
 
     def field(self, key: Hashable, dcor: float) -> CirculantField | SosField:
@@ -274,19 +346,25 @@ class CorrelatedFieldBank:
         self._fields.clear()
         self._eigs.clear()
 
-    # ------------------------------------------------------------------ generators
+    # ------------------------------------------------------------------ generators / geradores
     def _make_sos(self, dcor: float, gen: np.random.Generator) -> SosField:
         return SosField(dcor, gen, self.n_sinusoids)
 
     def field_method(self, dcor: float) -> str:
-        """Generator used for a field of correlation distance ``dcor``."""
+        """Generator used for a field of correlation distance ``dcor``.
+
+        PT-BR: Gerador usado para um campo com distância de correlação ``dcor``.
+        """
         if self.method != "auto":
             return self.method
         _, nx, ny = self.grid_shape(dcor, capped=False)
         return "circulant" if nx * ny <= self.max_grid_points else "sos"
 
     def grid_shape(self, dcor: float, capped: bool = True) -> tuple[float, int, int]:
-        """(step, nx, ny) of the grid used for ``dcor`` (after the ``max_grid_points`` cap)."""
+        """(step, nx, ny) of the grid used for ``dcor`` (after the ``max_grid_points`` cap).
+
+        PT-BR: (step, nx, ny) da grade usada para ``dcor`` (após o limite ``max_grid_points``).
+        """
         x0, y0, x1, y1 = self.bbox
         step = dcor / self.resolution_factor
         nx = max(2, math.ceil((x1 - x0) / step) + 1)
@@ -317,7 +395,9 @@ class CorrelatedFieldBank:
             dj = np.minimum(j, py - j).astype(float)
             c = np.exp(-(step / dcor) * np.hypot(di[:, None], dj[None, :]))  # eq. (S-1)
             lam = np.maximum(sfft.fft2(c, workers=-1).real, 0.0)  # clip tiny negative eigenvalues
+            # PT: corta autovalores negativos minúsculos
             # mean(lam) is the variance of the clipped field; rescale to exactly 1
+            # PT: mean(lam) é a variância do campo cortado; reescala para exatamente 1
             sq = np.sqrt(lam / (px * py * lam.mean()))
             self._eigs[ekey] = sq
         z = gen.standard_normal((px, py)) + 1j * gen.standard_normal((px, py))

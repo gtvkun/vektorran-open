@@ -10,6 +10,19 @@
 All functions work on a *gathered* representation — values ``vals`` [N] (linear SINR) with
 their group id ``rows`` [N] — so masks of any shape (``[U,B,L]`` allocations, ``[U,S,B]``
 sub-bands) are handled by one vectorized code path.
+
+PT-BR: Mapeamentos de SINR efetiva (``docs/specs/link_abstraction.md`` §4).
+
+* EESM: γ_eff = −β·ln((1/N) Σ exp(−γ_i/β)) (Ericsson R1-031303, 2003; Brueninghaus et al., PIMRC 2005),
+  avaliado como um log-sum-exp estável em torno do mínimo de cada grupo.
+* MIESM (default): γ_eff = α₂·I_m^{-1}((1/N) Σ I_m(γ_i/α₁)) com a MI BICM de :mod:`vektorran.phy.mi`
+  (Brueninghaus et al. 2005; IEEE 802.16m-08/004r5 EMD).
+* Referências ``mean`` (média linear) e ``min``; ``capacity`` = média de capacidade gaussiana
+  2^{mean log2(1+γ)} − 1 (usada quando a modulação é desconhecida).
+
+Todas as funções trabalham sobre uma representação *reunida* — valores ``vals`` [N] (SINR linear) com o id de
+grupo ``rows`` [N] — de modo que máscaras de qualquer formato (alocações ``[U,B,L]``, sub-bandas ``[U,S,B]``)
+são tratadas por um único caminho vetorizado.
 """
 
 from __future__ import annotations
@@ -26,7 +39,10 @@ EsmMethod = Literal["miesm", "eesm", "mean", "min", "capacity"]
 
 
 def lin2db_safe(x: np.ndarray) -> np.ndarray:
-    """10·log10(x) without warnings (0 → −inf, NaN kept)."""
+    """10·log10(x) without warnings (0 → −inf, NaN kept).
+
+    PT-BR: 10·log10(x) sem avisos (0 → −inf, NaN mantido).
+    """
     x = np.asarray(x, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
         return 10.0 * np.log10(x)
@@ -45,7 +61,12 @@ def esm_rows(
 ) -> np.ndarray:
     """Effective SINR (linear) per group: ``vals`` [N] linear SINRs ≥ 0, ``rows`` [N] group
     ids in ``[0, n_rows)``. Returns [n_rows]; NaN for empty groups. The result is clipped to
-    [min, max] of the group (guards numerical saturation of the MI tables)."""
+    [min, max] of the group (guards numerical saturation of the MI tables).
+
+    PT-BR: SINR efetiva (linear) por grupo: ``vals`` [N] SINRs lineares ≥ 0, ``rows`` [N] ids de grupo em
+    ``[0, n_rows)``. Devolve [n_rows]; NaN para grupos vazios. O resultado é cortado em [min, max] do grupo
+    (protege contra saturação numérica das tabelas de MI).
+    """
     vals = np.maximum(np.asarray(vals, dtype=np.float64), 0.0)
     rows = np.asarray(rows, dtype=np.int64)
     out = np.full(n_rows, np.nan)
@@ -109,7 +130,11 @@ def esm_masked(
     alpha2: float = 1.0,
 ) -> np.ndarray:
     """ESM over the masked entries of ``sinr_lin`` (broadcastable to ``mask`` [R, ...]); one
-    group per leading index. Returns linear [R] (NaN where nothing is masked)."""
+    group per leading index. Returns linear [R] (NaN where nothing is masked).
+
+    PT-BR: ESM sobre as entradas mascaradas de ``sinr_lin`` (difundível para ``mask`` [R, ...]); um grupo por índice
+    inicial. Devolve linear [R] (NaN onde nada está mascarado).
+    """
     mask = np.asarray(mask, dtype=bool)
     n = mask.shape[0]
     m2 = mask.reshape(n, -1)

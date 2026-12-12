@@ -11,6 +11,20 @@
 
 ``harq_state`` is accepted and ignored: HARQ combining is applied by the ``harq`` component
 through ``combine`` (combined effective SINR) before ``bler`` is called.
+
+PT-BR: Componentes ``link_abstraction`` registrados: MIESM (default) e EESM com curvesets de BLER
+(``docs/specs/link_abstraction.md`` §4–§5).
+
+* ``effective_sinr``: ESM sobre os RBs × camadas alocados de cada TB (modcod → Qm para MIESM, β(modcod) do
+  curveset para EESM). Modcod desconhecido (-1) → média de capacidade gaussiana.
+* ``bler``: ``table`` (curveset, default), ``analytic`` (aproximação normal com o TBS real) ou ``threshold``
+  (0/1 na SNR do alvo de BLER). Tamanho do bloco = ``n_re · layers``. Um modcod -1 (p.ex. adaptação de enlace
+  Shannon) é resolvido para o modcod de menor eficiência cuja eficiência ≥ TBS/(N_RE·ν). Saída sempre em
+  [0, 1], nunca NaN (SINR NaN → 1).
+* ``decode``: ACK = U(0,1) ≥ BLER, sorteando um uniforme por entrada (números aleatórios comuns).
+
+``harq_state`` é aceito e ignorado: a combinação HARQ é aplicada pelo componente ``harq`` através de
+``combine`` (SINR efetiva combinada) antes de ``bler`` ser chamado.
 """
 
 from __future__ import annotations
@@ -50,7 +64,11 @@ _RATE = MODCODS[:, 1] / 1024.0
 
 def resolve_modcod(modcod: np.ndarray, tbs_bits: np.ndarray | None, n_symbols: np.ndarray) -> np.ndarray:
     """Replace modcod -1 by the lowest-efficiency modcod with efficiency ≥ TBS/n_symbols
-    (highest if none; lowest if no TBS is known)."""
+    (highest if none; lowest if no TBS is known).
+
+    PT-BR: Substitui o modcod -1 pelo modcod de menor eficiência com eficiência ≥ TBS/n_symbols (o mais alto se nenhum;
+    o mais baixo se nenhum TBS for conhecido).
+    """
     mc = np.asarray(modcod, dtype=np.int64).copy()
     bad = mc < 0
     if not bad.any():
@@ -80,7 +98,10 @@ def resolve_modcod(modcod: np.ndarray, tbs_bits: np.ndarray | None, n_symbols: n
     examples=[{"bler_mode": "analytic"}, {"bler_mode": "threshold"}, {"esm": "eesm", "size_interp": True}],
 )
 class EsmAbstraction(Component):
-    """Effective-SINR-mapping link abstraction (MIESM by default)."""
+    """Effective-SINR-mapping link abstraction (MIESM by default).
+
+    PT-BR: Abstração de enlace por mapeamento de SINR efetiva (MIESM por default).
+    """
 
     class Params(ParamsModel):
         esm: Literal["miesm", "eesm", "mean", "min"] = Field("miesm", description="Effective SINR mapping.")
@@ -118,6 +139,7 @@ class EsmAbstraction(Component):
             b = self.curves.eesm_beta if self.curves.eesm_beta is not None else np.full(MODCODS.shape[0], np.nan)
         if p.esm == "eesm" and not np.all(np.isfinite(b)):
             # fall back to the nearest calibrated β of the same modulation order
+            # PT: recai no β calibrado mais próximo da mesma ordem de modulação
             ok = np.isfinite(b)
             if not ok.any():
                 raise ValueError("no EESM β available: set eesm_beta or beta_file")
@@ -205,7 +227,10 @@ class EsmAbstraction(Component):
     examples=[{"bler_mode": "analytic"}, {"eesm_beta": 5.0}],
 )
 class EesmAbstraction(EsmAbstraction):
-    """Exponential effective SINR mapping link abstraction."""
+    """Exponential effective SINR mapping link abstraction.
+
+    PT-BR: Abstração de enlace por mapeamento exponencial de SINR efetiva.
+    """
 
     class Params(EsmAbstraction.Params):
         esm: Literal["miesm", "eesm", "mean", "min"] = Field("eesm", description="Effective SINR mapping.")

@@ -1,6 +1,11 @@
 """No HARQ (reference/minimal component): one decoding attempt per TB, feedback in the same
 slot (K1 = 0), unlimited processes. A NACKed TB is not retransmitted: its data returns to
-the head of the traffic queue (``requeue``) and is scheduled again as new data."""
+the head of the traffic queue (``requeue``) and is scheduled again as new data.
+
+PT-BR: Sem HARQ (componente de referência/mínimo): uma tentativa de decodificação por TB, feedback no mesmo slot
+(K1 = 0), processos ilimitados. Um TB com NACK não é retransmitido: seus dados voltam para o início da fila de
+tráfego (``requeue``) e são escalonados de novo como dados novos.
+"""
 
 from __future__ import annotations
 
@@ -19,7 +24,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class NoHarq(Component):
-    """No retransmissions."""
+    """No retransmissions.
+
+    PT-BR: Sem retransmissões.
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

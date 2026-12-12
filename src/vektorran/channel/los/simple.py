@@ -1,4 +1,7 @@
-"""Trivial LOS models (reference/minimal components)."""
+"""Trivial LOS models (reference/minimal components).
+
+PT-BR: Modelos LOS triviais (componentes de referência/mínimos).
+"""
 
 from __future__ import annotations
 
@@ -16,7 +19,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class AlwaysLos(Component):
-    """All links LOS."""
+    """All links LOS.
+
+    PT-BR: Todos os enlaces em LOS.
+    """
 
     def p_los(self, d2d_m: np.ndarray, h_bs_m: np.ndarray, h_ut_m: np.ndarray, indoor: np.ndarray) -> np.ndarray:
         return np.ones_like(d2d_m, dtype=float)

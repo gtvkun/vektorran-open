@@ -5,6 +5,14 @@
 toroidal wrap-around with the 9 offsets ``(i·Lx, j·Ly)``, i, j ∈ {−1, 0, 1}. UEs are uniform in
 the rectangle: ``C·ue_per_cell`` of them, or ``Poisson(λ_UE·A)`` if ``ue_density_per_km2`` is set.
 Reference: M. Haenggi, *Stochastic Geometry for Wireless Networks*, CUP 2012, ch. 2.
+
+PT-BR: Processo pontual de Poisson (PPP) de sítios em um retângulo (``deployment.md`` §4.8).
+
+``S ~ Poisson(λ·A)`` sítios (sorteado de novo enquanto S = 0), posições uniformes i.i.d.; orientações de setor
+``θ0 + {0, 120°, 240°}`` com ``θ0 ~ U(0, 360°)`` por sítio (ou fixas em 30/150/270°). Wrap-around toroidal
+opcional com os 9 deslocamentos ``(i·Lx, j·Ly)``, i, j ∈ {−1, 0, 1}. UEs uniformes no retângulo:
+``C·ue_per_cell`` deles, ou ``Poisson(λ_UE·A)`` se ``ue_density_per_km2`` estiver definido.
+Referência: M. Haenggi, *Stochastic Geometry for Wireless Networks*, CUP 2012, cap. 2.
 """
 
 from __future__ import annotations
@@ -24,7 +32,10 @@ _MAX_ROUNDS = 10_000
 
 
 def torus_offsets(lx: float, ly: float) -> np.ndarray:
-    """[9,2] offsets of a rectangular torus, row 0 = (0, 0)."""
+    """[9,2] offsets of a rectangular torus, row 0 = (0, 0).
+
+    PT-BR: [9,2] deslocamentos de um toro retangular, linha 0 = (0, 0).
+    """
     ij = [(0, 0)] + [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if (i, j) != (0, 0)]
     return np.array([(i * lx, j * ly) for i, j in ij], dtype=float)
 
@@ -42,7 +53,10 @@ def torus_offsets(lx: float, ly: float) -> np.ndarray:
     examples=[{"site_density_per_km2": 2.0, "ue_per_cell": 2, "wrap_around": True}],
 )
 class Ppp(Component):
-    """PPP site layout."""
+    """PPP site layout.
+
+    PT-BR: Layout de sítios PPP.
+    """
 
     class Params(UeAttributeParams):
         site_density_per_km2: float = Field(
@@ -70,6 +84,7 @@ class Ppp(Component):
         lx, ly = p.area_x_m, p.area_y_m
         mean_sites = p.site_density_per_km2 * lx * ly / 1e6
         n_s, self.n_empty_redraws = 0, 0  # empty draws are re-drawn and counted (§4.8)
+        # PT: sorteios vazios são refeitos e contados (§4.8)
         while n_s < 1:
             n_s = int(rng.poisson(mean_sites))
             if n_s < 1:

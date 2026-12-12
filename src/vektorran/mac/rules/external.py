@@ -9,6 +9,17 @@ through the full :class:`MetricScheduler` pipeline (eligibility, HARQ, buffer, L
 * ``score`` with ``score_map="pf_mult"`` and a = 0 → M = PF · exp(0) = PF (bit-identical);
 * ``weighted`` with w = (1, −1, 0, …) → log M = log r − log(R̄+ε), the logarithm of PF
   (identical decisions).
+
+PT-BR: Escalonadores por decisão externa: os hooks para políticas DRL / LLM (``docs/specs/rl.md`` §4.1–4.2,
+``docs/specs/schedulers.md`` §3 ``score`` / ``weighted``).
+
+Ambos leem a ação de ``ctx.extra`` (chave configurável) ou de um atributo definido pelo chamador
+(``set_scores`` / ``set_weights``), de modo que um ambiente de RL pode materializar uma ação pelo pipeline
+completo de :class:`MetricScheduler` (elegibilidade, HARQ, buffer, LA). Com a **ação neutra** ambos reproduzem
+``proportional_fair``:
+
+* ``score`` com ``score_map="pf_mult"`` e a = 0 → M = PF · exp(0) = PF (idêntico bit a bit);
+* ``weighted`` com w = (1, −1, 0, …) → log M = log r − log(R̄+ε), o logaritmo do PF (decisões idênticas).
 """
 
 from __future__ import annotations
@@ -43,7 +54,10 @@ from vektorran.mac.proportional_fair import ProportionalFair
     examples=[{"score_map": "raw"}, {"kappa": 1.0, "clip": False}],
 )
 class ScoreScheduler(ProportionalFair):
-    """PF modulated by external scores (or raw scores as the metric)."""
+    """PF modulated by external scores (or raw scores as the metric).
+
+    PT-BR: PF modulado por scores externos (ou scores brutos como métrica).
+    """
 
     class Params(ProportionalFair.Params):
         score_map: Literal["pf_mult", "raw"] = Field("pf_mult", description="How scores become the metric.")
@@ -56,7 +70,10 @@ class ScoreScheduler(ProportionalFair):
         self.scores: np.ndarray | None = None
 
     def set_scores(self, scores: np.ndarray | None) -> None:
-        """Scores [U] or [U,B] for the next ``allocate`` (``ctx.extra`` has precedence)."""
+        """Scores [U] or [U,B] for the next ``allocate`` (``ctx.extra`` has precedence).
+
+        PT-BR: Scores [U] ou [U,B] para o próximo ``allocate`` (``ctx.extra`` tem precedência).
+        """
         self.scores = None if scores is None else np.asarray(scores, dtype=float)
 
     def _action(self, ctx: SlotContext) -> np.ndarray | None:
@@ -87,6 +104,7 @@ class ScoreScheduler(ProportionalFair):
 
 
 #: Feature order of :class:`WeightedRuleScheduler` (all positive; see ``rl.md`` §4.2).
+# PT: Ordem das features de :class:`WeightedRuleScheduler` (todas positivas; ver ``rl.md`` §4.2).
 FEATURES: tuple[str, ...] = ("rate", "avg_tput", "hol", "buffer", "inv_pdb", "priority", "neg_log_per")
 
 
@@ -111,7 +129,10 @@ FEATURES: tuple[str, ...] = ("rate", "avg_tput", "hol", "buffer", "inv_pdb", "pr
     examples=[{"weights": [1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0]}, {"weights": [0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}],
 )
 class WeightedRuleScheduler(ProportionalFair):
-    """log M = Σ_k w_k log f_k."""
+    """log M = Σ_k w_k log f_k.
+
+    PT-BR: log M = Σ_k w_k log f_k.
+    """
 
     class Params(ProportionalFair.Params):
         weights: list[float] = Field(
@@ -149,11 +170,15 @@ class WeightedRuleScheduler(ProportionalFair):
         return w
 
     def log_features(self, ctx: SlotContext) -> list[np.ndarray]:
-        """log f_k, each broadcastable to [U,B] (rate is [U,B], the others [U,1])."""
+        """log f_k, each broadcastable to [U,B] (rate is [U,B], the others [U,1]).
+
+        PT-BR: log f_k, cada um difundível para [U,B] (a taxa é [U,B], os outros [U,1]).
+        """
         p = self.params
         with np.errstate(divide="ignore"):
             lr = np.log(np.asarray(ctx.rate_rb_bps, dtype=float))
         lr = np.where(np.isneginf(lr), -1e100, lr)  # r = 0: lowest priority, still allowed
+        # PT: r = 0: prioridade mínima, ainda permitido
         q = ctx.qos
         cols = [
             np.log(ctx.avg_tput_bps + p.eps_bps),

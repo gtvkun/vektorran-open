@@ -16,6 +16,21 @@ Sionna (Hoydis et al., arXiv:2203.11854, Apache-2.0) is used as a dependency onl
 The API names below cover Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) and 1.x
 (``sionna.phy.*``, e.g. ``sionna.phy.nr.TBEncoder``), as in the Sionna docs; this script has not
 been run in CI (no GPU/TensorFlow there).
+
+PT-BR: Gera um curveset de BLER de nível de enlace com o Sionna (LDPC 5G, AWGN) — extra ``[bler]`` (comandos acima).
+
+Cadeia por (modcod, tamanho de referência) — ``docs/specs/link_abstraction.md`` §6.1: TBEncoder (CRC do TB,
+segmentação, CRC do CB, base graph LDPC conforme a TS 38.212 §7.2.2, rate matching RV0, scrambling) → mapeador
+QAM Gray → AWGN (no = 1/γ) → demapeador APP exato → TBDecoder (BP, 20 iterações). Erro de bloco = bits
+decodificados ≠ bits transmitidos. Monte Carlo por ponto de SNR até ``min_errors`` erros de bloco ou
+``max_blocks`` blocos; grade de SNR adaptativa ajustada à grade comum (−20..40 dB, 0.2 dB): para baixo até
+BLER > 0.99, para cima até BLER < 1e−4 ou zero erros. O pós-processamento (isotônico/monótono, ajustes, β do
+EESM) e o formato de arquivo são os mesmos do curveset analítico (:mod:`vektorran.phy.abstraction.curveset`).
+
+O Sionna (Hoydis et al., arXiv:2203.11854, Apache-2.0) é usado só como dependência. Os nomes de API abaixo
+cobrem o Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) e 1.x (``sionna.phy.*``, p.ex.
+``sionna.phy.nr.TBEncoder``), como na documentação do Sionna; este script não roda na CI (sem GPU/TensorFlow
+lá).
 """
 
 from __future__ import annotations
@@ -56,7 +71,10 @@ def _import_sionna() -> dict[str, Any]:
 
 
 def _call(layer: Any, *args: Any) -> Any:
-    """Sionna 1.x layers take positional args; 0.x take one list."""
+    """Sionna 1.x layers take positional args; 0.x take one list.
+
+    PT-BR: As camadas do Sionna 1.x recebem argumentos posicionais; as do 0.x recebem uma lista.
+    """
     try:
         return layer(*args)
     except TypeError:
@@ -102,10 +120,10 @@ def simulate_curve(
 
     i0 = int(np.clip(np.searchsorted(grid, start_db), 0, grid.size - 1))
     i = i0
-    while i >= 0 and run(i) <= 0.99:  # downwards
+    while i >= 0 and run(i) <= 0.99:  # downwards / PT: para baixo
         i -= 1
     i = i0 + 1
-    while i < grid.size:  # upwards
+    while i < grid.size:  # upwards / PT: para cima
         b = run(i)
         if b < 1e-4 or errors[i] == 0:
             break
@@ -147,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
             n_re[i, j], tbs_arr[i, j] = nre, tb
             link = _Link(sn, int(qm), r1024 / 1024.0, tb, nre, a.bp_iter, a.demapper)
             # start near the finite-blocklength BICM limit (Δ = 0) minus 1 dB
+            # PT: começa perto do limite BICM de blocklength finito (Δ = 0) menos 1 dB
             g = grid[np.argmax(bler_normal_approx(grid, int(qm), nre, tb + int(crc_length(tb))) <= 0.5)]
             bler[i, j], (errors[i, j], trials[i, j]) = simulate_curve(link, grid, float(g) - 1.0, a)
             print(f"modcod {i} (Qm={int(qm)}, R={r1024}/1024) n_prb={nprb}: done", flush=True)

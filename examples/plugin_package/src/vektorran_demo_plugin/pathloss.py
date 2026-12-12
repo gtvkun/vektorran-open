@@ -4,6 +4,11 @@ PL(f, d) [dB] = FSPL(f, 1 m) + 10 · n · log10(d3D / 1 m),   FSPL(f, 1 m) = 32.
 
 with the pathloss exponent n chosen per LOS state (``n_los``, ``n_nlos``). Shadowing is not
 included (it is a separate component kind).
+
+PT-BR: pathloss/close_in — modelo close-in com distância de referência no espaço livre (CI).
+
+Fórmula acima, com o expoente de perda de percurso n escolhido por estado LOS (``n_los``, ``n_nlos``). O
+sombreamento não está incluído (é um kind de componente separado).
 """
 
 from __future__ import annotations
@@ -29,7 +34,10 @@ from vektorran.core.registry import register
     examples=[{}, {"n_los": 2.0, "n_nlos": 3.2}],
 )
 class CloseIn(Component):
-    """Close-in free-space reference distance pathloss (example plugin)."""
+    """Close-in free-space reference distance pathloss (example plugin).
+
+    PT-BR: Perda de percurso close-in com distância de referência no espaço livre (plugin de exemplo).
+    """
 
     class Params(ParamsModel):
         n_los: float = Field(2.0, gt=0, description="Pathloss exponent in LOS.")

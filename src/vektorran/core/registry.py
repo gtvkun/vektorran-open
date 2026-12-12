@@ -23,6 +23,21 @@ Rules
 * External packages register through entry points in group ``vektorran.<kind>``
   (value: a module, or ``module:Class``; a class not yet registered is registered under
   the entry point name).
+
+PT-BR: Registry de componentes e fichas de componente (*component cards*).
+
+Uso: ver o exemplo acima.
+
+Regras:
+
+* ``(kind, name)`` é único. Registrar de novo a mesma classe (mesmo módulo + qualname, p.ex. uma reimportação
+  do módulo) substitui a entrada; uma classe diferente gera erro.
+* Herança de fichas: se a classe herda de outra classe registrada, todo campo da ficha não dado explicitamente
+  é copiado da ficha do pai, *exceto* ``status`` (default ``experimental``), ``version`` (``0.1.0``) e
+  ``examples``. A ficha registra ``parent = "kind/name"``.
+* A classe deve implementar os métodos do Protocol do seu kind (:data:`vektorran.core.interfaces.KIND_PROTOCOLS`).
+* Pacotes externos se registram por entry points no grupo ``vektorran.<kind>`` (valor: um módulo, ou
+  ``module:Class``; uma classe ainda não registrada é registrada com o nome do entry point).
 """
 
 from __future__ import annotations
@@ -46,6 +61,7 @@ Status = Literal["validated", "tested", "experimental"]
 T = TypeVar("T", bound=type)
 
 #: Modules with the built-in components (imported lazily on first registry access).
+# PT: Módulos com os componentes embutidos (importados sob demanda no primeiro acesso ao registry).
 BUILTIN_MODULES: tuple[str, ...] = (
     "vektorran.deployment.hexagonal",
     "vektorran.mobility.static",
@@ -64,6 +80,7 @@ BUILTIN_MODULES: tuple[str, ...] = (
     "vektorran.rrm.association",
     "vektorran.metrics.basic",
     # Phase 1
+    # PT: Fase 1
     "vektorran.deployment.tr38901",
     "vektorran.deployment.ppp",
     "vektorran.deployment.explicit",
@@ -84,7 +101,9 @@ BUILTIN_MODULES: tuple[str, ...] = (
     "vektorran.mac.rules.fls",
     "vektorran.mac.rules.external",
     "vektorran.mac.optim.milp",  # needs the [optim] extra to *run* (card.requires_extra)
+    # PT: precisa do extra [optim] para *rodar* (card.requires_extra)
     # RRM / mobility (handover, trajectories)
+    # PT: RRM / mobilidade (handover, trajetórias)
     "vektorran.rrm.handover",
     "vektorran.rrm.metrics",
     "vektorran.mobility.trajectory",
@@ -93,20 +112,26 @@ BUILTIN_MODULES: tuple[str, ...] = (
     "vektorran.phy.csi_mimo",
     "vektorran.mac.mumimo",
     # Ray-based fading (TR 38.901 §7.5 / §7.7.1) and coupled LSPs
+    # PT: desvanecimento baseado em raios (TR 38.901 §7.5 / §7.7.1) e LSPs acoplados
     "vektorran.channel.shadowing.lsp",
     "vektorran.channel.fading.cdl",
     "vektorran.channel.fading.stochastic",
     # RLC AM traffic wrapper
+    # PT: wrapper de tráfego RLC AM
     "vektorran.traffic.rlc_am",
     # RL building blocks (interfaces v1.3; NumPy only, gymnasium imported lazily)
+    # PT: blocos de RL (interfaces v1.3; só NumPy, gymnasium importado sob demanda)
     "vektorran.rl.observations",
     "vektorran.rl.actions",
     "vektorran.rl.rewards",
     "vektorran.rl.onnx_scheduler",  # runs only with the [onnx] extra (card.requires_extra)
+    # PT: roda só com o extra [onnx] (card.requires_extra)
 )
 
 #: Importable module(s) proving that an optional extra (``pip install vektorran[<extra>]``) is
 #: installed; used by :func:`missing_extra` (checked with ``find_spec``, nothing is imported).
+# PT: Módulo(s) importáveis que provam que um extra opcional (``pip install vektorran[<extra>]``) está instalado;
+# usado por :func:`missing_extra` (verificado com ``find_spec``, nada é importado).
 EXTRA_MODULES: dict[str, tuple[str, ...]] = {
     "gui": ("panel",),
     "rl": ("gymnasium",),
@@ -119,7 +144,10 @@ EXTRA_MODULES: dict[str, tuple[str, ...]] = {
 
 
 class MissingExtraError(ImportError):
-    """An optional dependency group (``pip install vektorran[<extra>]``) is not installed."""
+    """An optional dependency group (``pip install vektorran[<extra>]``) is not installed.
+
+    PT-BR: Um grupo de dependências opcional (``pip install vektorran[<extra>]``) não está instalado.
+    """
 
     def __init__(self, extra: str, missing: str = ""):
         self.extra = extra
@@ -128,7 +156,10 @@ class MissingExtraError(ImportError):
 
 
 def missing_extra(extra: str | None) -> list[str]:
-    """Modules of ``extra`` that are not importable (empty list = available / no extra)."""
+    """Modules of ``extra`` that are not importable (empty list = available / no extra).
+
+    PT-BR: Módulos de ``extra`` que não podem ser importados (lista vazia = disponível / sem extra).
+    """
     if not extra:
         return []
     out = []
@@ -151,7 +182,10 @@ class UnknownComponentError(KeyError):
 
 
 class ComponentCard(BaseModel):
-    """The *ficha* of a component: what it is, its parameters, where it comes from."""
+    """The *ficha* of a component: what it is, its parameters, where it comes from.
+
+    PT-BR: A *ficha* de um componente: o que ele é, seus parâmetros, de onde vem.
+    """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -179,7 +213,10 @@ class ComponentCard(BaseModel):
 
     @property
     def available(self) -> bool:
-        """False if ``requires_extra`` is set and not installed."""
+        """False if ``requires_extra`` is set and not installed.
+
+        PT-BR: False se ``requires_extra`` estiver definido e não instalado.
+        """
         return not missing_extra(self.requires_extra)
 
     @property
@@ -187,7 +224,10 @@ class ComponentCard(BaseModel):
         return f"{self.kind}/{self.name}"
 
     def params_table(self) -> list[dict[str, Any]]:
-        """One row per parameter: name, type, default, unit, range, description."""
+        """One row per parameter: name, type, default, unit, range, description.
+
+        PT-BR: Uma linha por parâmetro: nome, tipo, default, unidade, faixa, descrição.
+        """
         schema = self.params.model_json_schema()
         rows = []
         for pname, fld in self.params.model_fields.items():
@@ -222,9 +262,10 @@ class ComponentCard(BaseModel):
         return d
 
 
-# ----------------------------------------------------------------------------- state
+# ----------------------------------------------------------------------------- state / estado
 _REGISTRY: dict[str, dict[str, type[Component]]] = {k: {} for k in KINDS}
 #: ``{kind: {alias (lower case): canonical name}}``
+# PT: ``{kind: {alias (minúsculo): nome canônico}}``
 _ALIASES: dict[str, dict[str, str]] = {k: {} for k in KINDS}
 _LOADED = False
 _LOADING = False
@@ -248,7 +289,10 @@ def register(
     card: ComponentCard | dict[str, Any] | None = None,
     **card_fields: Any,
 ) -> Callable[[T], T]:
-    """Class decorator registering a component under ``(kind, name)`` with its card."""
+    """Class decorator registering a component under ``(kind, name)`` with its card.
+
+    PT-BR: Decorador de classe que registra um componente sob ``(kind, name)`` com a sua ficha.
+    """
     if kind not in _REGISTRY:
         raise ValueError(f"unknown kind {kind!r}; valid kinds: {', '.join(KINDS)}")
 
@@ -308,9 +352,12 @@ def unregister(kind: str, name: str) -> None:
         del _ALIASES[kind][alias]
 
 
-# ----------------------------------------------------------------------------- loading
+# ----------------------------------------------------------------------------- loading / carregamento
 def load_plugins(force: bool = False) -> None:
-    """Import built-in component modules and every ``vektorran.<kind>`` entry point."""
+    """Import built-in component modules and every ``vektorran.<kind>`` entry point.
+
+    PT-BR: Importa os módulos de componentes embutidos e todo entry point ``vektorran.<kind>``.
+    """
     global _LOADED, _LOADING
     if (_LOADED and not force) or _LOADING:
         return
@@ -329,6 +376,7 @@ def load_plugins(force: bool = False) -> None:
                 try:
                     obj = ep.load()
                 except Exception as exc:  # a broken plugin must not break the simulator
+                    # PT: um plugin quebrado não pode quebrar o simulador
                     warnings.warn(f"failed to load plugin {ep.group}:{ep.name}: {exc}", stacklevel=2)
                     continue
                 if isinstance(obj, type) and _card_of(obj) is None:
@@ -343,6 +391,11 @@ def import_path(path: str | Path) -> Any:
 
     File modules get a stable name derived from the absolute path, so importing the same
     file twice returns the cached module.
+
+    PT-BR: Importa um módulo a partir de um caminho de arquivo ou nome pontuado (registrando os seus componentes).
+
+    Módulos de arquivo recebem um nome estável derivado do caminho absoluto, então importar o mesmo arquivo duas
+    vezes devolve o módulo em cache.
     """
     p = Path(path)
     if p.suffix == ".py" or p.exists():
@@ -365,9 +418,12 @@ def import_path(path: str | Path) -> Any:
     return importlib.import_module(str(path))
 
 
-# ----------------------------------------------------------------------------- queries
+# ----------------------------------------------------------------------------- queries / consultas
 def aliases(kind: str | None = None) -> dict[str, dict[str, str]]:
-    """``{kind: {alias: canonical name}}`` of the registered aliases (one kind or all)."""
+    """``{kind: {alias: canonical name}}`` of the registered aliases (one kind or all).
+
+    PT-BR: ``{kind: {alias: nome canônico}}`` dos aliases registrados (um kind ou todos).
+    """
     load_plugins()
     kinds = [kind] if kind else list(KINDS)
     return {k: dict(_ALIASES.get(k, {})) for k in kinds}
@@ -375,7 +431,11 @@ def aliases(kind: str | None = None) -> dict[str, dict[str, str]]:
 
 def canonical_name(kind: str, name: str) -> str:
     """Registered name for ``name`` (exact name, or an alias, case-insensitive); ``name``
-    unchanged if neither matches (``get`` then raises)."""
+    unchanged if neither matches (``get`` then raises).
+
+    PT-BR: Nome registrado para ``name`` (nome exato, ou um alias, sem diferenciar maiúsculas); ``name`` inalterado se
+    nenhum casar (``get`` então gera erro).
+    """
     load_plugins()
     reg = _REGISTRY.get(kind, {})
     if name in reg:
@@ -384,7 +444,10 @@ def canonical_name(kind: str, name: str) -> str:
 
 
 def get(kind: str, name: str) -> type[Component]:
-    """Return the registered class for ``(kind, name)`` (aliases accepted)."""
+    """Return the registered class for ``(kind, name)`` (aliases accepted).
+
+    PT-BR: Devolve a classe registrada para ``(kind, name)`` (aliases aceitos).
+    """
     load_plugins()
     try:
         return _REGISTRY[kind][canonical_name(kind, name)]
@@ -403,7 +466,11 @@ def get_card(kind: str, name: str) -> ComponentCard:
 
 def create(kind: str, name: str, params: dict[str, Any] | None = None) -> Component:
     """Instantiate a registered component with ``params`` (raises :class:`MissingExtraError`
-    if the component's ``requires_extra`` is not installed)."""
+    if the component's ``requires_extra`` is not installed).
+
+    PT-BR: Instancia um componente registrado com ``params`` (levanta :class:`MissingExtraError` se o ``requires_extra``
+    do componente não estiver instalado).
+    """
     cls = get(kind, name)
     card = cls.card
     if card is not None and card.requires_extra:
@@ -414,7 +481,10 @@ def create(kind: str, name: str, params: dict[str, Any] | None = None) -> Compon
 
 
 def catalog(kind: str | None = None) -> list[ComponentCard]:
-    """Cards of all registered components (optionally of one kind), sorted."""
+    """Cards of all registered components (optionally of one kind), sorted.
+
+    PT-BR: Fichas de todos os componentes registrados (opcionalmente de um kind), ordenadas.
+    """
     load_plugins()
     kinds = [kind] if kind else list(KINDS)
     out: list[ComponentCard] = []

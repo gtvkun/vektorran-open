@@ -8,6 +8,15 @@ implementation gap Δ, for every unified modcod (TS 38.214 CQI/MCS tables 1–3)
 allocation n_PRB ∈ {1,2,4,8,16,32,64,128,273} with N'_RE = 132, ν = 1. EESM β per modcod is
 calibrated against MIESM on a frequency-selective Rayleigh channel (spec §4.4 option (b)).
 No third-party BLER data is used; no dependency beyond NumPy/SciPy.
+
+PT-BR: Gera o curveset de BLER analítico embutido (``analytic-v1``) e a tabela de MI BICM (comando acima).
+
+Método (``docs/specs/link_abstraction.md`` §6.4): aproximação normal de blocklength finito da densidade de
+informação BICM (Polyanskiy–Poor–Verdú 2010; Martinez et al. 2009) com um gap de implementação Δ, para todo
+modcod unificado (tabelas CQI/MCS 1–3 da TS 38.214) e alocação de referência
+n_PRB ∈ {1,2,4,8,16,32,64,128,273} com N'_RE = 132, ν = 1. O β do EESM por modcod é calibrado contra o MIESM num
+canal Rayleigh seletivo em frequência (spec §4.4 opção (b)). Nenhum dado de BLER de terceiros é usado; nenhuma
+dependência além de NumPy/SciPy.
 """
 
 from __future__ import annotations
@@ -95,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         "fit_sigma_db": np.zeros((m, k)),
     }
     # first pass (to get a loaded CurveSet for fits and β calibration)
+    # PT: primeira passada (para obter um CurveSet carregado para os ajustes e a calibração do β)
     write_curveset(a.out, meta, arrays)
     cs = _load(str(a.out.resolve()), False)
     mu = cs.threshold_table(0.5)

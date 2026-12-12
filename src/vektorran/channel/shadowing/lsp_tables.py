@@ -10,6 +10,19 @@
 
 Frequency rules (Tab. 7.5-6 notes 6/7, Tab. 7.5-7..10 note 4): UMa and InH use fc = 6 GHz below
 6 GHz; UMi uses fc = 2 GHz below 2 GHz. fc in GHz, angles in degrees, d2D in metres.
+
+PT-BR: Estatísticas dos parâmetros de grande escala (LSP) da 3GPP TR 38.901 V17.0.0 (valores como transcritos em
+``docs/specs/fading.md`` §3.2 e ``docs/specs/shadowing.md`` §5.2).
+
+* Parâmetros log-normais (µ_lgX, σ_lgX) de DS [s], ASD, ASA, ZSA [graus] e o fator K de Rice (µ_K, σ_K) [dB]:
+  Tab. 7.5-6 Partes 1 e 2.
+* Parâmetros log-normais de ZSD e o offset de ZOD: Tab. 7.5-7 (UMa), 7.5-8 (UMi), 7.5-9 (RMa), 7.5-10
+  (InH-Office); dependem do enlace (d2D, h_UT, h_BS).
+* Matrizes de correlação cruzada na ordem do passo 4 da §7.5: ``s_M = [SF, K, DS, ASD, ASA, ZSD, ZSA]``
+  (linhas/colunas de K só para LOS).
+
+Regras de frequência (Tab. 7.5-6 notas 6/7, Tab. 7.5-7..10 nota 4): UMa e InH usam fc = 6 GHz abaixo de 6 GHz;
+UMi usa fc = 2 GHz abaixo de 2 GHz. fc em GHz, ângulos em graus, d2D em metros.
 """
 
 from __future__ import annotations
@@ -20,6 +33,7 @@ from functools import lru_cache
 import numpy as np
 
 #: LSP order of the correlated vector (TR 38.901 §7.5 step 4).
+# PT: Ordem dos LSPs no vetor correlacionado (TR 38.901 §7.5 passo 4).
 LSP_ORDER: tuple[str, ...] = ("SF", "K", "DS", "ASD", "ASA", "ZSD", "ZSA")
 STATES: tuple[str, ...] = ("LOS", "NLOS", "O2I")
 
@@ -35,7 +49,12 @@ def _fc(scenario: str, fc_ghz: float) -> float:
 def lognormal_params(scenario: str, state: str, fc_ghz: float) -> dict[str, tuple[float, float]]:
     """(µ_lgX, σ_lgX) for X in DS (s), ASD, ASA, ZSA (deg) — Tab. 7.5-6.
 
-    ``state`` in LOS/NLOS/O2I (InH has no O2I column: falls back to NLOS)."""
+    ``state`` in LOS/NLOS/O2I (InH has no O2I column: falls back to NLOS).
+
+    PT-BR: (µ_lgX, σ_lgX) para X em DS (s), ASD, ASA, ZSA (graus) — Tab. 7.5-6.
+
+    ``state`` em LOS/NLOS/O2I (InH não tem coluna O2I: recai em NLOS).
+    """
     f = _fc(scenario, fc_ghz)
     if scenario == "umi":
         L = math.log10(1.0 + f)
@@ -100,6 +119,7 @@ def lognormal_params(scenario: str, state: str, fc_ghz: float) -> dict[str, tupl
 
 
 #: (µ_K, σ_K) [dB] of LOS links (Tab. 7.5-6).
+# PT: (µ_K, σ_K) [dB] de enlaces LOS (Tab. 7.5-6).
 K_FACTOR_DB: dict[str, tuple[float, float]] = {
     "umi": (9.0, 5.0),
     "uma": (9.0, 3.5),
@@ -120,7 +140,13 @@ def zsd_params(
     """(µ_lgZSD, σ_lgZSD, µ_offset,ZOD [deg]) per link (Tab. 7.5-7..10).
 
     ``los`` is the LOS state of the (outdoor part of the) link (note 5: O2I links use the
-    parameters of the outdoor LOS/NLOS state, except RMa which has its own O2I column)."""
+    parameters of the outdoor LOS/NLOS state, except RMa which has its own O2I column).
+
+    PT-BR: (µ_lgZSD, σ_lgZSD, µ_offset,ZOD [graus]) por enlace (Tab. 7.5-7..10).
+
+    ``los`` é o estado LOS da parte (externa) do enlace (nota 5: enlaces O2I usam os parâmetros do estado LOS/NLOS
+    externo, exceto RMa, que tem coluna O2I própria).
+    """
     los = np.asarray(los, dtype=bool)
     d2d = np.asarray(d2d_m, dtype=float)
     hut = np.asarray(h_ut_m, dtype=float)
@@ -159,6 +185,7 @@ def zsd_params(
         )
         sg = np.where(nl, 0.30, 0.34)
         # arctan taken in radians and converted to degrees (TR 38.901 V17.0.0 Tab. 7.5-9, eq. 7.5-19)
+        # PT: arctan tomado em radianos e convertido para graus (TR 38.901 V17.0.0 Tab. 7.5-9, eq. 7.5-19)
         dd = np.maximum(d2d, 1e-3)
         off_n = np.degrees(np.arctan((35.0 - 3.5) / dd) - np.arctan((35.0 - 1.5) / dd))
         off = np.where(nl, off_n, 0.0)
@@ -173,15 +200,16 @@ def zsd_params(
     return np.asarray(mu, dtype=float), np.asarray(sg, dtype=float), np.asarray(off, dtype=float)
 
 
-# ----------------------------------------------------------------------------- cross-correlation
+# ----------------------------------------------------------------------------- cross-correlation / correlação cruzada
 _PAIRS = (
     ("ASD", "DS"), ("ASA", "DS"), ("ASA", "SF"), ("ASD", "SF"), ("DS", "SF"), ("ASD", "ASA"),
     ("ASD", "K"), ("ASA", "K"), ("DS", "K"), ("SF", "K"),
     ("ZSD", "SF"), ("ZSA", "SF"), ("ZSD", "K"), ("ZSA", "K"), ("ZSD", "DS"), ("ZSA", "DS"),
     ("ZSD", "ASD"), ("ZSA", "ASD"), ("ZSD", "ASA"), ("ZSA", "ASA"), ("ZSD", "ZSA"),
 )  # fmt: skip
-_N = None  # N/A (K pairs of NLOS/O2I)
+_N = None  # N/A (K pairs of NLOS/O2I) / PT: N/A (pares com K em NLOS/O2I)
 # Tab. 7.5-6, one tuple per (scenario, state) in the order of _PAIRS.
+# PT: Tab. 7.5-6, uma tupla por (cenário, estado) na ordem de _PAIRS.
 _XCORR: dict[tuple[str, str], tuple[float | None, ...]] = {
     ("umi", "LOS"): (0.5, 0.8, -0.4, -0.5, -0.4, 0.4, -0.2, -0.3, -0.7, 0.5,
                      0, 0, 0, 0, 0, 0.2, 0.5, 0.3, 0, 0, 0),
@@ -208,6 +236,19 @@ _XCORR: dict[tuple[str, str], tuple[float | None, ...]] = {
 }  # fmt: skip
 
 
+#: Table versions: ``"v17"`` (TR 38.901 V17.0.0, default) and ``"2016"`` (TR 38.900 V14.0.0, June
+#: 2016, the parameter set of the RAN1#85 calibration campaigns R1-165974/R1-165975; calibration
+#: only). They differ only in the O2I column of UMa/UMi (cross-correlations below, cluster ASA/ZSA
+#: in ``fading/cluster_tables.py``).
+#: PT: Versões das tabelas: ``"v17"`` (TR 38.901 V17.0.0, padrão) e ``"2016"`` (TR 38.900 V14.0.0, junho
+#: de 2016, conjunto usado nas campanhas de calibração do RAN1#85; só para calibração). Diferem apenas na
+#: coluna O2I de UMa/UMi.
+TABLE_VERSIONS: tuple[str, ...] = ("v17", "2016")
+_O2I_2016 = (0.4, 0, 0.53, 0, -0.5, 0, _N, _N, _N, _N,
+             0, 0.4, _N, _N, 0, -0.53, 0, 0.42, 0, 0, 0)  # fmt: skip
+_XCORR_2016: dict[tuple[str, str], tuple[float | None, ...]] = {("umi", "O2I"): _O2I_2016, ("uma", "O2I"): _O2I_2016}
+
+
 def _state_key(scenario: str, state: str) -> tuple[str, str]:
     if scenario == "inh_office" and state == "O2I":
         state = "NLOS"
@@ -215,10 +256,17 @@ def _state_key(scenario: str, state: str) -> tuple[str, str]:
 
 
 @lru_cache(maxsize=64)
-def correlation_matrix(scenario: str, state: str) -> np.ndarray:
+def correlation_matrix(scenario: str, state: str, version: str = "v17") -> np.ndarray:
     """7×7 cross-correlation matrix in :data:`LSP_ORDER` (K row/column = identity for
-    NLOS/O2I, where K does not exist). Read-only."""
-    vals = _XCORR[_state_key(scenario, state)]
+    NLOS/O2I, where K does not exist). Read-only.
+
+    PT-BR: Matriz de correlação cruzada 7×7 em :data:`LSP_ORDER` (linha/coluna de K = identidade para NLOS/O2I, onde K
+    não existe). Somente leitura.
+    """
+    if version not in TABLE_VERSIONS:
+        raise ValueError(f"unknown table version {version!r}; expected one of {TABLE_VERSIONS}")
+    key = _state_key(scenario, state)
+    vals = _XCORR_2016.get(key, _XCORR[key]) if version == "2016" else _XCORR[key]
     idx = {n: i for i, n in enumerate(LSP_ORDER)}
     c = np.eye(len(LSP_ORDER))
     for (a, b), v in zip(_PAIRS, vals, strict=True):
@@ -230,14 +278,20 @@ def correlation_matrix(scenario: str, state: str) -> np.ndarray:
 
 
 def active_lsps(state: str) -> tuple[int, ...]:
-    """Indices (into :data:`LSP_ORDER`) of the LSPs that exist in ``state`` (K only in LOS)."""
+    """Indices (into :data:`LSP_ORDER`) of the LSPs that exist in ``state`` (K only in LOS).
+
+    PT-BR: Índices (em :data:`LSP_ORDER`) dos LSPs que existem em ``state`` (K só em LOS).
+    """
     return tuple(range(7)) if state == "LOS" else (0, 2, 3, 4, 5, 6)
 
 
 @lru_cache(maxsize=64)
-def cholesky_factor(scenario: str, state: str) -> np.ndarray:
-    """Lower-triangular L with L Lᵀ = C (7×7; K row zero-mixing for NLOS/O2I). Read-only."""
-    c = correlation_matrix(scenario, state)
+def cholesky_factor(scenario: str, state: str, version: str = "v17") -> np.ndarray:
+    """Lower-triangular L with L Lᵀ = C (7×7; K row zero-mixing for NLOS/O2I). Read-only.
+
+    PT-BR: L triangular inferior com L Lᵀ = C (7×7; linha de K sem mistura para NLOS/O2I). Somente leitura.
+    """
+    c = correlation_matrix(scenario, state, version)
     act = list(active_lsps(_state_key(scenario, state)[1]))
     sub = c[np.ix_(act, act)]
     ls = np.linalg.cholesky(sub)
@@ -245,13 +299,18 @@ def cholesky_factor(scenario: str, state: str) -> np.ndarray:
     out[np.ix_(act, act)] = ls
     if 1 not in act:
         out[1, 1] = 1.0  # unused K component (keeps the vector well defined)
+        # PT: componente K não usada (mantém o vetor bem definido)
     out.flags.writeable = False
     return out
 
 
-def min_eigenvalue(scenario: str, state: str) -> float:
+def min_eigenvalue(scenario: str, state: str, version: str = "v17") -> float:
     """Smallest eigenvalue of the cross-correlation matrix of the existing LSPs (integrity
-    check of the transcription, ``shadowing.md`` §5.2)."""
-    c = correlation_matrix(scenario, state)
+    check of the transcription, ``shadowing.md`` §5.2).
+
+    PT-BR: Menor autovalor da matriz de correlação cruzada dos LSPs existentes (verificação de integridade da
+    transcrição, ``shadowing.md`` §5.2).
+    """
+    c = correlation_matrix(scenario, state, version)
     act = list(active_lsps(_state_key(scenario, state)[1]))
     return float(np.linalg.eigvalsh(c[np.ix_(act, act)]).min())

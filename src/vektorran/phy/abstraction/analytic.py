@@ -8,6 +8,14 @@ IEEE Trans. IT 56(5), 2010 (normal approximation), applied to the BICM informati
 (A. Martinez et al., IEEE Trans. IT 55(6), 2009). Δ = implementation gap of practical LDPC
 decoding (engineering default 1 dB — CONFERIR against Sionna curves when available, see
 ``docs/standards_check.md`` item 31).
+
+PT-BR: BLER analítica (aproximação normal de blocklength finito para BICM) e os construtores do curveset embutido
+``analytic-v1`` (``docs/specs/link_abstraction.md`` §6.4, §4.4), conforme a fórmula acima.
+
+Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime", IEEE Trans. IT
+56(5), 2010 (aproximação normal), aplicada à densidade de informação BICM (A. Martinez et al., IEEE Trans. IT
+55(6), 2009). Δ = gap de implementação da decodificação LDPC prática (default de engenharia 1 dB — CONFERIR
+com as curvas do Sionna quando disponíveis, ver ``docs/standards_check.md`` item 31).
 """
 
 from __future__ import annotations
@@ -42,7 +50,11 @@ def bler_normal_approx(
     gap_db: float = 0.0,
 ) -> np.ndarray:
     """Normal-approximation BLER of a block of ``n_s`` QAM symbols carrying ``k_bits``
-    information bits (TBS + CRC). Broadcasting; result in [0, 1], never NaN (NaN SNR → 1)."""
+    information bits (TBS + CRC). Broadcasting; result in [0, 1], never NaN (NaN SNR → 1).
+
+    PT-BR: BLER por aproximação normal de um bloco de ``n_s`` símbolos QAM carregando ``k_bits`` bits de informação
+    (TBS + CRC). Com broadcasting; resultado em [0, 1], nunca NaN (SNR NaN → 1).
+    """
     snr = np.asarray(snr_db, dtype=np.float64) - gap_db
     qm_a = np.asarray(qm)
     n_s = np.maximum(np.asarray(n_s, dtype=np.float64), 1.0)
@@ -78,7 +90,11 @@ def build_analytic_curves(
     gap_db: float = 1.0,
 ) -> AnalyticCurves:
     """BLER[M,K,S] for every unified modcod (:data:`vektorran.phy.tables.MODCODS`) and
-    reference allocation (ν = 1, N_RE = N'_RE·n_PRB, TBS of TS 38.214 §5.1.3.2)."""
+    reference allocation (ν = 1, N_RE = N'_RE·n_PRB, TBS of TS 38.214 §5.1.3.2).
+
+    PT-BR: BLER[M,K,S] para todo modcod unificado (:data:`vektorran.phy.tables.MODCODS`) e alocação de referência
+    (ν = 1, N_RE = N'_RE·n_PRB, TBS da TS 38.214 §5.1.3.2).
+    """
     qm = MODCODS[:, 0]
     rate = MODCODS[:, 1] / 1024.0
     nprb = np.asarray(ref_n_prb, dtype=np.int64)
@@ -88,7 +104,7 @@ def build_analytic_curves(
     bler = bler_normal_approx(
         np.asarray(snr_db)[None, None, :], qm[:, None, None].astype(int), n_re[..., None], k[..., None], gap_db
     )
-    bler = np.minimum.accumulate(bler, axis=-1)  # enforce non-increasing in SNR
+    bler = np.minimum.accumulate(bler, axis=-1)  # enforce non-increasing in SNR / PT: impõe não crescente em SNR
     return AnalyticCurves(np.asarray(snr_db, dtype=np.float64), bler, n_re.astype(np.int64), tbs, nprb)
 
 
@@ -102,7 +118,13 @@ def freq_selective_sinr(
 ) -> np.ndarray:
     """[n_real, n_rb] per-RB power gains (mean 1) of a Rayleigh channel with exponential
     power-delay profile (taps every rms/2, E[|H|²] = 1). Used only for EESM β calibration
-    (deviation from spec §4.4, which prescribes TDL-C: not available in the core yet)."""
+    (deviation from spec §4.4, which prescribes TDL-C: not available in the core yet).
+
+    PT-BR: [n_real, n_rb] ganhos de potência por RB (média 1) de um canal Rayleigh com perfil potência-atraso
+    exponencial
+    (taps a cada rms/2, E[|H|²] = 1). Usado só na calibração do β do EESM (desvio da spec §4.4, que prescreve
+    TDL-C: ainda não disponível no núcleo).
+    """
     tau = np.arange(n_taps) * rms_delay_s / 2.0
     p = np.exp(-tau / rms_delay_s)
     p /= p.sum()
@@ -122,7 +144,13 @@ def calibrate_eesm_beta(
     """EESM β per modcod fitted to MIESM (spec §4.4 option (b)).
 
     ``curve_bler(snr_db [P], modcod int, n_re int) -> BLER [P]`` (the AWGN curves).
-    Returns (β [M], RMSE [M] of γ_eff,EESM − γ_eff,MIESM in dB over the fitted points)."""
+    Returns (β [M], RMSE [M] of γ_eff,EESM − γ_eff,MIESM in dB over the fitted points).
+
+    PT-BR: β do EESM por modcod ajustado ao MIESM (spec §4.4 opção (b)).
+
+    ``curve_bler(snr_db [P], modcod int, n_re int) -> BLER [P]`` (as curvas AWGN). Devolve (β [M], RMSE [M] de
+    γ_eff,EESM − γ_eff,MIESM em dB sobre os pontos ajustados).
+    """
     if beta_grid is None:
         beta_grid = np.logspace(np.log10(0.1), np.log10(200.0), 120)
     gains = freq_selective_sinr(rng, n_real, n_rb)
@@ -156,7 +184,7 @@ def calibrate_eesm_beta(
         costs = np.array([cost(b) for b in beta_grid])
         i = int(np.argmin(costs))
         lo, hi = beta_grid[max(i - 1, 0)], beta_grid[min(i + 1, beta_grid.size - 1)]
-        for _ in range(30):  # golden-section refinement
+        for _ in range(30):  # golden-section refinement / PT: refinamento por seção áurea
             c1, c2 = hi - (hi - lo) / 1.618034, lo + (hi - lo) / 1.618034
             if cost(c1) < cost(c2):
                 hi = c2

@@ -12,6 +12,20 @@ Dataset layout
 Provenance = resolved config + inheritance chain, every component with its class,
 version and status, the seeds/stream derivation, package/Python/NumPy versions and the
 git commit (+ dirty flag) when the code runs from a git checkout.
+
+PT-BR: Resultados: gravação por slot num ``xarray.Dataset`` mais proveniência.
+
+Layout do dataset:
+
+* dims ``slot``, ``ue``, ``cell``; coords ``slot`` (índice), ``t_s`` (ao longo de slot), índices ``ue``/``cell``,
+  estáticos ``ue_x_m``/``ue_y_m``/``cell_x_m``/``cell_y_m``/``cell_azimuth_deg`` (apontamento do setor, graus).
+* variáveis ``ue_<field>`` (slot, ue) e ``cell_<field>`` (slot, cell) para os campos configurados do
+  :class:`~vektorran.core.interfaces.SlotReport`.
+* ``attrs["provenance"]`` (string JSON) e ``attrs["summary"]`` (string JSON).
+
+Proveniência = config resolvida + cadeia de herança, todo componente com a sua classe, versão e status, as
+sementes/derivação dos streams, as versões do pacote/Python/NumPy e o commit git (+ flag de sujo) quando o código
+roda a partir de um checkout git.
 """
 
 from __future__ import annotations
@@ -45,7 +59,10 @@ def package_version() -> str:
 
 
 def git_info(path: str | Path | None = None) -> dict[str, Any]:
-    """``{"commit": sha | None, "dirty": bool | None}`` of the repo containing ``path``."""
+    """``{"commit": sha | None, "dirty": bool | None}`` of the repo containing ``path``.
+
+    PT-BR: ``{"commit": sha | None, "dirty": bool | None}`` do repositório que contém ``path``.
+    """
     here = Path(path) if path else Path(__file__).resolve().parent
     try:
         sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=here, capture_output=True, text=True, timeout=5)
@@ -92,7 +109,10 @@ def build_provenance(config: Any, components: dict[str, Any], rng_desc: dict[str
 
 
 class ResultsRecorder:
-    """Observer collecting configured SlotReport fields every ``every`` slots."""
+    """Observer collecting configured SlotReport fields every ``every`` slots.
+
+    PT-BR: Observador que coleta os campos configurados do SlotReport a cada ``every`` slots.
+    """
 
     def __init__(self, info: SystemInfo, ue_fields: list[str], cell_fields: list[str], every: int = 1):
         self.info = info
@@ -146,7 +166,10 @@ def _netcdf_safe(a: np.ndarray) -> np.ndarray:
 
 @dataclass
 class Results:
-    """Output of :meth:`Simulator.run`."""
+    """Output of :meth:`Simulator.run`.
+
+    PT-BR: Saída de :meth:`Simulator.run`.
+    """
 
     summary: dict[str, float]
     provenance: dict[str, Any]
@@ -155,7 +178,11 @@ class Results:
 
     def save(self, out_dir: str | Path, formats: tuple[str, ...] = ("netcdf",)) -> dict[str, Path]:
         """Write ``summary.json``, ``provenance.json`` and the dataset (``netcdf`` →
-        ``results.nc``; ``parquet`` → ``ue.parquet``/``cell.parquet``, needs pandas+pyarrow)."""
+        ``results.nc``; ``parquet`` → ``ue.parquet``/``cell.parquet``, needs pandas+pyarrow).
+
+        PT-BR: Escreve ``summary.json``, ``provenance.json`` e o dataset (``netcdf`` → ``results.nc``; ``parquet`` →
+        ``ue.parquet``/``cell.parquet``, precisa de pandas+pyarrow).
+        """
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         written: dict[str, Path] = {}

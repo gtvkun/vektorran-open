@@ -32,6 +32,34 @@ The engine (interfaces v1.1) calls ``sample(prob, rng, cell_site)`` without UE i
 hash/spatial draws then need ``prob`` to cover all UEs (columns = global UE indices, true for
 the full refresh at reset). Partial refreshes need the keywords ``ue_idx=`` (and, for
 ``spatial``, ``ue_pos_m=``): without them the draw falls back to ``rng`` with a warning.
+
+PT-BR: Sorteios consistentes do estado LOS: hash (por sítio/UE), espacialmente consistente (§7.6.3.3) e LOS suave.
+
+O estado LOS do enlace (sítio s, UE u) é decidido por uma variável latente N(0,1) ``G`` (fórmula acima), de modo
+que P(LOS) = Φ(F) = Pr_LOS (TR 38.901 §7.4.2 / §7.6.3.3). Setores co-localizados compartilham ``G``
+(TR 38.901 §7.5 passos 2/4: um estado LOS por (sítio, UT)). ``G`` vem de:
+
+* ``draw="hash"`` — um gerador baseado em contador indexado por (semente base, sítio, índice global do UE)
+  (:func:`vektorran.channel.shadowing.fields.hash_normal`): fixo durante o drop, então atualizações parciais de
+  grande escala após mobilidade não sorteiam de novo o estado de um UE (ele só muda quando Pr_LOS cruza o seu
+  quantil fixo, isto é, monotonamente com a distância).
+* ``draw="spatial"`` — um campo N(0,1) espacialmente correlacionado por sítio, com autocorrelação exponencial
+  e distância de correlação da TR 38.901 Tab. 7.6.3.1-2 (RMa 60 m, UMa 50 m, UMi 50 m, indoor 10 m), avaliado
+  na posição do UE (TR 38.901 §7.6.3.3, estado LOS/NLOS espacialmente consistente); gerado por
+  :class:`~vektorran.channel.shadowing.fields.CorrelatedFieldBank`.
+* ``draw="rng"`` — legado: um U(0,1) novo por (sítio, UE) do stream ``channel`` a cada atualização
+  (inconsistente sob mobilidade).
+
+LOS suave (TR 38.901 §7.6.3.3, eq. 7.6-18/19 como transcrita em ``pathloss_los.md`` §4.8): fórmula acima, com
+``c = soft_los_c`` (20) e ``q = soft_los_lambda_power`` (1), λ o comprimento de onda da portadora [m]. As
+constantes (c = 20, q = 1) são as da TR 38.901 V17.0.0 eq. 7.6-18 (conferidas em ``docs/standards_check.md``
+item 43); continuam sendo parâmetros. ``LOS_soft ≥ 1/2`` ⇔ LOS rígido, então o estado rígido de
+:meth:`sample` é consistente com :meth:`soft_los`.
+
+O motor (interfaces v1.1) chama ``sample(prob, rng, cell_site)`` sem identidades de UE; os sorteios
+hash/spatial então exigem que ``prob`` cubra todos os UEs (colunas = índices globais de UE, verdade na
+atualização completa do reset). Atualizações parciais precisam das palavras-chave ``ue_idx=`` (e, para
+``spatial``, ``ue_pos_m=``): sem elas o sorteio recai em ``rng`` com um aviso.
 """
 
 from __future__ import annotations
@@ -49,19 +77,24 @@ from vektorran.core.component import Component, ParamsModel
 
 Array = np.ndarray
 
-SPEED_OF_LIGHT_MPS = 3.0e8  # TR 38.901 Tab. 7.4.1-1 note 1
+SPEED_OF_LIGHT_MPS = 3.0e8  # TR 38.901 Tab. 7.4.1-1 note 1 / PT: TR 38.901 Tab. 7.4.1-1 nota 1
 
 #: Correlation distance of the spatially consistent LOS state [m] (TR 38.901 Tab. 7.6.3.1-2,
 #: values as in ``pathloss_los.md`` §2.1).
+# PT: Distância de correlação do estado LOS espacialmente consistente [m] (TR 38.901 Tab. 7.6.3.1-2, valores como
+# em ``pathloss_los.md`` §2.1).
 LOS_DCOR_M: dict[str, float] = {"rma": 60.0, "uma": 50.0, "umi": 50.0, "inh_office": 10.0}
 
-_HASH_TAG = 0x105  # domain separation of the LOS hash stream
+_HASH_TAG = 0x105  # domain separation of the LOS hash stream / PT: separação de domínio do stream de hash de LOS
 
 DrawMode = Literal["hash", "spatial", "rng"]
 
 
 class LosParams(ParamsModel):
-    """Draw parameters shared by every TR 38.901 LOS component."""
+    """Draw parameters shared by every TR 38.901 LOS component.
+
+    PT-BR: Parâmetros de sorteio compartilhados por todo componente LOS da TR 38.901.
+    """
 
     draw: DrawMode = Field(
         "hash", description="LOS-state draw: hash (fixed per site/UE), spatial (§7.6.3.3 field) or rng (legacy)."
@@ -83,14 +116,21 @@ class LosParams(ParamsModel):
 
 
 def los_quantile(prob: Array) -> Array:
-    """F = Φ⁻¹(Pr_LOS) (±inf at probabilities 1/0)."""
+    """F = Φ⁻¹(Pr_LOS) (±inf at probabilities 1/0).
+
+    PT-BR: F = Φ⁻¹(Pr_LOS) (±inf nas probabilidades 1/0).
+    """
     return ndtri(np.clip(np.asarray(prob, dtype=float), 0.0, 1.0))
 
 
 class ConsistentLosMixin(Component):
-    """Adds :meth:`latent`, :meth:`sample` and :meth:`soft_los` (see module docstring)."""
+    """Adds :meth:`latent`, :meth:`sample` and :meth:`soft_los` (see module docstring).
+
+    PT-BR: Adiciona :meth:`latent`, :meth:`sample` e :meth:`soft_los` (ver a docstring do módulo).
+    """
 
     _scenario: str | None = None  # fixed scenario of the subclass (None = resolve from info)
+    # PT: cenário fixo da subclasse (None = resolver a partir de info)
     _warned = False
 
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
@@ -98,7 +138,7 @@ class ConsistentLosMixin(Component):
         self._seed: int | None = None
         self._bank: CorrelatedFieldBank | None = None
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def los_scenario(self) -> str:
         sc = getattr(self.params, "scenario", None) or self._scenario
         return _scn.resolve(sc, self.info)
@@ -136,7 +176,7 @@ class ConsistentLosMixin(Component):
         lo, hi = allp.min(axis=0) - m, allp.max(axis=0) + m
         return float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])
 
-    # ------------------------------------------------------------------ latent variable
+    # ------------------------------------------------------------------ latent variable / variável latente
     def latent(
         self,
         shape: tuple[int, int],
@@ -146,7 +186,11 @@ class ConsistentLosMixin(Component):
         ue_pos_m: Array | None = None,
     ) -> Array | None:
         """G [C,U'] (co-sited cells equal), or ``None`` when the draw mode is ``rng`` or the
-        UE identities/positions needed are missing."""
+        UE identities/positions needed are missing.
+
+        PT-BR: G [C,U'] (células co-localizadas iguais), ou ``None`` quando o modo de sorteio é ``rng`` ou faltam as
+        identidades/posições de UE necessárias.
+        """
         mode = self.params.draw  # type: ignore[attr-defined]
         n_c, n_u = shape
         if mode == "rng":
@@ -163,6 +207,7 @@ class ConsistentLosMixin(Component):
         if mode == "hash":
             return hash_normal(seed, _HASH_TAG, sites.astype(np.int64)[:, None], ue_idx[None, :]).reshape(n_c, n_u)
         # spatial
+        # PT: espacial
         if ue_pos_m is None:
             lay = self.layout
             if lay is None or ue_idx.size == 0 or ue_idx.max() >= np.asarray(lay.ue_pos_m).shape[0]:
@@ -179,7 +224,7 @@ class ConsistentLosMixin(Component):
         g = np.stack([self._bank.normal(("LOS", int(s)), dcor, pos) for s in uniq])
         return g[inv.ravel()]
 
-    # ------------------------------------------------------------------ public API
+    # ------------------------------------------------------------------ public API / API pública
     def sample(
         self,
         prob: Array,
@@ -189,7 +234,10 @@ class ConsistentLosMixin(Component):
         ue_idx: Array | None = None,
         ue_pos_m: Array | None = None,
     ) -> Array:
-        """Hard LOS state [C,U'] = (G + Φ⁻¹(prob) > 0)."""
+        """Hard LOS state [C,U'] = (G + Φ⁻¹(prob) > 0).
+
+        PT-BR: Estado LOS rígido [C,U'] = (G + Φ⁻¹(prob) > 0).
+        """
         from vektorran.channel.los.tr38901 import sample_site_shared
 
         prob = np.asarray(prob, dtype=float)
@@ -209,7 +257,11 @@ class ConsistentLosMixin(Component):
         fc_hz: float | None = None,
     ) -> Array:
         """Soft LOS weight in [0,1] (TR 38.901 §7.6.3.3, eq. 7.6-18; see module docstring).
-        Requires a hash/spatial draw."""
+        Requires a hash/spatial draw.
+
+        PT-BR: Peso de LOS suave em [0,1] (TR 38.901 §7.6.3.3, eq. 7.6-18; ver a docstring do módulo). Exige um sorteio
+        hash/spatial.
+        """
         prob = np.asarray(prob, dtype=float)
         g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)  # type: ignore[arg-type]
         if g is None:

@@ -27,6 +27,36 @@ the ARQ delay. Wrapping ``full_buffer`` (no queue) is allowed: losses are passed
 Simplifications: segment boundaries are the TB boundaries (no RLC PDU size / SO bookkeeping),
 polling and ``t-PollRetransmit`` are not modelled (the STATUS report is assumed to arrive),
 and the STATUS PDU itself takes no uplink resources.
+
+PT-BR: Modo reconhecido do RLC (ARQ) como wrapper de tráfego (kind ``traffic``, nome ``rlc_am``).
+
+Envolve qualquer componente de tráfego por pacotes (``ftp3``, ``cbr``, ``voip``, ``video_ngmn``, ``xr``,
+``mix``, ou um plugin construído sobre :class:`~vektorran.traffic.queue.PacketQueue`) e substitui "um TB que
+falha ``max_tx`` vezes no HARQ é perdido" pela retransmissão RLC AM (3GPP TS 38.322 §5.3):
+
+* A entidade RLC receptora detecta os dados faltantes quando o ``t-Reassembly`` expira e os reporta numa STATUS
+  PDU (TS 38.322 §5.2.3.2.4, §5.3.4); o transmissor então os retransmite (§5.3.2). Modelado assim: o payload de
+  um TB que falhou no HARQ fica *retido* e se torna disponível para retransmissão
+  ``t_reassembly_ms + status_delay_ms`` após a falha de HARQ (no mínimo no slot seguinte); dados pendentes de
+  retransmissão são enviados antes dos dados novos (TS 38.322 §5.3.1, prioridade das retransmissões sobre novas
+  AMD PDUs) e contam em ``buffer_bits`` e no atraso HOL.
+* Cada segmento carrega a sua contagem de retransmissões RLC (``RETX_COUNT``, TS 38.322 §5.3.2). Dados que
+  falham de novo no HARQ após ``max_retx_threshold`` retransmissões RLC são perdidos (motivo ``"rlc"``, a SDU
+  RLC = o pacote, com o seu resto não enviado) — o ponto em que uma entidade RLC real indica a falha às
+  camadas superiores (falha de enlace de rádio).
+* Eventos ``requeue`` do HARQ (``harq.on_max_tx_failure = "requeue"``) e outros motivos de perda são passados ao
+  componente envolvido sem alteração.
+* ``groups``: com um modelo interno ``mix``, só os UEs dos grupos de tráfego nomeados usam RLC AM (p.ex. FTP
+  sobre AM, VoIP/vídeo sobre UM); as perdas de HARQ dos outros UEs são repassadas.
+
+Estatísticas (``stats()``): as do componente envolvido, com ``rlc_retx_bits`` / ``rlc_retx_segments`` (dados
+entregues à retransmissão RLC), ``rlc_held_bits`` (aguardando agora) e ``dropped_bits_rlc`` /
+``dropped_pkts_rlc`` (máximo de retransmissões atingido). Os atrasos de pacote incluem o atraso do ARQ.
+Envolver ``full_buffer`` (sem fila) é permitido: as perdas são repassadas.
+
+Simplificações: as fronteiras dos segmentos são as fronteiras dos TBs (sem contabilidade de tamanho de PDU RLC
+/ SO), polling e ``t-PollRetransmit`` não são modelados (supõe-se que o report STATUS chega), e a própria
+STATUS PDU não ocupa recursos de uplink.
 """
 
 from __future__ import annotations
@@ -45,7 +75,10 @@ from vektorran.traffic.queue import PacketQueue
 
 
 class InnerTraffic(BaseModel):
-    """The wrapped traffic component."""
+    """The wrapped traffic component.
+
+    PT-BR: O componente de tráfego envolvido.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -79,7 +112,10 @@ class InnerTraffic(BaseModel):
     ],
 )
 class RlcAmTraffic(Component):
-    """RLC AM wrapper around another traffic component (see module docstring)."""
+    """RLC AM wrapper around another traffic component (see module docstring).
+
+    PT-BR: Wrapper RLC AM em torno de outro componente de tráfego (ver a docstring do módulo).
+    """
 
     class Params(ParamsModel):
         inner: InnerTraffic = Field(default_factory=InnerTraffic, description="Wrapped traffic component.")
@@ -111,7 +147,7 @@ class RlcAmTraffic(Component):
         self.inner = registry.create("traffic", spec.name, dict(spec.params))
         self._tx_slot = _accepts_tx_slot(self.inner)
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def bind(self, layout: Layout) -> None:
         super().bind(layout)
         self.inner.bind(layout)
@@ -127,7 +163,10 @@ class RlcAmTraffic(Component):
         self._am_ue: np.ndarray | None = None
 
     def _am_mask(self) -> np.ndarray | None:
-        """[U] bool: UEs in AM (None = every UE)."""
+        """[U] bool: UEs in AM (None = every UE).
+
+        PT-BR: [U] bool: UEs em AM (None = todos os UEs).
+        """
         names = self.params.groups
         if names is None:
             return None
@@ -153,17 +192,19 @@ class RlcAmTraffic(Component):
         return q if isinstance(q, PacketQueue) else None
 
     def __getattr__(self, name: str) -> Any:  # extra API of the wrapped model (group, summary_by_group, ...)
+        # PT: API extra do modelo envolvido (group, summary_by_group, ...)
         inner = self.__dict__.get("inner")
         if inner is None or name.startswith("__"):
             raise AttributeError(name)
         return getattr(inner, name)
 
-    # ------------------------------------------------------------------ Traffic protocol
+    # ------------------------------------------------------------------ Traffic protocol / protocolo Traffic
     def arrive(self, slot: int, t_s: float, dt_s: float, rng: np.random.Generator) -> None:
         self.inner.arrive(slot, t_s, dt_s, rng)
         q = self.queue
         if q is not None:
             q.tick(slot)  # idempotent (drop_expired already ticks); robust for other inner models
+            # PT: idempotente (drop_expired já avança o relógio); robusto para outros modelos internos
 
     def buffer_bits(self) -> np.ndarray:
         return self.inner.buffer_bits()

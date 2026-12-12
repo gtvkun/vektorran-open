@@ -40,6 +40,8 @@ deep-reinforcement-learning methods.
 | analyse results | [How-to: xarray analysis](howto/analyze-results.md) |
 | know what is implemented and how fast it is | [Catalog](catalog/index.md), [Benchmarks](benchmarks.md), [FAQ](faq.md) |
 
-The design is described in [Architecture](ARCHITECTURE.md) (in Portuguese) and
+The design is described in [Architecture](ARCHITECTURE.md) and
 [Interfaces](INTERFACES.md). The [Specs](specs/antenna.md) section has the
-standard-by-standard implementation notes (in Portuguese).
+standard-by-standard implementation notes. The whole site is available in English and
+Brazilian Portuguese (language switcher in the header); the [glossary](glossary.md) lists the
+terms used in both languages.

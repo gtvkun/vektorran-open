@@ -13,6 +13,15 @@ Usage::
     for r in run_contracts("pathloss", MyPathloss): print(r)
 
 Every parameter set in ``card.examples`` is tested in addition to the defaults.
+
+PT-BR: Testes de contrato: invariantes que todo componente de um kind deve satisfazer.
+
+Um *contrato* é uma função ``check(env) -> None`` que levanta ``AssertionError`` em caso de violação. ``env`` é
+um :class:`ContractEnv` que constrói instâncias novas e reiniciadas do componente sob teste. Os contratos são
+registrados por kind com :func:`contract`; falhas com ``severity="required"`` fazem :func:`assert_contracts`
+falhar, as ``"recommended"`` são só reportadas.
+
+Uso: ver o exemplo acima. Todo conjunto de parâmetros em ``card.examples`` é testado além dos defaults.
 """
 
 from __future__ import annotations
@@ -72,7 +81,10 @@ class ContractResult:
 
 
 class ContractEnv:
-    """Builds fresh instances of the component under test (reset to ``info``)."""
+    """Builds fresh instances of the component under test (reset to ``info``).
+
+    PT-BR: Constrói instâncias novas do componente sob teste (reiniciadas para ``info``).
+    """
 
     def __init__(self, cls: type[Component], params: dict[str, Any] | None = None):
         self.cls = cls
@@ -96,7 +108,10 @@ _CONTRACTS: dict[str, list[tuple[str, Severity, Check]]] = {}
 
 
 def contract(kind: str, severity: Severity = "required") -> Callable[[Check], Check]:
-    """Register a contract check for ``kind`` (``"*"`` = every kind)."""
+    """Register a contract check for ``kind`` (``"*"`` = every kind).
+
+    PT-BR: Registra uma verificação de contrato para ``kind`` (``"*"`` = todo kind).
+    """
 
     def deco(fn: Check) -> Check:
         _CONTRACTS.setdefault(kind, []).append((fn.__name__, severity, fn))
@@ -112,7 +127,10 @@ def contracts_for(kind: str) -> list[tuple[str, Severity, Check]]:
 def run_contracts(
     kind: str, component: str | type[Component], params: dict[str, Any] | None = None
 ) -> list[ContractResult]:
-    """Run all contracts of ``kind`` on a registered name or a class."""
+    """Run all contracts of ``kind`` on a registered name or a class.
+
+    PT-BR: Roda todos os contratos de ``kind`` sobre um nome registrado ou uma classe.
+    """
     cls = registry.get(kind, component) if isinstance(component, str) else component
     name = getattr(cls, "name", "") or cls.__name__
     card = getattr(cls, "card", None)
@@ -138,7 +156,10 @@ def run_contracts(
 def assert_contracts(
     kind: str, component: str | type[Component], params: dict[str, Any] | None = None
 ) -> list[ContractResult]:
-    """Run contracts and raise ``AssertionError`` listing every *required* failure."""
+    """Run contracts and raise ``AssertionError`` listing every *required* failure.
+
+    PT-BR: Roda os contratos e levanta ``AssertionError`` listando toda falha *obrigatória*.
+    """
     res = run_contracts(kind, component, params)
     failed = [r for r in res if not r.passed and r.severity == "required"]
     if failed:
@@ -150,14 +171,14 @@ def _close(a: Any, b: Any) -> bool:
     return bool(np.array_equal(np.asarray(a), np.asarray(b), equal_nan=True))
 
 
-# ============================================================================ generic
+# ============================================================================ generic / genéricos
 @contract("*")
 def card_and_params(env: ContractEnv) -> None:
     card = getattr(env.cls, "card", None)
     assert card is not None, "class is not registered (no card)"
     assert card.summary, "card.summary is empty"
     assert card.status in ("validated", "tested", "experimental")
-    env.cls.Params.model_json_schema()  # serializable schema
+    env.cls.Params.model_json_schema()  # serializable schema / PT: schema serializável
     inst = env.make()
     assert isinstance(inst, Component), "components must subclass vektorran.core.component.Component"
     for m in required_methods(card.kind):
@@ -317,7 +338,10 @@ def fading_unit_mean_power(env: ContractEnv) -> None:
 
 @contract("fading")
 def fading_matrix_shapes(env: ContractEnv) -> None:
-    """v1.2 optional ``matrix``: H [K,R,T,B'] with unique links incl. every serving link."""
+    """v1.2 optional ``matrix``: H [K,R,T,B'] with unique links incl. every serving link.
+
+    PT-BR: ``matrix`` opcional da v1.2: H [K,R,T,B'] com enlaces únicos, incluindo todo enlace servidor.
+    """
     if not callable(getattr(env.cls, "matrix", None)):
         return
     import dataclasses
@@ -352,7 +376,12 @@ def _mimo_info(env: ContractEnv) -> Any:
 @contract("precoder")
 def precoder_unit_columns(env: ContractEnv) -> None:
     """SU call ``weights(H[K,B,R,T], csi, ues=, layers=)`` (or MU call on [G,N,T]): unit-norm
-    columns for the requested layers, zero beyond."""
+    columns for the requested layers, zero beyond.
+
+    PT-BR: Chamada SU ``weights(H[K,B,R,T], csi, ues=, layers=)`` (ou chamada MU sobre [G,N,T]): colunas de norma
+    unitária
+    para as camadas pedidas, zero além delas.
+    """
     info = _mimo_info(env)
     pre = env.make(info)
     rng = env.rng(4)
@@ -365,7 +394,7 @@ def precoder_unit_columns(env: ContractEnv) -> None:
     ues, layers = np.arange(k), np.array([1, 2, 1, 2, 2])
     try:
         W = np.asarray(pre.weights(H, csi, ues=ues, layers=layers))
-    except TypeError:  # MU precoder: stacked effective channels
+    except TypeError:  # MU precoder: stacked effective channels / PT: precoder MU: canais efetivos empilhados
         Heff = H[:, 0, :, :]  # [G,N=2,T]
         W = np.asarray(pre.weights(Heff, None))
         assert W.shape == (k, 4, 2)
@@ -421,7 +450,7 @@ def csi_report_shapes_deterministic(env: ContractEnv) -> None:
     assert all(_close(x, y) for x, y in zip(*outs, strict=True))
 
 
-# ============================================================================ link abstraction
+# ============================================================================ link abstraction / abstração de enlace
 def _alloc_from_ctx(env: ContractEnv, seed: int = 0) -> tuple[Any, Allocation, np.ndarray]:
     ctx = make_context(env.info, seed=seed, p_empty=0.0)
     sched = registry.create("scheduler", "round_robin", {"buffer_aware": False})
@@ -469,7 +498,7 @@ def bler_range_monotonic_and_decode(env: ContractEnv) -> None:
     assert not np.any(np.asarray(link.decode(np.ones(20), env.rng(4))))
 
 
-# ============================================================================ link adaptation
+# ============================================================================ link adaptation / adaptação de enlace
 @contract("link_adaptation")
 def la_outputs(env: ContractEnv) -> None:
     la = env.make()
@@ -539,7 +568,7 @@ def harq_process_flow(env: ContractEnv) -> None:
     assert delivered + lost <= registered + 1e-6, "HARQ delivered/lost more bits than registered"
 
 
-# ============================================================================ scheduler
+# ============================================================================ scheduler / escalonador
 def _sched_run(env: ContractEnv, seed: int, n_slots: int = 4, **ctx_kw: Any) -> list[Allocation]:
     s = env.make()
     out = []
@@ -609,11 +638,12 @@ def scheduler_retx_served_first(env: ContractEnv) -> None:
 @contract("scheduler", "recommended")
 def scheduler_buffer_aware(env: ContractEnv) -> None:
     info = env.info
-    buf = np.full(info.n_ues, 50.0)  # tiny buffers: one RB is plenty
+    buf = np.full(info.n_ues, 50.0)  # tiny buffers: one RB is plenty / PT: buffers minúsculos: um RB basta
     ctx = make_context(info, seed=4, buffer_bits=buf, sinr_db_range=(10.0, 20.0))
     sched = env.make()
     if getattr(getattr(sched, "params", None), "buffer_aware", True) is False:
         return  # explicitly configured as buffer-unaware
+        # PT: configurado explicitamente como sem consciência de buffer
     a = sched.allocate(ctx)
     n = a.n_rb()
     assert np.all(n <= 1), f"buffer of 50 bits got {n.max()} RBs"
@@ -633,7 +663,7 @@ def scheduler_work_conserving(env: ContractEnv) -> None:
     assert np.all((a.rb_owner >= 0).any(axis=1)), "a cell with backlogged UEs stayed idle"
 
 
-# ============================================================================ traffic
+# ============================================================================ traffic / tráfego
 @contract("traffic")
 def traffic_queue_invariants(env: ContractEnv) -> None:
     t, rng, info = env.make(), env.rng(0), env.info
@@ -673,7 +703,7 @@ def traffic_queue_invariants(env: ContractEnv) -> None:
     assert np.allclose(np.asarray(st["in_flight_bits"]), 0.0, atol=1e-6), "nothing should remain in flight"
 
 
-# ============================================================================ association / handover
+# ======================================================================= association / handover / associação / handover
 @contract("association")
 def association_valid(env: ContractEnv) -> None:
     info = env.info
@@ -709,7 +739,7 @@ def handover_state(env: ContractEnv) -> None:
         assert np.asarray(h.interrupted).shape == (info.n_ues,)
 
 
-# ============================================================================ metric
+# ============================================================================ metric / métrica
 @contract("metric")
 def metric_summary(env: ContractEnv) -> None:
     m = env.make()

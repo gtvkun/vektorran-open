@@ -9,6 +9,18 @@ Automatic block sizes (Rappaport 2002, §5.4): coherence time ``T_c = 0.423 / f_
 and coherence bandwidth ``B_c ≈ 1/(5 DS)`` (eq. 5.39, correlation 0.5) ->
 ``block_rbs = max(1, round(B_c / (12·SCS)))``. Time blocks are aligned to ``t = 0``
 (``floor(t / T_c)``), so UEs with the same speed renew their gains in the same slot.
+
+PT-BR: Desvanecimento em blocos (``fading.md`` §6.4) — o modelo seletivo em frequência mais rápido.
+
+O ganho de potência de cada enlace é constante em blocos de ``block_time_s`` × ``block_rbs`` e independente
+entre blocos: ``g ~ Exp(1)`` (Rayleigh) ou, para enlaces LOS quando ``los_k_db`` é definido,
+``|√(K/(K+1)) e^{jφ} + √(1/(K+1)) CN(0,1)|²`` (Rice, média 1).
+
+Tamanhos automáticos de bloco (Rappaport 2002, §5.4): tempo de coerência ``T_c = 0.423 / f_D`` (eq. 5.40.c)
+por UE, com ``f_D = v f_c / c`` (UE estático -> um bloco para a execução inteira), e banda de coerência
+``B_c ≈ 1/(5 DS)`` (eq. 5.39, correlação 0.5) -> ``block_rbs = max(1, round(B_c / (12·SCS)))``. Os blocos de
+tempo são alinhados a ``t = 0`` (``floor(t / T_c)``), então UEs com a mesma velocidade renovam seus ganhos no
+mesmo slot.
 """
 
 from __future__ import annotations
@@ -50,7 +62,10 @@ SPEED_OF_LIGHT = 299_792_458.0
     ],
 )
 class BlockFading(Component):
-    """Rayleigh/Rice block fading (per link, per time × RB block)."""
+    """Rayleigh/Rice block fading (per link, per time × RB block).
+
+    PT-BR: Desvanecimento em blocos Rayleigh/Rice (por enlace, por bloco tempo × RB).
+    """
 
     class Params(ParamsModel):
         block_time_s: float | None = Field(
@@ -81,7 +96,7 @@ class BlockFading(Component):
         self._blk: np.ndarray | None = None
         self._out: np.ndarray | None = None
 
-    # ------------------------------------------------------------------ sizes
+    # ------------------------------------------------------------------ sizes / tamanhos
     def rbs_per_block(self) -> int:
         info = self.info
         assert info is not None
@@ -106,9 +121,12 @@ class BlockFading(Component):
             tc = np.where(fd > 0, 0.423 / np.where(fd > 0, fd, 1.0), np.inf)
         return np.maximum(tc, info.slot_duration_s)
 
-    # ------------------------------------------------------------------ draws
+    # ------------------------------------------------------------------ draws / sorteios
     def _draw(self, los: np.ndarray, n_blk: int, rng: np.random.Generator) -> np.ndarray:
-        """Gains [C, U', n_blk] for links with LOS flags ``los`` [C, U']."""
+        """Gains [C, U', n_blk] for links with LOS flags ``los`` [C, U'].
+
+        PT-BR: Ganhos [C, U', n_blk] para enlaces com flags LOS ``los`` [C, U'].
+        """
         shape = (*los.shape, n_blk)
         k_db = self.params.los_k_db
         if k_db is None or not los.any():

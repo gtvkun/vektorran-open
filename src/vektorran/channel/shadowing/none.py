@@ -1,4 +1,7 @@
-"""No shadow fading (reference/minimal component)."""
+"""No shadow fading (reference/minimal component).
+
+PT-BR: Sem sombreamento (componente de referência/mínimo).
+"""
 
 from __future__ import annotations
 
@@ -16,7 +19,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class NoShadowing(Component):
-    """Zero shadowing."""
+    """Zero shadowing.
+
+    PT-BR: Sombreamento zero.
+    """
 
     def sample(
         self,

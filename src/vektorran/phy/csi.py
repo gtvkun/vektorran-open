@@ -4,6 +4,13 @@ Reports the measured per-RB SINR itself (mode ``ideal_sinr`` of ``csi_harq_la.md
 CQI quantization, rank 1, no PMI). A measurement taken in slot t is usable from slot
 ``t + delay_slots`` on; UEs measure every ``period_slots`` slots (offset 0). Before the
 first usable report ``valid = False`` and the SINR is 0 (UE not schedulable).
+
+PT-BR: CSI ideal (opcionalmente periódica e atrasada) (componente de referência/mínimo).
+
+Reporta a própria SINR medida por RB (modo ``ideal_sinr`` de ``csi_harq_la.md`` §3: sem quantização de CQI,
+rank 1, sem PMI). Uma medição feita no slot t pode ser usada a partir do slot ``t + delay_slots``; os UEs
+medem a cada ``period_slots`` slots (offset 0). Antes do primeiro report utilizável ``valid = False`` e a
+SINR é 0 (UE não escalonável).
 """
 
 from __future__ import annotations
@@ -28,7 +35,10 @@ from vektorran.core.registry import register
     examples=[{"delay_slots": 0}, {"delay_slots": 3, "period_slots": 5}],
 )
 class IdealCsi(Component):
-    """Ideal SINR CSI."""
+    """Ideal SINR CSI.
+
+    PT-BR: CSI de SINR ideal.
+    """
 
     class Params(ParamsModel):
         delay_slots: int = Field(
@@ -61,7 +71,11 @@ class IdealCsi(Component):
 
     def invalidate(self, ue: np.ndarray) -> None:
         """Handover hook: reports of ``ue`` measured up to now are discarded (valid=False until a
-        later measurement is usable)."""
+        later measurement is usable).
+
+        PT-BR: Hook de handover: os reports de ``ue`` medidos até agora são descartados (valid=False até que uma medição
+        posterior possa ser usada).
+        """
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:
             return

@@ -1,4 +1,7 @@
-"""Omnidirectional BS antenna (reference/minimal component)."""
+"""Omnidirectional BS antenna (reference/minimal component).
+
+PT-BR: Antena omnidirecional de BS (componente de referência/mínimo).
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class Omni(Component):
-    """Constant gain in every direction."""
+    """Constant gain in every direction.
+
+    PT-BR: Ganho constante em todas as direções.
+    """
 
     class Params(ParamsModel):
         gain_dbi: float = Field(0.0, description="Constant gain.", json_schema_extra={"unit": "dBi"})

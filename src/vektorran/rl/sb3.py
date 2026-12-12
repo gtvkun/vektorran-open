@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import contextlib
+import inspect
 import io
 import time
 from collections.abc import Iterator, Mapping
@@ -24,13 +25,20 @@ import numpy as np
 #: SB3 algorithms usable from ``vektor rl train`` (``sb3_contrib`` is not required).
 ALGOS = ("ddpg", "td3", "sac", "ppo", "a2c")
 OFF_POLICY = ("ddpg", "td3", "sac")
+#: ``sb3_contrib`` algorithms that :func:`load_model` also knows (``maskppo`` = MaskablePPO).
+CONTRIB_ALGOS = {"maskppo": "MaskablePPO"}
 
 
 def algo_class(algo: str) -> type:
-    """SB3 class for ``algo`` (case-insensitive name from :data:`ALGOS`)."""
+    """SB3 class for ``algo`` (case-insensitive name from :data:`ALGOS`, or ``maskppo`` for
+    ``sb3_contrib.MaskablePPO``)."""
     import stable_baselines3 as sb3
 
     name = algo.lower()
+    if name in CONTRIB_ALGOS:
+        import sb3_contrib
+
+        return getattr(sb3_contrib, CONTRIB_ALGOS[name])
     if name not in ALGOS:
         raise ValueError(f"unknown algorithm {algo!r}; choose from {', '.join(ALGOS)}")
     return getattr(sb3, name.upper())
@@ -59,7 +67,7 @@ def _in_memory_torch_load() -> Iterator[None]:
 def infer_algo(path: str | Path) -> str | None:
     """Algorithm guessed from the file name (``ddpg_scores.zip`` -> ``ddpg``), else None."""
     stem = Path(path).stem.lower()
-    for a in ALGOS:
+    for a in (*CONTRIB_ALGOS, *ALGOS):
         if stem == a or stem.startswith(a + "_") or stem.endswith("_" + a):
             return a
     return None
@@ -163,7 +171,8 @@ def train(
 class NormalizedPolicy:
     """An SB3 model with fixed observation normalization ``clip((obs − μ)/√(σ² + ε), ±c)`` (the
     statistics of ``VecNormalize`` frozen at the end of training, stored as ``obs_norm.npz``).
-    ``predict(obs, deterministic=True)`` accepts one observation (or a batch) like SB3."""
+    ``predict(obs, deterministic=True)`` accepts one observation (or a batch) like SB3;
+    ``action_masks`` is passed on to models that take it (``MaskablePPO``)."""
 
     def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,
                  clip: float = 10.0, eps: float = 1e-8):  # fmt: skip
@@ -179,8 +188,14 @@ class NormalizedPolicy:
             return o
         return np.clip((o - self.mean) / np.sqrt(self.var + self.eps), -self.clip, self.clip).astype(np.float32)
 
-    def predict(self, obs: Any, state: Any = None, episode_start: Any = None, deterministic: bool = True) -> Any:
-        return self.model.predict(self.normalize(obs), state, episode_start, deterministic=deterministic)
+    def predict(
+        self, obs: Any, state: Any = None, episode_start: Any = None, deterministic: bool = True,
+        action_masks: Any = None,
+    ) -> Any:  # fmt: skip
+        kw: dict[str, Any] = {}
+        if action_masks is not None and "action_masks" in inspect.signature(self.model.predict).parameters:
+            kw["action_masks"] = action_masks
+        return self.model.predict(self.normalize(obs), state, episode_start, deterministic=deterministic, **kw)
 
     @property
     def policy(self) -> Any:

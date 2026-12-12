@@ -52,6 +52,46 @@ kind                      source → target                              t_trigg
 Randomness: only the optional measurement error, drawn with a counter-based generator keyed
 by (slot, cell, UE) so it does not depend on the call order. Its seed is ``seed`` unless the
 engine passes ``rng=`` to :meth:`A3Handover.start` (then one integer is drawn from it).
+
+PT-BR: Mobilidade em modo conectado: filtro L3 → evento A3 → execução do handover, RLM/RLF e contadores de MRO.
+
+Implementa ``docs/specs/rrm.md`` §5–§9 como um único componente ``handover`` (``a3``):
+
+1. **Medições** — a cada ``l1_period_ms`` (escalonado por UE) a amostra L1 de RSRP de cada célula
+   (TS 38.215 §5.1.1; o motor passa o RSRP de grande escala por RE, com erro de medição gaussiano opcional) é
+   filtrada em L3 (TS 38.331 §5.5.3.2, :mod:`vektorran.rrm.l3`).
+2. **Evento A3** (TS 38.331 §5.5.4.4), sobre os valores filtrados, intrafrequência (Ofn = Ofp = 0): condições
+   de entrada (A3-1) e saída (A3-2) como acima.
+
+   Ocn/Ocp = ``cellIndividualOffset`` (``cio_db`` [C], ajustável em tempo de execução com
+   :meth:`A3Handover.set_cio` — uma alavanca de balanceamento de carga por mobilidade / RL). A condição de
+   entrada deve valer em toda avaliação durante ``timeToTrigger``; um temporizador TTT por UE (qualquer
+   vizinha), reiniciado quando nenhuma vizinha satisfaz a condição de entrada (``ttt_reset="entry_fail"``) ou
+   só quando todas as vizinhas satisfazem a condição de saída (``"leave"``). Alvo = vizinha com o maior
+   Mn + Ocn quando o TTT expira (empates: menor índice de célula).
+3. **Execução** (rrm.md §7): disparo em ``t_trig`` → MeasurementReport (``report_delay_ms``) → preparação
+   (``prep_delay_ms``) → comando de HO em ``t_cmd``; o UE fica *interrompido* (não escalonável) durante
+   ``[t_cmd, t_cmd + interruption)`` e é servido pela célula-alvo depois. ``interruption_ms = 0`` idealiza
+   DAPS / make-before-break (Rel-16).
+4. **RLM / RLF** (TS 38.331 §5.3.10, TS 38.133 §8.1): a cada ``rlm_period_ms``, a SINR wideband média da
+   servidora (dB) em ``rlm_out_window_ms`` abaixo de ``q_out_db`` é uma indicação de out-of-sync, e a média
+   em ``rlm_in_window_ms`` acima de ``q_in_db`` uma indicação de in-sync. N310 out-of-sync consecutivos
+   iniciam o T310, N311 in-sync consecutivos o param; a expiração do T310 é uma falha de enlace de rádio
+   (RLF). O UE então fica interrompido por ``reestablish_ms`` e se restabelece na célula mais forte (máximo
+   RSRP, seleção de célula da TS 38.304 aproximada). *Falha de HO*: RLF enquanto o HO está sendo preparado,
+   ou SINR wideband da célula-alvo (plena carga, calculada da matriz de RSRP) abaixo de ``q_out_db`` ao fim
+   da execução.
+5. **Estatísticas** (rrm.md §9; classes de MRO da TS 38.300 §15.5.2.2 / TS 36.300 §22.4.2.2): ping-pong = HO de
+   volta à servidora anterior dentro de ``pingpong_window_ms`` do último HO (TR 36.839); *too late* = RLF (ou
+   falha de HO na preparação) com restabelecimento em outra célula e sem HO recente; *too early* = RLF dentro
+   de ``mro_window_ms`` após um HO (ou uma falha de execução) com restabelecimento na célula de origem;
+   *wrong cell* = idem, mas numa terceira célula.
+
+Eventos (:class:`~vektorran.core.interfaces.HoEvents`, um registro por (UE, tipo)): ver a tabela acima.
+
+Aleatoriedade: só o erro de medição opcional, sorteado com um gerador baseado em contador indexado por (slot,
+célula, UE), de modo que não depende da ordem de chamada. Sua semente é ``seed``, a menos que o motor passe
+``rng=`` para :meth:`A3Handover.start` (então um inteiro é sorteado dele).
 """
 
 from __future__ import annotations
@@ -72,6 +112,7 @@ Array = np.ndarray
 
 CONNECTED, PREPARING, EXECUTING, REESTABLISHING = 0, 1, 2, 3
 # cause of a pending re-establishment (MRO classification)
+# PT: causa de um restabelecimento pendente (classificação MRO)
 _F_RLF, _F_PREP, _F_EXEC = 1, 2, 3
 
 _REFS = [
@@ -85,7 +126,10 @@ _REFS = [
 
 
 def ms_to_slots(ms: float, slot_s: float) -> int:
-    """ceil(ms / slot duration) (rrm.md §7: ``ms_to_slots(ceil)``)."""
+    """ceil(ms / slot duration) (rrm.md §7: ``ms_to_slots(ceil)``).
+
+    PT-BR: ceil(ms / duração do slot) (rrm.md §7: ``ms_to_slots(ceil)``).
+    """
     return math.ceil(float(ms) * 1e-3 / slot_s - 1e-9)
 
 
@@ -96,7 +140,10 @@ def _half_db_step(v: float, name: str) -> float:
 
 
 class _Events:
-    """Accumulates HoEvents records of one slot."""
+    """Accumulates HoEvents records of one slot.
+
+    PT-BR: Acumula os registros de HoEvents de um slot.
+    """
 
     def __init__(self) -> None:
         self.parts: list[tuple[Array, Array, Array, Array, Array, str]] = []
@@ -141,7 +188,10 @@ class _Events:
     ],
 )
 class A3Handover(Component):
-    """Event-A3 handover state machine (see module docstring)."""
+    """Event-A3 handover state machine (see module docstring).
+
+    PT-BR: Máquina de estados de handover por evento A3 (ver a docstring do módulo).
+    """
 
     class Params(ParamsModel):
         a3_offset_db: float = Field(
@@ -268,7 +318,7 @@ class A3Handover(Component):
                 raise ValueError("q_in_db must be >= q_out_db")
             return self
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         p = self.params
@@ -295,7 +345,10 @@ class A3Handover(Component):
         self.counts: dict[str, int] = {}
 
     def start(self, serving: Array, rsrp_dbm: Array, rng: np.random.Generator | None = None) -> None:
-        """Initial state: serving cells [U] and the first RSRP sample [C,U] (F_0 = M_1)."""
+        """Initial state: serving cells [U] and the first RSRP sample [C,U] (F_0 = M_1).
+
+        PT-BR: Estado inicial: células servidoras [U] e a primeira amostra de RSRP [C,U] (F_0 = M_1).
+        """
         if self.info is None:
             raise RuntimeError("reset(info) must be called before start()")
         rsrp = np.asarray(rsrp_dbm, dtype=float)
@@ -324,14 +377,15 @@ class A3Handover(Component):
         self.t_cmd = m1.copy()
         self.t_done = m1.copy()
         self.t_int_start = m1.copy()
-        self.prev_cell = m1.copy()  # serving cell before the last HO
-        self.last_ho_slot = m1.copy()  # slot of the last successful HO
+        self.prev_cell = m1.copy()  # serving cell before the last HO / PT: servidora antes do último HO
+        self.last_ho_slot = m1.copy()  # slot of the last successful HO / PT: slot do último HO bem-sucedido
         self.last_ho_source = m1.copy()
         self.fail_cause = np.zeros(n_u, dtype=np.int8)
         self.fail_slot = m1.copy()
         self.fail_src = m1.copy()
         self.fail_tgt = m1.copy()
         # radio link monitoring
+        # PT: monitoramento de enlace de rádio
         L = max(self._n_out, self._n_in)
         self._ring = np.zeros((n_u, L))
         self._ring_ptr = 0
@@ -344,17 +398,28 @@ class A3Handover(Component):
         self.counts = {}
 
     def set_cio(self, cio_db: Array) -> None:
-        """Set the cell individual offsets Ocn [C] (dB), e.g. from a load-balancing / RL agent."""
+        """Set the cell individual offsets Ocn [C] (dB), e.g. from a load-balancing / RL agent.
+
+        PT-BR: Define os cell individual offsets Ocn [C] (dB), p.ex. vindos de um agente de balanceamento de carga / RL.
+        """
         self.cio_db = np.asarray(cio_db, dtype=float).copy()
 
     def stats(self) -> dict[str, int]:
-        """Cumulative number of records per event kind since :meth:`start`."""
+        """Cumulative number of records per event kind since :meth:`start`.
+
+        PT-BR: Número acumulado de registros por tipo de evento desde :meth:`start`.
+        """
         return dict(self.counts)
 
     # ------------------------------------------------------------------ slot
     def step(self, slot: int, rsrp_dbm: Array, sinr_serv_db: Array, rng: np.random.Generator | None = None) -> HoEvents:
         """Advance the state machine to ``slot`` with the current RSRP [C,U] (dBm per RE) and
-        serving wideband SINR [U] (dB); returns the events of this slot."""
+        serving wideband SINR [U] (dB); returns the events of this slot.
+
+        PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR wideband da
+        servidora
+        [U] (dB); devolve os eventos deste slot.
+        """
         rsrp = np.asarray(rsrp_dbm, dtype=float)
         ev = _Events()
         if self.params.rlf_enabled:
@@ -377,7 +442,7 @@ class A3Handover(Component):
             self.counts[k] = self.counts.get(k, 0) + 1
         return out
 
-    # ------------------------------------------------------------------ measurements / A3
+    # ------------------------------------------------------------------ measurements / A3 / medições / A3
     def _measure(self, slot: int, rsrp: Array, ev: _Events) -> None:
         p = self.params
         due = np.flatnonzero(((slot - self._l1_phase) % self._l1_slots == 0) & (self.phase <= PREPARING))
@@ -420,7 +485,7 @@ class A3Handover(Component):
         self.t_cmd[u] = slot + self._n_report + self._n_prep
         self.ttt_start[u] = -1
 
-    # ------------------------------------------------------------------ execution
+    # ------------------------------------------------------------------ execution / execução
     def _sinr_full_load_db(self, rsrp: Array, cell: Array, ues: Array) -> Array:
         lin = 10.0 ** (rsrp[:, ues] / 10.0)
         s = lin[cell, np.arange(ues.size)]
@@ -448,7 +513,10 @@ class A3Handover(Component):
             self._fail(slot, uf, _F_EXEC, src[fail], tgt[fail])
 
     def _fail(self, slot: int, u: Array, cause: int, src: Array, tgt: Array) -> None:
-        """Start a re-establishment (interruption continues if already interrupted)."""
+        """Start a re-establishment (interruption continues if already interrupted).
+
+        PT-BR: Inicia um restabelecimento (a interrupção continua se já estiver interrompido).
+        """
         newly = self.phase[u] <= PREPARING
         self.t_int_start[u[newly]] = slot
         self.phase[u] = REESTABLISHING
@@ -466,6 +534,7 @@ class A3Handover(Component):
         cause, src, tgt = self.fail_cause[u], self.fail_src[u], self.fail_tgt[u]
         recent = (self.last_ho_slot[u] >= 0) & (self.fail_slot[u] - self.last_ho_slot[u] < self._n_mro)
         # RLF in a cell reached by a recent HO: too early (back to the HO source) / wrong cell
+        # PT: RLF numa célula alcançada por um HO recente: too early (de volta à origem do HO) / wrong cell
         after_ho = (cause == _F_RLF) & recent
         hs = self.last_ho_source[u]
         too_early = (after_ho & (new == hs)) | ((cause == _F_EXEC) & (new == src))
@@ -476,6 +545,7 @@ class A3Handover(Component):
         ev.add(u[wrong], old[wrong], new[wrong], self.fail_slot[u[wrong]], slot, "wrong_cell")
         self.serving[u] = new
         self.last_ho_slot[u] = -1  # a re-establishment is not a HO (no ping-pong across it)
+        # PT: um restabelecimento não é um HO (sem ping-pong através dele)
         self.prev_cell[u] = -1
         self.fail_cause[u] = 0
         self._to_connected(u)
@@ -509,7 +579,7 @@ class A3Handover(Component):
             self._acc_n[:] = 0
             if idx.size:
                 age = np.arange(L)
-                cols = (pos - age) % L  # newest first
+                cols = (pos - age) % L  # newest first / PT: mais recente primeiro
                 vals = self._ring[idx][:, cols]
                 n_have = self._ring_n[idx][:, None]
 

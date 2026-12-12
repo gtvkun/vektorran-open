@@ -33,6 +33,41 @@ Model
   unified modcod table. Without it, it is captured from ``report.allocation.modcod`` in
   :meth:`observe` (default: ``modcod = mcs``) and Qm comes from ``mcs_table``.
 * ``HarqEvents.acked_tx_slot`` = slot of the successful transmission (feedback slot − K1).
+
+PT-BR: HARQ de downlink no estilo NR com N processos stop-and-wait por UE (``csi_harq_la.md`` §4).
+
+Modelo:
+
+* Por UE, ``n_processes`` processos (TS 38.331 ``nrofHARQ-ProcessesForPDSCH``); o estado vive em arrays
+  ``[U, P]`` (struct-of-arrays, sem objeto Python por TB).
+* Um TB enviado no slot t é decodificado em t (motor); seu ACK/NACK chega ao gNB em ``t + k1_slots``
+  (TS 38.213 §9.2.3, ``dl-DataToUL-ACK``) — os eventos de HARQ (entregue / perdido / requeue, feedback do
+  OLLA) são emitidos nesse slot. Após mais ``gnb_proc_slots`` o processo fica livre de novo (ACK) ou o TB é
+  oferecido para retransmissão (NACK). RTT mínimo do HARQ = ``k1_slots + gnb_proc_slots``.
+* A retransmissão k (k = 1, 2, ...) usa ``rv_sequence[k mod len]`` (TS 38.214 Tabela 5.1.2.1-2, ordem 0, 2, 3,
+  1). Após ``max_tx`` transmissões com falha o TB é descartado (``loss_reason = "harq"``) ou seu payload volta
+  para o início da fila (``requeue``, à la RLC-AM).
+* Combinação suave da SINR efetiva (``combine``):
+
+  - ``chase`` (Chase 1985): soma linear das SINRs efetivas de cada transmissão (exata para RBs idênticos num
+    canal plano em frequência; aproximação documentada nos demais casos).
+  - ``ir`` (acumulação de informação mútua; Frenger, Parkvall & Dahlman 2001): ``M = Σ_k G_k·Ī_k`` com
+    ``G_k = N_RE·Qm·ν`` bits codificados e ``Ī_k = I_Qm(γ_eff,k)`` MI BICM por bit; SINR equivalente da
+    primeira transmissão ``γ_eq = I_Qm1^{-1}(min(M/G_1, 1−1e−9))``. Para enlaces sem MCS (LA Shannon,
+    ``mcs = -1``) usa-se entrada gaussiana: ``G_k = N_RE·ν``, ``Ī = log2(1+γ)`` e ``γ_eq = 2^{M/G_1} − 1``. O
+    resultado nunca fica abaixo da SINR da própria transmissão atual (o receptor sempre pode descartar soft
+    bits antigos).
+  - ``none``: cada transmissão é decodificada sozinha.
+
+  Com a abstração de enlace MIESM usando o mesmo ``I_Qm``, ``I_Qm(γ_eff)`` é igual à MI média por RE, então a
+  acumulação IR a partir da SINR efetiva é exata.
+* TBs com ``tbs_bits <= 0`` não ocupam processo (proc devolvido ``-1``) e não produzem feedback: um TB de 0 bit
+  não é nem ACK nem NACK.
+* O ``modcod`` de um TB (necessário em :class:`RetxList` para a curva de BLER) é passado pelo motor a
+  ``register_tx(..., modcod=)`` (interfaces v1.1); o Qm é então tirado da tabela unificada de modcods. Sem ele,
+  é capturado de ``report.allocation.modcod`` em :meth:`observe` (default: ``modcod = mcs``) e o Qm vem de
+  ``mcs_table``.
+* ``HarqEvents.acked_tx_slot`` = slot da transmissão bem-sucedida (slot do feedback − K1).
 """
 
 from __future__ import annotations
@@ -78,7 +113,10 @@ _REFS = [
     ],
 )
 class NrHarq(Component):
-    """Per-UE HARQ processes with soft combining."""
+    """Per-UE HARQ processes with soft combining.
+
+    PT-BR: Processos HARQ por UE com combinação suave.
+    """
 
     class Params(ParamsModel):
         n_processes: int = Field(16, ge=1, le=32, description="HARQ processes per UE (nrofHARQ-ProcessesForPDSCH).")
@@ -105,7 +143,7 @@ class NrHarq(Component):
                 raise ValueError("rv_sequence must be a non-empty sequence of values in {0,1,2,3}")
             return v
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         n_u, n_p, n_b = info.n_ues, self.params.n_processes, info.n_rb
@@ -125,15 +163,17 @@ class NrHarq(Component):
         self.ready_slot = np.full(sh, -1, dtype=np.int64)
         self.ack = np.zeros(sh, dtype=bool)
         # combining state: acc = accumulated quantity after the current tx; base = before it
+        # PT: estado de combinação: acc = grandeza acumulada após a tx atual; base = antes dela
         self.acc = np.zeros(sh)
         self.acc_base = np.zeros(sh)
         self.g_cur = np.zeros(sh)  # coded bits (IR) of the current transmission
+        # PT: bits codificados (IR) da transmissão atual
         self.g_first = np.zeros(sh)
         self.qm_first = np.zeros(sh, dtype=np.int8)
         self.qm_cur = np.zeros(sh, dtype=np.int8)
         self._last = (np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, bool))
 
-    # ------------------------------------------------------------------ queries
+    # ------------------------------------------------------------------ queries / consultas
     def _release(self, slot: int) -> None:
         done = (self.state == _HOLD) & (self.ready_slot <= slot)
         if done.any():
@@ -144,7 +184,10 @@ class NrHarq(Component):
         return (self.state == _IDLE).any(axis=1)
 
     def n_free(self, slot: int) -> np.ndarray:
-        """[U] number of free processes (diagnostics)."""
+        """[U] number of free processes (diagnostics).
+
+        PT-BR: [U] número de processos livres (diagnóstico).
+        """
         self._release(slot)
         return (self.state == _IDLE).sum(axis=1)
 
@@ -173,7 +216,10 @@ class NrHarq(Component):
         )
 
     def rv_of(self, ue: np.ndarray, proc: np.ndarray) -> np.ndarray:
-        """RV used by the latest transmission of ``(ue, proc)`` [K] (-1 for proc -1)."""
+        """RV used by the latest transmission of ``(ue, proc)`` [K] (-1 for proc -1).
+
+        PT-BR: RV usada pela última transmissão de ``(ue, proc)`` [K] (-1 para proc -1).
+        """
         rv_seq = np.asarray(self.params.rv_sequence)
         ue, proc = np.asarray(ue, dtype=np.int64), np.asarray(proc, dtype=np.int64)
         ok = proc >= 0
@@ -182,7 +228,7 @@ class NrHarq(Component):
         out[ok] = rv_seq[(n - 1) % rv_seq.size]
         return out
 
-    # ------------------------------------------------------------------ transmission
+    # ------------------------------------------------------------------ transmission / transmissão
     def register_tx(
         self,
         slot: int,
@@ -198,7 +244,11 @@ class NrHarq(Component):
         modcod: np.ndarray | None = None,
     ) -> np.ndarray:
         """v1.1: ``modcod`` [K] (link-abstraction curve ids) gives Qm directly
-        (:data:`vektorran.phy.tables.MODCODS`); otherwise Qm comes from ``mcs`` and ``mcs_table``."""
+        (:data:`vektorran.phy.tables.MODCODS`); otherwise Qm comes from ``mcs`` and ``mcs_table``.
+
+        PT-BR: v1.1: ``modcod`` [K] (ids de curva da abstração de enlace) dá o Qm diretamente
+        (:data:`vektorran.phy.tables.MODCODS`); caso contrário o Qm vem de ``mcs`` e ``mcs_table``.
+        """
         assert self.info is not None
         self._release(slot)
         ue = np.asarray(ue, dtype=np.int64)
@@ -219,6 +269,7 @@ class NrHarq(Component):
         n_rb = rbs.sum(axis=1)
 
         # ---- new TBs: pick (or validate) a free process
+        # PT: ---- TBs novos: escolhe (ou valida) um processo livre
         nw = np.flatnonzero(is_new & (tbs > 0))
         if nw.size:
             u = ue[nw]
@@ -249,6 +300,7 @@ class NrHarq(Component):
             self.g_first[u, p] = self._coded_bits(n_rb[nw], qm, layers[nw])
 
         # ---- retransmissions: find the process holding the TB
+        # PT: ---- retransmissões: acha o processo que guarda o TB
         rx = np.flatnonzero(~is_new & (tbs > 0))
         if rx.size:
             u = ue[rx]
@@ -261,6 +313,7 @@ class NrHarq(Component):
             out[rx] = p
 
         # ---- common bookkeeping of this transmission
+        # PT: ---- contabilidade comum desta transmissão
         sel = np.flatnonzero(out >= 0)
         u, p = ue[sel], out[sel]
         self.n_tx[u, p] += 1
@@ -268,6 +321,7 @@ class NrHarq(Component):
         self.fb_slot[u, p] = slot + self.params.k1_slots
         qm_cur = self._qm(mcs[sel], None if mc is None else mc[sel])
         # reserved MCS (Qm only) / -1 on a retx: keep the first transmission's Qm
+        # PT: MCS reservado (só Qm) / -1 numa retx: mantém o Qm da primeira transmissão
         qm_cur = np.where((qm_cur == 0) & (self.qm_first[u, p] > 0), self.qm_first[u, p], qm_cur)
         self.qm_cur[u, p] = qm_cur
         self.g_cur[u, p] = self._coded_bits(n_rb[sel], qm_cur, layers[sel])
@@ -276,7 +330,10 @@ class NrHarq(Component):
         return out
 
     def _qm(self, mcs: np.ndarray, modcod: np.ndarray | None) -> np.ndarray:
-        """Qm per transmission: from the modcod id when known (v1.1), else from the MCS table."""
+        """Qm per transmission: from the modcod id when known (v1.1), else from the MCS table.
+
+        PT-BR: Qm por transmissão: do id de modcod quando conhecido (v1.1), senão da tabela MCS.
+        """
         q = qm_of_mcs(mcs, self.params.mcs_table)
         if modcod is None:
             return q
@@ -304,6 +361,7 @@ class NrHarq(Component):
             out[sel] = 10.0 * np.log10(np.maximum(acc, 1e-30))
             return out
         # incremental redundancy: accumulate G_k·Ī_k, invert with the first transmission's Qm
+        # PT: redundância incremental: acumula G_k·Ī_k e inverte com o Qm da primeira transmissão
         mi = bitwise_mi(ek, self.qm_cur[u, p])
         acc = self.acc_base[u, p] + self.g_cur[u, p] * mi
         self.acc[u, p] = acc
@@ -360,7 +418,12 @@ class NrHarq(Component):
     def flush(self, ue: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Handover hook (rrm.md §7): discard every process of ``ue`` holding a TB (waiting for
         feedback or a retransmission). Returns ``(ue, tb_id, payload_bits)`` [K] of the discarded TBs
-        (the engine requeues or loses them)."""
+        (the engine requeues or loses them).
+
+        PT-BR: Hook de handover (rrm.md §7): descarta todo processo de ``ue`` que guarda um TB (esperando feedback ou
+        retransmissão). Devolve ``(ue, tb_id, payload_bits)`` [K] dos TBs descartados (o motor os reenfileira ou os
+        perde).
+        """
         ue = np.asarray(ue, dtype=np.int64)
         busy = np.isin(np.arange(self.state.shape[0]), ue)[:, None] & np.isin(self.state, (_WAIT_FB, _RETX))
         u, p = np.nonzero(busy)

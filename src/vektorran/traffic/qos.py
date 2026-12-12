@@ -6,6 +6,14 @@ default maximum data burst volume (MDBV, DC-GBR only) and default averaging wind
 DC-GBR). The NOTES of the table (e.g. how much of the PDB is attributed to the core network)
 are not reproduced; the RAN share is set with ``cn_delay_ms`` (``traffic_qos.md`` §3.1).
 Non-standardized 5QIs (128–254) can be added with :func:`define_5qi`.
+
+PT-BR: Características padronizadas de 5QI (3GPP TS 23.501 Tabela 5.7.4-1) e conversão ms → slot.
+
+A tabela lista, por 5QI: tipo de recurso (``GBR``, ``Non-GBR``, ``DC-GBR`` = GBR crítico em atraso), nível de
+prioridade default, orçamento de atraso de pacote (PDB, CN+AN), taxa de erro de pacote (PER), volume máximo de
+rajada de dados default (MDBV, só DC-GBR) e janela de média default (GBR e DC-GBR). As NOTAS da tabela (p.ex.
+quanto do PDB é atribuído à rede núcleo) não são reproduzidas; a parcela da RAN é definida com ``cn_delay_ms``
+(``traffic_qos.md`` §3.1). 5QIs não padronizados (128–254) podem ser adicionados com :func:`define_5qi`.
 """
 
 from __future__ import annotations
@@ -23,7 +31,10 @@ QOS_TABLE_SOURCE = "3GPP TS 23.501 Table 5.7.4-1 (as transcribed in docs/specs/t
 
 @dataclass(frozen=True)
 class Qos5qi:
-    """One row of TS 23.501 Table 5.7.4-1."""
+    """One row of TS 23.501 Table 5.7.4-1.
+
+    PT-BR: Uma linha da TS 23.501 Tabela 5.7.4-1.
+    """
 
     five_qi: int
     resource_type: str  # "GBR" | "Non-GBR" | "DC-GBR"
@@ -73,6 +84,7 @@ QOS_TABLE: dict[int, Qos5qi] = {
         _row(79, "Non-GBR", 65, 50, 1e-2, None, "V2X messages"),
         _row(80, "Non-GBR", 68, 10, 1e-6, None, "Low-latency eMBB, augmented reality"),
         # ---- Delay-critical GBR
+        # PT: ---- GBR crítico em atraso
         _row(82, "DC-GBR", 19, 10, 1e-4, 255, "Discrete automation"),
         _row(83, "DC-GBR", 22, 10, 1e-4, 1354, "Discrete automation; V2X platooning"),
         _row(84, "DC-GBR", 24, 30, 1e-5, 1354, "Intelligent transport systems"),
@@ -87,7 +99,10 @@ QOS_TABLE: dict[int, Qos5qi] = {
 
 
 def define_5qi(row: Qos5qi) -> None:
-    """Add a non-standardized 5QI (128–254) to :data:`QOS_TABLE`."""
+    """Add a non-standardized 5QI (128–254) to :data:`QOS_TABLE`.
+
+    PT-BR: Adiciona um 5QI não padronizado (128–254) a :data:`QOS_TABLE`.
+    """
     if not 128 <= row.five_qi <= 254:
         raise ValueError("only non-standardized 5QI values 128..254 can be defined")
     QOS_TABLE[row.five_qi] = row
@@ -104,6 +119,10 @@ def ms_to_slots(ms: float | np.ndarray, numerology: int, rounding: str = "ceil")
     """Duration in ms → number of slots (:func:`vektorran.phy.numerology.ms_to_slots`).
 
     ``ceil`` for deadlines/discard timers, ``floor`` for averaging windows; at least 1 slot.
+
+    PT-BR: Duração em ms → número de slots (:func:`vektorran.phy.numerology.ms_to_slots`).
+
+    ``ceil`` para prazos/discard timers, ``floor`` para janelas de média; pelo menos 1 slot.
     """
     return np.maximum(_ms_to_slots(ms, numerology, rounding), 1).astype(np.int64)  # type: ignore[arg-type]
 
@@ -115,7 +134,10 @@ def build_qos_arrays(
     cn_delay_ms: float = 0.0,
     rt_pdb_threshold_ms: float = 100.0,
 ) -> tuple[QosArrays, np.ndarray]:
-    """[U] QoS arrays for the scheduler (PDB already reduced by the CN share) and the RAN PDB in ms."""
+    """[U] QoS arrays for the scheduler (PDB already reduced by the CN share) and the RAN PDB in ms.
+
+    PT-BR: [U] arrays de QoS para o escalonador (PDB já reduzido pela parcela da CN) e o PDB da RAN em ms.
+    """
     fq = np.asarray(five_qi, dtype=np.int64)
     rows = [lookup(int(q)) for q in fq]
     pdb_ms = np.array([r.pdb_ms for r in rows], dtype=float)
@@ -137,7 +159,10 @@ def build_qos_arrays(
 
 
 def mdbv_bytes(five_qi: np.ndarray) -> np.ndarray:
-    """[U] default MDBV in bytes (``nan`` where not defined)."""
+    """[U] default MDBV in bytes (``nan`` where not defined).
+
+    PT-BR: [U] MDBV default em bytes (``nan`` onde não definido).
+    """
     return np.array(
         [math.nan if lookup(int(q)).mdbv_bytes is None else float(lookup(int(q)).mdbv_bytes) for q in five_qi]  # type: ignore[arg-type]
     )

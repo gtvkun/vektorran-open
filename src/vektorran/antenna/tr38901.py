@@ -13,6 +13,22 @@
   channel coefficient of §7.5, i.e. without conjugation — CONFERIR, see ``docs/standards_check.md``).
 
 Angles in degrees; GCS zenith θ ∈ [0, 180], azimuth φ; orientation rows (α, β, γ).
+
+PT-BR: Modelos de antena da TR 38.901: padrão de elemento, LCS↔GCS, polarização, painéis planares uniformes
+(``docs/specs/antenna.md`` §4.1–4.5; codebooks ficam fora daqui).
+
+* Padrão de potência do elemento da Tabela 7.3-1 (eqs. A-1..A-3), em dBi incluindo G_E,max.
+* Ângulos GCS → LCS e rotação de polarização ψ para orientação/downtilt/slant (α, β, γ), TR 38.901 §7.1.3
+  eqs. 7.1-7, 7.1-8, 7.1-15 (A-4..A-7); R = R_Z(α) R_Y(β) R_X(γ) (eq. 7.1-2).
+* Padrões de campo, modelos de polarização 1 e 2 (§7.3.2, eqs. 7.3-3..7.3-5, A-8/A-9).
+* Geometria do painel (Mg, Ng, M, N, P) com espaçamentos em comprimentos de onda (§7.3, Fig. 7.3-1, A-10),
+  índice de elemento ``e = (((p·Mg + mg)·Ng + ng)·N + n)·M + m`` (polarização varia mais devagar).
+* Tilt elétrico por pesos de coluna w_m = M^-1/2 exp(−j2π(m−1) d_V cos θ_etilt) (eq. 7.3-1, A-12). A resposta
+  do arranjo é a_m = exp(j2π(m−1) d_V cos θ'); o ganho da porta usa ``|Σ_m w_m a_m|²``, cujo máximo fica em
+  θ' = θ_etilt (aplicando os pesos à resposta como no coeficiente de canal da §7.5, isto é, sem conjugação —
+  CONFERIR, ver ``docs/standards_check.md``).
+
+Ângulos em graus; zênite GCS θ ∈ [0, 180], azimute φ; linhas de orientação (α, β, γ).
 """
 
 from __future__ import annotations
@@ -33,7 +49,7 @@ _REF_PANEL = "3GPP TR 38.901 V17.0.0 §7.3, Fig. 7.3-1, eq. 7.3-1 (panel array, 
 _REF_CAL = "3GPP TR 38.901 V17.0.0 Tables 7.8-1/7.8-2 (calibration antenna configurations)"
 
 
-# ----------------------------------------------------------------------------- element
+# ----------------------------------------------------------------------------- element / elemento
 def element_pattern_db(
     theta_lcs_deg: Array,
     phi_lcs_deg: Array,
@@ -43,7 +59,10 @@ def element_pattern_db(
     a_max_db: float = 30.0,
     g_max_dbi: float = 8.0,
 ) -> Array:
-    """A'_dB(θ', φ') in dBi, Table 7.3-1 (eqs. A-1..A-3)."""
+    """A'_dB(θ', φ') in dBi, Table 7.3-1 (eqs. A-1..A-3).
+
+    PT-BR: A'_dB(θ', φ') em dBi, Tabela 7.3-1 (eqs. A-1..A-3).
+    """
     th = np.asarray(theta_lcs_deg, dtype=float)
     ph = (np.asarray(phi_lcs_deg, dtype=float) + 180.0) % 360.0 - 180.0
     a_v = -np.minimum(12.0 * ((th - 90.0) / theta_3db_deg) ** 2, sla_v_db)
@@ -51,9 +70,12 @@ def element_pattern_db(
     return g_max_dbi - np.minimum(-(a_v + a_h), a_max_db)
 
 
-# ----------------------------------------------------------------------------- rotations
+# ----------------------------------------------------------------------------- rotations / rotações
 def rotation_matrix(alpha_deg: Array, beta_deg: Array, gamma_deg: Array) -> Array:
-    """[...,3,3] R = R_Z(α) R_Y(β) R_X(γ) (TR 38.901 eq. 7.1-2)."""
+    """[...,3,3] R = R_Z(α) R_Y(β) R_X(γ) (TR 38.901 eq. 7.1-2).
+
+    PT-BR: [...,3,3] R = R_Z(α) R_Y(β) R_X(γ) (TR 38.901 eq. 7.1-2).
+    """
     a, b, g = (np.radians(np.asarray(x, dtype=float)) for x in (alpha_deg, beta_deg, gamma_deg))
     a, b, g = np.broadcast_arrays(a, b, g)
     ca, sa, cb, sb, cg, sg = np.cos(a), np.sin(a), np.cos(b), np.sin(b), np.cos(g), np.sin(g)
@@ -73,7 +95,10 @@ def rotation_matrix(alpha_deg: Array, beta_deg: Array, gamma_deg: Array) -> Arra
 def gcs_to_lcs(
     theta_deg: Array, phi_deg: Array, alpha_deg: Array, beta_deg: Array, gamma_deg: Array
 ) -> tuple[Array, Array, Array]:
-    """(θ', φ', ψ) in degrees for GCS (θ, φ) and orientation (α, β, γ) (eqs. A-4..A-6)."""
+    """(θ', φ', ψ) in degrees for GCS (θ, φ) and orientation (α, β, γ) (eqs. A-4..A-6).
+
+    PT-BR: (θ', φ', ψ) em graus para (θ, φ) GCS e orientação (α, β, γ) (eqs. A-4..A-6).
+    """
     th, ph = np.radians(np.asarray(theta_deg, dtype=float)), np.radians(np.asarray(phi_deg, dtype=float))
     a, b, g = (np.radians(np.asarray(x, dtype=float)) for x in (alpha_deg, beta_deg, gamma_deg))
     cb, sb, cg, sg = np.cos(b), np.sin(b), np.cos(g), np.sin(g)
@@ -87,16 +112,22 @@ def gcs_to_lcs(
 
 
 def direction_vector(theta_deg: Array, phi_deg: Array) -> Array:
-    """[...,3] unit vector r̂(θ, φ)."""
+    """[...,3] unit vector r̂(θ, φ).
+
+    PT-BR: [...,3] vetor unitário r̂(θ, φ).
+    """
     th, ph = np.radians(np.asarray(theta_deg, dtype=float)), np.radians(np.asarray(phi_deg, dtype=float))
     return np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], axis=-1)
 
 
-# ----------------------------------------------------------------------------- polarization
+# ----------------------------------------------------------------------------- polarization / polarização
 def field_lcs(
     a_lin: Array, theta_lcs_deg: Array, phi_lcs_deg: Array, zeta_deg: Array, model: int = 2
 ) -> tuple[Array, Array]:
-    """(F'_θ', F'_φ') for slant ζ: model 2 (eq. 7.3-4/5) or model 1 (eq. 7.3-3)."""
+    """(F'_θ', F'_φ') for slant ζ: model 2 (eq. 7.3-4/5) or model 1 (eq. 7.3-3).
+
+    PT-BR: (F'_θ', F'_φ') para o slant ζ: modelo 2 (eq. 7.3-4/5) ou modelo 1 (eq. 7.3-3).
+    """
     amp = np.sqrt(np.asarray(a_lin, dtype=float))
     z = np.radians(np.asarray(zeta_deg, dtype=float))
     if model == 2:
@@ -105,15 +136,19 @@ def field_lcs(
     num_c = np.cos(z) * np.sin(th) + np.sin(z) * np.sin(ph) * np.cos(th)
     num_s = np.sin(z) * np.cos(ph)
     psi = np.arctan2(num_s, num_c)  # denominator common and positive (eq. A-9)
+    # PT: denominador comum e positivo (eq. A-9)
     psi = np.where((np.abs(num_c) < 1e-12) & (np.abs(num_s) < 1e-12), 0.0, psi)
     return amp * np.cos(psi), amp * np.sin(psi)
 
 
-# ----------------------------------------------------------------------------- panel
+# ----------------------------------------------------------------------------- panel / painel
 def panel_element_positions(
     m_g: int, n_g: int, m: int, n: int, p: int, d_h: float, d_v: float, d_gh: float, d_gv: float
 ) -> tuple[Array, Array]:
-    """LCS element positions [E,3] (wavelengths, eq. A-10) and polarization index [E]."""
+    """LCS element positions [E,3] (wavelengths, eq. A-10) and polarization index [E].
+
+    PT-BR: Posições dos elementos no LCS [E,3] (comprimentos de onda, eq. A-10) e índice de polarização [E].
+    """
     pp, mg, ng, nn, mm = np.meshgrid(
         np.arange(p), np.arange(m_g), np.arange(n_g), np.arange(n), np.arange(m), indexing="ij"
     )
@@ -124,17 +159,23 @@ def panel_element_positions(
 
 
 def column_tilt_weights(m: int, d_v: float, etilt_deg: float) -> Array:
-    """[M] w_m = M^-1/2 exp(−j2π(m−1) d_V cos θ_etilt) (eq. 7.3-1); ‖w‖ = 1."""
+    """[M] w_m = M^-1/2 exp(−j2π(m−1) d_V cos θ_etilt) (eq. 7.3-1); ‖w‖ = 1.
+
+    PT-BR: [M] w_m = M^-1/2 exp(−j2π(m−1) d_V cos θ_etilt) (eq. 7.3-1); ‖w‖ = 1.
+    """
     k = np.arange(m)
     return np.exp(-2j * np.pi * k * d_v * np.cos(np.radians(etilt_deg))) / np.sqrt(m)
 
 
 def steering_lcs(theta_lcs_deg: Array, phi_lcs_deg: Array, pos_lambda: Array) -> Array:
-    """[...,E] exp(j2π r̂(θ', φ')·d'_e) (eq. A-11 in the LCS)."""
+    """[...,E] exp(j2π r̂(θ', φ')·d'_e) (eq. A-11 in the LCS).
+
+    PT-BR: [...,E] exp(j2π r̂(θ', φ')·d'_e) (eq. A-11 no LCS).
+    """
     return np.exp(2j * np.pi * (direction_vector(theta_lcs_deg, phi_lcs_deg) @ np.asarray(pos_lambda).T))
 
 
-# ----------------------------------------------------------------------------- components
+# ----------------------------------------------------------------------------- components / componentes
 class _ElementParams(ParamsModel):
     theta_3db_deg: float = Field(
         65.0, ge=10, le=180, description="Vertical HPBW θ_3dB (Tab. 7.3-1).", json_schema_extra={"unit": "deg"}
@@ -170,7 +211,10 @@ class _ElementBase(Component):
         )
 
     def element_gain_db(self, theta_lcs_deg: Array, phi_lcs_deg: Array) -> Array:
-        """A'_dB in the LCS (isotropic elements: 0 dBi)."""
+        """A'_dB in the LCS (isotropic elements: 0 dBi).
+
+        PT-BR: A'_dB no LCS (elementos isotrópicos: 0 dBi).
+        """
         p = self.params
         if getattr(p, "element", "tr38901") == "isotropic":
             return np.zeros(np.broadcast_shapes(np.shape(theta_lcs_deg), np.shape(phi_lcs_deg)))
@@ -193,7 +237,10 @@ class _ElementBase(Component):
     examples=[{"extra_downtilt_deg": 10.0}],
 )
 class Tr38901Element(_ElementBase):
-    """TR 38.901 single-element BS antenna."""
+    """TR 38.901 single-element BS antenna.
+
+    PT-BR: Antena de BS de elemento único da TR 38.901.
+    """
 
     class Params(_ElementParams):
         pass
@@ -224,7 +271,10 @@ class Tr38901Element(_ElementBase):
     ],
 )
 class Tr38901Panel(_ElementBase):
-    """TR 38.901 panel array antenna."""
+    """TR 38.901 panel array antenna.
+
+    PT-BR: Antena de arranjo em painel da TR 38.901.
+    """
 
     class Params(_ElementParams):
         element: Literal["tr38901", "isotropic"] = Field("tr38901", description="Element pattern (isotropic: UE).")
@@ -291,15 +341,19 @@ class Tr38901Panel(_ElementBase):
         self.n_elements = int(self.element_pos.shape[0])
         self.weights = self._weights()
 
-    # ------------------------------------------------------------------ weights
+    # ------------------------------------------------------------------ weights / pesos
     def _weights(self) -> Array:
-        """[E] complex weights used for the large-scale gain (‖w‖ = 1)."""
+        """[E] complex weights used for the large-scale gain (‖w‖ = 1).
+
+        PT-BR: [E] pesos complexos usados no ganho de grande escala (‖w‖ = 1).
+        """
         p = self.params
         w = np.zeros(self.n_elements, dtype=complex)
         if p.weighting == "element":
             w[0] = 1.0
         elif p.weighting == "column_tilt":
             w[: p.m] = column_tilt_weights(p.m, p.d_v, p.elec_tilt_deg)  # port 0 = first column (e = m)
+            # PT: porta 0 = primeira coluna (e = m)
         else:
             sel = self.element_pol == 0
             th_b = p.beam_theta_deg if p.beam_theta_deg is not None else p.elec_tilt_deg
@@ -308,7 +362,10 @@ class Tr38901Panel(_ElementBase):
         return w
 
     def array_factor_db(self, theta_lcs_deg: Array, phi_lcs_deg: Array, weights: Array | None = None) -> Array:
-        """10log10|Σ_e w_e a_e(θ', φ')|² (LCS)."""
+        """10log10|Σ_e w_e a_e(θ', φ')|² (LCS).
+
+        PT-BR: 10log10|Σ_e w_e a_e(θ', φ')|² (LCS).
+        """
         w = self.weights if weights is None else np.asarray(weights)
         nz = np.flatnonzero(np.abs(w) > 0)
         a = steering_lcs(theta_lcs_deg, phi_lcs_deg, self.element_pos[nz])
@@ -320,7 +377,10 @@ class Tr38901Panel(_ElementBase):
         return self.element_gain_db(th_p, ph_p) + self.array_factor_db(th_p, ph_p, weights)
 
     def steering(self, theta_deg: Array, phi_deg: Array, orientation_deg: Array) -> Array:
-        """[...,E] exp(j2π r̂(θ, φ)ᵀ R d'_e) in the GCS (eq. A-11); orientation [C,3]."""
+        """[...,E] exp(j2π r̂(θ, φ)ᵀ R d'_e) in the GCS (eq. A-11); orientation [C,3].
+
+        PT-BR: [...,E] exp(j2π r̂(θ, φ)ᵀ R d'_e) no GCS (eq. A-11); orientação [C,3].
+        """
         o = np.asarray(orientation_deg, dtype=float).reshape(-1, 3)
         rot = rotation_matrix(o[:, 0], o[:, 1] + self.params.extra_downtilt_deg, o[:, 2])  # [C,3,3]
         d_gcs = np.einsum("cij,ej->cei", rot, self.element_pos)  # [C,E,3]
@@ -331,7 +391,10 @@ class Tr38901Panel(_ElementBase):
         return np.exp(2j * np.pi * ph)
 
     def field_gcs(self, theta_deg: Array, phi_deg: Array, orientation_deg: Array) -> tuple[Array, Array]:
-        """(F_θ, F_φ) [...,E] in the GCS (√linear), polarization model ``pol_model`` (eq. A-7)."""
+        """(F_θ, F_φ) [...,E] in the GCS (√linear), polarization model ``pol_model`` (eq. A-7).
+
+        PT-BR: (F_θ, F_φ) [...,E] no GCS (√linear), modelo de polarização ``pol_model`` (eq. A-7).
+        """
         th_p, ph_p, psi = self._lcs(theta_deg, phi_deg, orientation_deg)
         a_lin = 10.0 ** (self.element_gain_db(th_p, ph_p) / 10.0)
         f_t, f_p = field_lcs(
@@ -342,5 +405,8 @@ class Tr38901Panel(_ElementBase):
 
 
 def ue_isotropic_gain_db(shape: tuple[int, ...]) -> Array:
-    """Isotropic UE antenna gain (0 dBi, TR 38.901 Tab. 7.8-1/7.8-2)."""
+    """Isotropic UE antenna gain (0 dBi, TR 38.901 Tab. 7.8-1/7.8-2).
+
+    PT-BR: Ganho de antena isotrópica do UE (0 dBi, TR 38.901 Tab. 7.8-1/7.8-2).
+    """
     return np.zeros(shape)

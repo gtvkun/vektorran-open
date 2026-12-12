@@ -1,4 +1,7 @@
-"""Basic metrics (reference components): throughput, SINR, Jain's fairness index."""
+"""Basic metrics (reference components): throughput, SINR, Jain's fairness index.
+
+PT-BR: Métricas básicas (componentes de referência): vazão, SINR, índice de justiça de Jain.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,10 @@ from vektorran.core.registry import register
 
 
 class _UeAccumulator(Component):
-    """Shared accumulation of per-UE delivered bits."""
+    """Shared accumulation of per-UE delivered bits.
+
+    PT-BR: Acumulação compartilhada dos bits entregues por UE.
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -38,7 +44,10 @@ class _UeAccumulator(Component):
     author="VektorRAN contributors",
 )
 class ThroughputMetric(_UeAccumulator):
-    """UE throughput = delivered bits / simulated time."""
+    """UE throughput = delivered bits / simulated time.
+
+    PT-BR: Vazão do UE = bits entregues / tempo simulado.
+    """
 
     class Params(ParamsModel):
         percentiles: list[float] = Field([5.0, 50.0, 95.0], description="UE throughput percentiles.")
@@ -64,7 +73,10 @@ class ThroughputMetric(_UeAccumulator):
     author="VektorRAN contributors",
 )
 class JainMetric(_UeAccumulator):
-    """J = (Σx)² / (n Σx²)."""
+    """J = (Σx)² / (n Σx²).
+
+    PT-BR: J = (Σx)² / (n Σx²).
+    """
 
     def summary(self) -> dict[str, float]:
         return {"jain_index": jain_index(self.ue_tput_bps())}
@@ -84,7 +96,10 @@ def jain_index(x: np.ndarray) -> float:
     author="VektorRAN contributors",
 )
 class SinrMetric(Component):
-    """Mean/median of the wideband SINR and of the effective SINR of scheduled UEs."""
+    """Mean/median of the wideband SINR and of the effective SINR of scheduled UEs.
+
+    PT-BR: Média/mediana da SINR wideband e da SINR efetiva dos UEs escalonados.
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -121,11 +136,15 @@ class SinrMetric(Component):
 )
 class BlerMetric(Component):
     """Counts decoded TBs: ``initial_bler`` = NACK fraction of new TBs, ``bler`` = of all TBs,
-    ``mean_predicted_bler`` = mean of the abstraction's BLER over scheduled TBs."""
+    ``mean_predicted_bler`` = mean of the abstraction's BLER over scheduled TBs.
+
+    PT-BR: Conta TBs decodificados: ``initial_bler`` = fração de NACK dos TBs novos, ``bler`` = de todos os TBs,
+    ``mean_predicted_bler`` = média da BLER da abstração sobre os TBs escalonados.
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
-        self.n = np.zeros(2)  # [new, retx] transmissions
+        self.n = np.zeros(2)  # [new, retx] transmissions / PT: [novas, retx] transmissões
         self.nack = np.zeros(2)
         self.p_sum = 0.0
 

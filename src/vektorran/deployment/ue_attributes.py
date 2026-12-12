@@ -3,6 +3,12 @@
 Draw order (part of the reproducibility contract, ``deployment.md`` §5 step 4), after the
 horizontal positions: indoor/in-car → floor/height → d2D-in → building type (O2I loss).
 Every random variable is drawn for *all* UEs (common random numbers), then masked.
+
+PT-BR: Atributos de drop por UE compartilhados pelas implantações (``deployment.md`` §4.4–4.6).
+
+Ordem dos sorteios (parte do contrato de reprodutibilidade, ``deployment.md`` §5 passo 4), após as posições
+horizontais: indoor/no carro → andar/altura → d2D-in → tipo de prédio (perda O2I). Toda variável aleatória é
+sorteada para *todos* os UEs (números aleatórios comuns) e depois mascarada.
 """
 
 from __future__ import annotations
@@ -18,10 +24,14 @@ from vektorran.core.component import ParamsModel
 Array = np.ndarray
 
 FLOOR_HEIGHT_M = 3.0  # TR 36.873 Table 6-1: h_UT = 3 (n_fl - 1) + 1.5 m
+# PT: TR 36.873 Tabela 6-1: h_UT = 3 (n_fl - 1) + 1.5 m
 
 
 class UeAttributeParams(ParamsModel):
-    """UE indoor/in-car/height/O2I parameters (mixed into the deployment ``Params``)."""
+    """UE indoor/in-car/height/O2I parameters (mixed into the deployment ``Params``).
+
+    PT-BR: Parâmetros de UE indoor/no carro/altura/O2I (misturados nos ``Params`` da implantação).
+    """
 
     indoor_ratio: float = Field(
         0.8,
@@ -81,13 +91,18 @@ class UeAttributes:
 def draw_ue_attributes(
     rng: np.random.Generator, n: int, p: UeAttributeParams, d2d_nearest_m: Array | None = None
 ) -> UeAttributes:
-    """Draw the per-UE attributes; ``d2d_nearest_m`` [n] enforces d2D-in ≤ d2D (§4.5)."""
+    """Draw the per-UE attributes; ``d2d_nearest_m`` [n] enforces d2D-in ≤ d2D (§4.5).
+
+    PT-BR: Sorteia os atributos por UE; ``d2d_nearest_m`` [n] impõe d2D-in ≤ d2D (§4.5).
+    """
     # 1. indoor / in-car (global in-car fraction = in_car_ratio)
+    # PT: 1. indoor / no carro (fração global no carro = in_car_ratio)
     u_in, u_car = rng.random(n), rng.random(n)
     indoor = u_in < p.indoor_ratio
     p_car = p.in_car_ratio / (1.0 - p.indoor_ratio) if p.indoor_ratio < 1.0 else 0.0
     in_car = ~indoor & (u_car < p_car)
     # 2. floor / height (eq. D-6): N_fl ~ U{min..max}, n_fl ~ U{1..N_fl}
+    # PT: 2. andar / altura (eq. D-6): N_fl ~ U{min..max}, n_fl ~ U{1..N_fl}
     n_bld = rng.integers(p.n_fl_min, p.n_fl_max + 1, n)
     n_fl = np.floor(rng.random(n) * n_bld).astype(np.int64) + 1
     if p.ue_height_model == "tr36873_floors":
@@ -96,6 +111,7 @@ def draw_ue_attributes(
         floor = np.ones(n, dtype=np.int16)
     height = p.h_ut_m + FLOOR_HEIGHT_M * (floor.astype(float) - 1.0)
     # 3. d2D-in (eq. D-7), re-drawn where it would exceed the 2D distance to the nearest site
+    # PT: 3. d2D-in (eq. D-7), sorteado de novo onde excederia a distância 2D ao sítio mais próximo
     d_in = _draw_d2d_in(rng, n, p)
     if d2d_nearest_m is not None and n:
         lim = np.asarray(d2d_nearest_m, dtype=float)
@@ -107,6 +123,7 @@ def draw_ue_attributes(
         d_in = np.where(indoor, np.minimum(d_in, lim), d_in)
     d_in = np.where(indoor, d_in, 0.0)
     # 4. building type
+    # PT: 4. tipo de prédio
     high = indoor & (rng.random(n) < p.o2i_high_loss_ratio)
     return UeAttributes(indoor, in_car, floor, height, d_in, high)
 

@@ -2,6 +2,11 @@
 
 Used by the CLI, the study API and the MCP server so that every front-end reports unknown
 scenario / component / parameter names the same way.
+
+PT-BR: Utilitários de resolução de nomes: aliases, sugestões "did you mean" e verificação de caminhos de substituição.
+
+Usados pela CLI, pela API de estudos e pelo servidor MCP para que todo front-end reporte nomes desconhecidos de
+cenário / componente / parâmetro da mesma forma.
 """
 
 from __future__ import annotations
@@ -16,7 +21,10 @@ from vektorran.core.interfaces import KINDS
 
 
 def aliases(kind: str) -> dict[str, str]:
-    """``{alias: canonical name}`` of ``kind`` (declared on the component cards, ``card.aliases``)."""
+    """``{alias: canonical name}`` of ``kind`` (declared on the component cards, ``card.aliases``).
+
+    PT-BR: ``{alias: nome canônico}`` de ``kind`` (declarados nas fichas dos componentes, ``card.aliases``).
+    """
     return registry.aliases(kind)[kind]
 
 
@@ -25,7 +33,11 @@ _PATH_KIND = dict(COMPONENT_FIELDS)
 
 class StudyError(ValueError):
     """Invalid study input. ``code`` follows the MCP error codes (``invalid_input``,
-    ``not_found``, ``budget_exceeded``)."""
+    ``not_found``, ``budget_exceeded``).
+
+    PT-BR: Entrada de estudo inválida. ``code`` segue os códigos de erro do MCP (``invalid_input``, ``not_found``,
+    ``budget_exceeded``).
+    """
 
     def __init__(self, message: str, code: str = "invalid_input", details: dict[str, Any] | None = None):
         super().__init__(message)
@@ -34,7 +46,10 @@ class StudyError(ValueError):
 
 
 def did_you_mean(name: str, choices: Iterable[str], n: int = 3) -> str:
-    """`` Did you mean: a, b?`` (empty string if nothing is close)."""
+    """`` Did you mean: a, b?`` (empty string if nothing is close).
+
+    PT-BR: `` Did you mean: a, b?`` (string vazia se nada for parecido).
+    """
     choices = list(choices)
     m = difflib.get_close_matches(name, choices, n=n, cutoff=0.5)
     if not m:
@@ -50,7 +65,10 @@ def check_kind(kind: str) -> str:
 
 
 def resolve_component(kind: str, name: str) -> str:
-    """Canonical registered name for ``name`` (aliases resolved); raises :class:`StudyError`."""
+    """Canonical registered name for ``name`` (aliases resolved); raises :class:`StudyError`.
+
+    PT-BR: Nome registrado canônico para ``name`` (aliases resolvidos); levanta :class:`StudyError`.
+    """
     check_kind(kind)
     registry.load_plugins()
     known = [c.name for c in registry.catalog(kind)]
@@ -64,7 +82,10 @@ def resolve_component(kind: str, name: str) -> str:
 
 
 def find_component(name: str, kind: str | None = None) -> list[tuple[str, str]]:
-    """``[(kind, name)]`` matching ``name`` (in one kind or across all kinds)."""
+    """``[(kind, name)]`` matching ``name`` (in one kind or across all kinds).
+
+    PT-BR: ``[(kind, name)]`` que casam com ``name`` (num kind ou em todos).
+    """
     registry.load_plugins()
     kinds = [check_kind(kind)] if kind else list(KINDS)
     out = []
@@ -77,7 +98,10 @@ def find_component(name: str, kind: str | None = None) -> list[tuple[str, str]]:
 
 
 def resolve_scenario(ref: str, search_paths: Iterable[Any] = ()) -> str:
-    """Return ``ref`` if it resolves to a scenario file, else raise with suggestions."""
+    """Return ``ref`` if it resolves to a scenario file, else raise with suggestions.
+
+    PT-BR: Devolve ``ref`` se ele resolver para um arquivo de cenário, senão levanta erro com sugestões.
+    """
     from vektorran.core.config import find_scenario, list_scenarios
 
     try:
@@ -98,7 +122,11 @@ def resolve_scenario(ref: str, search_paths: Iterable[Any] = ()) -> str:
 
 def _component_path(dotted: str) -> tuple[str, str] | None:
     """(component path, kind) if ``dotted`` selects a component (``mac.scheduler`` or
-    ``mac.scheduler.name``)."""
+    ``mac.scheduler.name``).
+
+    PT-BR: (caminho do componente, kind) se ``dotted`` seleciona um componente (``mac.scheduler`` ou
+    ``mac.scheduler.name``).
+    """
     if dotted in _PATH_KIND:
         return dotted, _PATH_KIND[dotted]
     if dotted.endswith(".name") and dotted[:-5] in _PATH_KIND:
@@ -107,7 +135,10 @@ def _component_path(dotted: str) -> tuple[str, str] | None:
 
 
 def normalize_overrides(overrides: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Resolve component aliases in override values and check component names exist."""
+    """Resolve component aliases in override values and check component names exist.
+
+    PT-BR: Resolve aliases de componente nos valores de substituição e verifica se os nomes de componentes existem.
+    """
     out: dict[str, Any] = {}
     for k, v in (overrides or {}).items():
         cp = _component_path(k)
@@ -124,7 +155,13 @@ def normalize_overrides(overrides: Mapping[str, Any] | None) -> dict[str, Any]:
 def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, Any]) -> None:
     """Raise :class:`StudyError` (with suggestions) for override keys that do not exist in the
     resolved scenario. Component params are checked against the component's ``Params`` (of the
-    component selected by the same overrides, if it changes)."""
+    component selected by the same overrides, if it changes).
+
+    PT-BR: Levanta :class:`StudyError` (com sugestões) para chaves de substituição que não existem no cenário resolvido.
+    Os
+    params de componente são verificados contra os ``Params`` do componente (do componente selecionado pelas mesmas
+    substituições, se ele mudar).
+    """
     chosen: dict[str, str] = {}
     for k, v in overrides.items():
         cp = _component_path(k)
@@ -150,6 +187,7 @@ def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, An
                 break
             if not isinstance(node, Mapping):
                 break  # lists / None sections cannot be checked further
+                # PT: listas / seções None não podem ser verificadas além disso
             if part not in node:
                 if prefix in _PATH_KIND or (prefix and node.get("name") is not None and "params" in node):
                     break

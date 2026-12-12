@@ -15,6 +15,23 @@ Design
   method (the only one on Windows, and safe everywhere). Jobs carry the fully resolved
   config (plain JSON), so workers do not depend on the caller's working directory.
 * Outputs are xarray / plain dicts (no pandas).
+
+PT-BR: Estudos com várias execuções: várias sementes, variantes (p.ex. escalonadores) e varreduras de parâmetros.
+
+Projeto:
+
+* **Números aleatórios comuns (CRN)**: toda variante de um estudo roda com a *mesma* lista de sementes. Como o
+  motor deriva um stream independente por finalidade a partir da semente mestre (:mod:`vektorran.core.rng`), duas
+  variantes que diferem só, p.ex., no escalonador veem implantações, canais e tráfego idênticos para uma dada
+  semente — as diferenças entre variantes são, portanto, pareadas, e :meth:`StudyResult.stats` reporta a
+  diferença pareada para uma variante de referência.
+* **Validação primeiro**: toda config de variante é montada e validada no processo chamador (nomes / chaves
+  desconhecidos levantam :class:`~vektorran.studies.names.StudyError` com sugestões) antes de qualquer simulação
+  começar.
+* **Paralelismo**: ``workers > 1`` usa um ``ProcessPoolExecutor`` com o método de início ``spawn`` (o único no
+  Windows, e seguro em qualquer lugar). Os jobs carregam a config totalmente resolvida (JSON simples), então os
+  workers não dependem do diretório de trabalho do chamador.
+* As saídas são xarray / dicts simples (sem pandas).
 """
 
 from __future__ import annotations
@@ -47,6 +64,7 @@ from vektorran.studies.stats import fmt_ci, mean_ci
 Progress = Callable[[int, int, dict[str, Any]], Any]
 
 #: Summary keys that describe the run rather than measure it.
+# PT: Chaves de resumo que descrevem a execução em vez de medi-la.
 NON_METRICS = ("n_slots",)
 
 
@@ -57,7 +75,10 @@ def prepare_config(
     plugins: Iterable[str] = (),
     search_paths: Iterable[str | Path] = (),
 ) -> ScenarioConfig:
-    """Load + validate a scenario with dotted overrides; errors are :class:`StudyError`."""
+    """Load + validate a scenario with dotted overrides; errors are :class:`StudyError`.
+
+    PT-BR: Carrega + valida um cenário com substituições pontuadas; os erros são :class:`StudyError`.
+    """
     for p in plugins:
         registry.import_path(p)
     search_paths = list(search_paths)
@@ -70,6 +91,7 @@ def prepare_config(
     except FileNotFoundError as exc:
         raise StudyError(str(exc), "not_found") from None
     except ValueError as exc:  # pydantic ValidationError is a ValueError
+        # PT: o ValidationError do pydantic é um ValueError
         raise StudyError(f"invalid scenario: {exc}") from None
     if not overrides:
         return base
@@ -82,7 +104,10 @@ def prepare_config(
 
 
 def parse_sets(items: Iterable[str] | None) -> dict[str, Any]:
-    """``["a.b=1", "c=pf"]`` → ``{"a.b": 1, "c": "pf"}`` (values parsed as YAML)."""
+    """``["a.b=1", "c=pf"]`` → ``{"a.b": 1, "c": "pf"}`` (values parsed as YAML).
+
+    PT-BR: ``["a.b=1", "c=pf"]`` → ``{"a.b": 1, "c": "pf"}`` (valores interpretados como YAML).
+    """
     import yaml
 
     out: dict[str, Any] = {}
@@ -95,7 +120,10 @@ def parse_sets(items: Iterable[str] | None) -> dict[str, Any]:
 
 
 def parse_grid(items: Iterable[str] | Mapping[str, Sequence[Any]]) -> dict[str, list[Any]]:
-    """``["mac.scheduler=pf,rr", "x=1,2"]`` (or a mapping) → ``{"mac.scheduler": ["pf","rr"], ...}``."""
+    """``["mac.scheduler=pf,rr", "x=1,2"]`` (or a mapping) → ``{"mac.scheduler": ["pf","rr"], ...}``.
+
+    PT-BR: ``["mac.scheduler=pf,rr", "x=1,2"]`` (ou um mapeamento) → ``{"mac.scheduler": ["pf","rr"], ...}``.
+    """
     import yaml
 
     if isinstance(items, Mapping):
@@ -125,10 +153,13 @@ def seed_list(seeds: int | Sequence[int] | None, base_seed: int) -> list[int]:
     return out
 
 
-# ============================================================================ variants
+# ============================================================================ variants / variantes
 @dataclass
 class Variant:
-    """One configuration of a study: a label, its overrides and (for sweeps) grid coords."""
+    """One configuration of a study: a label, its overrides and (for sweeps) grid coords.
+
+    PT-BR: Uma configuração de um estudo: um rótulo, as suas substituições e (para varreduras) coordenadas da grade.
+    """
 
     label: str
     overrides: dict[str, Any] = field(default_factory=dict)
@@ -148,6 +179,7 @@ def variants_from_grid(grid: Mapping[str, Sequence[Any]]) -> list[Variant]:
         out.append(Variant(label, ov, dict(ov)))
     labels = [v.label for v in out]
     if len(set(labels)) != len(labels):  # short labels collide: use full paths
+        # PT: rótulos curtos colidem: usar caminhos completos
         for v in out:
             v.label = ",".join(f"{k}={x}" for k, x in v.overrides.items())
     return out
@@ -171,7 +203,10 @@ def make_jobs(
     formats: Sequence[str] = ("netcdf",),
     origin: str = "python",
 ) -> tuple[list[dict[str, Any]], list[int], dict[str, ScenarioConfig]]:
-    """Validate every variant and build picklable job dicts (one per variant x seed)."""
+    """Validate every variant and build picklable job dicts (one per variant x seed).
+
+    PT-BR: Valida toda variante e monta dicts de job serializáveis (um por variante x semente).
+    """
     plugins = [str(Path(p).resolve()) if str(p).endswith(".py") else str(p) for p in plugins]
     search_paths = list(search_paths)
     if not variants:
@@ -216,7 +251,10 @@ def make_jobs(
 
 
 def execute_job(job: Mapping[str, Any]) -> dict[str, Any]:
-    """Run one job (top-level function: picklable for process pools)."""
+    """Run one job (top-level function: picklable for process pools).
+
+    PT-BR: Roda um job (função de nível superior: serializável para pools de processos).
+    """
     from vektorran.core.engine import Simulator
 
     rec: dict[str, Any] = {"label": job["label"], "seed": job["seed"], "out_dir": job.get("out_dir")}
@@ -243,12 +281,18 @@ def execute_job(job: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def make_executor(workers: int) -> Executor:
-    """Process pool with the ``spawn`` start method (Windows-safe)."""
+    """Process pool with the ``spawn`` start method (Windows-safe).
+
+    PT-BR: Pool de processos com o método de início ``spawn`` (seguro no Windows).
+    """
     return ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))
 
 
 def run_jobs(jobs: Sequence[Mapping[str, Any]], workers: int = 1, progress: Progress | None = None) -> list[dict]:
-    """Execute jobs inline (``workers <= 1``) or in a spawn process pool; keeps job order."""
+    """Execute jobs inline (``workers <= 1``) or in a spawn process pool; keeps job order.
+
+    PT-BR: Executa os jobs em linha (``workers <= 1``) ou num pool de processos spawn; mantém a ordem dos jobs.
+    """
     out: list[dict[str, Any] | None] = [None] * len(jobs)
     n = len(jobs)
     if workers <= 1 or n <= 1:
@@ -266,10 +310,13 @@ def run_jobs(jobs: Sequence[Mapping[str, Any]], workers: int = 1, progress: Prog
     return out  # type: ignore[return-value]
 
 
-# ============================================================================ results
+# ============================================================================ results / resultados
 @dataclass
 class StudyResult:
-    """Outcome of a study: per-run records plus an xarray Dataset ``(variant, seed)``."""
+    """Outcome of a study: per-run records plus an xarray Dataset ``(variant, seed)``.
+
+    PT-BR: Resultado de um estudo: registros por execução mais um xarray Dataset ``(variant, seed)``.
+    """
 
     scenario: str
     variants: list[Variant]
@@ -291,7 +338,10 @@ class StudyResult:
         return keys
 
     def values(self, metric: str) -> np.ndarray:
-        """``[variant, seed]`` array of a summary metric (``wall_s`` also available)."""
+        """``[variant, seed]`` array of a summary metric (``wall_s`` also available).
+
+        PT-BR: Array ``[variant, seed]`` de uma métrica de resumo (``wall_s`` também disponível).
+        """
         vi = {v.label: i for i, v in enumerate(self.variants)}
         si = {s: i for i, s in enumerate(self.seeds)}
         arr = np.full((len(self.variants), len(self.seeds)), np.nan)
@@ -303,7 +353,12 @@ class StudyResult:
 
     def dataset(self) -> Any:
         """``xarray.Dataset`` with dims ``(variant, seed)``; one variable per metric + ``wall_s``;
-        sweep parameters as coordinates along ``variant``."""
+        sweep parameters as coordinates along ``variant``.
+
+        PT-BR: ``xarray.Dataset`` com dims ``(variant, seed)``; uma variável por métrica + ``wall_s``; parâmetros da
+        varredura
+        como coordenadas ao longo de ``variant``.
+        """
         import xarray as xr
 
         data = {m: (("variant", "seed"), self.values(m)) for m in [*self.metrics, "wall_s"]}
@@ -319,7 +374,12 @@ class StudyResult:
 
     def stats(self, metrics: Sequence[str] | None = None, level: float = 0.95) -> dict[str, dict[str, dict]]:
         """``{variant: {metric: {mean, ci, std, n[, diff, diff_ci]}}}``; ``diff`` is the paired
-        (same-seed) difference to the baseline variant (CRN)."""
+        (same-seed) difference to the baseline variant (CRN).
+
+        PT-BR: ``{variant: {metric: {mean, ci, std, n[, diff, diff_ci]}}}``; ``diff`` é a diferença pareada (mesma
+        semente)
+        para a variante de referência (CRN).
+        """
         metrics = list(metrics or self.metrics)
         base_i = next((i for i, v in enumerate(self.variants) if v.label == self.baseline), None)
         out: dict[str, dict[str, dict]] = {}
@@ -342,13 +402,19 @@ class StudyResult:
         return w
 
     def table(self, metrics: Sequence[str] | None = None, key: str = "variant") -> list[dict[str, Any]]:
-        """Rows ``{variant, <metric>: "mean ± ci", ...}`` for display."""
+        """Rows ``{variant, <metric>: "mean ± ci", ...}`` for display.
+
+        PT-BR: Linhas ``{variant, <metric>: "mean ± ci", ...}`` para exibição.
+        """
         metrics = list(metrics or self.metrics)
         st = self.stats(metrics)
         return [{key: v.label, **{m: fmt_ci(st[v.label][m]) for m in metrics}} for v in self.variants]
 
     def rows(self, metrics: Sequence[str] | None = None) -> list[dict[str, Any]]:
-        """Flat numeric rows (``<metric>_mean``, ``<metric>_ci95``, ``n``) for CSV/JSON."""
+        """Flat numeric rows (``<metric>_mean``, ``<metric>_ci95``, ``n``) for CSV/JSON.
+
+        PT-BR: Linhas numéricas planas (``<metric>_mean``, ``<metric>_ci95``, ``n``) para CSV/JSON.
+        """
         metrics = list(metrics or self.metrics)
         st = self.stats(metrics)
         rows = []
@@ -385,7 +451,10 @@ class StudyResult:
         return "\n".join(lines)
 
     def to_dict(self, metrics: Sequence[str] | None = None) -> dict[str, Any]:
-        """JSON-friendly summary (no datasets)."""
+        """JSON-friendly summary (no datasets).
+
+        PT-BR: Resumo amigável a JSON (sem datasets).
+        """
 
         def clean(x: Any) -> Any:
             if isinstance(x, float) and not math.isfinite(x):
@@ -409,7 +478,7 @@ class StudyResult:
         )
 
 
-# ============================================================================ public API
+# ============================================================================ public API / API pública
 def run_study(
     scenario: Any,
     variants: Sequence[Variant],
@@ -427,7 +496,10 @@ def run_study(
     baseline: str | None = None,
     origin: str = "python",
 ) -> StudyResult:
-    """Run every variant on the same seeds (CRN). See module docstring."""
+    """Run every variant on the same seeds (CRN). See module docstring.
+
+    PT-BR: Roda toda variante nas mesmas sementes (CRN). Ver a docstring do módulo.
+    """
     jobs, seeds_, cfgs = make_jobs(
         scenario,
         variants,
@@ -453,7 +525,10 @@ def run_many(
     overrides: Mapping[str, Any] | None = None,
     **kw: Any,
 ) -> StudyResult:
-    """One configuration, several seeds."""
+    """One configuration, several seeds.
+
+    PT-BR: Uma configuração, várias sementes.
+    """
     return run_study(scenario, [Variant("run", dict(overrides or {}))], seeds, slots, **kw)
 
 
@@ -466,7 +541,12 @@ def compare(
     **kw: Any,
 ) -> StudyResult:
     """Compare variants on the same seeds. ``variants`` = scheduler names, ``{label: overrides}``
-    or :class:`Variant` objects. The first variant is the baseline of the paired differences."""
+    or :class:`Variant` objects. The first variant is the baseline of the paired differences.
+
+    PT-BR: Compara variantes nas mesmas sementes. ``variants`` = nomes de escalonadores, ``{label: overrides}`` ou
+    objetos
+    :class:`Variant`. A primeira variante é a referência das diferenças pareadas.
+    """
     if isinstance(variants, Mapping):
         vs = [Variant(k, dict(v)) for k, v in variants.items()]
     else:
@@ -484,7 +564,10 @@ def sweep(
     max_runs: int | None = None,
     **kw: Any,
 ) -> StudyResult:
-    """Cartesian parameter grid (dotted paths) x seeds; ``max_runs`` guards the size."""
+    """Cartesian parameter grid (dotted paths) x seeds; ``max_runs`` guards the size.
+
+    PT-BR: Grade cartesiana de parâmetros (caminhos pontuados) x sementes; ``max_runs`` limita o tamanho.
+    """
     vs = variants_from_grid(parse_grid(grid))
     n_seeds = seeds if isinstance(seeds, int) else len(seeds or [0])
     if max_runs is not None and len(vs) * n_seeds > max_runs:

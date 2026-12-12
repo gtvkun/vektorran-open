@@ -10,6 +10,17 @@ delay [s] (``ctx.hol_delay_s``), τ_u packet delay budget [s] and δ_u packet er
 ``delay_signal="queue"`` replaces W_u by the queue length Q_u [bytes] and a_u by a_u/d̄_u
 (the queue-based form of Sadiq et al.; an infinite full-buffer queue is capped at
 ``queue_cap_bytes``).
+
+PT-BR: Regras sensíveis a atraso (``docs/specs/schedulers.md`` §3, §3.2): M-LWDF, EXP/PF, regra EXP e regra LOG.
+
+Notação (por UE u): r_{u,b} bits/RB/slot, R̄_u vazão EWMA (bits/slot), W_u atraso de cabeça de fila [s]
+(``ctx.hol_delay_s``), τ_u orçamento de atraso de pacote [s] e δ_u taxa de erro de pacote do 5QI
+(``ctx.qos.pdb_s``, ``ctx.qos.per``), d̄_u = EWMA de mean_b r_{u,b} mantida pela regra (``rate_tc_slots``).
+Separação RT/NRT por ``ctx.qos.is_rt``. As médias sobre "os outros fluxos" (χ em EXP/PF e na regra EXP) são
+tomadas por célula servidora sobre os UEs elegíveis aos quais a regra se aplica.
+
+``delay_signal="queue"`` substitui W_u pelo tamanho da fila Q_u [bytes] e a_u por a_u/d̄_u (a forma baseada em
+fila de Sadiq et al.; uma fila full-buffer infinita é limitada a ``queue_cap_bytes``).
 """
 
 from __future__ import annotations
@@ -24,11 +35,14 @@ from vektorran.core.registry import register
 from vektorran.mac.base import MetricScheduler
 from vektorran.mac.rules import avg_slot, cell_mean, finite_metric, rate_slot
 
-_EXP_CAP = 700.0  # exp(700) ~ 1e304: keeps the metric finite
+_EXP_CAP = 700.0  # exp(700) ~ 1e304: keeps the metric finite / PT: exp(700) ~ 1e304: mantém a métrica finita
 
 
 class DelayRule(MetricScheduler):
-    """Shared state/parameters of the delay-aware rules (not registered)."""
+    """Shared state/parameters of the delay-aware rules (not registered).
+
+    PT-BR: Estado/parâmetros compartilhados das regras sensíveis a atraso (não registrado).
+    """
 
     class Params(MetricScheduler.Params):
         eps: float = Field(1e-9, gt=0, description="Added to R̄ and d̄ (bits/slot).", json_schema_extra={"unit": "bit"})
@@ -42,7 +56,10 @@ class DelayRule(MetricScheduler):
         self._dbar: np.ndarray | None = None
 
     def mean_rate(self, ctx: SlotContext) -> np.ndarray:
-        """d̄_u [U] (bits/slot): EWMA of mean_b r_{u,b}, initialised with the first sample."""
+        """d̄_u [U] (bits/slot): EWMA of mean_b r_{u,b}, initialised with the first sample.
+
+        PT-BR: d̄_u [U] (bits/slot): EWMA de mean_b r_{u,b}, inicializada com a primeira amostra.
+        """
         cur = rate_slot(ctx).mean(axis=1) if ctx.info.n_rb else np.zeros(ctx.n_ues)
         cur = np.broadcast_to(cur, (ctx.n_ues,)).astype(float)
         d = getattr(self, "_dbar", None)
@@ -58,7 +75,10 @@ class DelayRule(MetricScheduler):
         return np.maximum(np.asarray(ctx.qos.pdb_s, dtype=float), self.params.min_pdb_s)
 
     def delay(self, ctx: SlotContext, a: np.ndarray, dbar: np.ndarray | None) -> np.ndarray:
-        """a_u·W_u (or a_u/d̄_u·Q_u for ``delay_signal="queue"``) [U]."""
+        """a_u·W_u (or a_u/d̄_u·Q_u for ``delay_signal="queue"``) [U].
+
+        PT-BR: a_u·W_u (ou a_u/d̄_u·Q_u para ``delay_signal="queue"``) [U].
+        """
         p = self.params
         if p.delay_signal == "hol":
             return a * np.asarray(ctx.hol_delay_s, dtype=float)
@@ -90,7 +110,10 @@ class DelayRule(MetricScheduler):
     examples=[{"rt_only": False}, {"delay_signal": "queue", "rt_only": False}],
 )
 class MLWDF(DelayRule):
-    """a·W·r/R̄ (RT), r/R̄ (NRT)."""
+    """a·W·r/R̄ (RT), r/R̄ (NRT).
+
+    PT-BR: a·W·r/R̄ (RT), r/R̄ (NRT).
+    """
 
     class Params(DelayRule.Params):
         rt_only: bool = Field(True, description="Apply the delay weight only to RT UEs (others: PF).")
@@ -124,7 +147,10 @@ class MLWDF(DelayRule):
     author="VektorRAN contributors",
 )
 class ExpPF(DelayRule):
-    """exp((aW − χ)/(1+√χ))·r/R̄ for RT, r/R̄ for NRT."""
+    """exp((aW − χ)/(1+√χ))·r/R̄ for RT, r/R̄ for NRT.
+
+    PT-BR: exp((aW − χ)/(1+√χ))·r/R̄ para RT, r/R̄ para NRT.
+    """
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         a = -np.log(np.clip(np.asarray(ctx.qos.per, dtype=float), 1e-300, 1.0)) / self.pdb(ctx)
@@ -163,7 +189,10 @@ class ExpPF(DelayRule):
     examples=[{"a_coeff": 10.0, "rt_only": True}, {"delay_signal": "queue"}],
 )
 class ExpRule(DelayRule):
-    """b·exp(aW/(c + χ̄^η))·r."""
+    """b·exp(aW/(c + χ̄^η))·r.
+
+    PT-BR: b·exp(aW/(c + χ̄^η))·r.
+    """
 
     class Params(DelayRule.Params):
         a_coeff: float = Field(6.0, ge=0, description="a_u = a_coeff / τ_u (range 5..10, Sadiq et al. 2009).")
@@ -206,7 +235,10 @@ class ExpRule(DelayRule):
     examples=[{"rt_only": True}, {"delay_signal": "queue"}],
 )
 class LogRule(DelayRule):
-    """b·ln(c + aW)·r."""
+    """b·ln(c + aW)·r.
+
+    PT-BR: b·ln(c + aW)·r.
+    """
 
     class Params(DelayRule.Params):
         a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / τ_u (Sadiq et al. 2009).")

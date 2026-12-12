@@ -7,6 +7,16 @@
   ``pip install 'vektorran[gui]'``.
 
 Importing this package never imports Panel.
+
+PT-BR: Interface gráfica (extra opcional ``[gui]``).
+
+* :mod:`vektorran.gui.backend` — toda a lógica (listagem do catálogo, especificações de widgets a partir dos
+  modelos ``Params``, rascunhos de cenário, execuções em segundo plano, comparação, carregamento de resultados).
+  Depende só do núcleo e é testável sem o Panel.
+* :mod:`vektorran.gui.app` — a aplicação Panel (``build_app()``, ``serve()``); precisa de
+  ``pip install 'vektorran[gui]'``.
+
+Importar este pacote nunca importa o Panel.
 """
 
 from __future__ import annotations

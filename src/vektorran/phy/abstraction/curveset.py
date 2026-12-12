@@ -14,6 +14,24 @@ Lookup rules (robust by construction — never NaN):
   (curves span BLER≈1 … ≈0); results below ``zero_below`` (default 1e−5) are 0;
 * NaN SINR → BLER 1 (no information); block size: reference curve with the largest
   N_RE ≤ the actual one (conservative), or log-N_RE interpolation (``size_interp``).
+
+PT-BR: Arquivos de curveset de BLER: formato, escritor, carregador verificado e consulta robusta
+(``docs/specs/link_abstraction.md`` §5.2, §6.3).
+
+Um curveset é um diretório com ``curveset.json`` (metadados, ``format_version`` 1, o ``sha256`` de
+``curves.npz``, a lista de modcods e o β do EESM opcional por modcod) e ``curves.npz`` (``snr_db[S]``,
+``bler[M,K,S]``, ``errors``/``trials[M,K,S]`` int64, ``n_re[M,K]``, ``tbs[M,K]``,
+``fit_mu_db``/``fit_sigma_db[M,K]``).
+
+Regras de consulta (robustas por construção — nunca NaN):
+
+* as curvas são limpas no carregamento: pontos NaN à esquerda do primeiro ponto simulado → 1, à direita do
+  último → 0, NaN interiores interpolados; depois forçadas a não crescentes e cortadas em [0, 1];
+* a interpolação é linear em γ_dB de log10(BLER) (com piso em 1e−12 — tomar log10(0) na borda da curva
+  transformaria a interpolação em NaN); fora da grade o valor da borda é mantido (as curvas vão de BLER≈1 a
+  ≈0); resultados abaixo de ``zero_below`` (default 1e−5) viram 0;
+* SINR NaN → BLER 1 (sem informação); tamanho do bloco: curva de referência com o maior N_RE ≤ o real
+  (conservador), ou interpolação em log-N_RE (``size_interp``).
 """
 
 from __future__ import annotations
@@ -62,7 +80,10 @@ def sha256_file(path: str | Path) -> str:
 
 
 def write_curveset(directory: str | Path, meta: dict[str, Any], arrays: dict[str, np.ndarray]) -> Path:
-    """Write ``curves.npz`` + ``curveset.json`` (adds ``format_version`` and ``sha256``)."""
+    """Write ``curves.npz`` + ``curveset.json`` (adds ``format_version`` and ``sha256``).
+
+    PT-BR: Escreve ``curves.npz`` + ``curveset.json`` (adiciona ``format_version`` e ``sha256``).
+    """
     d = Path(directory)
     d.mkdir(parents=True, exist_ok=True)
     missing = [k for k in _ARRAYS if k not in arrays]
@@ -97,16 +118,21 @@ def _clean_curve(b: np.ndarray) -> np.ndarray:
 @dataclass
 class CurveSet:
     """Loaded, cleaned curveset with vectorized lookups (indices are *unified* modcod ids of
-    :data:`vektorran.phy.tables.MODCODS`)."""
+    :data:`vektorran.phy.tables.MODCODS`).
+
+    PT-BR: Curveset carregado e limpo, com consultas vetorizadas (os índices são ids de modcod *unificados* de
+    :data:`vektorran.phy.tables.MODCODS`).
+    """
 
     name: str
     meta: dict[str, Any]
     snr_db: np.ndarray  # [S]
-    bler: np.ndarray  # [M',K,S] cleaned
+    bler: np.ndarray  # [M',K,S] cleaned / PT: [M',K,S] limpas
     n_re_ref: np.ndarray  # [K]
     tbs: np.ndarray  # [M',K]
-    curve_of_modcod: np.ndarray  # [M] unified modcod id -> curve row
+    curve_of_modcod: np.ndarray  # [M] unified modcod id -> curve row / PT: [M] id de modcod unificado -> linha da curva
     eesm_beta: np.ndarray | None  # [M] per unified modcod (NaN if unknown)
+    # PT: [M] por modcod unificado (NaN se desconhecido)
     path: Path | None = None
     _dom: dict[str, np.ndarray] = field(default_factory=dict, init=False, repr=False)
     _th_cache: dict[tuple[float, str], np.ndarray] = field(default_factory=dict, init=False, repr=False)
@@ -115,6 +141,7 @@ class CurveSet:
         lg = np.log10(np.maximum(self.bler, 10**LOG_FLOOR))
         pc = np.clip(self.bler, 10**LOG_FLOOR, 1.0 - 10**LOG_FLOOR)
         z = -ndtri(pc)  # probit: BLER = Φ(−z), z non-decreasing in SNR
+        # PT: probit: BLER = Φ(−z), z não decrescente em SNR
         for a in (lg, z):
             a.flags.writeable = False
         self._dom = {"log": lg, "probit": z}
@@ -128,7 +155,7 @@ class CurveSet:
     def _from_dom(v: np.ndarray, interp: Interp) -> np.ndarray:
         return 10.0**v if interp == "log" else ndtr(-v)
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def _rows(self, modcod: np.ndarray) -> np.ndarray:
         m = np.asarray(modcod, dtype=np.int64)
         if np.any((m < 0) | (m >= self.curve_of_modcod.size)):
@@ -136,7 +163,10 @@ class CurveSet:
         return self.curve_of_modcod[m]
 
     def _size(self, n_re: np.ndarray, interp: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """(k0, k1, weight of k1) of the reference block sizes for ``n_re``."""
+        """(k0, k1, weight of k1) of the reference block sizes for ``n_re``.
+
+        PT-BR: (k0, k1, peso de k1) dos tamanhos de bloco de referência para ``n_re``.
+        """
         ref = self.n_re_ref
         n = np.maximum(np.nan_to_num(np.asarray(n_re, dtype=np.float64), nan=ref[0]), 1.0)
         k0 = np.clip(np.searchsorted(ref, n, side="right") - 1, 0, ref.size - 1)
@@ -154,7 +184,7 @@ class CurveSet:
         f = (xc - s[i0]) / (s[i0 + 1] - s[i0])
         return tab[rows, k, i0] * (1.0 - f) + tab[rows, k, i0 + 1] * f
 
-    # ------------------------------------------------------------------ public
+    # ------------------------------------------------------------------ public / público
     def bler_db(
         self,
         snr_db: np.ndarray,
@@ -167,7 +197,13 @@ class CurveSet:
     ) -> np.ndarray:
         """BLER ∈ [0,1] (broadcasting over the three inputs; never NaN). ``interp``: domain of
         the linear interpolation in SNR — ``log`` (log10 BLER, spec default) or ``probit``
-        (Φ^{-1}(BLER), nearly linear for steep waterfall curves)."""
+        (Φ^{-1}(BLER), nearly linear for steep waterfall curves).
+
+        PT-BR: BLER ∈ [0,1] (broadcasting sobre as três entradas; nunca NaN). ``interp``: domínio da interpolação linear
+        em
+        SNR — ``log`` (log10 BLER, default da spec) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de cascata
+        íngremes).
+        """
         x, m, n = np.broadcast_arrays(np.asarray(snr_db, dtype=np.float64), np.asarray(modcod), np.asarray(n_re))
         rows = self._rows(m)
         k0, k1, w = self._size(n, size_interp)
@@ -180,14 +216,18 @@ class CurveSet:
         return np.where(np.isnan(x), 1.0, np.clip(p, 0.0, 1.0))
 
     def threshold_table(self, target: float, interp: Interp = "log") -> np.ndarray:
-        """[M',K] SNR [dB] at which each curve reaches ``target`` (edge value if never)."""
+        """[M',K] SNR [dB] at which each curve reaches ``target`` (edge value if never).
+
+        PT-BR: [M',K] SNR [dB] na qual cada curva atinge ``target`` (valor da borda se nunca).
+        """
         key = (float(target), interp)
         if key not in self._th_cache:
             sign = 1.0 if interp == "log" else -1.0  # make the domain non-increasing in SNR
+            # PT: torna o domínio não crescente em SNR
             lt = sign * self._to_dom(target, interp)
             lg = sign * self._dom[interp]
             below = lg <= lt
-            j = np.argmax(below, axis=-1)  # first index at/below target
+            j = np.argmax(below, axis=-1)  # first index at/below target / PT: primeiro índice no alvo ou abaixo dele
             none = ~below.any(axis=-1)
             jm = np.maximum(j - 1, 0)
             r, k = np.indices(j.shape)
@@ -210,7 +250,10 @@ class CurveSet:
         size_interp: bool = False,
         interp: Interp = "log",
     ) -> np.ndarray:
-        """γ_th [dB]: SNR at which the curve of (modcod, block size) reaches ``target``."""
+        """γ_th [dB]: SNR at which the curve of (modcod, block size) reaches ``target``.
+
+        PT-BR: γ_th [dB]: SNR na qual a curva de (modcod, tamanho de bloco) atinge ``target``.
+        """
         m, n = np.broadcast_arrays(np.asarray(modcod), np.asarray(n_re))
         th = self.threshold_table(target, interp)
         rows = self._rows(m)
@@ -291,7 +334,12 @@ def _load(path_str: str, verify: bool, stamp: tuple[int, ...] = ()) -> CurveSet:
 
 def load_curveset(name_or_path: str | Path = DEFAULT_CURVESET, *, verify: bool = True) -> CurveSet:
     """Load (cached) an embedded curveset by name or a curveset directory; verifies
-    ``format_version`` and the SHA-256 of ``curves.npz``."""
+    ``format_version`` and the SHA-256 of ``curves.npz``.
+
+    PT-BR: Carrega (com cache) um curveset embutido pelo nome ou um diretório de curveset; verifica ``format_version`` e
+    o
+    SHA-256 de ``curves.npz``.
+    """
     d = _resolve(name_or_path)
     stamp = tuple(
         int(x) for f in ("curveset.json", "curves.npz") for x in ((d / f).stat().st_mtime_ns, (d / f).stat().st_size)

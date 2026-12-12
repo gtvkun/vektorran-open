@@ -9,6 +9,12 @@ per-group QoS table of the traffic model and plots the CDF of the packet delay.
     python examples/04_qos/qos_study.py --plot delay_cdf.png  # + delay CDF per group
     python examples/04_qos/qos_study.py --schedulers proportional_fair,mlwdf,pf_delay \
         --plugin examples/03_new_scheduler/pf_delay/pf_delay.py
+
+PT-BR: Tutorial 4 — estudo de QoS: atraso, perda e goodput por grupo de tráfego, e a CDF do atraso.
+
+Executa a mistura carregada de VoIP / vídeo / FTP (qos_loaded.yaml, que estende o cenário qos_mix do catálogo)
+com vários escalonadores e a mesma semente (números aleatórios comuns), depois imprime a tabela de QoS por grupo
+do modelo de tráfego e plota a CDF do atraso de pacote. Comandos de exemplo acima.
 """
 
 from __future__ import annotations
@@ -29,8 +35,10 @@ def run_one(cfg, scheduler: str, n_slots: int, seed: int):
     sim = Simulator(cfg.with_overrides({"mac.scheduler": scheduler}), seed=seed)
     res = sim.run(n_slots)
     traffic = sim.traffic  # rlc_am wrapper; exposes the API of the wrapped mix model
+    # PT: wrapper rlc_am; expõe a API do modelo mix envolvido
     groups = traffic.summary_by_group(duration_s=n_slots * sim.info.slot_duration_s)
     rec = traffic.queue.rec  # one record per delivered packet: ue, delay_s, bits, arr_t, tag
+    # PT: um registro por pacote entregue: ue, delay_s, bits, arr_t, tag
     group_of_ue = np.asarray(traffic.group)
     names = [s.name for s in traffic.specs]
     delays = {g: np.asarray(rec["delay_s"])[group_of_ue[np.asarray(rec["ue"])] == i] for i, g in enumerate(names)}

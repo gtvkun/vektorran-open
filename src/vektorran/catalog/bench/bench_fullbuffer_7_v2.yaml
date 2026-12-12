@@ -1,0 +1,49 @@
+# DRL benchmark v2 — full buffer, throughput/fairness trade-off (docs/benchmark_drl.md, "v2").
+# Same network as v1 (bench_fullbuffer_7): 7 sites x 3 sectors (21 cells, wrap-around), 6 UEs per
+# sector, UMa + TDL fading (2 strongest cells per UE), 3.5 GHz, 10 MHz at 30 kHz (24 PRB),
+# periodic CQI + OLLA + HARQ. Changes from v1:
+# * the catalog defaults of the standards check are adopted: CSI measurement-to-use delay
+#   4·2^mu slots = 4 ms (TS 38.214 §5.2.2.5; v1 pinned 2 ms);
+# * smaller action gain kappa = 0.5: M = PF·exp(0.5·a_u), a ∈ [-1, 1] scales the PF metric of a
+#   UE by at most e^±0.5 (a = 0 is still PF bit for bit), so random exploration stays close to PF;
+# * Jain weight 1.0 (v1: 0.6), chosen with a sweep of the generalized-PF family M = r / R̄^β
+#   (β = 0 is Max C/I, β = 1 is PF; benchmarks/drl/sweep_weights.py): with 1.0 PF is not the best
+#   fixed rule (β = 3–5 score ≈ 14 higher per episode, paired CI excludes 0), PF beats Max C/I by
+#   ≈ 43 and round robin by ≈ 37, and the return of the family is flat for β ≥ 2, so a fixed rule
+#   cannot simply be read off the weight (docs/benchmark_drl.md, "Benchmark v2");
+# * the reward is exactly throughput + 1.0 · Jain (v1 also inherited 1 · pf_utility from drl_small).
+extends: drl_small
+name: bench_fullbuffer_7_v2
+description: "DRL benchmark v2: 21 cells, 6 UEs/cell, full buffer, CSI 4 ms; reward = throughput + 1.0·Jain; agent cell 0."
+deployment:
+  params:
+    ue_per_cell: 6
+channel:
+  fading:
+    name: tdl
+    params:
+      top_k_cells: 2
+traffic: full_buffer
+rl:
+  action: {name: scores, params: {score_map: pf_mult, kappa: 0.5}}
+  observation:
+    name: ue_features
+    params:
+      flatten: true
+      relative: true
+      columns: [valid, eligible, cqi_wb, sinr_est_db, rate_wb, avg_tput, harq_free, retx_pending, csi_age,
+                olla_offset, rate_rel, tput_rel, pf_rel, cell_load]
+  reward: {throughput: 1.0, jain: 1.0, pf_utility: 0.0}  # pf_utility 0: drop the drl_small default term
+  agent_cells: [0]
+  decision_period: 1
+  episode_slots: 300
+  warmup_slots: 100
+  benchmark:
+    version: 2
+    env: gymnasium
+    train_seeds: [0, 899]
+    val_seeds: [900, 904]
+    eval_seeds: [1000, 1019]
+    primary_metric: return
+    metrics: [return, cell_tput_mbps, tput_mean_mbps, tput_p5_mbps, jain, pf_utility, bler]
+    baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

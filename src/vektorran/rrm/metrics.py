@@ -2,6 +2,11 @@
 
 Consumes the :class:`~vektorran.core.interfaces.HoEvents` of ``report.extra["ho_events"]``
 (records of the ``handover`` component, see :mod:`vektorran.rrm.handover`).
+
+PT-BR: Métrica de estatísticas de handover (``docs/specs/rrm.md`` §9).
+
+Consome os :class:`~vektorran.core.interfaces.HoEvents` de ``report.extra["ho_events"]`` (registros do
+componente ``handover``, ver :mod:`vektorran.rrm.handover`).
 """
 
 from __future__ import annotations
@@ -32,7 +37,10 @@ _KINDS = ("ho", "pingpong", "rlf", "ho_failure", "reestablish", "too_late", "too
     examples=[{"n_ue_groups": 3}],
 )
 class HandoverMetric(Component):
-    """Accumulates handover events."""
+    """Accumulates handover events.
+
+    PT-BR: Acumula eventos de handover.
+    """
 
     class Params(ParamsModel):
         n_ue_groups: int = Field(1, ge=1, le=64, description="Report the HO rate per UE group u mod n_ue_groups.")

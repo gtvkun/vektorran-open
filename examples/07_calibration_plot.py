@@ -7,6 +7,12 @@ the pass/fail table of the acceptance rule (eq. C-3 of docs/specs/calibration.md
     python examples/07_calibration_plot.py                       # UMa 6 GHz, 20 drops
     python examples/07_calibration_plot.py --campaign inh:30 --drops 5 --plot inh30.png
     python examples/07_calibration_plot.py --quick               # 2 drops
+
+PT-BR: Tutorial 7 — reproduzir a calibração de grande escala da TR 38.901 §7.8.1 (3GPP R1-165974).
+
+Usa as funções de ``scripts/calibrate.py`` (a ferramenta de referência) para rodar uma campanha, imprime a tabela
+de aprovação/reprovação da regra de aceitação (eq. C-3 de docs/specs/calibration.md) e, com ``--plot``, desenha
+as nossas CDFs sobre a faixa de referência entre empresas (média ± desvio, mín..máx). Comandos de exemplo acima.
 """
 
 from __future__ import annotations
@@ -22,11 +28,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load_calibrate():
-    """Import scripts/calibrate.py as a module (it is a script, not part of the package)."""
+    """Import scripts/calibrate.py as a module (it is a script, not part of the package).
+
+    PT-BR: Importa scripts/calibrate.py como módulo (é um script, não faz parte do pacote).
+    """
     spec = importlib.util.spec_from_file_location("vektorran_calibrate", ROOT / "scripts" / "calibrate.py")
     mod = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
-    sys.modules[spec.name] = mod  # needed by @dataclass
+    sys.modules[spec.name] = mod  # needed by @dataclass / PT: necessário para @dataclass
     spec.loader.exec_module(mod)
     return mod
 

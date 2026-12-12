@@ -14,7 +14,8 @@ Metrics (calibration.md §4.2): (1) coupling gain of the serving cell, from the 
 (|H|² averaged over the RBs and the two UE antennas, eq. C-1 with fading); serving cell =
 max RSRP; (2) wideband SIR (all cells at full power; the ``top_k`` strongest links per UE are
 evaluated with fading, the rest with their large-scale gain); (3) DS and circular ASD/ASA/ZSD/
-ZSA of the serving link (eq. C-4, ray powers incl. the LOS ray, no antenna weighting); (4)
+ZSA of the serving link (TR 25.996 Annex A, as Tab. 7.8-2 requires; ray powers incl. the LOS
+ray, no antenna weighting; the eq. A-1 circular std is kept as ``*_circ_*``); (4)
 config 2: largest/smallest eigenvalue of H^H H per PRB (= squared singular values, dB, small
 scale + antenna only, no pathloss) and their ratio.
 
@@ -107,9 +108,22 @@ def ue_array() -> PortArray:
 
 # ============================================================================ metrics
 def circular_as_deg(power: np.ndarray, ang_deg: np.ndarray) -> np.ndarray:
-    """Eq. C-4 (TR 38.901 Annex A.1 / TR 25.996): sqrt(-2 ln|Σ P e^{jφ}/Σ P|), degrees; rows."""
+    """Circular std of TR 38.901 eq. A-1: sqrt(-2 ln|Σ P e^{jφ}/Σ P|), degrees; rows (diagnostic)."""
     z = np.sum(power * np.exp(1j * np.radians(ang_deg)), axis=1) / np.sum(power, axis=1)
     return np.degrees(np.sqrt(-2.0 * np.log(np.clip(np.abs(z), 1e-12, 1.0))))
+
+
+def annex_a_as_deg(power: np.ndarray, ang_deg: np.ndarray, step_deg: float = 1.0) -> np.ndarray:
+    """TR 25.996 Annex A angle spread: power-weighted rms of the wrapped angles around their
+    mean, minimized over a common rotation Δ (grid of ``step_deg``); degrees; rows."""
+    p = power / power.sum(axis=1, keepdims=True)
+    best = np.full(power.shape[0], np.inf)
+    for d in np.arange(0.0, 360.0, step_deg):
+        a = (ang_deg + d + 180.0) % 360.0 - 180.0
+        mu = (p * a).sum(axis=1, keepdims=True)
+        t = (a - mu + 180.0) % 360.0 - 180.0
+        best = np.minimum(best, np.sqrt((p * t**2).sum(axis=1)))
+    return best
 
 
 def rms_ds_s(power: np.ndarray, tau: np.ndarray) -> np.ndarray:
@@ -129,13 +143,26 @@ def prb_eigs(H: np.ndarray) -> np.ndarray:
     return np.maximum(ev.real, 1e-30)
 
 
-def _campaign_overrides(scen: str, fc: float, top_k: int) -> dict:
+#: Model variants (docs/validation.md §2.1): ``v17`` (default: TR 38.901 V17 tables, SF of the
+#: coupling gain = SF of the correlated LSP vector), ``2016`` (TR 38.900 V14.0.0 tables of the 2016
+#: campaigns), ``*_sf_indep`` (coupling-gain SF drawn independently of DS/AS, as by a separate
+#: shadowing model).
+VARIANTS = ("v17", "v17_sf_indep", "2016", "2016_sf_indep")
+
+
+def _campaign_overrides(scen: str, fc: float, top_k: int, variant: str = "v17") -> dict:
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown variant {variant!r}; expected one of {VARIANTS}")
+    tv = "2016" if variant.startswith("2016") else "v17"
     camp = cal.Campaign(scen, fc)
     ov = camp.overrides()
-    ov["channel.shadowing"] = {"name": "lsp_coupled", "params": {}}
+    if variant.endswith("sf_indep"):
+        ov["channel.shadowing"] = {"name": "spatial", "params": {}}
+    else:
+        ov["channel.shadowing"] = {"name": "lsp_coupled", "params": {"table_version": tv}}
     ov["channel.fading"] = {
         "name": "stochastic_38901",
-        "params": {"top_k_cells": top_k, "antenna_normalization": "none"},
+        "params": {"top_k_cells": top_k, "antenna_normalization": "none", "table_version": tv},
     }
     return ov
 
@@ -189,7 +216,11 @@ def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, n
     path_p = np.add.reduceat(pw, starts, axis=1)
     out["ds_log10_s"] = np.log10(np.maximum(rms_ds_s(path_p, rs_all.tau_s[ks]), 1e-12))
     for name, ang in (("asd", rs_all.aod), ("asa", rs_all.aoa), ("zsd", rs_all.zod), ("zsa", rs_all.zoa)):
-        out[f"{name}_log10_deg"] = np.log10(np.maximum(circular_as_deg(pw, ang[ks]), 1e-6))
+        # Tab. 7.8-2 metric 3: "circular angle spread definition of TR 25.996" (Annex A: rms of the
+        # wrapped angles minimized over a common shift); the circular std of TR 38.901 eq. A-1 is kept
+        # as a diagnostic (``*_circ_*``)
+        out[f"{name}_log10_deg"] = np.log10(np.maximum(annex_a_as_deg(pw, ang[ks]), 1e-6))
+        out[f"{name}_circ_log10_deg"] = np.log10(np.maximum(circular_as_deg(pw, ang[ks]), 1e-6))
     if config == 2:
         H = np.stack([H_keep[int(k)] for k in ks])  # [U,F,2,4]
         ev = prb_eigs(H)  # [U,F,2]
@@ -199,25 +230,42 @@ def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, n
     return out
 
 
+_M2_KEYS = {
+    **{f"{a}_log10_deg": f"{a}_circ_log10_deg" for a in ("asd", "asa", "zsd", "zsa")},
+    **{f"{a}_a1_log10_deg": f"{a}_log10_deg" for a in ("asd", "asa", "zsd", "zsa")},
+}
+
+
 def run_campaign(
-    scen: str, fc: float, config: int, drops: int = 10, seed: int = 1, top_k: int = 20, cache: Path | None = None
+    scen: str,
+    fc: float,
+    config: int,
+    drops: int = 10,
+    seed: int = 1,
+    top_k: int = 20,
+    cache: Path | None = None,
+    variant: str = "v17",
 ) -> dict:
     """Run ``drops`` drops (drop d uses seed + d; ``Simulator.reset`` rebuilds everything, so a
     drop does not depend on the previous ones). With ``cache``, every finished drop is stored
-    as ``<cache>/drop_<seed+d>_k<top_k>.npz`` and reused: an interrupted campaign resumes."""
+    as ``<cache>/drop_<seed+d>_k<top_k>_m3.npz`` and reused: an interrupted campaign resumes."""
     from vektorran.core.engine import Simulator
 
     tilt = 110.0 if scen == "inh" else 102.0
     sim = None
     acc: dict[str, list[np.ndarray]] = {}
     for d in range(drops):
-        f = None if cache is None else cache / f"drop_{seed + d}_k{top_k}.npz"
+        f = None if cache is None else cache / f"drop_{seed + d}_k{top_k}_m3.npz"
+        f2 = None if cache is None else cache / f"drop_{seed + d}_k{top_k}_m2.npz"
         if f is not None and f.exists():
             with np.load(f) as z:
                 res = {k: z[k] for k in z.files}
+        elif f2 is not None and f2.exists():  # earlier key layout: AS = eq. A-1, *_a1_* = TR 25.996
+            with np.load(f2) as z:
+                res = {_M2_KEYS.get(k, k): z[k] for k in z.files}
         else:
             if sim is None:
-                sim = Simulator("3gpp_uma", seed=seed + d, overrides=_campaign_overrides(scen, fc, top_k))
+                sim = Simulator("3gpp_uma", seed=seed + d, overrides=_campaign_overrides(scen, fc, top_k, variant))
             else:
                 sim.reset(seed + d)
             res = run_drop(sim, config, tilt)
@@ -275,6 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--merge", action="store_true", help="only merge the per-campaign summaries into summary.csv")
     ap.add_argument("--jobs", type=int, default=1, help="campaigns run in parallel processes (then merged)")
     ap.add_argument("--no-cache", action="store_true", help="do not store/reuse finished drops")
+    ap.add_argument("--variant", default="v17", choices=VARIANTS, help="model variant (see VARIANTS)")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if a.jobs > 1 and not a.merge:
@@ -282,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         import time
 
         base = [sys.executable, str(Path(__file__).resolve()), "--drops", str(a.drops), "--seed", str(a.seed),
-                "--top-k", str(a.top_k)] + (["--no-cache"] if a.no_cache else [])  # fmt: skip
+                "--top-k", str(a.top_k), "--variant", a.variant] + (["--no-cache"] if a.no_cache else [])  # fmt: skip
         todo, running, rc = list(a.campaigns), [], 0
         while todo or running:
             while todo and len(running) < a.jobs:
@@ -304,9 +353,9 @@ def main(argv: list[str] | None = None) -> int:
     pct = np.arange(101)
     for c in a.campaigns:
         s, f, cfg = c.split(":")
-        tag = f"{s}_{f}ghz_cfg{cfg}"
+        tag = f"{s}_{f}ghz_cfg{cfg}" + ("" if a.variant == "v17" else f"_{a.variant}")
         cache = None if a.no_cache else OUT / "cache" / tag
-        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k, cache)
+        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k, cache, a.variant)
         with open(OUT / f"{tag}.csv", "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["percentile", *res])
@@ -315,8 +364,8 @@ def main(argv: list[str] | None = None) -> int:
                 w.writerow([int(p)] + [f"{q[k][i]:.4f}" for k in res])
         summary = []
         for k, v in res.items():
-            line: dict = {"campaign": c, "metric": k, "n": v.size, "drops": a.drops}
-            key = (s, float(f), int(cfg), k)
+            line: dict = {"campaign": c, "variant": a.variant, "metric": k, "n": v.size, "drops": a.drops}
+            key = (s, float(f), int(cfg), k.replace("_circ", ""))
             if ref is not None and key in ref:
                 cmp_ = compare_metric(k, v, ref[key])
                 for p, o, r_, d, t in zip(

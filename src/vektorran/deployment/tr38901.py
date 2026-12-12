@@ -10,6 +10,19 @@ then indoor/in-car/floor/d2D-in/building type are drawn (:mod:`.ue_attributes`).
 
 InH-Office (§4.7, TR 38.901 Tab. 7.2-2 / Fig. 7.2-1): 120 m × 50 m room, 12 sites on a 6×2
 grid with ISD 20 m at 3 m height.
+
+PT-BR: Layouts sistêmicos da TR 38.901: grade macro hexagonal (presets UMa/UMi/RMa, wrap-around) e a sala InH-Office
+(``docs/specs/deployment.md``).
+
+Grade hexagonal (§4.1): sítios no reticulado da eq. (D-1) em ordem canônica, células ``c = s·n_sectors + k``
+com apontamentos 30°/150°/270° (TR 38.901 Tab. 7.8-1). O wrap-around (§4.2, eq. D-3) é exposto como
+``Layout.wrap_offsets_m``; a geometria de enlace do motor escolhe a imagem mais próxima (eq. D-4). Os UEs são
+distribuídos uniformemente no losango do setor (§4.6, amostragem direta do paralelogramo) ou na união dos
+hexágonos, com rejeição de ``d2D < min_d2d``; depois são sorteados indoor/no carro/andar/d2D-in/tipo de
+prédio (:mod:`.ue_attributes`).
+
+InH-Office (§4.7, TR 38.901 Tab. 7.2-2 / Fig. 7.2-1): sala de 120 m × 50 m, 12 sítios em grade 6×2 com ISD de
+20 m a 3 m de altura.
 """
 
 from __future__ import annotations
@@ -53,7 +66,10 @@ def _default_azimuths(n_sectors: int) -> list[float]:
 
 
 def _rhombus(rng: np.random.Generator, origin: Array, az_deg: Array, big_r: float) -> Array:
-    """Uniform points in the rhombus O, O+R∠(az−60°), O+R∠az, O+R∠(az+60°) (§4.6)."""
+    """Uniform points in the rhombus O, O+R∠(az−60°), O+R∠az, O+R∠(az+60°) (§4.6).
+
+    PT-BR: Pontos uniformes no losango O, O+R∠(az−60°), O+R∠az, O+R∠(az+60°) (§4.6).
+    """
     n = origin.shape[0]
     u, v = rng.random(n), rng.random(n)
     a1, a3 = np.radians(az_deg - 60.0), np.radians(az_deg + 60.0)
@@ -63,7 +79,10 @@ def _rhombus(rng: np.random.Generator, origin: Array, az_deg: Array, big_r: floa
 
 
 def _in_hexagon(rng: np.random.Generator, origin: Array, big_r: float) -> Array:
-    """Uniform points in the pointy-top hexagons centred at ``origin`` (one of 3 rhombi)."""
+    """Uniform points in the pointy-top hexagons centred at ``origin`` (one of 3 rhombi).
+
+    PT-BR: Pontos uniformes nos hexágonos "pointy-top" centrados em ``origin`` (um de 3 losangos).
+    """
     k = rng.integers(0, 3, origin.shape[0])
     return _rhombus(rng, origin, 30.0 + 120.0 * k, big_r)
 
@@ -120,7 +139,10 @@ class _HexParams(UeAttributeParams):
     ],
 )
 class Hex38901(Component):
-    """TR 38.901 hexagonal layout with wrap-around (UMa defaults)."""
+    """TR 38.901 hexagonal layout with wrap-around (UMa defaults).
+
+    PT-BR: Layout hexagonal da TR 38.901 com wrap-around (defaults de UMa).
+    """
 
     class Params(_HexParams):
         pass
@@ -163,7 +185,7 @@ class Hex38901(Component):
             area_polygon_m=union_outline(hex_vertices(sites, p.isd_m)),
         )
 
-    # ------------------------------------------------------------------ drops
+    # ------------------------------------------------------------------ drops / distribuição de UEs
     def _drop_per_cell(self, rng: np.random.Generator, origin: Array, az: Array, big_r: float, n_sec: int) -> Array:
         p = self.params
         standard = n_sec == 3 and np.allclose(np.mod(az - 30.0, 60.0), 0.0) if az.size else True
@@ -219,7 +241,10 @@ class Hex38901(Component):
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
 )
 class Uma(Hex38901):
-    """UMa preset (TR 38.901 Tab. 7.2-1)."""
+    """UMa preset (TR 38.901 Tab. 7.2-1).
+
+    PT-BR: Preset UMa (TR 38.901 Tab. 7.2-1).
+    """
 
     class Params(_HexParams):
         pass
@@ -235,7 +260,10 @@ class Uma(Hex38901):
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
 )
 class Umi(Hex38901):
-    """UMi-Street Canyon preset (TR 38.901 Tab. 7.2-1)."""
+    """UMi-Street Canyon preset (TR 38.901 Tab. 7.2-1).
+
+    PT-BR: Preset UMi-Street Canyon (TR 38.901 Tab. 7.2-1).
+    """
 
     class Params(_HexParams):
         isd_m: float = Field(
@@ -271,7 +299,10 @@ class _RmaParams(_HexParams):
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
 )
 class Rma(Hex38901):
-    """RMa preset (TR 38.901 Tab. 7.2-3)."""
+    """RMa preset (TR 38.901 Tab. 7.2-3).
+
+    PT-BR: Preset RMa (TR 38.901 Tab. 7.2-3).
+    """
 
     class Params(_RmaParams):
         pass
@@ -287,7 +318,10 @@ class Rma(Hex38901):
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
 )
 class Imt2020DenseUrban(Hex38901):
-    """IMT-2020 Dense Urban-eMBB preset (macro layer)."""
+    """IMT-2020 Dense Urban-eMBB preset (macro layer).
+
+    PT-BR: Preset IMT-2020 Dense Urban-eMBB (camada macro).
+    """
 
     class Params(_HexParams):
         isd_m: float = Field(
@@ -310,7 +344,10 @@ class Imt2020DenseUrban(Hex38901):
     examples=[{"n_rings": 1, "ue_per_cell": 2}],
 )
 class Imt2020Rural(Hex38901):
-    """IMT-2020 Rural-eMBB preset."""
+    """IMT-2020 Rural-eMBB preset.
+
+    PT-BR: Preset IMT-2020 Rural-eMBB.
+    """
 
     class Params(_RmaParams):
         pass
@@ -337,7 +374,10 @@ INH_SITE_Y_M = (-10.0, 10.0)
     examples=[{"ue_per_cell": 1}, {"n_sectors": 1, "ue_drop": "per_cell", "ue_per_cell": 2}],
 )
 class InhOffice(Component):
-    """InH-Office layout (open or mixed office use the same geometry)."""
+    """InH-Office layout (open or mixed office use the same geometry).
+
+    PT-BR: Layout InH-Office (escritório aberto ou misto usam a mesma geometria).
+    """
 
     class Params(UeAttributeParams):
         n_sectors: Literal[1, 3] = Field(3, description="Sectors per site (Tab. 7.8-1 calibration uses 3).")
@@ -408,7 +448,10 @@ class InhOffice(Component):
         raise RuntimeError("min_d2d rejection did not converge")
 
     def _drop_per_cell(self, rng: np.random.Generator, origin: Array, az: Array, n_sec: int, sites: Array) -> Array:
-        """Uniform in the site's Voronoi rectangle (20 m wide), restricted to the sector wedge."""
+        """Uniform in the site's Voronoi rectangle (20 m wide), restricted to the sector wedge.
+
+        PT-BR: Uniforme no retângulo de Voronoi do sítio (20 m de largura), restrito à cunha do setor.
+        """
         p = self.params
         x_lo = origin[:, 0] - 10.0
         y_lo = np.where(origin[:, 1] > 0, 0.0, INH_Y_M[0])

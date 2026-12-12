@@ -1,0 +1,286 @@
+# Spec: Ambiente de Aprendizado por Reforço (`rl/`, extra `[rl]`)
+
+> Kinds: `action`, `observation`, `reward` (blocos plugáveis) + ambientes
+> `VektorRanEnv` (Gymnasium) e `VektorRanParallelEnv` (PettingZoo). Público-alvo principal:
+> pesquisa de **escalonadores com DRL** (DDPG, TD3, SAC, PPO, DQN, GNN, offline RL).
+> Dependências: `schedulers.md` (o ambiente reusa `MetricScheduler` para materializar ações),
+> `traffic_qos.md`, `csi_harq_la.md`.
+
+## 1. Princípios de projeto
+1. **step = slot** (TTI) por default; `decision_period` > 1 permite decisões mais lentas
+   (a ação é mantida e o escalonador "materializador" roda em todos os slots).
+2. A ação do agente **nunca** contorna as regras físicas/MAC: passa pela base `MetricScheduler`
+   (elegibilidade, HARQ, buffer, MCS por LA). Ações inválidas são corrigidas por máscara.
+3. Observação = o que o gNB sabe (CSI atrasado, filas, HARQ) — nunca o canal verdadeiro
+   (exceto `obs_oracle=true`, explicitamente marcado para estudos de limite).
+4. Números aleatórios comuns: canal/tráfego/decodificação independentes das ações (ARCHITECTURE §5);
+   duas políticas avaliadas com a mesma semente veem os mesmos canais e chegadas.
+5. Tudo em formas fixas com padding: `U_max` (UEs por célula) e `B` (RBs lógicos), com máscaras.
+
+## 2. Ambiente Gymnasium (`VektorRanEnv`)
+
+```python
+env = gymnasium.make("VektorRan-v0", scenario="bench_fullbuffer_7",
+                     action="scores", observation="ue_features", reward="pf_utility",
+                     agent_cells=[0], decision_period=1, episode_slots=1000, warmup_slots=200)
+obs, info = env.reset(seed=123)
+obs, reward, terminated, truncated, info = env.step(action)
+```
+
+| Aspecto | Especificação |
+|---|---|
+| `reset(seed, options)` | recria o `Simulator` com `seed` (SeedSequence raiz); `options["scenario_overrides"]` permite domain randomization; roda `warmup_slots` com o escalonador default (`warmup_scheduler="pf"`) para encher filas/médias; retorna obs do 1º slot de decisão |
+| `step(a)` | aplica `a` nas células `agent_cells` (demais usam `default_scheduler`), avança `decision_period` slots (passos 1–10 do slot), acumula recompensa (soma), retorna obs do próximo slot |
+| Episódio | `episode_slots` (default 1000); `terminated=False` sempre (tarefa contínua); `truncated=True` ao fim. Bootstrapping correto exige que o agente trate truncamento ≠ término (Gymnasium ≥ 0.26 API) |
+| `info` | `action_mask`, `reward_terms` (dict), `reward_vec` (np.ndarray, multiobjetivo), `costs` (CMDP), `slot_report` resumido, `invalid_actions` (contagem), `t` |
+| Agente centralizado multicélula | `agent_cells="all"`: obs/ação concatenadas por célula (dim. extra `C_a` à frente) |
+| Espaços | sempre `gymnasium.spaces` com `dtype=float32` (Box) / `int64` (Discrete/MultiDiscrete) |
+| Checagem | `gymnasium.utils.env_checker.check_env(env)` deve passar (teste de CI) |
+
+## 3. PettingZoo multicélula (`VektorRanParallelEnv`)
+- `ParallelEnv`; agentes = `"cell_<c>"` para c em `agent_cells`; todos agem a cada slot.
+- `observation_space(agent)` / `action_space(agent)` iguais aos do single-agent por célula.
+- Recompensa por agente: `reward_scope ∈ {"local", "global", "mixed"}`;
+  mixed: `r_c = (1−ρ)·r_local,c + ρ·mean_c' r_local,c'` (ρ default 0.5).
+- Observação opcional de vizinhança (`neighbor_obs=k`): agrega features das k células mais
+  interferentes (carga, utilização de RB por RB — habilita coordenação de interferência).
+- Teste: `pettingzoo.test.parallel_api_test(env, num_cycles=100)`.
+- Integração RLlib via `ParallelPettingZooEnv` (wrapper do próprio RLlib).
+
+## 4. Modos de ação (kind `action`)
+
+Cada modo implementa `space(ctx_shape)`, `mask(ctx) -> np.ndarray|None` e
+`to_scheduler(a, ctx) -> SchedulerInput` (scores `[U,B]` ou nome de regra / pesos).
+
+| `action` | Espaço | Materialização | Algoritmos típicos |
+|---|---|---|---|
+| `rb_discrete` | `MultiDiscrete([U_max+1]·B)` (U_max = "deixar vazio") | dono do RB b = a[b]; se inválido (UE inelegível/padding/sem buffer restante) → `invalid_policy`: `"fallback"` (dono = argmax da métrica default) ou `"empty"`; conta `invalid_actions` | PPO/MaskablePPO, A2C |
+| `rb_sequential` | `Discrete(U_max+1)` por micro-passo; B micro-passos por slot | constrói a alocação RB a RB (autoregressivo); slot avança após o último RB; recompensa só no último micro-passo (ou distribuída) | DQN, PPO |
+| `scores` | `Box(−1, 1, (U_max,))` ou `(U_max, B)` (`score_shape`) | métrica do `MetricScheduler` = função dos scores (§4.1) | DDPG, TD3, SAC, PPO contínuo |
+| `rule_choice` | `Discrete(K)` | escolhe uma regra da lista `rules` (ex. [rr, pf, max_ci, mlwdf, exp_rule, log_rule]) para o slot / período | DQN, PPO |
+| `metric_weights` | `Box(lo, hi, (F,))` | métrica log-linear de features (§4.2) | DDPG, TD3, SAC |
+| `noma_power` | `Box(0, 1, (1,))` ou `(B,)` | fração de potência do UE forte em cada par NOMA (mapeada para [p_min, 0.5]) | DDPG, SAC |
+| `la_offset` | `Box(−Δ, Δ, (U_max,))` | offset de MCS/SINR somado ao OLLA (RL para link adaptation) | SAC, TD3 |
+| `hierarchical` | `Dict({"high": ..., "low": ...})` | alto nível a cada `N_high` slots (regra/pesos), baixo nível por slot (scores) | HRL, options |
+
+Máscara (`info["action_mask"]`): `rb_discrete` → `bool[B, U_max+1]` (True = permitido; sempre
+permite "vazio"); `rule_choice` → `bool[K]`; `rb_sequential` → `bool[U_max+1]`. Compatível com
+`sb3_contrib.MaskablePPO` via método `action_masks()` exposto pelo env.
+
+### 4.1 Mapeamento de scores contínuos
+`score_map` (parâmetro):
+- `"raw"`: M[u,b] = a[u,b] (ou a[u] broadcast) — o agente aprende a regra inteira.
+- `"pf_mult"` (default): M[u,b] = (r_{u,b}/R̄_u) · exp(κ·a_u), κ = 3 — o agente modula PF;
+  a = 0 ⇒ PF exato (bom ponto de partida para DDPG; exploração ruidosa ≈ PF perturbado).
+- `"softmax_share"`: a_u → fração de RBs `π_u = softmax(κ a)_u` (apenas UEs elegíveis); RBs
+  atribuídos por "largest remainder" e, dentro da cota, por r_{u,b} (alocação proporcional).
+Scores de UEs inelegíveis/padding são ignorados (−inf). DDPG/TD3 com saída `tanh` casam com
+o domínio [−1, 1].
+
+### 4.2 Métrica por pesos de features
+`log M[u,b] = Σ_k w_k · log(f_k(u,b) + ε_k)`, com features positivas:
+f = (r_{u,b}, R̄_u, W_u + w0, Q_u + q0, 1/τ_u, prioridade, …). Exemplos: w = (1, −1, 0, …) ⇒ PF;
+(1, −1, 1, 0, 1) ≈ M-LWDF (a menos de −ln δ); (1, 0, …) ⇒ Max C/I; (0, −1, …) ⇒ BET.
+Espaço `Box(−2, 2, (F,))`. Permite políticas interpretáveis e transferíveis entre cenários.
+
+### 4.3 Testes de ações
+- A1 `rb_discrete`, U=2 elegíveis, B=3, a = [0, 1, 2(vazio)] → rb_owner = [0, 1, −1].
+- A2 a = [5 (padding), …] com `fallback` → dono = argmax PF; `invalid_actions == 1`.
+- A3 `scores` + `pf_mult` com a = 0 ⇒ alocação idêntica ao escalonador `pf` (mesma seed).
+- A4 `metric_weights` w = (1, −1, 0…) ⇒ idêntico a `pf`.
+- A5 `rule_choice` índice de `mlwdf` ⇒ idêntico ao `mlwdf`.
+- A6 máscara: UEs sem buffer/sem HARQ livre mascarados em todos os RBs.
+
+## 5. Observações (kind `observation`)
+
+### 5.1 Features por UE (`ue_features`): `Box(0, 1, (U_max, F))` + `mask[U_max]`
+Normalização **fixa e física** (default; reprodutível entre cenários). Tabela de features padrão:
+
+| Feature | Fonte | Normalização |
+|---|---|---|
+| `valid` | UE presente/anexado | {0,1} |
+| `cqi_wb` | CSI | /15 |
+| `sinr_est_db` | LA (γ_adj médio) | clip((x+10)/40, 0, 1) |
+| `rate_wb` | bits/RB médio esperado | / max bits/RB da tabela MCS (ν_max) |
+| `avg_tput` | R̄_u | log1p(R̄·slots/s)/log1p(1e9) |
+| `buffer` | Q_u bytes | log1p(Q)/log1p(1e8) (full buffer = 1) |
+| `hol_over_pdb` | W_u/τ_u | clip(·, 0, 2)/2 |
+| `pdb` | τ_u | log10(τ_ms)/log10(1100) |
+| `is_gbr`, `is_rt` | QoS | {0,1} |
+| `gbr_ratio` | R̄_u·(slots/s)/GBR | clip(·, 0, 2)/2 (0 se non-GBR) |
+| `harq_free`, `retx_pending` | HARQ | {0,1} |
+| `ri` | CSI | /4 |
+| `csi_age` | CSI | clip(age/period, 0, 2)/2 |
+| `priority` | 5QI | /100 |
+| `olla_offset` | LA | (Δ+10)/20 |
+
+Opção `obs_normalization="running"` (média/var móveis, congeláveis para avaliação) para quem
+prefere `VecNormalize`. Ordem dos UEs: por índice local na célula; `shuffle_ues=true` permuta
+aleatoriamente a cada episódio (stream `rl/perm`) para induzir invariância a permutação.
+
+### 5.2 Tensor UE×RB (`ue_rb_tensor`): `Box(0, 1, (U_max, B, F_rb))`
+Canais por RB: `sinr_est_db[u,b]` normalizada, `rate_rb[u,b]` normalizada, `subband_cqi/15`,
++ broadcast das features de UE (opcional `broadcast_ue=true`) — adequado a CNN/Transformer.
+Tamanho: U_max·B·F_rb (ex. 20·51·4 ≈ 4 k floats).
+
+### 5.3 Grafo (`graph`) para GNN
+Grafo heterogêneo por célula agente (ou rede inteira com `scope="network"`):
+- Nós: `ue` (features §5.1), `rb` (ocupação no slot anterior, interferência medida média por RB),
+  `cell` (carga, nº UEs, utilização).
+- Arestas: `ue–rb` (atributos: rate_rb, sinr_est), `ue–cell serving`, `cell–ue interferes`
+  (ganho de grande escala em dB normalizado, top-k interferentes, k=`graph_k`=3).
+- Representação Gymnasium: `Dict` de `Box` com padding fixo: `x_ue[U_max,F]`, `x_rb[B,F_rb]`,
+  `x_cell[C_max,F_c]`, `edge_index_<tipo>[2, E_max]` (int64, −1 padding), `edge_attr_<tipo>[E_max, F_e]`,
+  `mask_<tipo>`. Utilitário `rl.graph.to_pyg(obs) -> torch_geometric.data.HeteroData` (dependência opcional).
+
+### 5.4 Testes de observações
+- O1 `observation_space.contains(obs)` para 1000 passos aleatórios.
+- O2 UE de padding: features todas 0 e `mask=False`.
+- O3 normalização: R̄ = 0 → avg_tput = 0; buffer 1e8 B → 1.
+- O4 obs não depende do canal verdadeiro do slot corrente (perturbar H do slot t não altera obs_t
+  com CSI de atraso ≥ 1).
+
+## 6. Recompensas (kind `reward`)
+
+Recompensa = soma ponderada de termos modulares, cada um registrado em `info["reward_terms"]`
+e empilhado em `info["reward_vec"]` (ordem fixa, para RL multiobjetivo — compatível com o
+padrão `mo-gymnasium`, que usa recompensa vetorial).
+
+| Termo | Definição por slot (célula c) | Escala |
+|---|---|---|
+| `throughput` | Σ_u bits entregues (ACK) / (B·bits_max_rb) | ∈[0,1] |
+| `pf_utility` | Σ_u [log(R̄_u(t+1)+ε) − log(R̄_u(t)+ε)] (Δ-utilidade; potencial) | ~[−1,1] |
+| `alpha_utility` | Δ Σ_u U_α(R̄_u), α parâmetro | – |
+| `jain` | J = (Σ R̄)²/(n Σ R̄²) sobre UEs ativos | ∈[0,1] |
+| `delay_violation` | −(1/n)Σ_u 1[W_u > τ_u] | ∈[−1,0] |
+| `delay_norm` | −(1/n)Σ_u min(W_u/τ_u, 2)/2 | ∈[−1,0] |
+| `drops` | −bytes descartados/(bytes chegados + 1) no slot | ∈[−1,0] |
+| `gbr_deficit` | −(1/n_gbr)Σ_{u∈GBR} max(0, 1 − R̄_u/GBR_u) | ∈[−1,0] |
+| `bler` | −fração de TBs com NACK | ∈[−1,0] |
+| `rb_usage` | −RBs usados/B (energia) | ∈[−1,0] |
+| `invalid` | −invalid_actions/B | ∈[−1,0] |
+
+Config:
+```yaml
+reward:
+  terms: {throughput: 1.0, pf_utility: 0.0, delay_violation: 0.5, invalid: 0.1}
+  clip: [-10, 10]
+  scale: 1.0
+```
+Recompensas **potential-based** (Ng, Harada & Russell 1999) como `pf_utility` não alteram a política
+ótima em relação a maximizar a utilidade final; documentar no card.
+
+### 6.1 CMDP Lagrangiano
+Problema: max_π E[Σ γ^t r_t] s.a. E[(1/T)Σ c_k,t] ≤ d_k (Altman 1999). Custos padrão:
+`c_delay = 1[W_u > τ_u]` médio, `c_drop`, `c_gbr`. Wrapper `LagrangianWrapper`:
+
+    r̃_t = r_t − Σ_k λ_k (c_k,t − d_k)
+    λ_k ← max(0, λ_k + η_λ (Ĉ_k − d_k))     ao fim de cada episódio (ou a cada N passos)
+
+Ĉ_k = média do custo no episódio; η_λ default 0.05; λ inicial 0; λ exposto em `info["lambda"]`
+(RCPO — Tessler, Mankowitz & Mannor 2019). Com SB3 o wrapper atualiza λ via callback.
+Teste: custo constante c = 0.3, d = 0.1, η = 0.05 → λ_n = n·0.05·0.2 = 0.01·n; após 4 episódios λ = 0.04;
+com c = 0.05 < d a partir de λ=0.04: λ decresce 0.0025 por episódio até 0 (nunca negativo).
+
+## 7. Números aleatórios comuns e avaliação
+- Streams derivados de `SeedSequence(seed)` por finalidade: `channel`, `shadowing`, `traffic/<ue>`,
+  `link/decode`, `csi`, `sched/<cell>`, `rl/perm`, `rl/explore` (este só para wrappers de exploração).
+- Garantia testada: com a mesma seed, os arrays `H`, chegadas e uniformes de decodificação são
+  bit-idênticos independentemente da política (teste com RR vs. ações aleatórias).
+- Protocolo de avaliação: `eval_seeds` fixos por benchmark (ex. 1000–1019); métricas por seed;
+  comparação **pareada** (diferença por seed, IC 95% por bootstrap com 10⁴ reamostragens).
+  Seeds de treino e avaliação disjuntos (treino usa 0–999 por default).
+
+## 8. Cenários de benchmark padronizados (`catalog/bench/*.yaml`)
+
+Benchmarks v1 no catálogo (`src/vektorran/catalog/bench/`, detalhes e resultados em
+`docs/benchmark_drl.md`):
+
+| Nome | Descrição | Foco | Baselines |
+|---|---|---|---|
+| `bench_fullbuffer_7` | 7 sites × 3 setores wrap-around (21 células), 6 UEs/setor, full buffer, μ=1, 10 MHz (24 PRB), UMa + TDL; agente na célula 0 | vazão × justiça | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_qos_mixed` | rede de `bench_fullbuffer_7` com 8 UEs/setor: 25 % VoIP, 50 % vídeo NGMN (GBR), 25 % FTP3 (RLC AM) | atraso/QoS | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_mobility` | `bench_fullbuffer_7` com mobilidade 30/60/120 km/h, HO A3 e CSI envelhecido | robustez a HO/CSI atrasado | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+| `bench_multicell` | `bench_fullbuffer_7` com 3 células agentes (PettingZoo, política compartilhada, recompensa mista ρ = 0,5) | multiagente, interferência | RR, PF, Max C/I, M-LWDF, EXP-rule, LOG-rule |
+
+Planejados (ainda não no catálogo): XR (5QI 89, varredura do nº de UEs), MU-MIMO 32T (SUS-PF)
+e NOMA (PF-NOMA FTPA).
+
+Cada benchmark fixa: config resolvida (hash), `episode_slots`, `warmup_slots`, `eval_seeds`,
+métricas reportadas (vazão média, p5 de vazão, Jain, p95 de atraso, taxa de violação de PDB,
+perda) e o formato do resultado `leaderboard.json`:
+```json
+{"benchmark": "bench_fullbuffer_7", "config_hash": "...", "policy": "ppo-scores-v1",
+ "seeds": [1000, ...], "metrics": {"tput_mean_mbps": [..per seed..], "tput_p5_mbps": [...], ...},
+ "inference_ms_p99": 0.21, "vektorran_version": "...", "code_hash": "..."}
+```
+
+## 9. Orçamento de inferência e exportação ONNX
+- Duração do slot: 1 ms (μ=0), 0,5 ms (μ=1), 0,125 ms (μ=3). O escalonador real dispõe de
+  fração disso. Parâmetro `inference_budget_us` (default = 0,2·slot, ex. 100 µs em μ=1 —
+  decisão de engenharia; não existe valor normativo. O laço RT do O-RAN é < 10 ms, ver abaixo).
+- O ambiente mede (opcional `time_policy=true`) o tempo de inferência por passo e reporta p50/p99.
+- `rl.export.to_onnx(policy, env, path, opset=17)`: exporta o ator (determinístico) com formas
+  fixas `[1, U_max, F]` (ou dict achatado), incluindo a normalização das observações; valida com
+  ONNX Runtime: |a_torch − a_onnx|_∞ ≤ 1e−5 em 100 observações amostradas.
+- `rl.export.OnnxScheduler`: escalonador do catálogo (`kind="scheduler"`, `name="onnx"`) que
+  carrega o `.onnx` e roda no simulador **sem torch** (só `onnxruntime`) — permite comparar com
+  regras clássicas e medir latência de CPU single-thread.
+- Contexto O-RAN: loops non-RT (> 1 s), near-RT RIC (10 ms–1 s), RT/dApps (< 10 ms) — O-RAN
+  Alliance WG1 (em aberto: fontes secundárias atribuem esses limites a
+  O-RAN.WG1.O-RAN-Architecture-Description-v06.00; documento primário não conferido). Decisões por slot correspondem ao laço de tempo real (MAC).
+
+## 10. Datasets offline
+Formato: **Minari** (Farama Foundation; HDF5) — padrão aberto para offline RL. Cada dataset:
+- episódios com `observations`, `actions`, `rewards`, `terminations`, `truncations`, `infos`
+  (subconjunto: `reward_vec`, `costs`, `action_mask`);
+- metadados: `dataset_id = "vektorran/<benchmark>/<behavior>-v0"`, config resolvida,
+  versão do VektorRAN, `code_hash`, seeds, política comportamental, espaços.
+- Políticas comportamentais padrão: `rr`, `pf`, `mlwdf`, `pf_eps` (PF com ε=0.1 de ações aleatórias
+  válidas), `random_valid`, `mix` (episódios de cada) — emula níveis "random/medium/expert".
+- Geração: `vektor rl dataset --benchmark ... --behavior pf --episodes 100`.
+- Alternativa sem Minari: Parquet por episódio com colunas achatadas + `meta.json` (mesmos campos).
+- Para ações `scores` a partir de políticas clássicas: registrar a ação "equivalente" (ex. `pf_mult`
+  com a=0) e também a alocação real (`rb_owner`), permitindo behavior cloning em qualquer modo.
+
+## 11. Integração com bibliotecas
+- **Stable-Baselines3**: `make_vec_env("VektorRan-v0", n_envs=8, seed=0, env_kwargs=...)`; PPO,
+  A2C, DQN (Discrete), DDPG/TD3/SAC (Box); `sb3_contrib.MaskablePPO` para `rb_discrete`. Exemplo
+  `examples/rl/sb3_ppo_rb.py`, `examples/rl/sb3_ddpg_scores.py`.
+- **CleanRL**: scripts de arquivo único em `examples/rl/cleanrl_*.py` (PPO, DDPG, TD3, SAC) usando
+  `gymnasium.vector.SyncVectorEnv`.
+- **RLlib**: `register_env` com `ParallelPettingZooEnv(VektorRanParallelEnv(...))`; políticas
+  compartilhadas entre células (`policy_mapping_fn = lambda agent, *a, **k: "shared"`).
+- Wrappers fornecidos: `FlattenDictObs`, `LagrangianWrapper`, `ScalarizeReward(weights)`,
+  `DecisionPeriod(n)`, `RecordSlotReports`.
+- Versões (**corrigido**, conforme o `pyproject.toml` atual): `gymnasium>=0.29`, `pettingzoo>=1.24`,
+  `stable-baselines3>=2.2`, `torch>=2.1`. Este spec dizia Gymnasium ≥ 1.0 e SB3 ≥ 2.3; alinhar se a API do
+  Gymnasium 1.x for necessária.
+
+## 12. Testes de contrato do ambiente
+1. `check_env` / `parallel_api_test` passam.
+2. Determinismo: `reset(seed=s)` + mesma sequência de ações ⇒ mesmas obs/recompensas.
+3. CRN: canais e chegadas idênticos com políticas diferentes (seed igual).
+4. `truncated=True` exatamente em `episode_slots`; `terminated` sempre False.
+5. Ação neutra (`scores` a=0 com `pf_mult`) reproduz o escalonador `pf` slot a slot.
+6. Desempenho: `step()` com 1 célula, 10 UEs, 51 RBs, SISO < 2 ms (CPU de referência; reportado).
+
+## 13. Referências
+- M. Towers et al., "Gymnasium: A standard interface for reinforcement learning environments",
+  arXiv:2407.17032, 2024.
+- J. K. Terry et al., "PettingZoo: Gym for multi-agent reinforcement learning", NeurIPS 2021.
+- A. Raffin et al., "Stable-Baselines3: Reliable reinforcement learning implementations", JMLR 22, 2021.
+- S. Huang et al., "CleanRL: High-quality single-file implementations of deep RL algorithms", JMLR 23, 2022.
+- E. Liang et al., "RLlib: Abstractions for distributed reinforcement learning", ICML 2018.
+- T. P. Lillicrap et al., "Continuous control with deep reinforcement learning" (DDPG), ICLR 2016.
+- S. Fujimoto, H. van Hoof, D. Meger, "Addressing function approximation error in actor-critic methods" (TD3), ICML 2018.
+- T. Haarnoja et al., "Soft actor-critic", ICML 2018.
+- J. Schulman et al., "Proximal policy optimization algorithms", arXiv:1707.06347, 2017.
+- S. Huang, S. Ontañón, "A closer look at invalid action masking in policy gradient algorithms", FLAIRS 2022.
+- A. Y. Ng, D. Harada, S. Russell, "Policy invariance under reward transformations", ICML 1999.
+- E. Altman, *Constrained Markov Decision Processes*, Chapman & Hall, 1999.
+- C. Tessler, D. J. Mankowitz, S. Mannor, "Reward constrained policy optimization", ICLR 2019.
+- I.-S. Comşa et al., "Towards 5G: A reinforcement learning-based scheduling solution for data traffic
+  management", IEEE TNSM 15(4), pp. 1661–1675, 2018, doi:10.1109/TNSM.2018.2863563 (seleção/parametrização de regras por RL — conferido).
+- Farama Foundation, Minari (documentação), https://minari.farama.org.
+- ONNX / ONNX Runtime, https://onnx.ai, https://onnxruntime.ai.

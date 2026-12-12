@@ -6,6 +6,15 @@
 * :func:`run_contracts_sandboxed` — runs ``python -I -m vektorran.mcp.sandbox`` in a temporary
   working directory with a timeout, sockets disabled and (POSIX) CPU/memory rlimits; returns
   the contract report as JSON. (Windows: no Job Object limits yet — timeout only.)
+
+PT-BR: Verificações estáticas e testes de contrato isolados para componentes gerados (por LLM) (llm_mcp.md §3, §5).
+
+* :func:`check_source` — verificação de AST antes de qualquer import: imports só de uma lista permitida, sem
+  ``open``/``exec``/``eval``/``compile``/``__import__``/..., sem acesso a atributos dunder (exceto
+  ``__init__``), limite de tamanho.
+* :func:`run_contracts_sandboxed` — roda ``python -I -m vektorran.mcp.sandbox`` num diretório de trabalho
+  temporário com timeout, sockets desabilitados e (POSIX) rlimits de CPU/memória; devolve o relatório de
+  contrato como JSON. (Windows: ainda sem limites de Job Object — só timeout.)
 """
 
 from __future__ import annotations
@@ -55,7 +64,10 @@ ALLOWED_DUNDERS = frozenset({"__init__"})
 
 
 def check_source(source: str, max_lines: int = 400) -> list[str]:
-    """Problems found in ``source`` (empty list = accepted)."""
+    """Problems found in ``source`` (empty list = accepted).
+
+    PT-BR: Problemas encontrados em ``source`` (lista vazia = aceito).
+    """
     problems: list[str] = []
     n_lines = source.count("\n") + 1
     if n_lines > max_lines:
@@ -94,7 +106,10 @@ def check_source(source: str, max_lines: int = 400) -> list[str]:
 
 
 def run_contracts_sandboxed(kind: str, name: str, module_path: str | Path | None, timeout_s: float = 120.0) -> dict:
-    """Run the contract tests of ``kind/name`` (after importing ``module_path``) in a subprocess."""
+    """Run the contract tests of ``kind/name`` (after importing ``module_path``) in a subprocess.
+
+    PT-BR: Roda os testes de contrato de ``kind/name`` (após importar ``module_path``) num subprocesso.
+    """
     cmd = [sys.executable, "-I", "-m", "vektorran.mcp.sandbox", kind, name]
     if module_path is not None:
         cmd.append(str(Path(module_path).resolve()))

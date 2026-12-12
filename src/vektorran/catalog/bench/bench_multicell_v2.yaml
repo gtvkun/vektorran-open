@@ -1,0 +1,21 @@
+# DRL benchmark v2 — multi-agent, three controlled cells (docs/benchmark_drl.md, "v2").
+# bench_fullbuffer_7_v2 where the three sectors of the central site (cells 0, 1, 2) are agents
+# (PettingZoo, one agent per cell, shared policy), reward scope "mixed" (rho = 0.5);
+# neighbor_obs = 0 keeps the single-cell observation, so a policy trained on
+# bench_fullbuffer_7_v2 runs here unchanged.
+extends: bench_fullbuffer_7_v2
+name: bench_multicell_v2
+description: "DRL benchmark v2: bench_fullbuffer_7_v2 with 3 agent cells (PettingZoo, shared policy, mixed reward)."
+rl:
+  agent_cells: [0, 1, 2]
+  benchmark:
+    version: 2
+    env: pettingzoo
+    reward_scope: mixed
+    rho: 0.5
+    train_seeds: [0, 899]
+    val_seeds: [900, 904]
+    eval_seeds: [1000, 1019]
+    primary_metric: return
+    metrics: [return, cell_tput_mbps, tput_mean_mbps, tput_p5_mbps, jain, pf_utility, bler]
+    baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

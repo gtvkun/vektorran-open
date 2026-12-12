@@ -5,6 +5,14 @@ dict. Failures return ``{"error": {"code", "message", "details"}}`` (llm_mcp.md 
 of raising. The server never calls an LLM; it never writes outside its workspace; scenario
 references are catalog or workspace *names* (never file paths); ``plugins`` may only name
 workspace components that pass the AST check.
+
+PT-BR: Implementação das ferramentas MCP em Python puro (sem import de ``mcp``; testável no mesmo processo).
+
+Todo método público de :class:`VektorTools` recebe argumentos tipo JSON e devolve um dict tipo JSON. Falhas
+devolvem ``{"error": {"code", "message", "details"}}`` (llm_mcp.md §1.1) em vez de levantar exceção. O servidor
+nunca chama um LLM; nunca escreve fora do seu workspace; referências a cenários são *nomes* do catálogo ou do
+workspace (nunca caminhos de arquivo); ``plugins`` só podem nomear componentes do workspace que passam na
+verificação de AST.
 """
 
 from __future__ import annotations
@@ -44,6 +52,7 @@ from vektorran.studies.runner import (
 STATUSES = ("validated", "tested", "experimental")
 
 #: keyword -> suggested base scenario (simple lexical search, llm_mcp.md §2 step 1).
+# PT: palavra-chave -> cenário base sugerido (busca léxica simples, llm_mcp.md §2 passo 1).
 _KEYWORDS = {
     "3gpp_uma_mimo": ("mimo", "layers", "rank", "pmi", "4t", "8t", "precod"),
     "3gpp_uma_mobility": ("mobility", "handover", "speed", "km/h", "a3"),
@@ -69,7 +78,10 @@ def _err(code: str, message: str, details: dict[str, Any] | None = None) -> dict
 
 
 def tool(fn: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
-    """Convert exceptions into the structured error object."""
+    """Convert exceptions into the structured error object.
+
+    PT-BR: Converte exceções no objeto de erro estruturado.
+    """
 
     @functools.wraps(fn)
     def wrapper(*a: Any, **k: Any) -> dict[str, Any]:
@@ -110,6 +122,7 @@ def _validation_errors(exc: Exception) -> list[dict[str, str]]:
             loc = ".".join(str(x) for x in e.get("loc", ()))
             msg = str(e.get("msg", ""))
             if not loc and ":" in msg:  # component errors: "Value error, mac.scheduler: no scheduler ..."
+                # PT: erros de componente: "Value error, mac.scheduler: no scheduler ..."
                 head, rest = msg.split(":", 1)
                 loc = head.replace("Value error,", "").strip()
                 msg = rest.strip()
@@ -119,7 +132,10 @@ def _validation_errors(exc: Exception) -> list[dict[str, str]]:
 
 
 class VektorTools:
-    """State of one MCP server: workspace, limits and job queue."""
+    """State of one MCP server: workspace, limits and job queue.
+
+    PT-BR: Estado de um servidor MCP: workspace, limites e fila de jobs.
+    """
 
     def __init__(
         self,
@@ -132,9 +148,12 @@ class VektorTools:
         self.limits = limits or Limits()
         self.jobs = JobManager(self.ws.runs, max_workers, executor)
 
-    # ================================================================ helpers
+    # ================================================================ helpers / auxiliares
     def _scenario_path(self, name: str) -> Path:
-        """Workspace scenario first, then the built-in catalog; names only."""
+        """Workspace scenario first, then the built-in catalog; names only.
+
+        PT-BR: Cenário do workspace primeiro, depois o catálogo embutido; só nomes.
+        """
         check_name(name, "scenario name")
         p = self.ws.scenarios / f"{name}.yaml"
         if p.is_file():
@@ -146,7 +165,11 @@ class VektorTools:
         raise StudyError(f"scenario {name!r} not found.{did_you_mean(name, names)}", "not_found", {"available": names})
 
     def _sanitize_raw(self, raw: Any) -> dict[str, Any]:
-        """Check an LLM-provided scenario mapping: extends -> names, plugins -> workspace components."""
+        """Check an LLM-provided scenario mapping: extends -> names, plugins -> workspace components.
+
+        PT-BR: Verifica um mapeamento de cenário fornecido por LLM: extends -> nomes, plugins -> componentes do
+        workspace.
+        """
         if not isinstance(raw, Mapping):
             raise ToolError("invalid_input", "scenario must be a YAML mapping")
         raw = dict(raw)
@@ -186,11 +209,15 @@ class VektorTools:
             raise ToolError("invalid_input", "give `scenario` (catalog/workspace name) or `yaml`")
         p = self._scenario_path(scenario)
         if p.parent == self.ws.scenarios:  # workspace files are untrusted: sanitize like inline YAML
+            # PT: arquivos do workspace não são confiáveis: sanitizar como YAML inline
             return self._parse_yaml(p.read_text(encoding="utf-8"))
         return p
 
     def _check_budget(self, cfgs: Mapping[str, ScenarioConfig], n_seeds: int, slots: int | None) -> dict[str, Any]:
-        """Raise ``budget_exceeded`` if the study is too large; returns the estimate."""
+        """Raise ``budget_exceeded`` if the study is too large; returns the estimate.
+
+        PT-BR: Levanta ``budget_exceeded`` se o estudo for grande demais; devolve a estimativa.
+        """
         lim = self.limits
         if n_seeds > lim.max_seeds:
             raise ToolError("budget_exceeded", f"{n_seeds} seeds > max_seeds={lim.max_seeds}")
@@ -322,10 +349,13 @@ class VektorTools:
             out["errors"] = [{"label": e.get("label"), "seed": e.get("seed"), "error": e["error"]} for e in res.errors]
         return _clean(out)
 
-    # ================================================================ catalog
+    # ================================================================ catalog / catálogo
     @tool
     def list_catalog(self, kind: str | None = None, status: str | None = None, query: str | None = None) -> dict:
-        """Registered components ``{name, kind, summary, status, version}``."""
+        """Registered components ``{name, kind, summary, status, version}``.
+
+        PT-BR: Componentes registrados ``{name, kind, summary, status, version}``.
+        """
         if kind:
             check_kind(kind)
         if status and status not in STATUSES:
@@ -349,7 +379,10 @@ class VektorTools:
 
     @tool
     def show_component(self, name: str, kind: str | None = None) -> dict:
-        """Full card + JSON Schema of the parameters."""
+        """Full card + JSON Schema of the parameters.
+
+        PT-BR: Ficha completa + JSON Schema dos parâmetros.
+        """
         hits = find_component(name, kind)
         if not hits:
             allnames = sorted({c.name for c in registry.catalog(kind or None)})
@@ -364,10 +397,13 @@ class VektorTools:
         d["message"] = f"{card.ref} v{card.version} [{card.status}]: {card.summary}"
         return _clean(json.loads(json.dumps(d, default=str)))
 
-    # ================================================================ scenarios
+    # ================================================================ scenarios / cenários
     @tool
     def list_scenarios(self) -> dict:
-        """Catalog + workspace scenarios with their `extends` parent and description."""
+        """Catalog + workspace scenarios with their `extends` parent and description.
+
+        PT-BR: Cenários do catálogo + workspace com o seu pai de `extends` e descrição.
+        """
         out = []
         files = [(n, catalog_dir() / f"{n}.yaml", "catalog") for n in list_scenarios()]
         files += [(p.stem, p, "workspace") for p in sorted(self.ws.scenarios.glob("*.yaml"))]
@@ -386,7 +422,10 @@ class VektorTools:
 
     @tool
     def show_scenario(self, name: str, resolved: bool = False) -> dict:
-        """YAML of a scenario (and the resolved config with the `extends` chain)."""
+        """YAML of a scenario (and the resolved config with the `extends` chain).
+
+        PT-BR: YAML de um cenário (e a config resolvida com a cadeia `extends`).
+        """
         p = self._scenario_path(name)
         out: dict[str, Any] = {"name": name, "yaml": p.read_text(encoding="utf-8")}
         if resolved:
@@ -397,7 +436,10 @@ class VektorTools:
 
     @tool
     def scenario_schema(self, description: str | None = None) -> dict:
-        """JSON Schema of a scenario + a suggested base for a free-text description (no LLM)."""
+        """JSON Schema of a scenario + a suggested base for a free-text description (no LLM).
+
+        PT-BR: JSON Schema de um cenário + uma base sugerida para uma descrição em texto livre (sem LLM).
+        """
         out: dict[str, Any] = {"schema": ScenarioConfig.model_json_schema()}
         out["component_fields"] = {
             "deployment": "deployment",
@@ -432,6 +474,7 @@ class VektorTools:
         except ValueError as exc:
             return {"valid": False, "errors": _validation_errors(exc), "warnings": []}
         # semantic checks (llm_mcp.md §2 step 2b)
+        # PT: verificações semânticas (llm_mcp.md §2 passo 2b)
         car, sim = cfg.carrier, cfg.simulation
         table = _NRB_FR2 if car.fc_ghz > 7.125 else _NRB_FR1
         scs = int(sim.scs_khz or 15)
@@ -473,7 +516,10 @@ class VektorTools:
 
     @tool
     def validate_scenario(self, yaml_text: str, dry_run: bool = False) -> dict:
-        """Validate a scenario YAML: schema + semantic checks + budget (+ optional 10-slot dry run)."""
+        """Validate a scenario YAML: schema + semantic checks + budget (+ optional 10-slot dry run).
+
+        PT-BR: Valida um YAML de cenário: schema + verificações semânticas + orçamento (+ dry run opcional de 10 slots).
+        """
         out = self._validate(self._parse_yaml(yaml_text), dry_run)
         out["message"] = "valid" if out["valid"] else f"{len(out['errors'])} error(s)"
         return _clean(out)
@@ -487,7 +533,10 @@ class VektorTools:
         overwrite: bool = False,
         dry_run: bool = True,
     ) -> dict:
-        """Validate and save a scenario to the workspace (`scenarios/<name>.yaml`)."""
+        """Validate and save a scenario to the workspace (`scenarios/<name>.yaml`).
+
+        PT-BR: Valida e salva um cenário no workspace (`scenarios/<name>.yaml`).
+        """
         check_name(name, "scenario name")
         if name in list_scenarios():
             raise ToolError("conflict", f"{name!r} is a catalog scenario; choose another name")
@@ -510,7 +559,7 @@ class VektorTools:
         res.pop("resolved_config", None)
         return _clean(res)
 
-    # ================================================================ runs
+    # ================================================================ runs / execuções
     @tool
     def run_scenario(
         self,
@@ -523,7 +572,10 @@ class VektorTools:
         wait: bool = False,
         metrics: list[str] | None = None,
     ) -> dict:
-        """Start a (multi-seed) run as a job; `wait=true` blocks until done (bounded)."""
+        """Start a (multi-seed) run as a job; `wait=true` blocks until done (bounded).
+
+        PT-BR: Inicia uma execução (com várias sementes) como job; `wait=true` bloqueia até terminar (com limite).
+        """
         ref = self._scenario_ref(scenario, yaml_text)
         inputs = {"scenario": scenario, "yaml": yaml_text, "overrides": overrides, "seeds": seeds, "slots": slots}
         return self._submit(
@@ -559,7 +611,10 @@ class VektorTools:
 
     @tool
     def get_results(self, run_id: str, metrics: list[str] | None = None, aggregate: str = "mean") -> dict:
-        """Summary metrics of a job: `aggregate` = mean (mean ± 95% CI) | per_seed."""
+        """Summary metrics of a job: `aggregate` = mean (mean ± 95% CI) | per_seed.
+
+        PT-BR: Métricas de resumo de um job: `aggregate` = mean (média ± IC de 95%) | per_seed.
+        """
         if aggregate not in ("mean", "per_seed"):
             raise ToolError("invalid_input", "aggregate must be 'mean' or 'per_seed'")
         job = self.jobs.jobs.get(run_id)
@@ -587,7 +642,11 @@ class VektorTools:
         metrics: list[str] | None = None,
         wait: bool = True,
     ) -> dict:
-        """Compare schedulers or variants on the same seeds: mean, 95% CI, paired diff vs the first."""
+        """Compare schedulers or variants on the same seeds: mean, 95% CI, paired diff vs the first.
+
+        PT-BR: Compara escalonadores ou variantes nas mesmas sementes: média, IC de 95%, diferença pareada contra a
+        primeira.
+        """
         ref = self._scenario_ref(scenario, yaml_text)
         vs = [Variant(s, {"mac.scheduler": s}) for s in schedulers or []]
         vs += [Variant(k, dict(v)) for k, v in (variants or {}).items()]
@@ -608,7 +667,10 @@ class VektorTools:
         metrics: list[str] | None = None,
         wait: bool = True,
     ) -> dict:
-        """Cartesian grid over dotted parameter paths (e.g. {"mac.scheduler": ["pf","rr"]})."""
+        """Cartesian grid over dotted parameter paths (e.g. {"mac.scheduler": ["pf","rr"]}).
+
+        PT-BR: Grade cartesiana sobre caminhos pontuados de parâmetros (p.ex. {"mac.scheduler": ["pf","rr"]}).
+        """
         ref = self._scenario_ref(scenario, yaml_text)
         vs = variants_from_grid(parse_grid(grid))
         n_seeds = seeds if isinstance(seeds, int) else len(seeds)
@@ -622,10 +684,13 @@ class VektorTools:
         inputs = {"scenario": scenario, "grid": grid, "seeds": seeds, "slots": slots}
         return self._submit("sweep", ref, vs, seeds, slots, overrides, False, wait, None, inputs, metrics)
 
-    # ================================================================ components
+    # ================================================================ components / componentes
     @tool
     def scaffold_component(self, kind: str, base: str, name: str) -> dict:
-        """Create `components/<name>/` (module + card, contract test, example) derived from `base`."""
+        """Create `components/<name>/` (module + card, contract test, example) derived from `base`.
+
+        PT-BR: Cria `components/<name>/` (módulo + ficha, teste de contrato, exemplo) derivado de `base`.
+        """
         from vektorran.cli.scaffold import generate
 
         check_kind(kind)
@@ -643,7 +708,10 @@ class VektorTools:
 
     @tool
     def write_component(self, name: str, source: str) -> dict:
-        """Replace the module of a workspace component (static check first; not imported here)."""
+        """Replace the module of a workspace component (static check first; not imported here).
+
+        PT-BR: Substitui o módulo de um componente do workspace (verificação estática primeiro; não é importado aqui).
+        """
         check_name(name, "component name")
         folder = self.ws.inside(self.ws.components / name)
         if not folder.is_dir():
@@ -656,7 +724,10 @@ class VektorTools:
 
     @tool
     def test_component(self, kind: str, name: str) -> dict:
-        """Contract tests in a sandboxed subprocess (workspace component or registered one)."""
+        """Contract tests in a sandboxed subprocess (workspace component or registered one).
+
+        PT-BR: Testes de contrato num subprocesso isolado (componente do workspace ou registrado).
+        """
         check_kind(kind)
         module = None
         if _safe(name) and (self.ws.components / name / f"{name}.py").is_file():
@@ -680,7 +751,7 @@ class VektorTools:
         ) + f"; status {current} -> {rep['suggested_status']} (never 'validated' automatically)"
         return _clean(rep)
 
-    # ================================================================ misc
+    # ================================================================ misc / diversos
     @tool
     def get_limits(self) -> dict:
         lim = self.limits.to_dict()
@@ -702,7 +773,11 @@ def _safe(name: str) -> bool:
 
 def docs_dir() -> Path | None:
     """The Markdown documentation: the repository ``docs/`` folder (source / editable install),
-    else the copy shipped in the wheel as ``vektorran/_docs`` (see ``setup.py``)."""
+    else the copy shipped in the wheel as ``vektorran/_docs`` (see ``setup.py``).
+
+    PT-BR: A documentação Markdown: a pasta ``docs/`` do repositório (fonte / instalação editável), senão a cópia
+    distribuída no wheel como ``vektorran/_docs`` (ver ``setup.py``).
+    """
     import vektorran
 
     pkg = Path(vektorran.__file__).resolve().parent

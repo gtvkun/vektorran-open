@@ -13,6 +13,21 @@ Coupling SF with DS/AS (mandatory with ``fading/stochastic_38901``): the shadowi
 ``lsp_coupled`` publishes its generator with :func:`publish_generator` for the bound layout;
 the fading component looks it up with :func:`find_generator` (same layout object, scenario and
 carrier) so that SF and the small-scale LSPs come from the *same* correlated vector.
+
+PT-BR: Parâmetros de grande escala correlacionados (TR 38.901 §7.5 passo 4) e o sombreamento ``lsp_coupled``.
+
+:class:`LspGenerator` produz, para um (sítio, estado, andar) e posições de UE, o vetor de normais padrão
+correlacionadas ``s̃ = L ξ(x)`` na ordem ``[SF, K, DS, ASD, ASA, ZSD, ZSA]`` (``shadowing.md`` §5.2): ``ξ_k``
+são campos espaciais N(0,1) independentes com a distância de correlação do LSP k (Tab. 7.5-6, autocorrelação
+exponencial eq. 7.4-5, de :class:`~vektorran.channel.shadowing.fields.CorrelatedFieldBank`) e ``L`` é o fator de
+Cholesky da matriz de correlação cruzada (Tab. 7.5-6). Setores co-localizados compartilham o vetor (mesma chave
+de sítio); andares são independentes (Tab. 7.5-6 nota 3). Com ``spatial=False`` os ξ_k são i.i.d. por (sítio,
+índice do UE) de um gerador baseado em contador.
+
+Acoplamento do SF com DS/AS (obrigatório com ``fading/stochastic_38901``): o componente de sombreamento
+``lsp_coupled`` publica o seu gerador com :func:`publish_generator` para o layout vinculado; o componente de
+desvanecimento o encontra com :func:`find_generator` (mesmo objeto de layout, cenário e portadora) para que o SF
+e os LSPs de pequena escala venham do *mesmo* vetor correlacionado.
 """
 
 from __future__ import annotations
@@ -35,7 +50,10 @@ __all__ = ["LspCoupledShadowing", "LspGenerator", "find_generator", "publish_gen
 
 
 def lsp_dcor_m(scenario: str, state: str, lsp: str) -> float:
-    """Correlation distance [m] of ``lsp`` (Tab. 7.5-6); K of NLOS/O2I (unused) -> 10 m."""
+    """Correlation distance [m] of ``lsp`` (Tab. 7.5-6); K of NLOS/O2I (unused) -> 10 m.
+
+    PT-BR: Distância de correlação [m] de ``lsp`` (Tab. 7.5-6); K de NLOS/O2I (não usado) -> 10 m.
+    """
     tab = DCOR_M[scenario]
     st = state if state in tab else "NLOS"
     v = tab[st].get(lsp)
@@ -47,6 +65,11 @@ class LspGenerator:
 
     ``state`` is an index into ``("LOS", "NLOS", "O2I")``. ``bbox`` is the area covered by grid
     fields (method ``circulant``/``auto``); the default ``sos`` method needs no grid.
+
+    PT-BR: Normais LSP correlacionadas por (sítio, estado, andar) — ver a docstring do módulo.
+
+    ``state`` é um índice em ``("LOS", "NLOS", "O2I")``. ``bbox`` é a área coberta pelos campos em grade (método
+    ``circulant``/``auto``); o método default ``sos`` não precisa de grade.
     """
 
     def __init__(
@@ -60,8 +83,10 @@ class LspGenerator:
         n_sinusoids: int = 400,
         resolution_factor: float = 10.0,
         max_grid_points: int = 250_000,
+        table_version: str = "v17",
     ):
         self.scenario = scenario
+        self.table_version = table_version
         self.seed = int(seed)
         self.spatial = bool(spatial)
         self.bank = (
@@ -80,7 +105,10 @@ class LspGenerator:
     def normals(
         self, site: int, state: int, floor: int, xy: np.ndarray, ue_idx: np.ndarray | None = None
     ) -> np.ndarray:
-        """[7, n] correlated N(0,1) (``LSP_ORDER``) at positions ``xy`` [n,≥2]."""
+        """[7, n] correlated N(0,1) (``LSP_ORDER``) at positions ``xy`` [n,≥2].
+
+        PT-BR: [7, n] N(0,1) correlacionadas (``LSP_ORDER``) nas posições ``xy`` [n,≥2].
+        """
         xy = np.atleast_2d(np.asarray(xy, dtype=float))
         n = xy.shape[0]
         st = STATES[int(state)]
@@ -92,10 +120,10 @@ class LspGenerator:
             else:
                 idx = np.arange(n) if ue_idx is None else np.asarray(ue_idx, dtype=np.int64)
                 xi[k] = hash_normal(self.seed, _SALT_LSP, k, int(site) + 1, int(state), int(floor) + 1024, idx)
-        return cholesky_factor(self.scenario, st) @ xi
+        return cholesky_factor(self.scenario, st, self.table_version) @ xi
 
 
-# ----------------------------------------------------------------------------- sharing
+# ----------------------------------------------------------------------------- sharing / compartilhamento
 _SHARED: dict[int, tuple[weakref.ref, dict[tuple[Any, ...], LspGenerator]]] = {}
 
 
@@ -105,7 +133,10 @@ def _purge() -> None:
 
 
 def publish_generator(layout: Any, key: tuple[Any, ...], gen: LspGenerator) -> None:
-    """Make ``gen`` the LSP generator of ``layout`` for ``key`` (e.g. ``(scenario,)``)."""
+    """Make ``gen`` the LSP generator of ``layout`` for ``key`` (e.g. ``(scenario,)``).
+
+    PT-BR: Torna ``gen`` o gerador LSP de ``layout`` para ``key`` (p.ex. ``(scenario,)``).
+    """
     if layout is None:
         return
     _purge()
@@ -117,7 +148,10 @@ def publish_generator(layout: Any, key: tuple[Any, ...], gen: LspGenerator) -> N
 
 
 def find_generator(layout: Any, key: tuple[Any, ...]) -> LspGenerator | None:
-    """The generator published for ``layout`` and ``key`` (or ``None``)."""
+    """The generator published for ``layout`` and ``key`` (or ``None``).
+
+    PT-BR: O gerador publicado para ``layout`` e ``key`` (ou ``None``).
+    """
     if layout is None:
         return None
     entry = _SHARED.get(id(layout))
@@ -126,7 +160,7 @@ def find_generator(layout: Any, key: tuple[Any, ...]) -> LspGenerator | None:
     return entry[1].get(key)
 
 
-# ----------------------------------------------------------------------------- component
+# ----------------------------------------------------------------------------- component / componente
 @register(
     "shadowing",
     "lsp_coupled",
@@ -150,7 +184,10 @@ def find_generator(layout: Any, key: tuple[Any, ...]) -> LspGenerator | None:
     examples=[{"scenario": "uma"}, {"scenario": "umi", "spatial": False}],
 )
 class LspCoupledShadowing(_LogNormalBase):
-    """Shadow fading coupled with the small-scale LSPs (TR 38.901 §7.5 step 4)."""
+    """Shadow fading coupled with the small-scale LSPs (TR 38.901 §7.5 step 4).
+
+    PT-BR: Sombreamento acoplado aos LSPs de pequena escala (TR 38.901 §7.5 passo 4).
+    """
 
     class Params(_LogNormalBase.Params):
         inter_site_corr: float = Field(
@@ -163,6 +200,11 @@ class LspCoupledShadowing(_LogNormalBase):
         n_sinusoids: int = Field(400, ge=50, le=5000, description="Sinusoids per field (method sos).")
         margin_m: float = Field(
             100.0, ge=0, description="Margin around the drop area (grid methods).", json_schema_extra={"unit": "m"}
+        )
+        table_version: Literal["v17", "2016"] = Field(
+            "v17",
+            description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
+            "of the 2016 calibration campaigns; differs only in the UMa/UMi O2I column). Calibration only.",
         )
 
     def reset(self, info) -> None:  # type: ignore[no-untyped-def]
@@ -183,7 +225,13 @@ class LspCoupledShadowing(_LogNormalBase):
         if getattr(self, "generator", None) is None:
             p = self.params
             self.generator = LspGenerator(
-                self.scenario, seed, spatial=p.spatial, bbox=self._bbox(pos), method=p.method, n_sinusoids=p.n_sinusoids
+                self.scenario,
+                seed,
+                spatial=p.spatial,
+                bbox=self._bbox(pos),
+                method=p.method,
+                n_sinusoids=p.n_sinusoids,
+                table_version=p.table_version,
             )
             publish_generator(self.layout, (self.scenario,), self.generator)
         assert self.generator is not None

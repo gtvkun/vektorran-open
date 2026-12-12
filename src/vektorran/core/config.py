@@ -16,6 +16,22 @@ built-in catalog ``vektorran/catalog/<name>.yaml`` — and deep-merges the child
   the old component are not inherited);
 * ``plugins`` paths are resolved relative to the file that declares them;
 * the chain is recorded in ``ScenarioConfig.lineage`` (base first).
+
+PT-BR: Configuração de cenário tipada e herdável.
+
+Um cenário é um arquivo YAML validado por :class:`ScenarioConfig`. As seções que escolhem um componente usam
+``{name: <nome registrado>, params: {...}}`` (ou a forma curta ``<name>``); os ``params`` são validados contra o
+modelo ``Params`` do componente, e a config resolvida contém todo parâmetro com o seu default.
+
+Herança (``extends``): ``extends: minimal`` (ou uma lista, mesclada da esquerda para a direita) carrega primeiro
+o cenário base — procurado como caminho relativo ao arquivo atual, nos caminhos de busca e depois no catálogo
+embutido ``vektorran/catalog/<name>.yaml`` — e mescla profundamente o filho por cima:
+
+* mapeamentos são mesclados chave a chave, todo o resto (escalares, listas) é substituído;
+* uma seção de componente cujo ``name`` muda é substituída *inteiramente* (os parâmetros do componente antigo
+  não são herdados);
+* caminhos de ``plugins`` são resolvidos em relação ao arquivo que os declara;
+* a cadeia é registrada em ``ScenarioConfig.lineage`` (base primeiro).
 """
 
 from __future__ import annotations
@@ -34,6 +50,7 @@ from vektorran.core import registry
 
 # ============================================================================ NR numerology
 #: Maximum transmission bandwidth configuration N_RB (TS 38.101-1 Table 5.3.2-1, FR1).
+# PT: numerologia NR — configuração de largura de banda máxima de transmissão N_RB (TS 38.101-1 Tabela 5.3.2-1, FR1).
 _NRB_FR1: dict[int, dict[float, int]] = {
     15: {5: 25, 10: 52, 15: 79, 20: 106, 25: 133, 30: 160, 35: 188, 40: 216, 45: 242, 50: 270},
     30: {
@@ -71,6 +88,7 @@ _NRB_FR1: dict[int, dict[float, int]] = {
     },
 }
 #: TS 38.101-2 Table 5.3.2-1 (FR2).
+# PT: TS 38.101-2 Tabela 5.3.2-1 (FR2).
 _NRB_FR2: dict[int, dict[float, int]] = {
     60: {50: 66, 100: 132, 200: 264},
     120: {50: 32, 100: 66, 200: 132, 400: 264},
@@ -79,7 +97,11 @@ _NRB_FR2: dict[int, dict[float, int]] = {
 
 def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     """N_RB for a channel bandwidth/SCS (3GPP tables); falls back to a 90 % occupancy
-    estimate when the combination is not tabulated."""
+    estimate when the combination is not tabulated.
+
+    PT-BR: N_RB para uma largura de banda de canal/SCS (tabelas da 3GPP); recai numa estimativa de 90 % de ocupação
+    quando a combinação não está tabelada.
+    """
     table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
     n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
     if n is None:
@@ -89,13 +111,16 @@ def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     return max(1, math.floor(0.9 * bandwidth_mhz * 1e6 / (12 * scs_khz * 1e3)))
 
 
-# ============================================================================ sections
+# ============================================================================ sections / seções
 class _Section(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=False)
 
 
 class ComponentSpec(_Section):
-    """Choice of a component: registered ``name`` + its ``params``."""
+    """Choice of a component: registered ``name`` + its ``params``.
+
+    PT-BR: Escolha de um componente: ``name`` registrado + seus ``params``.
+    """
 
     name: str
     params: dict[str, Any] = Field(default_factory=dict)
@@ -127,7 +152,11 @@ class SimulationConfig(_Section):
     @classmethod
     def _derived_fields(cls, data: Any, handler: Any) -> SimulationConfig:
         """Accept the derived ``slot_duration_s`` written by :meth:`ScenarioConfig.resolved` (so a
-        resolved config / provenance reloads); it must match the numerology."""
+        resolved config / provenance reloads); it must match the numerology.
+
+        PT-BR: Aceita o ``slot_duration_s`` derivado escrito por :meth:`ScenarioConfig.resolved` (para que uma config
+        resolvida / proveniência possa ser recarregada); ele deve bater com a numerologia.
+        """
         given = None
         if isinstance(data, Mapping) and "slot_duration_s" in data:
             data = dict(data)
@@ -158,7 +187,10 @@ class SimulationConfig(_Section):
 
     @property
     def slot_duration_s(self) -> float:
-        """1 ms / 2^mu (14-symbol slot, TS 38.211 §4.3.2)."""
+        """1 ms / 2^mu (14-symbol slot, TS 38.211 §4.3.2).
+
+        PT-BR: 1 ms / 2^mu (slot de 14 símbolos, TS 38.211 §4.3.2).
+        """
         return 1e-3 / 2 ** int(self.numerology or 0)
 
 
@@ -187,7 +219,10 @@ class ChannelConfig(_Section):
 
 
 class MimoConfig(_Section):
-    """MIMO path of the engine (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2")."""
+    """MIMO path of the engine (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2").
+
+    PT-BR: Caminho MIMO do motor (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2").
+    """
 
     mode: Literal["auto", "siso", "mimo"] = Field(
         "auto", description="auto: MIMO path when phy.max_layers > 1 or carrier.n_tx/n_rx > 1."
@@ -267,6 +302,7 @@ class ResultsConfig(_Section):
 
 
 #: (dotted path, kind) of every component choice in a scenario.
+# PT: (caminho pontuado, kind) de toda escolha de componente num cenário.
 COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     ("deployment", "deployment"),
     ("mobility", "mobility"),
@@ -289,7 +325,10 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
 
 
 class ScenarioConfig(_Section):
-    """Root of a scenario (see module docstring)."""
+    """Root of a scenario (see module docstring).
+
+    PT-BR: Raiz de um cenário (ver a docstring do módulo).
+    """
 
     name: str = "unnamed"
     description: str = ""
@@ -346,7 +385,7 @@ class ScenarioConfig(_Section):
                 raise ValueError(f"channel.scenario {self.channel.scenario!r} unknown; known: {sorted(scn.ALIASES)}")
         return self
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def get_path(self, dotted: str) -> Any:
         obj: Any = self
         for part in dotted.split("."):
@@ -354,7 +393,10 @@ class ScenarioConfig(_Section):
         return obj
 
     def components(self) -> list[tuple[str, str, ComponentSpec]]:
-        """``(path, kind, spec)`` of every configured component (metrics included)."""
+        """``(path, kind, spec)`` of every configured component (metrics included).
+
+        PT-BR: ``(path, kind, spec)`` de todo componente configurado (métricas incluídas).
+        """
         out = []
         for path, kind in COMPONENT_FIELDS:
             spec = self.get_path(path)
@@ -369,7 +411,10 @@ class ScenarioConfig(_Section):
 
     @property
     def propagation_scenario(self) -> str | None:
-        """``channel.scenario`` (canonical), else inferred from the deployment name, else None."""
+        """``channel.scenario`` (canonical), else inferred from the deployment name, else None.
+
+        PT-BR: ``channel.scenario`` (canônico), senão inferido do nome da implantação, senão None.
+        """
         from vektorran.channel import scenario as scn
 
         if self.channel.scenario:
@@ -377,7 +422,10 @@ class ScenarioConfig(_Section):
         return scn.canonical(self.deployment.name)
 
     def resolved(self) -> dict[str, Any]:
-        """Fully resolved config as plain JSON-compatible data."""
+        """Fully resolved config as plain JSON-compatible data.
+
+        PT-BR: Config totalmente resolvida como dados simples compatíveis com JSON.
+        """
         d = self.model_dump(mode="json")
         d["simulation"]["slot_duration_s"] = self.slot_duration_s
         return d
@@ -386,7 +434,10 @@ class ScenarioConfig(_Section):
         return yaml.safe_dump(self.resolved(), sort_keys=False, allow_unicode=True)
 
     def with_overrides(self, overrides: Mapping[str, Any]) -> ScenarioConfig:
-        """Copy with dotted overrides applied, e.g. ``{"mac.scheduler": "round_robin"}``."""
+        """Copy with dotted overrides applied, e.g. ``{"mac.scheduler": "round_robin"}``.
+
+        PT-BR: Cópia com substituições pontuadas aplicadas, p.ex. ``{"mac.scheduler": "round_robin"}``.
+        """
         raw = self.model_dump(mode="json")
         raw = apply_overrides(raw, overrides)
         return ScenarioConfig.model_validate(raw)
@@ -405,9 +456,12 @@ def _validate_spec(spec: ComponentSpec, kind: str, where: str) -> None:
     spec.params = p.model_dump(mode="json")
 
 
-# ============================================================================ loading
+# ============================================================================ loading / carregamento
 def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
-    """Merge ``override`` into ``base`` (see module docstring for the rules)."""
+    """Merge ``override`` into ``base`` (see module docstring for the rules).
+
+    PT-BR: Mescla ``override`` em ``base`` (ver a docstring do módulo para as regras).
+    """
     out = copy.deepcopy(dict(base))
     for k, v in override.items():
         b = out.get(k)
@@ -428,6 +482,13 @@ def apply_overrides(raw: Mapping[str, Any], overrides: Mapping[str, Any]) -> dic
     selects ``pf`` *and* sets its params regardless of the key order. A string given for a
     component section (``{"name": ..., "params": ...}``, or a key that other overrides extend) is
     the shorthand for ``{"name": value}``.
+
+    PT-BR: Aplica substituições ``{"a.b.c": value}`` (mudanças de nome de componente descartam os params antigos).
+
+    Caminhos mais curtos são aplicados primeiro, então ``{"mac.scheduler.params": {...}, "mac.scheduler": "pf"}``
+    seleciona ``pf`` *e* define os seus params independentemente da ordem das chaves. Uma string dada para uma
+    seção de componente (``{"name": ..., "params": ...}``, ou uma chave que outras substituições estendem) é a forma
+    curta de ``{"name": value}``.
     """
     out = copy.deepcopy(dict(raw))
     for dotted, value in sorted(overrides.items(), key=lambda kv: kv[0].count(".")):
@@ -451,7 +512,10 @@ def catalog_dir() -> Path:
 
 
 def list_scenarios() -> list[str]:
-    """Names of the built-in catalog scenarios."""
+    """Names of the built-in catalog scenarios.
+
+    PT-BR: Nomes dos cenários do catálogo embutido.
+    """
     return sorted(p.stem for p in catalog_dir().glob("*.yaml"))
 
 
@@ -472,6 +536,18 @@ def find_scenario(
 
     ``skip`` (the file that declares ``extends``) is never returned, so ``my/minimal.yaml`` can
     extend the catalog ``minimal``.
+
+    PT-BR: Resolve uma referência de cenário (caminho ou nome do catálogo) para um arquivo.
+
+    * Um caminho explícito (absoluto, com sufixo ``.yaml``/``.yml`` ou com parte de diretório, p.ex.
+      ``./minimal.yaml``) é procurado relativo a ``base_dir`` e depois ao diretório atual.
+    * Um nome simples (``minimal``) é procurado em ``base_dir`` (o arquivo que declara, para ``extends``), nos
+      caminhos de busca e depois no catálogo embutido. O diretório atual é tentado *por último*, então um
+      ``minimal.yaml`` perdido no CWD nunca esconde o catálogo; use ``./minimal.yaml`` para escolhê-lo
+      explicitamente.
+
+    ``skip`` (o arquivo que declara ``extends``) nunca é devolvido, então ``my/minimal.yaml`` pode estender o
+    ``minimal`` do catálogo.
     """
     ref_s = str(ref)
     p = Path(ref_s)
@@ -486,6 +562,7 @@ def find_scenario(
         dirs += [Path(s) for s in search_paths] + [catalog_dir()]
         if not explicit:
             dirs.append(catalog_dir() / "bench")  # benchmark scenarios (catalog/bench/*.yaml)
+            # PT: cenários de benchmark (catalog/bench/*.yaml)
             dirs.append(Path.cwd())
     candidates = [d / n for d in dirs for n in names]
     for c in candidates:
@@ -509,7 +586,10 @@ def load_raw(
     search_paths: Iterable[str | Path] = (),
     _stack: tuple[Path, ...] = (),
 ) -> tuple[dict[str, Any], list[str]]:
-    """Load a scenario file with its ``extends`` chain merged; returns ``(raw, lineage)``."""
+    """Load a scenario file with its ``extends`` chain merged; returns ``(raw, lineage)``.
+
+    PT-BR: Carrega um arquivo de cenário com a sua cadeia ``extends`` mesclada; devolve ``(raw, lineage)``.
+    """
     search_paths = list(search_paths)
     path = find_scenario(ref, base_dir, search_paths, skip=_stack[-1] if _stack else None)
     if path in _stack:
@@ -554,7 +634,10 @@ def load_scenario(
     overrides: Mapping[str, Any] | None = None,
     search_paths: Iterable[str | Path] = (),
 ) -> ScenarioConfig:
-    """Load and validate a scenario from a file path, catalog name, dict or config."""
+    """Load and validate a scenario from a file path, catalog name, dict or config.
+
+    PT-BR: Carrega e valida um cenário a partir de um caminho de arquivo, nome do catálogo, dict ou config.
+    """
     if isinstance(ref, ScenarioConfig):
         return ref.with_overrides(overrides) if overrides else ref
     if isinstance(ref, Mapping):
@@ -562,6 +645,7 @@ def load_scenario(
         given = raw.get("lineage")
         lineage: list[str] = []
         if given:  # a resolved config (provenance, --show-config): already merged, keep its lineage
+            # PT: uma config resolvida (proveniência, --show-config): já mesclada, mantém a sua linhagem
             lineage = [str(x) for x in given]
         elif raw.get("extends"):
             base_raw: dict[str, Any] = {}

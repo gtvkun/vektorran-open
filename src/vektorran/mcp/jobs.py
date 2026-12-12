@@ -1,4 +1,7 @@
-"""Asynchronous simulation jobs of the MCP server (one job = one tool call: run/compare/sweep)."""
+"""Asynchronous simulation jobs of the MCP server (one job = one tool call: run/compare/sweep).
+
+PT-BR: Jobs assíncronos de simulação do servidor MCP (um job = uma chamada de ferramenta: run/compare/sweep).
+"""
 
 from __future__ import annotations
 
@@ -57,7 +60,11 @@ class Job:
 
 class JobManager:
     """Queue of simulation runs executed in a spawn process pool (``mode="process"``) or in
-    threads (``mode="thread"``, used by tests and small hosts)."""
+    threads (``mode="thread"``, used by tests and small hosts).
+
+    PT-BR: Fila de execuções de simulação rodadas num pool de processos spawn (``mode="process"``) ou em threads
+    (``mode="thread"``, usado por testes e hosts pequenos).
+    """
 
     def __init__(self, runs_dir: Path, max_workers: int = 2, mode: str = "process"):
         self.runs_dir = Path(runs_dir)
@@ -124,6 +131,7 @@ class JobManager:
             if job.n_done == job.n_total and job.finished is None:
                 self._persist(job)
                 job.finished = time.time()  # set last: `wait` returns once results are on disk
+                # PT: definido por último: `wait` retorna assim que os resultados estão no disco
 
     def _persist(self, job: Job) -> None:
         try:

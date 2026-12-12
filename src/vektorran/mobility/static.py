@@ -4,6 +4,13 @@
 velocity is ``s·(cos φ, sin φ, 0)`` with φ ~ U[0, 2π) and s = ``speed_kmh``, so that fading
 models get a Doppler shift for "quasi-static" UEs (TR 38.901 §7.5 step 1f requires a speed and
 direction for every UT even in drop-based evaluations).
+
+PT-BR: UEs estáticos (componente de referência/mínimo), opcionalmente com velocidade *virtual*.
+
+``mobility.md`` §4.1 (eq. M-1): as posições nunca mudam. Com ``virtual_velocity=True`` a velocidade é
+``s·(cos φ, sin φ, 0)`` com φ ~ U[0, 2π) e s = ``speed_kmh``, para que os modelos de desvanecimento tenham
+desvio Doppler em UEs "quase estáticos" (a TR 38.901 §7.5 passo 1f exige rapidez e direção para todo UT mesmo
+em avaliações baseadas em drops).
 """
 
 from __future__ import annotations
@@ -25,7 +32,10 @@ from vektorran.core.registry import register
     examples=[{"virtual_velocity": False}, {"speed_kmh": 30.0}],
 )
 class Static(Component):
-    """Static UEs."""
+    """Static UEs.
+
+    PT-BR: UEs estáticos.
+    """
 
     class Params(ParamsModel):
         virtual_velocity: bool = Field(

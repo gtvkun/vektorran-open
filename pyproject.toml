@@ -41,6 +41,7 @@ dev = [
   "ruff>=0.5",
   "mypy>=1.8",
   "mkdocs-material>=9.5",
+  "mkdocs-static-i18n>=1.2",
   "pandas>=2.0",
 ]
 

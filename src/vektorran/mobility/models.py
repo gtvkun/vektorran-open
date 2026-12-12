@@ -18,6 +18,27 @@ circle and its radial velocity is inverted (§4.6).
 
 Note on the engine call order: ``init_velocity`` is called *after* ``bind`` and *before*
 ``reset``; the model state (timers) is created in ``init_velocity`` and kept by ``reset``.
+
+PT-BR: Modelos de mobilidade: linear, random walk, random direction, Gauss-Markov (``docs/specs/mobility.md``).
+
+O movimento é só horizontal (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"): ``vel[:, 2] = 0`` e
+``z`` nunca muda. Todos os modelos são vetorizados sobre os UEs.
+
+Fronteiras (§4.6), tiradas do :class:`~vektorran.core.interfaces.Layout` vinculado:
+
+* ``wrap`` — layouts hexagonais: translada pelo deslocamento de wrap da imagem de sítio mais próxima
+  (``deployment.md`` eq. D-4); retângulos: módulo em x e y;
+* ``reflect`` — espelha a posição e a componente normal da velocidade na aresta atravessada de
+  ``area_polygon_m`` (a rapidez é conservada);
+* ``redrop`` — sorteia o UE de novo uniformemente na área;
+* ``none``; ``auto`` = ``wrap`` se o layout tiver deslocamentos de wrap, senão ``reflect`` se tiver polígono
+  de área, senão ``none``.
+
+``min_d2d_m`` opcional: um UE mais perto que isso do seu sítio mais próximo é empurrado de volta para o círculo
+e tem a velocidade radial invertida (§4.6).
+
+Nota sobre a ordem de chamada do motor: ``init_velocity`` é chamado *depois* de ``bind`` e *antes* de
+``reset``; o estado do modelo (temporizadores) é criado em ``init_velocity`` e mantido por ``reset``.
 """
 
 from __future__ import annotations
@@ -42,7 +63,7 @@ from vektorran.deployment.geometry import (
 
 Array = np.ndarray
 KMH = 1.0 / 3.6  # km/h -> m/s
-SPEED_OF_LIGHT_MPS = 3.0e8  # TR 38.901 Tab. 7.4.1-1 note 1
+SPEED_OF_LIGHT_MPS = 3.0e8  # TR 38.901 Tab. 7.4.1-1 note 1 / PT: TR 38.901 Tab. 7.4.1-1 nota 1
 
 _REF_TR = "3GPP TR 38.901 V17.0.0 Tab. 7.2-1/7.2-2 (3 km/h, horizontal plane only), §7.5 step 1f, §7.6.3.2"
 _REF_CAMP = "T. Camp, J. Boleng, V. Davies, A survey of mobility models for ad hoc network research, WCMC 2(5), 2002"
@@ -53,7 +74,10 @@ _REF_ROYER = (
 
 
 def doppler_hz(speed_mps: Array | float, fc_hz: float) -> Array:
-    """Maximum Doppler shift f_D = v·fc/c (TR 38.901 eq. 7.5-25 with c of Tab. 7.4.1-1)."""
+    """Maximum Doppler shift f_D = v·fc/c (TR 38.901 eq. 7.5-25 with c of Tab. 7.4.1-1).
+
+    PT-BR: Desvio Doppler máximo f_D = v·fc/c (TR 38.901 eq. 7.5-25 com o c da Tab. 7.4.1-1).
+    """
     return np.asarray(speed_mps, dtype=float) * fc_hz / SPEED_OF_LIGHT_MPS
 
 
@@ -64,7 +88,11 @@ def _signed_area(poly: Array) -> float:
 
 def first_crossing(old: Array, new: Array, poly: Array) -> tuple[Array, Array, Array]:
     """For segments old→new [K,2] and polygon edges: ``(hit [K], t [K], edge [K])`` of the
-    first edge crossed (smallest segment parameter t ∈ [0,1])."""
+    first edge crossed (smallest segment parameter t ∈ [0,1]).
+
+    PT-BR: Para segmentos antigo→novo [K,2] e as arestas do polígono: ``(hit [K], t [K], edge [K])`` da primeira aresta
+    atravessada (menor parâmetro de segmento t ∈ [0,1]).
+    """
     e0 = poly
     s = np.roll(poly, -1, axis=0) - poly  # [V,2]
     r = new - old  # [K,2]
@@ -138,7 +166,10 @@ class _MobilityParams(ParamsModel):
 
 
 class _MobilityBase(Component):
-    """Shared machinery: speed/direction draws, boundaries, distance bookkeeping."""
+    """Shared machinery: speed/direction draws, boundaries, distance bookkeeping.
+
+    PT-BR: Maquinaria comum: sorteios de rapidez/direção, fronteiras, contabilidade de distância.
+    """
 
     Params = _MobilityParams
 
@@ -147,16 +178,20 @@ class _MobilityBase(Component):
         self.moved_since_ls: Array = np.zeros(0)
         self._n: int = -1
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:
         # state is created in init_velocity (called before reset by the engine)
+        # PT: o estado é criado em init_velocity (chamado antes de reset pelo motor)
         self.info = info
 
     def mark_large_scale_updated(self, mask: Array) -> None:
-        """Zero the distance counter of the UEs whose large scale was refreshed."""
+        """Zero the distance counter of the UEs whose large scale was refreshed.
+
+        PT-BR: Zera o contador de distância dos UEs cuja grande escala foi atualizada.
+        """
         self.moved_since_ls[np.asarray(mask)] = 0.0
 
-    # ------------------------------------------------------------------ draws
+    # ------------------------------------------------------------------ draws / sorteios
     def _directions(self, rng: np.random.Generator, n: int) -> Array:
         if self.params.direction_dist == "fixed":
             return np.full(n, np.radians(self.params.direction_deg))
@@ -195,7 +230,10 @@ class _MobilityBase(Component):
         return self._vel(phi, s)
 
     def _init_state(self, rng: np.random.Generator, n: int) -> None:
-        """Model-specific state (after the direction and speed draws)."""
+        """Model-specific state (after the direction and speed draws).
+
+        PT-BR: Estado específico do modelo (após os sorteios de direção e rapidez).
+        """
 
     def update(self, ue_pos_m: Array, ue_vel_mps: Array, dt_s: float, rng: np.random.Generator) -> tuple[Array, Array]:
         pos = np.asarray(ue_pos_m, dtype=float)
@@ -219,7 +257,7 @@ class _MobilityBase(Component):
     def _update_velocity(self, old: Array, new: Array, vel: Array, dt_s: float, rng: np.random.Generator) -> Array:
         return vel
 
-    # ------------------------------------------------------------------ boundaries
+    # ------------------------------------------------------------------ boundaries / fronteiras
     def _area(self) -> Array | None:
         lay = self.layout
         if lay is None or lay.area_polygon_m is None or len(lay.area_polygon_m) < 3:
@@ -228,7 +266,10 @@ class _MobilityBase(Component):
         return poly if _signed_area(poly) > 0 else poly[::-1].copy()
 
     def _hex_lattice(self) -> tuple[int, float, Array] | None:
-        """(n_rings, isd, centre) if the bound layout's sites form a full hexagonal cluster."""
+        """(n_rings, isd, centre) if the bound layout's sites form a full hexagonal cluster.
+
+        PT-BR: (n_rings, isd, centro) se os sítios do layout vinculado formam um cluster hexagonal completo.
+        """
         lay = self.layout
         key = id(lay)
         if getattr(self, "_hex_key", None) == key:
@@ -273,6 +314,7 @@ class _MobilityBase(Component):
             elif lay.site_pos_m is not None and lay.wrap_offsets_m is not None and len(lay.wrap_offsets_m) > 1:
                 hexp = self._hex_lattice()
                 if hexp is not None:  # O(U) lattice test instead of point-in-polygon
+                    # PT: teste O(U) no reticulado em vez de ponto-em-polígono
                     out = np.flatnonzero(~in_hex_cluster(new[:, :2] - hexp[2], hexp[0], hexp[1]))
                 elif poly is not None:
                     out = np.flatnonzero(~points_in_polygon(new[:, :2], poly))
@@ -299,6 +341,7 @@ class _MobilityBase(Component):
         hit, _, edge = first_crossing(old[out, :2], new[out, :2], poly)
         s = np.roll(poly, -1, axis=0) - poly
         nrm = np.column_stack([-s[:, 1], s[:, 0]]) / np.hypot(s[:, 0], s[:, 1])[:, None]  # inward (ccw)
+        # PT: para dentro (anti-horário)
         n_k, e0 = nrm[edge], poly[edge]
         p = new[out, :2]
         refl = p - 2.0 * np.sum((p - e0) * n_k, axis=1)[:, None] * n_k
@@ -307,6 +350,7 @@ class _MobilityBase(Component):
         ok = hit & points_in_polygon(refl, poly)
         new[out[ok], :2] = refl[ok]
         new[out[~ok], :2] = old[out[~ok], :2]  # corner / numerical case: stay
+        # PT: caso de canto / numérico: fica parado
         vel[out, :2] = np.where(hit[:, None], v_refl, -v)
         return new, vel
 
@@ -347,7 +391,10 @@ class _MobilityBase(Component):
     ],
 )
 class Linear(_MobilityBase):
-    """Straight-line motion at constant velocity."""
+    """Straight-line motion at constant velocity.
+
+    PT-BR: Movimento retilíneo com velocidade constante.
+    """
 
     class Params(_MobilityParams):
         pass
@@ -368,7 +415,10 @@ class Linear(_MobilityBase):
     examples=[{"epoch_dist": "exponential", "epoch_time_s": 0.01}],
 )
 class RandomWalk(_MobilityBase):
-    """Random walk with fixed or exponential leg durations."""
+    """Random walk with fixed or exponential leg durations.
+
+    PT-BR: Random walk com pernas de duração fixa ou exponencial.
+    """
 
     class Params(_MobilityParams):
         epoch_time_s: float = Field(1.0, gt=0, description="(Mean) leg duration.", json_schema_extra={"unit": "s"})
@@ -391,6 +441,7 @@ class RandomWalk(_MobilityBase):
             phi = self._directions(rng, due.size)
             s = self._speeds(rng, due)
             self.timer_s[due] += self._durations(rng, due.size)  # carry the overshoot (exact leg timing)
+            # PT: carrega o excedente (temporização exata das pernas)
             vel[due] = self._vel(phi, s)
             self.n_legs[due] += 1
         return vel
@@ -413,7 +464,10 @@ class RandomWalk(_MobilityBase):
     examples=[{"pause_time_s": 0.002, "reentry": "uniform"}],
 )
 class RandomDirection(_MobilityBase):
-    """Random direction mobility model."""
+    """Random direction mobility model.
+
+    PT-BR: Modelo de mobilidade random direction.
+    """
 
     class Params(_MobilityParams):
         pause_time_s: float = Field(0.0, ge=0, description="Pause at the boundary.", json_schema_extra={"unit": "s"})
@@ -422,7 +476,7 @@ class RandomDirection(_MobilityBase):
         )
 
     def _init_state(self, rng: np.random.Generator, n: int) -> None:
-        self.pause_s = np.full(n, -1.0)  # < 0: moving
+        self.pause_s = np.full(n, -1.0)  # < 0: moving / PT: < 0: em movimento
         self.normal_rad = np.zeros(n)
 
     def _boundary(self, old: Array, new: Array, vel: Array, rng: np.random.Generator) -> tuple[Array, Array]:
@@ -487,7 +541,10 @@ _REF_GM = (
     examples=[{"gm_alpha": 0.5, "gm_step_s": 0.001, "speed_kmh": 36.0}, {"gm_edge_m": 20.0, "boundary": "reflect"}],
 )
 class GaussMarkov(_MobilityBase):
-    """Gauss-Markov mobility (eq. M-4)."""
+    """Gauss-Markov mobility (eq. M-4).
+
+    PT-BR: Mobilidade Gauss-Markov (eq. M-4).
+    """
 
     class Params(_MobilityParams):
         gm_alpha: float = Field(0.9, ge=0, le=1, description="Memory α per gm_step_s (eq. M-4).")
@@ -522,6 +579,7 @@ class GaussMarkov(_MobilityBase):
         return self._vel(phi, s)
 
     def _init_state(self, rng: np.random.Generator, n: int) -> None:  # size change without init_velocity
+        # PT: mudança de tamanho sem init_velocity
         self.mean_speed = self._speeds(rng, np.arange(n))
         self.mean_dir = self._directions(rng, n)
         self.dir = self.mean_dir.copy()
@@ -547,6 +605,7 @@ class GaussMarkov(_MobilityBase):
     def _update_velocity(self, old: Array, new: Array, vel: Array, dt_s: float, rng: np.random.Generator) -> Array:
         p = self.params
         # follow boundary reflections (velocity changed outside the model)
+        # PT: acompanha reflexões na fronteira (velocidade alterada fora do modelo)
         sp = np.hypot(vel[:, 0], vel[:, 1])
         moving = sp > 0
         self.dir[moving] = np.arctan2(vel[moving, 1], vel[moving, 0])
@@ -564,6 +623,7 @@ class GaussMarkov(_MobilityBase):
         dphi = np.angle(np.exp(1j * (self.dir[due] - self.mean_dir[due])))
         phi = self.mean_dir[due] + a * dphi + k * np.radians(p.gm_sigma_dir_deg) * w_d
         self.speed[due] = s  # untruncated AR(1) state (stationary mean s̄, variance σ_s²)
+        # PT: estado AR(1) sem truncamento (média estacionária s̄, variância σ_s²)
         self.dir[due] = phi
         vel[due] = self._vel(phi, np.maximum(s, 0.0))
         return vel

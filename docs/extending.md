@@ -116,4 +116,4 @@ or list modules/files in a scenario: `plugins: [my_package.sched, ./local_model.
 ## Component catalog pages
 
 `python scripts/gen_cards.py` writes one Markdown page per component under
-`docs/catalog/` from the cards.
+`docs/catalog/` from the cards, in English (`*.md`) and Portuguese (`*.pt.md`).

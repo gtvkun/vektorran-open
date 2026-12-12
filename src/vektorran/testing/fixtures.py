@@ -1,4 +1,7 @@
-"""Small synthetic inputs (interfaces v1) for contract tests and unit tests of components."""
+"""Small synthetic inputs (interfaces v1) for contract tests and unit tests of components.
+
+PT-BR: Entradas sintéticas pequenas (interfaces v1) para testes de contrato e testes unitários de componentes.
+"""
 
 from __future__ import annotations
 
@@ -37,7 +40,10 @@ def make_info(n_cells: int = 3, n_ues: int = 12, n_rb: int = 8, numerology: int 
 
 
 def make_positions(info: SystemInfo, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """cell_pos [C,3], cell_az [C], ue_pos [U,3] in a ~1 km square."""
+    """cell_pos [C,3], cell_az [C], ue_pos [U,3] in a ~1 km square.
+
+    PT-BR: cell_pos [C,3], cell_az [C], ue_pos [U,3] num quadrado de ~1 km.
+    """
     c, u = info.n_cells, info.n_ues
     cell_pos = np.column_stack([rng.uniform(-300, 300, c), rng.uniform(-300, 300, c), np.full(c, 25.0)])
     cell_az = rng.uniform(0, 360, c)
@@ -94,7 +100,10 @@ def make_csi(info: SystemInfo, sinr_lin: np.ndarray) -> CsiReport:
 
 
 def phy_pair(info: SystemInfo) -> tuple[object, object]:
-    """Reference (link_adaptation, link_abstraction) instances, reset to ``info``."""
+    """Reference (link_adaptation, link_abstraction) instances, reset to ``info``.
+
+    PT-BR: Instâncias de referência (link_adaptation, link_abstraction), reiniciadas para ``info``.
+    """
     la = registry.create("link_adaptation", "shannon")
     link = registry.create("link_abstraction", "shannon")
     la.reset(info)
@@ -113,7 +122,10 @@ def make_context(
     retx: RetxList | None = None,
     harq_free: np.ndarray | None = None,
 ) -> SlotContext:
-    """A random but reproducible v1 :class:`SlotContext` (Shannon LA estimates)."""
+    """A random but reproducible v1 :class:`SlotContext` (Shannon LA estimates).
+
+    PT-BR: Um :class:`SlotContext` v1 aleatório mas reproduzível (estimativas de LA Shannon).
+    """
     rng = np.random.default_rng(seed)
     n_u, n_b = info.n_ues, info.n_rb
     serving = (
@@ -155,7 +167,10 @@ def make_context(
 
 
 def make_retx(ctx: SlotContext, ues: list[int], n_rb: int = 2) -> RetxList:
-    """A synthetic RetxList for the given UEs (adaptive retx of ``n_rb`` RBs)."""
+    """A synthetic RetxList for the given UEs (adaptive retx of ``n_rb`` RBs).
+
+    PT-BR: Uma RetxList sintética para os UEs dados (retx adaptativa de ``n_rb`` RBs).
+    """
     k = len(ues)
     b = ctx.info.n_rb
     rbs = np.zeros((k, b), dtype=bool)
@@ -178,7 +193,10 @@ def make_retx(ctx: SlotContext, ues: list[int], n_rb: int = 2) -> RetxList:
 
 
 def fake_report(ctx: SlotContext, alloc: Allocation, success: bool = True) -> SlotReport:
-    """A plausible :class:`SlotReport` for ``alloc`` (all blocks delivered if ``success``)."""
+    """A plausible :class:`SlotReport` for ``alloc`` (all blocks delivered if ``success``).
+
+    PT-BR: Um :class:`SlotReport` plausível para ``alloc`` (todos os blocos entregues se ``success``).
+    """
     info = ctx.info
     n_rb = alloc.n_rb()
     scheduled = n_rb > 0

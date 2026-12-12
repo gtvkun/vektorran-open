@@ -1,4 +1,7 @@
-"""Base class for ``link_adaptation`` components (``csi_harq_la.md`` §5)."""
+"""Base class for ``link_adaptation`` components (``csi_harq_la.md`` §5).
+
+PT-BR: Classe base dos componentes ``link_adaptation`` (``csi_harq_la.md`` §5).
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,11 @@ class LinkAdaptationBase(Component):
 
     Subclasses implement ``rb_estimates``, ``select``, ``sinr_estimate_db`` and ``tbs`` and
     override ``modcod``/``update`` when they use curves/OLLA.
+
+    PT-BR: Fornece o estado do OLLA ``offset_db`` [U] (zero, sem atualização) e ``decide``.
+
+    As subclasses implementam ``rb_estimates``, ``select``, ``sinr_estimate_db`` e ``tbs`` e sobrescrevem
+    ``modcod``/``update`` quando usam curvas/OLLA.
     """
 
     def reset(self, info: SystemInfo) -> None:

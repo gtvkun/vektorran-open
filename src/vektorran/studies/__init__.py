@@ -4,6 +4,9 @@ from vektorran.studies import compare
 res = compare("minimal", ["pf", "rr"], seeds=5, slots=200, workers=4)
 print(res.to_markdown(["mean_ue_tput_mbps", "jain_index"]))
 ds = res.dataset()          # xarray, dims (variant, seed)
+
+PT-BR: API de estudos reutilizável (execuções com várias sementes, comparações, varreduras) por trás do ``vektor`` e do
+servidor MCP. Exemplo de uso acima.
 """
 
 from vektorran.studies.names import (

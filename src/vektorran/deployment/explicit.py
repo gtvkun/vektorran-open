@@ -1,5 +1,9 @@
 """Explicit positions given by the user (``deployment.md`` §1 (d)). Deterministic: the RNG is
-not used. Cells sharing the same ``cell_site`` index are co-sited."""
+not used. Cells sharing the same ``cell_site`` index are co-sited.
+
+PT-BR: Posições explícitas dadas pelo usuário (``deployment.md`` §1 (d)). Determinístico: o RNG não é usado. Células
+com o mesmo índice ``cell_site`` são co-localizadas.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +25,10 @@ from vektorran.core.registry import register
     examples=[{"cell_pos_m": [[0, 0, 10]], "cell_azimuth_deg": [0], "ue_pos_m": [[50, 0, 1.5], [0, 80, 1.5]]}],
 )
 class Explicit(Component):
-    """Explicit layout."""
+    """Explicit layout.
+
+    PT-BR: Layout explícito.
+    """
 
     class Params(ParamsModel):
         cell_pos_m: list[list[float]] = Field(

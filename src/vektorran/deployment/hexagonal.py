@@ -4,6 +4,12 @@ Sites on a hexagonal grid (TR 38.901 §7.2, Table 7.2-1 uses ISD 500 m / 200 m a
 3 sectors with boresights 30°, 150°, 270°). No wrap-around; UEs dropped uniformly
 (by area) in each sector's 120° wedge of a disc of radius ISD/√3, at least
 ``min_distance_m`` from the site.
+
+PT-BR: Layout macro hexagonal simples (componente de referência/mínimo).
+
+Sítios em grade hexagonal (TR 38.901 §7.2; a Tabela 7.2-1 usa ISD de 500 m / 200 m e 3 setores com
+apontamentos de 30°, 150°, 270°). Sem wrap-around; UEs distribuídos uniformemente (por área) na cunha de 120°
+de cada setor de um disco de raio ISD/√3, a pelo menos ``min_distance_m`` do sítio.
 """
 
 from __future__ import annotations
@@ -17,7 +23,10 @@ from vektorran.core.registry import register
 
 
 def hex_site_positions(n_rings: int, isd_m: float) -> np.ndarray:
-    """[S,2] site coordinates: centre + ``n_rings`` hexagonal rings (axial coordinates)."""
+    """[S,2] site coordinates: centre + ``n_rings`` hexagonal rings (axial coordinates).
+
+    PT-BR: [S,2] coordenadas dos sítios: centro + ``n_rings`` anéis hexagonais (coordenadas axiais).
+    """
     pts = []
     for q in range(-n_rings, n_rings + 1):
         for r in range(max(-n_rings, -q - n_rings), min(n_rings, -q + n_rings) + 1):
@@ -26,6 +35,7 @@ def hex_site_positions(n_rings: int, isd_m: float) -> np.ndarray:
             pts.append((x, y))
     arr = np.asarray(pts, dtype=float)
     # order: centre first, then by ring, then by angle (stable, human friendly)
+    # PT: ordem: centro primeiro, depois por anel, depois por ângulo (estável, legível)
     ring = np.round(np.hypot(arr[:, 0], arr[:, 1]) / isd_m, 6)
     ang = np.mod(np.arctan2(arr[:, 1], arr[:, 0]), 2 * np.pi)
     return arr[np.lexsort((ang, ring))]
@@ -41,7 +51,10 @@ def hex_site_positions(n_rings: int, isd_m: float) -> np.ndarray:
     examples=[{"n_rings": 0, "ue_per_cell": 3}],
 )
 class HexSimple(Component):
-    """Hexagonal grid with 3-sector sites and uniform UE drop."""
+    """Hexagonal grid with 3-sector sites and uniform UE drop.
+
+    PT-BR: Grade hexagonal com sítios de 3 setores e distribuição uniforme de UEs.
+    """
 
     class Params(ParamsModel):
         n_rings: int = Field(1, ge=0, le=6, description="Rings around the centre site (1 -> 7 sites).")

@@ -3,6 +3,12 @@
 
 Notation: r_{u,b} = estimated bits per RB per slot, R̄_u = framework EWMA throughput
 (bits per slot), ε = ``eps`` (avoids division by zero).
+
+PT-BR: Regras de canal / justiça (``docs/specs/schedulers.md`` §3): Max C/I, PF generalizado, gradiente α-fair e Blind
+Equal Throughput.
+
+Notação: r_{u,b} = bits estimados por RB por slot, R̄_u = vazão EWMA do framework (bits por slot), ε = ``eps``
+(evita divisão por zero).
 """
 
 from __future__ import annotations
@@ -36,7 +42,10 @@ from vektorran.mac.rules import avg_slot, rate_slot
     examples=[{"buffer_aware": False}],
 )
 class MaxCI(MetricScheduler):
-    """M[u,b] = r_{u,b}."""
+    """M[u,b] = r_{u,b}.
+
+    PT-BR: M[u,b] = r_{u,b}.
+    """
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         return rate_slot(ctx)
@@ -60,7 +69,10 @@ class MaxCI(MetricScheduler):
     examples=[{"alpha": 1.0, "beta": 0.0}, {"alpha": 2.0, "beta": 1.0}],
 )
 class GeneralizedPF(ProportionalFair):
-    """r^α / (R̄+ε)^β."""
+    """r^α / (R̄+ε)^β.
+
+    PT-BR: r^α / (R̄+ε)^β.
+    """
 
 
 @register(
@@ -81,7 +93,10 @@ class GeneralizedPF(ProportionalFair):
     examples=[{"alpha": 0.0}, {"alpha": 2.0}],
 )
 class AlphaFair(MetricScheduler):
-    """r · (R̄+ε)^(−α)."""
+    """r · (R̄+ε)^(−α).
+
+    PT-BR: r · (R̄+ε)^(−α).
+    """
 
     class Params(MetricScheduler.Params):
         alpha: float = Field(1.0, ge=0, le=100, description="Fairness exponent α of the utility.")
@@ -106,7 +121,10 @@ class AlphaFair(MetricScheduler):
     author="VektorRAN contributors",
 )
 class BlindEqualThroughput(MetricScheduler):
-    """1 / (R̄+ε)."""
+    """1 / (R̄+ε).
+
+    PT-BR: 1 / (R̄+ε).
+    """
 
     class Params(MetricScheduler.Params):
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})

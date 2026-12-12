@@ -4,6 +4,13 @@ delay-spread statistics of Tab. 7.5-6 needed to scale them (§7.7.3, eq. 7.7-1).
 Each profile is a :class:`TdlProfile` with *normalized* delays (multiply by the desired
 DS in seconds), linear powers normalized to a total of 1 (the tables themselves do not
 sum to 0 dB) and, for TDL-D/E, the specular LOS component at the first tap's delay.
+
+PT-BR: Perfis tapped-delay-line da 3GPP TR 38.901 V17.0.0 §7.7.2 (Tab. 7.7.2-1..5) e as estatísticas de
+espalhamento de atraso da Tab. 7.5-6 necessárias para escaloná-los (§7.7.3, eq. 7.7-1).
+
+Cada perfil é um :class:`TdlProfile` com atrasos *normalizados* (multiplicar pelo DS desejado em segundos),
+potências lineares normalizadas para total 1 (as próprias tabelas não somam 0 dB) e, para TDL-D/E, a componente
+LOS especular no atraso do primeiro tap.
 """
 
 from __future__ import annotations
@@ -14,6 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 
 # (normalized delay, power dB) — Tab. 7.7.2-1 (A), -2 (B), -3 (C): all taps Rayleigh.
+# PT: (atraso normalizado, potência dB) — Tab. 7.7.2-1 (A), -2 (B), -3 (C): todos os taps Rayleigh.
 _TDL_A = [
     (0.0000, -13.4), (0.3819, 0.0), (0.4025, -2.2), (0.5868, -4.0), (0.4610, -6.0), (0.5375, -8.2),
     (0.6708, -9.9), (0.5750, -10.5), (0.7618, -7.5), (1.5375, -15.9), (1.8978, -6.6), (2.2242, -16.7),
@@ -34,6 +42,8 @@ _TDL_C = [
 ]  # fmt: skip
 # Tab. 7.7.2-4 (D) and -5 (E): first entry = LOS (specular) power at delay 0; the
 # remaining list = Rayleigh taps (the first of them also at delay 0).
+# PT: Tab. 7.7.2-4 (D) e -5 (E): primeira entrada = potência LOS (especular) no atraso 0; a lista restante = taps de
+# Rayleigh (o primeiro deles também no atraso 0).
 _TDL_D_LOS = -0.2
 _TDL_D = [
     (0.0, -13.5), (0.035, -18.8), (0.612, -21.0), (1.363, -22.8), (1.405, -17.9), (1.804, -20.1),
@@ -53,7 +63,11 @@ PROFILE_NAMES = ("A", "B", "C", "D", "E", "flat")
 @dataclass(frozen=True)
 class TdlProfile:
     """Normalized TDL: ``delays`` [L] (unit DS), ``powers`` [L] linear Rayleigh tap powers,
-    ``los_power`` linear specular power at ``delays[0]`` (0 for NLOS). Total power = 1."""
+    ``los_power`` linear specular power at ``delays[0]`` (0 for NLOS). Total power = 1.
+
+    PT-BR: TDL normalizado: ``delays`` [L] (DS unitário), ``powers`` [L] potências lineares dos taps de Rayleigh,
+    ``los_power`` potência especular linear em ``delays[0]`` (0 para NLOS). Potência total = 1.
+    """
 
     name: str
     delays: np.ndarray
@@ -65,7 +79,10 @@ class TdlProfile:
         return int(self.delays.size)
 
     def rms_delay_spread(self) -> float:
-        """RMS delay spread of the normalized profile (LOS included at its delay)."""
+        """RMS delay spread of the normalized profile (LOS included at its delay).
+
+        PT-BR: Espalhamento de atraso RMS do perfil normalizado (LOS incluído no seu atraso).
+        """
         p = np.append(self.powers, self.los_power)
         d = np.append(self.delays, self.delays[0])
         p = p / p.sum()
@@ -73,7 +90,10 @@ class TdlProfile:
         return math.sqrt(max(float(np.sum(p * d * d)) - m * m, 0.0))
 
     def k_factor_db(self) -> float:
-        """K_model = P_LOS − 10log10(Σ Rayleigh powers) (eq. 7.7.6-1); −inf for NLOS."""
+        """K_model = P_LOS − 10log10(Σ Rayleigh powers) (eq. 7.7.6-1); −inf for NLOS.
+
+        PT-BR: K_model = P_LOS − 10log10(Σ potências de Rayleigh) (eq. 7.7.6-1); −inf para NLOS.
+        """
         if self.los_power <= 0:
             return -math.inf
         return 10 * math.log10(self.los_power) - 10 * math.log10(float(self.powers.sum()))
@@ -88,7 +108,10 @@ def _raw(name: str) -> tuple[np.ndarray, np.ndarray, float | None]:
 
 
 def raw_table_total_db(name: str) -> float:
-    """Total power [dB] of a table as published (before normalization)."""
+    """Total power [dB] of a table as published (before normalization).
+
+    PT-BR: Potência total [dB] de uma tabela como publicada (antes da normalização).
+    """
     _, p_db, los_db = _raw(name)
     tot = float(np.sum(10 ** (p_db / 10)))
     if los_db is not None:
@@ -102,6 +125,12 @@ def tdl_profile(name: str, k_desired_db: float | None = None) -> TdlProfile:
     With ``k_desired_db`` (TDL-D/E only, §7.7.6 eq. 7.7.6-2) the Rayleigh taps are rescaled
     ``P_n,scaled = P_n,model − K_desired + K_model`` and the delays divided by the new RMS
     delay spread (so the profile keeps unit DS).
+
+    PT-BR: Perfil TDL normalizado ``name`` em A..E (ou ``flat``: um tap de Rayleigh).
+
+    Com ``k_desired_db`` (só TDL-D/E, §7.7.6 eq. 7.7.6-2) os taps de Rayleigh são reescalonados
+    ``P_n,scaled = P_n,model − K_desired + K_model`` e os atrasos divididos pelo novo espalhamento de atraso RMS
+    (para que o perfil mantenha DS unitário).
     """
     if name not in PROFILE_NAMES:
         raise ValueError(f"unknown TDL profile {name!r}")
@@ -124,7 +153,13 @@ def ds_lognormal_params(scenario: str, state: str, fc_ghz: float) -> tuple[float
     """(µ_lgDS, σ_lgDS) with DS in seconds (TR 38.901 Tab. 7.5-6 Part 1).
 
     Frequency rules: UMa and InH use fc = 6 GHz below 6 GHz (notes 6); UMi uses fc = 2 GHz
-    below 2 GHz (note 7). ``state`` in LOS/NLOS/O2I (O2I of InH falls back to NLOS)."""
+    below 2 GHz (note 7). ``state`` in LOS/NLOS/O2I (O2I of InH falls back to NLOS).
+
+    PT-BR: (µ_lgDS, σ_lgDS) com DS em segundos (TR 38.901 Tab. 7.5-6 Parte 1).
+
+    Regras de frequência: UMa e InH usam fc = 6 GHz abaixo de 6 GHz (nota 6); UMi usa fc = 2 GHz abaixo de 2 GHz
+    (nota 7). ``state`` em LOS/NLOS/O2I (O2I de InH recai em NLOS).
+    """
     if scenario == "uma":
         f = max(fc_ghz, 6.0)
         lf = math.log10(f)

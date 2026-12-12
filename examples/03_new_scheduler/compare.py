@@ -9,6 +9,12 @@ file, sweeps its ``weight`` parameter and compares it on the loaded QoS scenario
 
     python examples/03_new_scheduler/compare.py            # 600 slots per run
     python examples/03_new_scheduler/compare.py --quick    # 40 slots
+
+PT-BR: Tutorial 3 — comparar o novo escalonador ``pf_delay`` com o seu pai e com o M-LWDF.
+
+``pf_delay/`` foi gerado com o comando ``vektor new`` mostrado acima e depois editado (métrica + dois
+parâmetros + um teste unitário extra). Este script importa o arquivo do plugin, varre o seu parâmetro ``weight``
+e o compara no cenário de QoS carregado do tutorial 4 (600 slots por execução; ``--quick``: 40 slots).
 """
 
 from __future__ import annotations
@@ -20,7 +26,7 @@ from vektorran import Simulator, load_scenario
 from vektorran.core.registry import import_path
 
 HERE = Path(__file__).resolve().parent
-import_path(HERE / "pf_delay" / "pf_delay.py")  # registers scheduler/pf_delay
+import_path(HERE / "pf_delay" / "pf_delay.py")  # registers scheduler/pf_delay / PT: registra scheduler/pf_delay
 
 VARIANTS = {
     "proportional_fair": {"name": "proportional_fair"},

@@ -1,4 +1,7 @@
-"""No small-scale fading (reference/minimal component)."""
+"""No small-scale fading (reference/minimal component).
+
+PT-BR: Sem desvanecimento de pequena escala (componente de referência/mínimo).
+"""
 
 from __future__ import annotations
 
@@ -21,7 +24,10 @@ _ONE = np.ones((1, 1, 1))
     author="VektorRAN contributors",
 )
 class FlatFading(Component):
-    """Unit gain (a (1,1,1) array, broadcastable to [C,U,B])."""
+    """Unit gain (a (1,1,1) array, broadcastable to [C,U,B]).
+
+    PT-BR: Ganho unitário (um array (1,1,1), difundível para [C,U,B]).
+    """
 
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:
         return FadingOutput(gain=_ONE)

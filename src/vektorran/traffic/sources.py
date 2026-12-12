@@ -19,6 +19,28 @@ Models
 * :class:`XrSource` — 3GPP TR 38.838 §5.1 DL XR/CG video: one packet per frame at ``fps``,
   truncated-Gaussian size (mean R/(8·fps), std 10.5 %, range [50 %, 150 %]) and truncated-Gaussian
   arrival jitter (std 2 ms, range ±4 ms).
+
+PT-BR: Geradores de chegada de pacotes (``traffic_qos.md`` §4), um stream aleatório por UE.
+
+Uma *fonte* possui um subconjunto de UEs e, para cada um, um ``numpy.random.Generator`` privado. Os instantes de
+chegada são contínuos (segundos). ``generate(t_end)`` devolve toda chegada ainda não emitida com instante
+``< t_end`` (pode também devolver algumas posteriores); as chegadas de um UE dependem só do stream desse UE e
+dos horizontes de geração, que são uma grade de tempo fixa — então o processo de chegadas é idêntico entre
+escalonadores (números aleatórios comuns).
+
+Modelos:
+
+* :class:`CbrSource` — taxa de bits constante com jitter uniforme opcional.
+* :class:`Ftp3Source` — modelo de tráfego FTP 3 da 3GPP: arquivos de tamanho fixo, chegadas de Poisson
+  (TR 36.872 Anexo A.2.1.3 / TR 36.889 Anexo A).
+* :class:`VoipSource` — modelo de Markov on–off de dois estados avaliado por quadro de voz de 20 ms (modelo VoIP
+  da ITU-R M.2135-1; TR 36.814 Anexo A): pacotes de surto de fala a cada quadro, pacotes SID a cada
+  ``sid_period`` durante o silêncio.
+* :class:`NgmnVideoSource` — streaming de vídeo NGMN: quadros a cada 100 ms, 8 fatias por quadro, tamanhos de
+  fatia e intervalos entre fatias Pareto truncados (NGMN Evaluation Methodology 2008).
+* :class:`XrSource` — vídeo DL XR/CG da 3GPP TR 38.838 §5.1: um pacote por quadro a ``fps``, tamanho gaussiano
+  truncado (média R/(8·fps), desvio 10.5 %, faixa [50 %, 150 %]) e jitter de chegada gaussiano truncado
+  (desvio 2 ms, faixa ±4 ms).
 """
 
 from __future__ import annotations
@@ -39,18 +61,27 @@ def _concat(parts: list[Events]) -> Events:
 
 
 def truncated_pareto(rng: np.random.Generator, n: int, k: float, alpha: float, x_max: float) -> np.ndarray:
-    """Pareto(k, α) samples saturated at ``x_max`` (``x = k / U^{1/α}``, ``U ∈ (0, 1]``)."""
+    """Pareto(k, α) samples saturated at ``x_max`` (``x = k / U^{1/α}``, ``U ∈ (0, 1]``).
+
+    PT-BR: Amostras Pareto(k, α) saturadas em ``x_max`` (``x = k / U^{1/α}``, ``U ∈ (0, 1]``).
+    """
     u = 1.0 - rng.random(n)
     return np.minimum(k / u ** (1.0 / alpha), x_max)
 
 
 def truncated_pareto_mean(k: float, alpha: float, x_max: float) -> float:
-    """Mean of :func:`truncated_pareto`: αk/(α−1) − k^α·x_max^{1−α}/(α−1) (α ≠ 1)."""
+    """Mean of :func:`truncated_pareto`: αk/(α−1) − k^α·x_max^{1−α}/(α−1) (α ≠ 1).
+
+    PT-BR: Média de :func:`truncated_pareto`: αk/(α−1) − k^α·x_max^{1−α}/(α−1) (α ≠ 1).
+    """
     return alpha * k / (alpha - 1.0) - k**alpha * x_max ** (1.0 - alpha) / (alpha - 1.0)
 
 
 def truncated_normal(rng: np.random.Generator, n: int, mean: float, std: float, lo: float, hi: float) -> np.ndarray:
-    """Gaussian samples restricted to [lo, hi] by re-sampling the ones outside."""
+    """Gaussian samples restricted to [lo, hi] by re-sampling the ones outside.
+
+    PT-BR: Amostras gaussianas restritas a [lo, hi] por reamostragem das que caem fora.
+    """
     x = rng.normal(mean, std, n) if std > 0 else np.full(n, mean)
     bad = (x < lo) | (x > hi)
     while bad.any():
@@ -60,9 +91,13 @@ def truncated_normal(rng: np.random.Generator, n: int, mean: float, std: float, 
 
 
 class Source:
-    """Base class: ``ue`` [K] global UE indices, ``rngs`` one generator per UE."""
+    """Base class: ``ue`` [K] global UE indices, ``rngs`` one generator per UE.
+
+    PT-BR: Classe base: ``ue`` [K] índices globais de UE, ``rngs`` um gerador por UE.
+    """
 
     #: arrivals may precede their nominal instant by at most this much (jitter) [s]
+    # PT: as chegadas podem anteceder o seu instante nominal em no máximo isto (jitter) [s]
     early_s: float = 0.0
 
     def __init__(self, ue: np.ndarray, rngs: list[np.random.Generator]):
@@ -79,7 +114,10 @@ class Source:
 
 
 class PeriodicSource(Source):
-    """Helper for frame-based sources: frame k of UE i is nominally at ``phase_i + k·period``."""
+    """Helper for frame-based sources: frame k of UE i is nominally at ``phase_i + k·period``.
+
+    PT-BR: Auxiliar para fontes baseadas em quadros: o quadro k do UE i fica nominalmente em ``phase_i + k·period``.
+    """
 
     def __init__(self, ue: np.ndarray, rngs: list[np.random.Generator], period_s: float, random_phase: bool):
         super().__init__(ue, rngs)
@@ -88,7 +126,10 @@ class PeriodicSource(Source):
         self.next_k = np.zeros(self.ue.size, dtype=np.int64)
 
     def _frames(self, i: int, t_end: float) -> np.ndarray:
-        """Indices of the frames of UE ``i`` whose nominal time is < ``t_end + early_s``."""
+        """Indices of the frames of UE ``i`` whose nominal time is < ``t_end + early_s``.
+
+        PT-BR: Índices dos quadros do UE ``i`` cujo instante nominal é < ``t_end + early_s``.
+        """
         last = int(np.ceil((t_end + self.early_s - self.phase_s[i]) / self.period_s - 1e-12))
         k0 = int(self.next_k[i])
         if last <= k0:
@@ -98,7 +139,10 @@ class PeriodicSource(Source):
 
 
 class CbrSource(PeriodicSource):
-    """``size_bytes`` every ``period_s`` (+ U[−j, j] jitter)."""
+    """``size_bytes`` every ``period_s`` (+ U[−j, j] jitter).
+
+    PT-BR: ``size_bytes`` a cada ``period_s`` (+ jitter U[−j, j]).
+    """
 
     def __init__(self, ue, rngs, size_bytes: float, period_s: float, jitter_s: float = 0.0, random_phase=True):
         super().__init__(ue, rngs, period_s, random_phase)
@@ -123,7 +167,10 @@ class CbrSource(PeriodicSource):
 
 
 class Ftp3Source(Source):
-    """Files of ``file_size_bytes`` arriving as a Poisson process of rate ``lambda_per_s``."""
+    """Files of ``file_size_bytes`` arriving as a Poisson process of rate ``lambda_per_s``.
+
+    PT-BR: Arquivos de ``file_size_bytes`` chegando como um processo de Poisson de taxa ``lambda_per_s``.
+    """
 
     def __init__(self, ue, rngs, file_size_bytes: float, lambda_per_s: float):
         super().__init__(ue, rngs)
@@ -153,7 +200,10 @@ class Ftp3Source(Source):
 
 
 class VoipSource(PeriodicSource):
-    """Two-state (talk/silence) Markov chain updated once per voice frame."""
+    """Two-state (talk/silence) Markov chain updated once per voice frame.
+
+    PT-BR: Cadeia de Markov de dois estados (fala/silêncio) atualizada uma vez por quadro de voz.
+    """
 
     def __init__(
         self,
@@ -172,9 +222,10 @@ class VoipSource(PeriodicSource):
         self.sid_bytes = float(payload_sid_bytes)
         self.sid_every = max(1, round(sid_period_s / frame_s))
         # stationary start: P(on) = 1/2 for a symmetric chain
+        # PT: início estacionário: P(on) = 1/2 para uma cadeia simétrica
         self.on = np.array([g.random() < 0.5 for g in rngs], dtype=bool)
         self.off_run = np.zeros(self.ue.size, dtype=np.int64)
-        self.on_frames = np.zeros(self.ue.size, dtype=np.int64)  # diagnostics
+        self.on_frames = np.zeros(self.ue.size, dtype=np.int64)  # diagnostics / PT: diagnóstico
         self.n_frames = np.zeros(self.ue.size, dtype=np.int64)
 
     def generate(self, t_end: float) -> Events:
@@ -208,11 +259,15 @@ class VoipSource(PeriodicSource):
 
     def mean_rate_bps(self) -> float:
         # symmetric chain → 50 % activity
+        # PT: cadeia simétrica → 50 % de atividade
         return 0.5 * 8.0 * self.on_bytes / self.period_s + 0.5 * 8.0 * self.sid_bytes / (self.sid_every * self.period_s)
 
 
 class NgmnVideoSource(PeriodicSource):
-    """NGMN video streaming: ``slices_per_frame`` truncated-Pareto slices per frame."""
+    """NGMN video streaming: ``slices_per_frame`` truncated-Pareto slices per frame.
+
+    PT-BR: Streaming de vídeo NGMN: ``slices_per_frame`` fatias Pareto truncadas por quadro.
+    """
 
     def __init__(
         self,
@@ -253,7 +308,10 @@ class NgmnVideoSource(PeriodicSource):
 
 
 class XrSource(PeriodicSource):
-    """TR 38.838 XR / cloud-gaming DL video: one (large) packet per frame with jitter."""
+    """TR 38.838 XR / cloud-gaming DL video: one (large) packet per frame with jitter.
+
+    PT-BR: Vídeo DL XR / cloud gaming da TR 38.838: um pacote (grande) por quadro, com jitter.
+    """
 
     def __init__(
         self,

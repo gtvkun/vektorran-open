@@ -15,6 +15,24 @@ Units: distances in m, ``fc`` in GHz in the PL formulas and in Hz in the breakpo
 * ``tr38901`` dispatches to the model of ``SystemInfo.scenario`` (or its ``scenario`` param).
 * NLOS = max(PL_LOS, PL'_NLOS) (the "optional" NLOS formulas are used as given).
 * O2I (:mod:`.o2i`) is added per UE for ``indoor`` (building) and ``in_car`` UEs.
+
+PT-BR: Modelos de perda de percurso da TR 38.901, Tabela 7.4.1-1 (``docs/specs/pathloss_los.md`` §4.1–4.6, 4.11).
+
+Unidades: distâncias em m, ``fc`` em GHz nas fórmulas de PL e em Hz nas distâncias de breakpoint
+(Tab. 7.4.1-1 notas 1, 5, 6). ``compute`` devolve ``PL_b + L_O2I`` (sombreamento excluído).
+
+* Distâncias abaixo de ``d2d_min_m`` são saturadas e d3D recalculada (§4.1, escolha de implementação); além da
+  faixa de validade as fórmulas são extrapoladas.
+* UMa: a altura efetiva do ambiente h_E é 1 m com probabilidade 1/(1 + C(d2D, h_UT)) e, caso contrário,
+  uniforme em {12, 15, …, h_UT − 1.5} m (nota 1), sorteada independentemente por (sítio, UE) (setores
+  co-localizados a compartilham); sem ``rng`` h_E = 1 m.
+* As partes aleatórias (h_E por (sítio, UE), O2I N(0, σ_P²) por UE) usam um RNG por hash sem estado indexado por
+  (semente, sítio, índice global do UE) — ``ue_idx``/``cell_site`` das interfaces v1.1 — de modo que ficam
+  fixas quando a grande escala de um UE é recalculada (mobilidade, atualizações parciais). A semente é
+  sorteada uma vez do ``rng`` da primeira chamada.
+* ``tr38901`` despacha para o modelo de ``SystemInfo.scenario`` (ou do seu parâmetro ``scenario``).
+* NLOS = max(PL_LOS, PL'_NLOS) (as fórmulas NLOS "opcionais" são usadas como dadas).
+* O2I (:mod:`.o2i`) é somada por UE para UEs ``indoor`` (prédio) e ``in_car``.
 """
 
 from __future__ import annotations
@@ -32,12 +50,15 @@ from vektorran.core.registry import register
 
 Array = np.ndarray
 
-C_MPS = 3.0e8  # Tab. 7.4.1-1 note 1
+C_MPS = 3.0e8  # Tab. 7.4.1-1 note 1 / PT: Tab. 7.4.1-1 nota 1
 _SALT_HE1, _SALT_HE2, _SALT_O2I = 301, 302, 303
 
 
 class _LinkKeys:
-    """Hash-RNG keys of the [C,U] block being computed: seed, site [C], global UE index [U]."""
+    """Hash-RNG keys of the [C,U] block being computed: seed, site [C], global UE index [U].
+
+    PT-BR: Chaves de RNG por hash do bloco [C,U] sendo calculado: semente, sítio [C], índice global do UE [U].
+    """
 
     def __init__(self, seed: int, site: Array, ue_idx: Array):
         self.seed = seed
@@ -45,11 +66,17 @@ class _LinkKeys:
         self.ue = np.asarray(ue_idx, dtype=np.int64)
 
     def uniform(self, salt: int) -> Array:
-        """U(0,1) [C,U], identical for co-sited cells."""
+        """U(0,1) [C,U], identical for co-sited cells.
+
+        PT-BR: U(0,1) [C,U], idêntico para células co-localizadas.
+        """
         return hash_uniform(self.seed, salt, self.site[:, None] + 1, self.ue[None, :])
 
     def normal_ue(self, salt: int) -> Array:
-        """N(0,1) [U] per UE."""
+        """N(0,1) [U] per UE.
+
+        PT-BR: N(0,1) [U] por UE.
+        """
         return hash_normal(self.seed, salt, self.ue)
 
 
@@ -58,19 +85,28 @@ _REF_O2I = "3GPP TR 38.901 V17.0.0 §7.4.3, eq. 7.4-2..7.4-4, Tables 7.4.3-1/2/3
 _REF_SF = "3GPP TR 38.901 V17.0.0 Table 7.5-6 (O2I shadow fading 7 dB UMa/UMi, 8 dB RMa)"
 
 
-# ----------------------------------------------------------------------------- formulas
+# ----------------------------------------------------------------------------- formulas / fórmulas
 def breakpoint_uma_umi_m(h_bs_m: Array, h_ut_m: Array, fc_ghz: float, h_e_m: Array | float = 1.0) -> Array:
-    """d'_BP = 4 h'_BS h'_UT fc / c with h' = h − h_E (eq. P-2, fc in Hz)."""
+    """d'_BP = 4 h'_BS h'_UT fc / c with h' = h − h_E (eq. P-2, fc in Hz).
+
+    PT-BR: d'_BP = 4 h'_BS h'_UT fc / c com h' = h − h_E (eq. P-2, fc em Hz).
+    """
     return 4.0 * (np.asarray(h_bs_m) - h_e_m) * (np.asarray(h_ut_m) - h_e_m) * fc_ghz * 1e9 / C_MPS
 
 
 def breakpoint_rma_m(h_bs_m: Array, h_ut_m: Array, fc_ghz: float) -> Array:
-    """d_BP = 2π h_BS h_UT fc / c (eq. P-3, fc in Hz)."""
+    """d_BP = 2π h_BS h_UT fc / c (eq. P-3, fc in Hz).
+
+    PT-BR: d_BP = 2π h_BS h_UT fc / c (eq. P-3, fc em Hz).
+    """
     return 2.0 * np.pi * np.asarray(h_bs_m) * np.asarray(h_ut_m) * fc_ghz * 1e9 / C_MPS
 
 
 def uma_c(d2d_m: Array, h_ut_m: Array) -> Array:
-    """C(d2D, h_UT) of eqs. (P-4)/(P-5)."""
+    """C(d2D, h_UT) of eqs. (P-4)/(P-5).
+
+    PT-BR: C(d2D, h_UT) das eqs. (P-4)/(P-5).
+    """
     d = np.asarray(d2d_m, dtype=float)
     h = np.asarray(h_ut_m, dtype=float)
     g = np.where(d <= 18.0, 0.0, 1.25 * (d / 100.0) ** 3 * np.exp(-d / 150.0))
@@ -78,7 +114,10 @@ def uma_c(d2d_m: Array, h_ut_m: Array) -> Array:
 
 
 def uma_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, h_e: Array | float = 1.0) -> Array:
-    """Eqs. (P-6)/(P-7)."""
+    """Eqs. (P-6)/(P-7).
+
+    PT-BR: Eqs. (P-6)/(P-7).
+    """
     dbp = breakpoint_uma_umi_m(h_bs, h_ut, fc_ghz, h_e)
     lf = 20.0 * np.log10(fc_ghz)
     pl1 = 28.0 + 22.0 * np.log10(d3d) + lf
@@ -87,12 +126,18 @@ def uma_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, 
 
 
 def uma_nlos_prime_db(d3d: Array, h_ut: Array, fc_ghz: float) -> Array:
-    """Eq. (P-8)."""
+    """Eq. (P-8).
+
+    PT-BR: Eq. (P-8).
+    """
     return 13.54 + 39.08 * np.log10(d3d) + 20.0 * np.log10(fc_ghz) - 0.6 * (h_ut - 1.5)
 
 
 def umi_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float) -> Array:
-    """Eqs. (P-10)/(P-11), h_E = 1 m."""
+    """Eqs. (P-10)/(P-11), h_E = 1 m.
+
+    PT-BR: Eqs. (P-10)/(P-11), h_E = 1 m.
+    """
     dbp = breakpoint_uma_umi_m(h_bs, h_ut, fc_ghz, 1.0)
     lf = 20.0 * np.log10(fc_ghz)
     pl1 = 32.4 + 21.0 * np.log10(d3d) + lf
@@ -101,12 +146,18 @@ def umi_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float) 
 
 
 def umi_nlos_prime_db(d3d: Array, h_ut: Array, fc_ghz: float) -> Array:
-    """Eq. (P-12)."""
+    """Eq. (P-12).
+
+    PT-BR: Eq. (P-12).
+    """
     return 35.3 * np.log10(d3d) + 22.4 + 21.3 * np.log10(fc_ghz) - 0.3 * (h_ut - 1.5)
 
 
 def _rma_pl1(d: Array, fc_ghz: float, h: float) -> Array:
-    """Eq. (P-14)."""
+    """Eq. (P-14).
+
+    PT-BR: Eq. (P-14).
+    """
     return (
         20.0 * np.log10(40.0 * np.pi * d * fc_ghz / 3.0)
         + min(0.03 * h**1.72, 10.0) * np.log10(d)
@@ -116,7 +167,10 @@ def _rma_pl1(d: Array, fc_ghz: float, h: float) -> Array:
 
 
 def rma_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, h: float = 5.0) -> Array:
-    """Eqs. (P-14)/(P-15); PL1 evaluated at d = d_BP literally (``pathloss_los.md`` §4.5)."""
+    """Eqs. (P-14)/(P-15); PL1 evaluated at d = d_BP literally (``pathloss_los.md`` §4.5).
+
+    PT-BR: Eqs. (P-14)/(P-15); PL1 avaliada em d = d_BP literalmente (``pathloss_los.md`` §4.5).
+    """
     dbp = breakpoint_rma_m(h_bs, h_ut, fc_ghz)
     pl1 = _rma_pl1(d3d, fc_ghz, h)
     pl2 = _rma_pl1(dbp, fc_ghz, h) + 40.0 * np.log10(d3d / dbp)
@@ -124,7 +178,10 @@ def rma_los_db(d2d: Array, d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, 
 
 
 def rma_nlos_prime_db(d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, h: float = 5.0, w: float = 20.0) -> Array:
-    """Eq. (P-16)."""
+    """Eq. (P-16).
+
+    PT-BR: Eq. (P-16).
+    """
     lb = np.log10(h_bs)
     return (
         161.04
@@ -138,21 +195,30 @@ def rma_nlos_prime_db(d3d: Array, h_bs: Array, h_ut: Array, fc_ghz: float, h: fl
 
 
 def inh_los_db(d3d: Array, fc_ghz: float) -> Array:
-    """Eq. (P-17)."""
+    """Eq. (P-17).
+
+    PT-BR: Eq. (P-17).
+    """
     return 32.4 + 17.3 * np.log10(d3d) + 20.0 * np.log10(fc_ghz)
 
 
 def inh_nlos_prime_db(d3d: Array, fc_ghz: float) -> Array:
-    """Eq. (P-18)."""
+    """Eq. (P-18).
+
+    PT-BR: Eq. (P-18).
+    """
     return 38.3 * np.log10(d3d) + 17.30 + 24.9 * np.log10(fc_ghz)
 
 
 def optional_nlos_db(d3d: Array, fc_ghz: float, slope: float) -> Array:
-    """Optional NLOS models (P-9, P-13, P-19): 32.4 + 20log10(fc) + slope·log10(d3D)."""
+    """Optional NLOS models (P-9, P-13, P-19): 32.4 + 20log10(fc) + slope·log10(d3D).
+
+    PT-BR: Modelos NLOS opcionais (P-9, P-13, P-19): 32.4 + 20log10(fc) + inclinação·log10(d3D).
+    """
     return 32.4 + 20.0 * np.log10(fc_ghz) + slope * np.log10(d3d)
 
 
-# ----------------------------------------------------------------------------- base class
+# ----------------------------------------------------------------------------- base class / classe base
 class _PathlossParams(ParamsModel):
     d2d_min_m: float = Field(
         10.0, ge=0, description="d2D clamped to this minimum (validity range).", json_schema_extra={"unit": "m"}
@@ -170,7 +236,10 @@ class _PathlossParams(ParamsModel):
 
 
 class _Tr38901Pathloss(Component):
-    """Common clamp / O2I / sigma handling; subclasses implement ``_pl_b`` and ``_sigma``."""
+    """Common clamp / O2I / sigma handling; subclasses implement ``_pl_b`` and ``_sigma``.
+
+    PT-BR: Tratamento comum de saturação / O2I / sigma; as subclasses implementam ``_pl_b`` e ``_sigma``.
+    """
 
     Params = _PathlossParams
     allow_high_loss = True
@@ -222,7 +291,10 @@ class _Tr38901Pathloss(Component):
     def _keys(
         self, shape: tuple[int, ...], rng: np.random.Generator | None, ue_idx: Array | None, cell_site: Array | None
     ) -> _LinkKeys | None:
-        """Hash keys of this call (``None`` without ``rng``: deterministic means)."""
+        """Hash keys of this call (``None`` without ``rng``: deterministic means).
+
+        PT-BR: Chaves de hash desta chamada (``None`` sem ``rng``: médias determinísticas).
+        """
         if rng is None:
             return None
         if getattr(self, "_seed", None) is None:
@@ -251,7 +323,7 @@ class _Tr38901Pathloss(Component):
     ) -> Array:
         raise NotImplementedError
 
-    # ------------------------------------------------------------------ shadow fading std
+    # ---------------------------------------------------------------- shadow fading std / desvio-padrão do sombreamento
     def sigma_sf_db(
         self,
         d2d_m: Array,
@@ -263,7 +335,12 @@ class _Tr38901Pathloss(Component):
         fc_ghz: float | None = None,
     ) -> Array:
         """σ_SF [C,U] (Tab. 7.4.1-1; O2I UEs: Tab. 7.5-6 if ``o2i_sigma_from_lsp``, 7 dB for
-        ``o2i_model='tr36873'`` per Tab. 7.4.3-3)."""
+        ``o2i_model='tr36873'`` per Tab. 7.4.3-3).
+
+        PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp``, 7 dB para
+        ``o2i_model='tr36873'``
+        conforme a Tab. 7.4.3-3).
+        """
         d2d = np.asarray(d2d_m, dtype=float)
         los = np.broadcast_to(np.asarray(los, dtype=bool), d2d.shape)
         sig = self._sigma(d2d, los, h_bs_m, h_ut_m, fc_ghz)
@@ -295,7 +372,10 @@ class _Tr38901Pathloss(Component):
     examples=[{"o2i_model": "tr36873"}],
 )
 class PathlossUma(_Tr38901Pathloss):
-    """UMa pathloss (Tab. 7.4.1-1)."""
+    """UMa pathloss (Tab. 7.4.1-1).
+
+    PT-BR: Perda de percurso UMa (Tab. 7.4.1-1).
+    """
 
     class Params(_PathlossParams):
         pass
@@ -304,7 +384,12 @@ class PathlossUma(_Tr38901Pathloss):
 
     def _h_e(self, d2d: Array, h_ut: Array, keys: _LinkKeys | None) -> Array | float:
         """Effective environment height per link (note 1), shared by co-sited cells and fixed
-        per (site, UE) (hash RNG)."""
+        per (site, UE) (hash RNG).
+
+        PT-BR: Altura efetiva do ambiente por enlace (nota 1), compartilhada por células co-localizadas e fixa por
+        (sítio, UE)
+        (RNG por hash).
+        """
         if keys is None or d2d.size == 0:
             return 1.0
         u1 = keys.uniform(_SALT_HE1)
@@ -338,7 +423,10 @@ class PathlossUma(_Tr38901Pathloss):
     author="VektorRAN contributors",
 )
 class PathlossUmaOptional(PathlossUma):
-    """UMa pathloss, optional NLOS model."""
+    """UMa pathloss, optional NLOS model.
+
+    PT-BR: Perda de percurso UMa, modelo NLOS opcional.
+    """
 
     nlos_optional = True
 
@@ -353,7 +441,10 @@ class PathlossUmaOptional(PathlossUma):
     author="VektorRAN contributors",
 )
 class PathlossUmi(_Tr38901Pathloss):
-    """UMi-Street Canyon pathloss (Tab. 7.4.1-1)."""
+    """UMi-Street Canyon pathloss (Tab. 7.4.1-1).
+
+    PT-BR: Perda de percurso UMi-Street Canyon (Tab. 7.4.1-1).
+    """
 
     class Params(_PathlossParams):
         pass
@@ -383,7 +474,10 @@ class PathlossUmi(_Tr38901Pathloss):
     author="VektorRAN contributors",
 )
 class PathlossUmiOptional(PathlossUmi):
-    """UMi pathloss, optional NLOS model."""
+    """UMi pathloss, optional NLOS model.
+
+    PT-BR: Perda de percurso UMi, modelo NLOS opcional.
+    """
 
     nlos_optional = True
 
@@ -399,7 +493,10 @@ class PathlossUmiOptional(PathlossUmi):
     examples=[{"h_building_m": 10.0, "street_width_m": 30.0}],
 )
 class PathlossRma(_Tr38901Pathloss):
-    """RMa pathloss (Tab. 7.4.1-1); only the low-loss O2I model applies (§7.4.3.1)."""
+    """RMa pathloss (Tab. 7.4.1-1); only the low-loss O2I model applies (§7.4.3.1).
+
+    PT-BR: Perda de percurso RMa (Tab. 7.4.1-1); só o modelo O2I de baixa perda se aplica (§7.4.3.1).
+    """
 
     class Params(_PathlossParams):
         h_building_m: float = Field(
@@ -444,7 +541,10 @@ class _InhParams(_PathlossParams):
     author="VektorRAN contributors",
 )
 class PathlossInhOffice(_Tr38901Pathloss):
-    """InH-Office pathloss (mixed and open office share the formula)."""
+    """InH-Office pathloss (mixed and open office share the formula).
+
+    PT-BR: Perda de percurso InH-Office (escritório misto e aberto compartilham a fórmula).
+    """
 
     class Params(_InhParams):
         pass
@@ -478,12 +578,15 @@ class PathlossInhOffice(_Tr38901Pathloss):
     author="VektorRAN contributors",
 )
 class PathlossInhOfficeOptional(PathlossInhOffice):
-    """InH-Office pathloss, optional NLOS model."""
+    """InH-Office pathloss, optional NLOS model.
+
+    PT-BR: Perda de percurso InH-Office, modelo NLOS opcional.
+    """
 
     nlos_optional = True
 
 
-# ----------------------------------------------------------------------------- dispatcher
+# ----------------------------------------------------------------------------- dispatcher / despachante
 _BY_SCENARIO: dict[str, tuple[type[_Tr38901Pathloss], type[_Tr38901Pathloss]]] = {
     "uma": (PathlossUma, PathlossUmaOptional),
     "umi": (PathlossUmi, PathlossUmiOptional),
@@ -507,7 +610,10 @@ _BY_SCENARIO: dict[str, tuple[type[_Tr38901Pathloss], type[_Tr38901Pathloss]]] =
     examples=[{"scenario": "umi"}, {"scenario": "rma"}, {"scenario": "uma", "optional_nlos": True}],
 )
 class PathlossTr38901(Component):
-    """Scenario-dispatching TR 38.901 pathloss."""
+    """Scenario-dispatching TR 38.901 pathloss.
+
+    PT-BR: Perda de percurso da TR 38.901 com despacho por cenário.
+    """
 
     class Params(ParamsModel):
         scenario: _scn.Scenario | None = Field(None, description="Override SystemInfo.scenario (None = use it).")

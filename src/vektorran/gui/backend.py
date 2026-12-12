@@ -19,6 +19,28 @@ Sections
   :func:`compare_to_csv`.
 * **Results** — :func:`load_results`, :func:`results_curves`, :func:`list_saved_results`.
 * :class:`Task` — generic cancellable background task with progress.
+
+PT-BR: Backend da GUI: tudo o que a interface gráfica faz, sem nenhum toolkit gráfico.
+
+A aplicação Panel (:mod:`vektorran.gui.app`) é uma camada fina sobre estas funções, então elas são testadas
+diretamente e também podem ser usadas a partir de notebooks ou outros front-ends.
+
+Seções:
+
+* **Catálogo** — :func:`list_components`, :func:`component_detail`, :func:`list_scenarios`,
+  :func:`scenario_tree`.
+* **Especificações de widgets** — :func:`widget_specs` transforma um modelo pydantic ``Params`` (ou de seção da
+  config) numa lista de :class:`WidgetSpec` (tipo, default, limites, unidade, opções).
+* **Rascunhos de cenário** — :func:`editor_state` (valores de um cenário base), :func:`make_child` (filho
+  ``extends`` mínimo a partir dos valores editados), :func:`validate_child`, :func:`child_yaml`,
+  :func:`save_scenario`.
+* **Novo componente** — :func:`create_component` (envolve o scaffold do ``vektor new``), :func:`test_component`
+  (testes de contrato + execução de fumaça), :func:`run_pytest`.
+* **Execuções** — :class:`RunJob` (thread em segundo plano, progresso, cancelamento, snapshot ao vivo, layout).
+* **Comparação** — :func:`compare_schedulers` (mesmo cenário e semente = números aleatórios comuns),
+  :func:`compare_to_csv`.
+* **Resultados** — :func:`load_results`, :func:`results_curves`, :func:`list_saved_results`.
+* :class:`Task` — tarefa genérica cancelável em segundo plano com progresso.
 """
 
 from __future__ import annotations
@@ -67,9 +89,11 @@ from vektorran.core.interfaces import KINDS
 STATUS_ORDER = {"validated": 0, "tested": 1, "experimental": 2}
 
 #: Component choices that may be absent from a scenario (``None``).
+# PT: Escolhas de componente que podem estar ausentes de um cenário (``None``).
 OPTIONAL_COMPONENTS = frozenset({"phy.precoder", "rrm.handover"})
 
 #: Scalar (non-component) sections of a scenario shown in the editor: (dotted path, model).
+# PT: Seções escalares (não componentes) de um cenário mostradas no editor: (caminho pontuado, modelo).
 SCALAR_SECTIONS: tuple[tuple[str, type[BaseModel]], ...] = (
     ("simulation", SimulationConfig),
     ("carrier", CarrierConfig),
@@ -83,15 +107,20 @@ SCALAR_SECTIONS: tuple[tuple[str, type[BaseModel]], ...] = (
 
 #: Fields derived by the config validators: when the field they depend on is edited and they
 #: are not, the child sets them to ``None`` so they are recomputed (key -> dependencies).
+# PT: Campos derivados pelos validadores da config: quando o campo do qual dependem é editado e eles não, o filho os
+# define como ``None`` para que sejam recalculados (chave -> dependências).
 DERIVED_FIELDS: dict[str, tuple[str, ...]] = {
     "simulation.scs_khz": ("simulation.numerology",),
     "carrier.n_rb": ("carrier.bandwidth_mhz", "simulation.numerology", "simulation.scs_khz", "carrier.fc_ghz"),
 }
 
 
-# ============================================================================ helpers
+# ============================================================================ helpers / auxiliares
 def _jsonable(v: Any) -> Any:
-    """Normalize a value for comparisons/YAML (tuples -> lists, numpy -> Python)."""
+    """Normalize a value for comparisons/YAML (tuples -> lists, numpy -> Python).
+
+    PT-BR: Normaliza um valor para comparações/YAML (tuplas -> listas, numpy -> Python).
+    """
     if isinstance(v, BaseModel):
         return v.model_dump(mode="json")
     if isinstance(v, np.generic):
@@ -126,7 +155,10 @@ def get_path(data: Mapping[str, Any], dotted: str, default: Any = None) -> Any:
 
 
 def ecdf(values: Iterable[float]) -> tuple[np.ndarray, np.ndarray]:
-    """Empirical CDF ``(x sorted, F(x))`` of the finite values."""
+    """Empirical CDF ``(x sorted, F(x))`` of the finite values.
+
+    PT-BR: CDF empírica ``(x ordenado, F(x))`` dos valores finitos.
+    """
     x = np.asarray(list(values) if not isinstance(values, np.ndarray) else values, dtype=float).ravel()
     x = np.sort(x[np.isfinite(x)])
     if x.size == 0:
@@ -134,9 +166,12 @@ def ecdf(values: Iterable[float]) -> tuple[np.ndarray, np.ndarray]:
     return x, np.arange(1, x.size + 1) / x.size
 
 
-# ============================================================================ catalog
+# ============================================================================ catalog / catálogo
 def card_dict(card: registry.ComponentCard) -> dict[str, Any]:
-    """JSON-friendly card with params table, availability, lineage and source file."""
+    """JSON-friendly card with params table, availability, lineage and source file.
+
+    PT-BR: Ficha amigável a JSON com tabela de params, disponibilidade, linhagem e arquivo-fonte.
+    """
     d = card.to_dict()
     d["ref"] = card.ref
     d["available"] = card.available
@@ -146,7 +181,10 @@ def card_dict(card: registry.ComponentCard) -> dict[str, Any]:
 
 
 def component_lineage(kind: str, name: str) -> list[str]:
-    """``["kind/root", ..., "kind/name"]`` following the card ``parent`` links."""
+    """``["kind/root", ..., "kind/name"]`` following the card ``parent`` links.
+
+    PT-BR: ``["kind/root", ..., "kind/name"]`` seguindo os links ``parent`` das fichas.
+    """
     chain = [f"{kind}/{name}"]
     card = registry.get_card(kind, name)
     seen = {card.ref}
@@ -169,7 +207,10 @@ def component_source_file(kind: str, name: str) -> str | None:
 
 
 def plugin_file_for(kind: str, name: str) -> str | None:
-    """Source file of a component loaded from a ``.py`` file (``plugins:`` entry), else None."""
+    """Source file of a component loaded from a ``.py`` file (``plugins:`` entry), else None.
+
+    PT-BR: Arquivo-fonte de um componente carregado de um arquivo ``.py`` (entrada ``plugins:``), senão None.
+    """
     cls = registry.get(kind, name)
     if cls.__module__.startswith("vektorran_plugin_"):
         return component_source_file(kind, name)
@@ -182,7 +223,11 @@ def list_components(
     status: str | Iterable[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Cards (as dicts) filtered by kind, status and a case-insensitive text query over
-    name, summary, description, references and parameter names."""
+    name, summary, description, references and parameter names.
+
+    PT-BR: Fichas (como dicts) filtradas por kind, status e uma consulta de texto sem diferenciar maiúsculas sobre nome,
+    resumo, descrição, referências e nomes de parâmetros.
+    """
     cards = registry.catalog(kind or None)
     if isinstance(status, str):
         status = [status] if status else None
@@ -226,7 +271,13 @@ def _scenario_files(workspace: str | Path | None) -> list[Path]:
 def list_scenarios(workspace: str | Path | None = None) -> list[dict[str, Any]]:
     """Catalog scenarios (+ the workspace's ``scenarios/*.yaml``): name, description,
     ``extends``, lineage, path, origin (``catalog`` | ``workspace``) and summary numbers.
-    Parsed entries are cached per file (path, mtime, size)."""
+    Parsed entries are cached per file (path, mtime, size).
+
+    PT-BR: Cenários do catálogo (+ os ``scenarios/*.yaml`` do workspace): nome, descrição, ``extends``, linhagem,
+    caminho,
+    origem (``catalog`` | ``workspace``) e números de resumo. As entradas interpretadas ficam em cache por arquivo
+    (caminho, mtime, tamanho).
+    """
     out = []
     cat = catalog_dir().resolve()
     for p in _scenario_files(workspace):
@@ -246,6 +297,7 @@ def list_scenarios(workspace: str | Path | None = None) -> list[dict[str, Any]]:
             merged, lineage = load_raw(p)
             err = ""
         except Exception as exc:  # a broken user file must not break the listing
+            # PT: um arquivo de usuário quebrado não pode quebrar a listagem
             data, merged, lineage, err = {}, {}, [], str(exc)
         ext = data.get("extends")
         out.append(
@@ -280,7 +332,10 @@ def _spec_name(spec: Any) -> str:
 
 
 def scenario_tree(scenarios: list[dict[str, Any]] | None = None) -> dict[str, list[str]]:
-    """``{parent label: [child labels]}`` from the lineage of every scenario (roots under ``""``)."""
+    """``{parent label: [child labels]}`` from the lineage of every scenario (roots under ``""``).
+
+    PT-BR: ``{rótulo do pai: [rótulos dos filhos]}`` a partir da linhagem de todo cenário (raízes sob ``""``).
+    """
     scenarios = list_scenarios() if scenarios is None else scenarios
     tree: dict[str, list[str]] = {}
     for s in scenarios:
@@ -298,10 +353,13 @@ def _label(lineage_entry: str) -> str:
     return Path(lineage_entry).stem
 
 
-# ============================================================================ widget specs
+# ============================================================================ widget specs / especificações de widgets
 @dataclass
 class WidgetSpec:
-    """How to edit one field: ``widget`` in ``float | int | bool | select | text | yaml``."""
+    """How to edit one field: ``widget`` in ``float | int | bool | select | text | yaml``.
+
+    PT-BR: Como editar um campo: ``widget`` em ``float | int | bool | select | text | yaml``.
+    """
 
     name: str
     widget: str
@@ -334,7 +392,10 @@ class WidgetSpec:
         return d
 
     def parse(self, raw: Any) -> Any:
-        """Convert a widget value (text for ``text``/``yaml``/nullable fields) to the field value."""
+        """Convert a widget value (text for ``text``/``yaml``/nullable fields) to the field value.
+
+        PT-BR: Converte um valor de widget (texto para campos ``text``/``yaml``/anuláveis) no valor do campo.
+        """
         if self.widget in ("yaml", "text") or (self.nullable and isinstance(raw, str)):
             if isinstance(raw, str):
                 s = raw.strip()
@@ -354,7 +415,10 @@ class WidgetSpec:
         return raw
 
     def format(self, value: Any) -> Any:
-        """Value -> widget value (inverse of :meth:`parse`)."""
+        """Value -> widget value (inverse of :meth:`parse`).
+
+        PT-BR: Valor -> valor do widget (inversa de :meth:`parse`).
+        """
         if self.widget == "yaml" or (self.nullable and self.widget not in ("select", "bool")):
             if value is None:
                 return ""
@@ -373,7 +437,11 @@ def _is_model_type(tp: Any) -> bool:
 def widget_specs(model: type[BaseModel], skip_models: bool = False) -> list[WidgetSpec]:
     """One :class:`WidgetSpec` per field of a pydantic model (component ``Params`` or a
     config section). ``skip_models`` drops fields whose type is itself a model (nested
-    sections, component specs)."""
+    sections, component specs).
+
+    PT-BR: Um :class:`WidgetSpec` por campo de um modelo pydantic (``Params`` de componente ou uma seção da config).
+    ``skip_models`` descarta campos cujo tipo é ele mesmo um modelo (seções aninhadas, specs de componente).
+    """
     schema = model.model_json_schema()
     defs = schema.get("$defs", {})
     props = schema.get("properties", {})
@@ -450,7 +518,10 @@ def section_widget_specs(path: str) -> list[WidgetSpec]:
 
 
 def validate_params(kind: str, name: str, params: Mapping[str, Any]) -> list[str]:
-    """Errors (``"field: message"``) of ``params`` for a component (empty = valid)."""
+    """Errors (``"field: message"``) of ``params`` for a component (empty = valid).
+
+    PT-BR: Erros (``"field: message"``) de ``params`` para um componente (vazio = válido).
+    """
     try:
         registry.get(kind, name).Params.model_validate(dict(params))
     except ValidationError as exc:
@@ -464,14 +535,20 @@ def _fmt_err(e: Mapping[str, Any]) -> str:
     return f"{loc}: {msg}" if loc else msg
 
 
-# ============================================================================ scenario drafts
+# ============================================================================ scenario drafts / rascunhos de cenário
 def resolve_ref(ref: str | Path) -> str:
-    """Absolute file path of a scenario reference (catalog name or path)."""
+    """Absolute file path of a scenario reference (catalog name or path).
+
+    PT-BR: Caminho absoluto do arquivo de uma referência de cenário (nome do catálogo ou caminho).
+    """
     return str(find_scenario(ref))
 
 
 def base_config(base: str | Path | None) -> ScenarioConfig:
-    """Validated config of the base scenario (``None`` = the built-in defaults)."""
+    """Validated config of the base scenario (``None`` = the built-in defaults).
+
+    PT-BR: Config validada do cenário base (``None`` = os defaults embutidos).
+    """
     if base in (None, ""):
         return ScenarioConfig()
     return load_scenario(str(base))
@@ -479,7 +556,11 @@ def base_config(base: str | Path | None) -> ScenarioConfig:
 
 def editor_state(base: str | Path | None) -> dict[str, Any]:
     """Resolved values of a base scenario in the editor's flat form:
-    ``{"components": {path: {"kind", "name", "params"}}, "scalars": {"sec.field": v}, "metrics": [...]}``."""
+    ``{"components": {path: {"kind", "name", "params"}}, "scalars": {"sec.field": v}, "metrics": [...]}``.
+
+    PT-BR: Valores resolvidos de um cenário base na forma plana do editor:
+    ``{"components": {path: {"kind", "name", "params"}}, "scalars": {"sec.field": v}, "metrics": [...]}``.
+    """
     cfg = base_config(base)
     raw = cfg.resolved()
     comps = {}
@@ -522,6 +603,14 @@ def make_child(
     metric names. Values equal to the base's resolved values are dropped. A component whose
     name changes keeps only the parameters that differ from the new component's defaults.
     Plugins needed by file-loaded components are added automatically.
+
+    PT-BR: Cenário filho mínimo (dict) que faz ``extends`` de ``base`` e substitui só o que difere.
+
+    ``components``: ``{path: {"name": ..., "params": {...}} | None}`` (``None`` remove um componente opcional);
+    ``scalars``: ``{"section.field": value}``; ``metrics``: lista de nomes de métricas. Valores iguais aos valores
+    resolvidos da base são descartados. Um componente cujo nome muda mantém só os parâmetros que diferem dos
+    defaults do novo componente. Plugins necessários a componentes carregados de arquivo são adicionados
+    automaticamente.
     """
     state = editor_state(base)
     overrides: dict[str, Any] = {}
@@ -575,7 +664,10 @@ def make_child(
 
 
 def validate_child(child: Mapping[str, Any]) -> tuple[ScenarioConfig | None, list[str]]:
-    """Validate a child scenario dict; returns ``(config, [])`` or ``(None, errors)``."""
+    """Validate a child scenario dict; returns ``(config, [])`` or ``(None, errors)``.
+
+    PT-BR: Valida um dict de cenário filho; devolve ``(config, [])`` ou ``(None, errors)``.
+    """
     try:
         cfg = load_scenario(copy.deepcopy(dict(child)))
     except ValidationError as exc:
@@ -594,7 +686,11 @@ def child_yaml(child: Mapping[str, Any], header: str = "") -> str:
 
 def save_scenario(child: Mapping[str, Any], path: str | Path, header: str | None = None) -> Path:
     """Write the child scenario YAML. ``extends``/``plugins`` that are absolute paths are made
-    relative to the target folder when possible, so the files can be moved together."""
+    relative to the target folder when possible, so the files can be moved together.
+
+    PT-BR: Escreve o YAML do cenário filho. ``extends``/``plugins`` que são caminhos absolutos são tornados relativos à
+    pasta de destino quando possível, para que os arquivos possam ser movidos juntos.
+    """
     path = Path(path)
     if path.suffix not in (".yaml", ".yml"):
         path = path.with_suffix(".yaml")
@@ -606,7 +702,7 @@ def save_scenario(child: Mapping[str, Any], path: str | Path, header: str | None
             return p
         try:
             return Path(os.path.relpath(p, path.parent.resolve())).as_posix()
-        except ValueError:  # other drive (Windows)
+        except ValueError:  # other drive (Windows) / PT: outra unidade de disco (Windows)
             return p
 
     ext = data.get("extends")
@@ -627,10 +723,14 @@ def load_scenario_file(path: str | Path) -> dict[str, Any]:
         return yaml.safe_load(fh) or {}
 
 
-# ============================================================================ new component
+# ============================================================================ new component / novo componente
 def create_component(kind: str, base: str, name: str, out_dir: str | Path) -> dict[str, dict[str, str]]:
     """Run the ``vektor new`` scaffold; returns ``{role: {"path", "content"}}``
-    (roles ``module``, ``test``, ``example``)."""
+    (roles ``module``, ``test``, ``example``).
+
+    PT-BR: Roda o scaffold do ``vektor new``; devolve ``{role: {"path", "content"}}`` (papéis ``module``, ``test``,
+    ``example``).
+    """
     from vektorran.cli.scaffold import generate
 
     files = generate(kind, base, name, Path(out_dir))
@@ -638,7 +738,10 @@ def create_component(kind: str, base: str, name: str, out_dir: str | Path) -> di
 
 
 def import_component_file(path: str | Path, reload: bool = True) -> None:
-    """Import (or re-import after edits) a component ``.py`` file, registering its components."""
+    """Import (or re-import after edits) a component ``.py`` file, registering its components.
+
+    PT-BR: Importa (ou reimporta após edições) um arquivo ``.py`` de componente, registrando os seus componentes.
+    """
     p = Path(path).resolve()
     if reload:
         for modname, mod in list(sys.modules.items()):
@@ -657,7 +760,13 @@ def test_component(
 ) -> dict[str, Any]:
     """Contract tests of ``kind/name`` (after (re)importing ``module_path``) plus an optional
     smoke run of ``smoke_scenario``. Returns ``{"results": [...], "passed", "failed",
-    "warnings", "ok", "smoke": {"ok", "message"} | None, "error"}``."""
+    "warnings", "ok", "smoke": {"ok", "message"} | None, "error"}``.
+
+    PT-BR: Testes de contrato de ``kind/name`` (após (re)importar ``module_path``) mais uma execução de fumaça opcional
+    de
+    ``smoke_scenario``. Devolve ``{"results": [...], "passed", "failed", "warnings", "ok", "smoke": {"ok",
+    "message"} | None, "error"}``.
+    """
     from vektorran.testing.contracts import run_contracts
 
     out: dict[str, Any] = {"results": [], "passed": 0, "failed": 0, "warnings": 0, "ok": False, "smoke": None}
@@ -708,7 +817,10 @@ def _short_summary(s: Mapping[str, float]) -> str:
 
 
 def run_pytest(folder: str | Path, timeout: float = 600) -> dict[str, Any]:
-    """Run ``pytest -q`` on a generated component folder in a subprocess."""
+    """Run ``pytest -q`` on a generated component folder in a subprocess.
+
+    PT-BR: Roda ``pytest -q`` numa pasta de componente gerada, num subprocesso.
+    """
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(folder)],
@@ -722,9 +834,12 @@ def run_pytest(folder: str | Path, timeout: float = 600) -> dict[str, Any]:
     return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": proc.stdout + proc.stderr}
 
 
-# ============================================================================ background tasks
+# ========================================================================== background tasks / tarefas em segundo plano
 class Cancelled(Exception):
-    """Raised inside a task when cancellation was requested."""
+    """Raised inside a task when cancellation was requested.
+
+    PT-BR: Levantada dentro de uma tarefa quando o cancelamento foi pedido.
+    """
 
 
 class Task:
@@ -733,6 +848,12 @@ class Task:
     ``progress(fraction, message)`` updates :attr:`fraction`/:attr:`message`;
     ``cancelled()`` returns True once :meth:`cancel` was called (the function should then
     stop, e.g. by raising :class:`Cancelled`). States: ``idle, running, done, cancelled, error``.
+
+    PT-BR: Roda ``fn(progress, cancelled)`` numa thread daemon.
+
+    ``progress(fraction, message)`` atualiza :attr:`fraction`/:attr:`message`; ``cancelled()`` devolve True depois
+    que :meth:`cancel` foi chamado (a função deve então parar, p.ex. levantando :class:`Cancelled`). Estados:
+    ``idle, running, done, cancelled, error``.
     """
 
     def __init__(self, fn: Callable[[Callable[[float, str], None], Callable[[], bool]], Any]):
@@ -785,6 +906,12 @@ class RunJob:
     Usage: ``job = RunJob("minimal", n_slots=200).start()``; poll :meth:`snapshot` and
     :meth:`layout`; :meth:`cancel` stops after the current slot (partial results are kept);
     :attr:`results` is the :class:`~vektorran.core.results.Results` at the end.
+
+    PT-BR: Uma execução de cenário numa thread em segundo plano com estatísticas ao vivo.
+
+    Uso: ``job = RunJob("minimal", n_slots=200).start()``; consulte :meth:`snapshot` e :meth:`layout`;
+    :meth:`cancel` para após o slot atual (os resultados parciais são mantidos); :attr:`results` é o
+    :class:`~vektorran.core.results.Results` ao final.
     """
 
     def __init__(
@@ -819,7 +946,7 @@ class RunJob:
         self._serving: np.ndarray | None = None
         self._ue_pos: np.ndarray | None = None
 
-    # ------------------------------------------------------------------ control
+    # ------------------------------------------------------------------ control / controle
     def start(self) -> RunJob:
         if self.state in ("building", "running"):
             raise RuntimeError("run already in progress")
@@ -829,7 +956,10 @@ class RunJob:
         return self
 
     def run_sync(self) -> RunJob:
-        """Run in the calling thread (tests, scripts)."""
+        """Run in the calling thread (tests, scripts).
+
+        PT-BR: Roda na thread chamadora (testes, scripts).
+        """
         self.state = "building"
         self._run()
         return self
@@ -896,11 +1026,17 @@ class RunJob:
         finally:
             self.wall_s = time.perf_counter() - t0
 
-    # ------------------------------------------------------------------ views
+    # ------------------------------------------------------------------ views / visões
     def snapshot(self, window: int = 20) -> dict[str, Any]:
         """Live statistics: per-slot mean/total cell throughput (Mb/s, + moving average over
         ``window`` slots), per-slot NACK ratio of the scheduled UEs ("BLER"), per-UE
-        throughput so far, wideband SINR and mean effective SINR per UE."""
+        throughput so far, wideband SINR and mean effective SINR per UE.
+
+        PT-BR: Estatísticas ao vivo: vazão de célula média/total por slot (Mb/s, + média móvel sobre ``window`` slots),
+        razão
+        de NACK por slot dos UEs escalonados ("BLER"), vazão por UE até agora, SINR wideband e SINR efetiva média por
+        UE.
+        """
         with self._lock:
             n = len(self._cell_tput)
             cell = np.stack(self._cell_tput) if n else np.zeros((0, 0))
@@ -931,7 +1067,10 @@ class RunJob:
         }
 
     def layout(self) -> dict[str, Any] | None:
-        """Cell/UE positions, sector azimuths and current serving cells (None before build)."""
+        """Cell/UE positions, sector azimuths and current serving cells (None before build).
+
+        PT-BR: Posições de células/UEs, azimutes dos setores e células servidoras atuais (None antes da construção).
+        """
         sim = self.sim
         if sim is None or self._ue_pos is None:
             return None
@@ -999,7 +1138,7 @@ def _moving_average(x: np.ndarray, w: int) -> np.ndarray:
         return (cs[idx] - cs[lo]) / (cm[idx] - cm[lo])
 
 
-# ============================================================================ compare
+# ============================================================================ compare / comparação
 @dataclass
 class CompareResult:
     scenario: str
@@ -1029,7 +1168,12 @@ def compare_schedulers(
 ) -> CompareResult:
     """Run the same scenario and seed with each scheduler (common random numbers: the
     deployment, channel and traffic streams are identical across runs). A scheduler that
-    fails is reported in ``errors`` and skipped."""
+    fails is reported in ``errors`` and skipped.
+
+    PT-BR: Roda o mesmo cenário e semente com cada escalonador (números aleatórios comuns: os streams de implantação,
+    canal
+    e tráfego são idênticos entre as execuções). Um escalonador que falha é reportado em ``errors`` e pulado.
+    """
     from vektorran.core.engine import Simulator
 
     base = load_scenario(scenario if not isinstance(scenario, Path) else str(scenario), {"results.record": False})
@@ -1084,7 +1228,10 @@ def compare_schedulers(
 
 
 def compare_to_csv(result: CompareResult | list[dict[str, Any]], path: str | Path | None = None) -> str:
-    """CSV text of the comparison table (also written to ``path`` when given)."""
+    """CSV text of the comparison table (also written to ``path`` when given).
+
+    PT-BR: Texto CSV da tabela de comparação (também escrito em ``path`` quando dado).
+    """
     rows = result.rows if isinstance(result, CompareResult) else result
     keys: list[str] = []
     for r in rows:
@@ -1101,11 +1248,16 @@ def compare_to_csv(result: CompareResult | list[dict[str, Any]], path: str | Pat
     return text
 
 
-# ============================================================================ results
+# ============================================================================ results / resultados
 def load_results(path: str | Path) -> dict[str, Any]:
     """Load saved results: a folder written by ``Results.save`` / ``vektor run --out`` or a
     ``results.nc`` file. Returns ``{"path", "summary", "provenance", "dataset"}`` (dataset
-    loaded into memory, file closed; ``None`` if absent)."""
+    loaded into memory, file closed; ``None`` if absent).
+
+    PT-BR: Carrega resultados salvos: uma pasta escrita por ``Results.save`` / ``vektor run --out`` ou um arquivo
+    ``results.nc``. Devolve ``{"path", "summary", "provenance", "dataset"}`` (dataset carregado em memória, arquivo
+    fechado; ``None`` se ausente).
+    """
     p = Path(path)
     if p.is_dir():
         nc = p / "results.nc"
@@ -1145,7 +1297,11 @@ def load_results(path: str | Path) -> dict[str, Any]:
 
 def results_curves(loaded: Mapping[str, Any]) -> dict[str, Any]:
     """Arrays for plotting saved results: per-UE throughput (Mb/s), per-slot mean cell
-    throughput, wideband/effective SINR per UE and the layout (if recorded)."""
+    throughput, wideband/effective SINR per UE and the layout (if recorded).
+
+    PT-BR: Arrays para plotar resultados salvos: vazão por UE (Mb/s), vazão de célula média por slot, SINR
+    wideband/efetiva por UE e o layout (se gravado).
+    """
     ds = loaded.get("dataset")
     prov = loaded.get("provenance") or {}
     out: dict[str, Any] = {}
@@ -1181,6 +1337,7 @@ def results_curves(loaded: Mapping[str, Any]) -> dict[str, Any]:
         if "cell_azimuth_deg" in ds.coords:
             az = np.asarray(ds["cell_azimuth_deg"].values, dtype=float)
         else:  # results saved before 0.1.0 (no boresight stored)
+            # PT: resultados salvos antes da 0.1.0 (apontamento não guardado)
             az = get_path(prov, "layout.cell_azimuth_deg")
             az = np.asarray(az, dtype=float) if az is not None else np.full(ds.sizes["cell"], np.nan)
         out["layout"] = layout_dict(cells, az, ues, serving)
@@ -1200,7 +1357,10 @@ class _warnings_off:
 
 
 def list_saved_results(root: str | Path) -> list[dict[str, Any]]:
-    """Result folders under ``root`` (those with ``summary.json`` or ``results.nc``), newest first."""
+    """Result folders under ``root`` (those with ``summary.json`` or ``results.nc``), newest first.
+
+    PT-BR: Pastas de resultados sob ``root`` (as que têm ``summary.json`` ou ``results.nc``), as mais novas primeiro.
+    """
     root = Path(root)
     if not root.is_dir():
         return []
@@ -1230,7 +1390,10 @@ def list_saved_results(root: str | Path) -> list[dict[str, Any]]:
 
 
 def provenance_overview(prov: Mapping[str, Any]) -> dict[str, Any]:
-    """Compact provenance: scenario, lineage, versions, git, seeds and components (ref, version, status)."""
+    """Compact provenance: scenario, lineage, versions, git, seeds and components (ref, version, status).
+
+    PT-BR: Proveniência compacta: cenário, linhagem, versões, git, sementes e componentes (ref, versão, status).
+    """
     comps = prov.get("components") or {}
     return {
         "scenario": prov.get("scenario"),

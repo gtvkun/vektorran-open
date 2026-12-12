@@ -8,6 +8,17 @@ normalized here to a total of 1 (the tables do not sum to 0 dB).
 
 Also: K-factor rescaling of CDL-D/E (§7.7.6, eq. 7.7.6-1/2) and the angular spread / mean of
 Annex A (eqs. A-1, A-2) used by the angle scaling of §7.7.5.1 (eq. 7.7-5).
+
+PT-BR: Modelos clustered delay line CDL-A..E da 3GPP TR 38.901 V17.0.0 §7.7.1 (Tab. 7.7.1-1..5).
+
+Cada linha: (atraso normalizado, potência [dB], AOD, AOA, ZOD, ZOA [graus]). CDL-D/E: o primeiro cluster é
+dividido em um raio LOS especular (potência ``los_db``) e um cluster laplaciano com o mesmo atraso e ângulos.
+Os parâmetros por cluster (c_ASD, c_ASA, c_ZSD, c_ZSA [graus], XPR [dB]) são listados abaixo de cada tabela.
+Os atrasos são normalizados (multiplicar pelo DS desejado, eq. 7.7-1); as potências são normalizadas aqui para
+total 1 (as tabelas não somam 0 dB).
+
+Também: reescalonamento do fator K de CDL-D/E (§7.7.6, eq. 7.7.6-1/2) e o espalhamento angular / média do
+Anexo A (eqs. A-1, A-2) usados pelo escalonamento de ângulos da §7.7.5.1 (eq. 7.7-5).
 """
 
 from __future__ import annotations
@@ -62,6 +73,7 @@ _CDL_C = [
     (7.0427, -21.6, 119.5, -21.9, 105.2, 58.0), (8.6523, -22.8, -123.8, 33.6, 107.8, 57.0),
 ]  # fmt: skip
 # CDL-D/E: row 1 = Laplacian part of cluster 1 (the specular LOS ray has the same delay/angles).
+# PT: CDL-D/E: linha 1 = parte laplaciana do cluster 1 (o raio LOS especular tem o mesmo atraso/ângulos).
 _CDL_D_LOS_DB = -0.2
 _CDL_D = [
     (0.0, -13.5, 0.0, -180.0, 98.5, 81.5), (0.035, -18.8, 89.2, 89.2, 85.5, 86.9),
@@ -84,6 +96,7 @@ _CDL_E = [
 ]  # fmt: skip
 
 #: Per-cluster parameters: (c_ASD, c_ASA, c_ZSD, c_ZSA [deg], XPR [dB]).
+# PT: Parâmetros por cluster: (c_ASD, c_ASA, c_ZSD, c_ZSA [graus], XPR [dB]).
 _PER_CLUSTER: dict[str, tuple[float, float, float, float, float]] = {
     "A": (5.0, 11.0, 3.0, 3.0, 10.0),
     "B": (10.0, 22.0, 3.0, 7.0, 8.0),
@@ -100,7 +113,12 @@ MODEL_NAMES = ("A", "B", "C", "D", "E")
 class CdlModel:
     """A normalized CDL: ``delays`` [N] (unit DS), ``powers`` [N] linear cluster powers,
     ``los_power`` (specular ray at cluster 1, 0 for A..C), total power 1; cluster angles
-    ``aod, aoa, zod, zoa`` [N] (deg) and the per-cluster spreads/XPR."""
+    ``aod, aoa, zod, zoa`` [N] (deg) and the per-cluster spreads/XPR.
+
+    PT-BR: Um CDL normalizado: ``delays`` [N] (DS unitário), ``powers`` [N] potências lineares dos clusters,
+    ``los_power`` (raio especular no cluster 1, 0 para A..C), potência total 1; ângulos dos clusters
+    ``aod, aoa, zod, zoa`` [N] (graus) e os espalhamentos/XPR por cluster.
+    """
 
     name: str
     delays: np.ndarray
@@ -121,7 +139,10 @@ class CdlModel:
         return int(self.delays.size)
 
     def k_factor_db(self) -> float:
-        """K_model of eq. 7.7.6-2 (−inf for NLOS models)."""
+        """K_model of eq. 7.7.6-2 (−inf for NLOS models).
+
+        PT-BR: K_model da eq. 7.7.6-2 (−inf para modelos NLOS).
+        """
         if self.los_power <= 0:
             return -math.inf
         return 10 * math.log10(self.los_power / float(self.powers.sum()))
@@ -134,7 +155,10 @@ class CdlModel:
         return math.sqrt(max(float(np.sum(p * d * d)) - m * m, 0.0))
 
     def ray_angles(self) -> dict[str, np.ndarray]:
-        """Ray angles [N, 20] (deg) without coupling: cluster angle + c·α_m (eq. 7.7-0a)."""
+        """Ray angles [N, 20] (deg) without coupling: cluster angle + c·α_m (eq. 7.7-0a).
+
+        PT-BR: Ângulos dos raios [N, 20] (graus) sem acoplamento: ângulo do cluster + c·α_m (eq. 7.7-0a).
+        """
         a = RAY_OFFSETS[None, :]
         return {
             "aod": self.aod[:, None] + self.c_asd * a,
@@ -145,7 +169,10 @@ class CdlModel:
 
 
 def raw_table(name: str) -> np.ndarray:
-    """Published rows [N, 6] of CDL ``name`` (copy)."""
+    """Published rows [N, 6] of CDL ``name`` (copy).
+
+    PT-BR: Linhas publicadas [N, 6] do CDL ``name`` (cópia).
+    """
     return np.asarray(_TABLES[name][0], dtype=float).copy()
 
 
@@ -159,7 +186,11 @@ def raw_table_total_db(name: str) -> float:
 
 def cdl_model(name: str, k_desired_db: float | None = None) -> CdlModel:
     """Normalized CDL model ``name``; ``k_desired_db`` rescales the Laplacian clusters of
-    CDL-D/E (eq. 7.7.6-1) and re-normalizes the delays to unit RMS DS (§7.7.6)."""
+    CDL-D/E (eq. 7.7.6-1) and re-normalizes the delays to unit RMS DS (§7.7.6).
+
+    PT-BR: Modelo CDL normalizado ``name``; ``k_desired_db`` reescalona os clusters laplacianos de CDL-D/E
+    (eq. 7.7.6-1) e renormaliza os atrasos para DS RMS unitário (§7.7.6).
+    """
     if name not in MODEL_NAMES:
         raise ValueError(f"unknown CDL model {name!r}")
     rows, los_db = _TABLES[name]
@@ -180,9 +211,12 @@ def cdl_model(name: str, k_desired_db: float | None = None) -> CdlModel:
     return m
 
 
-# ----------------------------------------------------------------------------- Annex A
+# ----------------------------------------------------------------------------- Annex A / Anexo A
 def angular_spread_deg(angles_deg: np.ndarray, powers: np.ndarray, axis: int | None = None) -> np.ndarray:
-    """Circular angular spread of eq. A-1 in degrees: sqrt(−2 ln |Σ P e^{jφ} / Σ P|)."""
+    """Circular angular spread of eq. A-1 in degrees: sqrt(−2 ln |Σ P e^{jφ} / Σ P|).
+
+    PT-BR: Espalhamento angular circular da eq. A-1 em graus: sqrt(−2 ln |Σ P e^{jφ} / Σ P|).
+    """
     a = np.radians(np.asarray(angles_deg, dtype=float))
     p = np.asarray(powers, dtype=float)
     r = np.abs(np.sum(p * np.exp(1j * a), axis=axis)) / np.sum(p, axis=axis)
@@ -190,13 +224,19 @@ def angular_spread_deg(angles_deg: np.ndarray, powers: np.ndarray, axis: int | N
 
 
 def mean_angle_deg(angles_deg: np.ndarray, powers: np.ndarray, axis: int | None = None) -> np.ndarray:
-    """Power-weighted mean angle of eq. A-2 in degrees: arg(Σ P e^{jφ})."""
+    """Power-weighted mean angle of eq. A-2 in degrees: arg(Σ P e^{jφ}).
+
+    PT-BR: Ângulo médio ponderado pela potência da eq. A-2 em graus: arg(Σ P e^{jφ}).
+    """
     a = np.radians(np.asarray(angles_deg, dtype=float))
     return np.degrees(np.angle(np.sum(np.asarray(powers, dtype=float) * np.exp(1j * a), axis=axis)))
 
 
 def wrap_deg(a: np.ndarray) -> np.ndarray:
-    """Wrap to [−180, 180)."""
+    """Wrap to [−180, 180).
+
+    PT-BR: Reduz para [−180, 180).
+    """
     return (np.asarray(a, dtype=float) + 180.0) % 360.0 - 180.0
 
 
@@ -205,7 +245,12 @@ def scale_angles(
 ) -> np.ndarray:
     """Translation and scaling of ray angles (§7.7.5.1, eq. 7.7-5) with AS/mean of Annex A.
 
-    ``as_desired_deg=None`` keeps the spread, ``mean_desired_deg=None`` keeps the mean."""
+    ``as_desired_deg=None`` keeps the spread, ``mean_desired_deg=None`` keeps the mean.
+
+    PT-BR: Translação e escalonamento dos ângulos dos raios (§7.7.5.1, eq. 7.7-5) com espalhamento/média do Anexo A.
+
+    ``as_desired_deg=None`` mantém o espalhamento, ``mean_desired_deg=None`` mantém a média.
+    """
     mu = float(mean_angle_deg(angles_deg, powers))
     if as_desired_deg is None and mean_desired_deg is None:
         return np.asarray(angles_deg, dtype=float)
@@ -216,6 +261,9 @@ def scale_angles(
 
 
 def fold_zenith(theta_deg: np.ndarray) -> np.ndarray:
-    """Map zenith angles into [0, 180] (eq. 7.5-18 style reflection)."""
+    """Map zenith angles into [0, 180] (eq. 7.5-18 style reflection).
+
+    PT-BR: Mapeia ângulos zenitais para [0, 180] (reflexão no estilo da eq. 7.5-18).
+    """
     t = np.mod(np.asarray(theta_deg, dtype=float), 360.0)
     return np.where(t > 180.0, 360.0 - t, t)

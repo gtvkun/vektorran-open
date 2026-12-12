@@ -6,6 +6,15 @@
 
 Scenario names: ``uma``, ``umi`` (Street Canyon), ``rma``, ``inh_office``.
 States: ``"LOS"``, ``"NLOS"``, ``"O2I"`` (index 0, 1, 2).
+
+PT-BR: Parâmetros de sombreamento da 3GPP TR 38.901 V17.0.0 (valores como em ``docs/specs/shadowing.md``).
+
+* σ_SF [dB]: Tab. 7.4.1-1 (LOS/NLOS, NLOS opcional) e Tab. 7.5-6 (coluna O2I).
+* Distâncias de correlação horizontal [m] dos parâmetros de grande escala: Tab. 7.5-6.
+* Distância de breakpoint LOS do RMa: Tab. 7.4.1-1 nota 5, d_BP = 2π h_BS h_UT f_c / c.
+
+Nomes de cenários: ``uma``, ``umi`` (Street Canyon), ``rma``, ``inh_office``. Estados: ``"LOS"``, ``"NLOS"``,
+``"O2I"`` (índice 0, 1, 2).
 """
 
 from __future__ import annotations
@@ -18,6 +27,7 @@ LOS, NLOS, O2I = 0, 1, 2
 SPEED_OF_LIGHT = 299_792_458.0
 
 #: σ_SF [dB]. RMa LOS is (d2D <= d_BP, d2D > d_BP); ``None`` = not applicable.
+# PT: σ_SF [dB]. RMa LOS é (d2D <= d_BP, d2D > d_BP); ``None`` = não se aplica.
 SIGMA_SF_DB: dict[str, dict[str, float | tuple[float, float] | None]] = {
     "uma": {"LOS": 4.0, "NLOS": 6.0, "O2I": 7.0, "NLOS_opt": 7.8},
     "umi": {"LOS": 4.0, "NLOS": 7.82, "O2I": 7.0, "NLOS_opt": 8.2},
@@ -26,6 +36,7 @@ SIGMA_SF_DB: dict[str, dict[str, float | tuple[float, float] | None]] = {
 }
 
 #: Horizontal correlation distance [m] per LSP (Tab. 7.5-6). ``None`` = N/A.
+# PT: Distância de correlação horizontal [m] por LSP (Tab. 7.5-6). ``None`` = N/A.
 DCOR_M: dict[str, dict[str, dict[str, float | None]]] = {
     "umi": {
         "LOS": {"DS": 7, "ASD": 8, "ASA": 8, "SF": 10, "K": 15, "ZSA": 12, "ZSD": 12},
@@ -50,12 +61,18 @@ DCOR_M: dict[str, dict[str, dict[str, float | None]]] = {
 
 
 def rma_breakpoint_m(h_bs_m: float, h_ut_m: float, fc_hz: float) -> float:
-    """RMa breakpoint distance d_BP = 2π h_BS h_UT f_c / c (Tab. 7.4.1-1 note 5)."""
+    """RMa breakpoint distance d_BP = 2π h_BS h_UT f_c / c (Tab. 7.4.1-1 note 5).
+
+    PT-BR: Distância de breakpoint do RMa d_BP = 2π h_BS h_UT f_c / c (Tab. 7.4.1-1 nota 5).
+    """
     return 2.0 * math.pi * h_bs_m * h_ut_m * fc_hz / SPEED_OF_LIGHT
 
 
 def sigma_sf_db(scenario: str, state: str, *, beyond_breakpoint: bool = False, optional: bool = False) -> float:
-    """σ_SF [dB] for a scenario/state (O2I falls back to NLOS where N/A, e.g. InH)."""
+    """σ_SF [dB] for a scenario/state (O2I falls back to NLOS where N/A, e.g. InH).
+
+    PT-BR: σ_SF [dB] para um cenário/estado (O2I recai em NLOS onde N/A, p.ex. InH).
+    """
     tab = SIGMA_SF_DB[scenario]
     if state == "O2I" and tab["O2I"] is None:
         state = "NLOS"
@@ -69,7 +86,10 @@ def sigma_sf_db(scenario: str, state: str, *, beyond_breakpoint: bool = False, o
 
 
 def dcor_m(scenario: str, state: str, lsp: str = "SF") -> float:
-    """Correlation distance [m] of ``lsp`` (O2I falls back to NLOS where N/A, e.g. InH)."""
+    """Correlation distance [m] of ``lsp`` (O2I falls back to NLOS where N/A, e.g. InH).
+
+    PT-BR: Distância de correlação [m] de ``lsp`` (O2I recai em NLOS onde N/A, p.ex. InH).
+    """
     tab = DCOR_M[scenario]
     if state not in tab:
         state = "NLOS"

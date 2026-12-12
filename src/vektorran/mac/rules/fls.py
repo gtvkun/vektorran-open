@@ -17,6 +17,23 @@ Arrivals are inferred from the queue: arrivals over a frame = Δbuffer + bits ta
 Lower level (every slot): RT UEs with quota left get RBs first by PF (r/R̄), with the quota
 as their need; the remaining RBs go to every eligible UE (NRT and RT) by PF. Without RT UEs
 FLS is exactly PF. The quota is decreased by the new-data TBS allocated to each RT UE.
+
+PT-BR: FLS — Frame Level Scheduler, dois níveis (``docs/specs/schedulers.md`` §4).
+
+Nível superior (uma vez por quadro de ``frame_s``): para todo UE RT i, uma cota de dados para o quadro, u_i(k)
+[bits], a partir de um filtro linear sobre a fila. Variante default **"fls-deadline"** (decisão de modelagem
+própria, documentada na spec): os dados que chegaram há j quadros (j = 0..N_i−1, N_i = ⌊τ_i / T_f⌋) e ainda
+estão na fila são distribuídos uniformemente pelos quadros que faltam até o seu prazo (fórmula acima).
+
+B_i(k−j) = bits ainda na fila que chegaram no quadro k−j. Taps de filtro próprios h_i(n) do artigo original
+podem ser dados com ``fls_coeffs`` (u_i(k) = Σ_n h(n)·B_i(k−n), iguais para todos os UEs RT).
+
+As chegadas são inferidas a partir da fila: chegadas num quadro = Δbuffer + bits levados por TBs novos
+(min(TBS, buffer) na alocação); os dados saem das coortes por quadro, a mais antiga primeiro.
+
+Nível inferior (todo slot): UEs RT com cota restante recebem RBs primeiro por PF (r/R̄), com a cota como sua
+necessidade; os RBs restantes vão para todo UE elegível (NRT e RT) por PF. Sem UEs RT o FLS é exatamente PF. A
+cota é reduzida pelo TBS de dados novos alocado a cada UE RT.
 """
 
 from __future__ import annotations
@@ -48,7 +65,10 @@ from vektorran.mac.proportional_fair import ProportionalFair
     examples=[{"frame_s": 0.005}, {"fls_coeffs": [0.5, 0.25, 0.25]}],
 )
 class FLS(ProportionalFair):
-    """PF lower level with RT frame quotas from the upper level."""
+    """PF lower level with RT frame quotas from the upper level.
+
+    PT-BR: Nível inferior PF com cotas de quadro RT vindas do nível superior.
+    """
 
     class Params(ProportionalFair.Params):
         frame_s: float = Field(
@@ -63,17 +83,21 @@ class FLS(ProportionalFair):
 
     def _init(self, n_u: int) -> None:
         self._cohort = np.zeros((n_u, self.params.max_frames))  # [U,J] bits by arrival age (frames)
+        # PT: [U,J] bits por idade de chegada (quadros)
         self._quota = np.zeros(n_u)
         self._frame = None
         self._buf_ref = np.zeros(n_u)
         self._taken = np.zeros(n_u)
 
-    # ---------------------------------------------------------------- upper level
+    # ---------------------------------------------------------------- upper level / nível superior
     def slots_per_frame(self, ctx: SlotContext) -> int:
         return max(1, round(self.params.frame_s / ctx.info.slot_duration_s))
 
     def _drain(self, bits: np.ndarray) -> None:
-        """Remove ``bits`` [U] from the cohorts, oldest first."""
+        """Remove ``bits`` [U] from the cohorts, oldest first.
+
+        PT-BR: Remove ``bits`` [U] das coortes, a mais antiga primeiro.
+        """
         c = self._cohort
         rev = c[:, ::-1]
         before = np.cumsum(rev, axis=1) - rev
@@ -85,14 +109,17 @@ class FLS(ProportionalFair):
         if self._frame is not None:
             arrived = np.maximum(buf - self._buf_ref + self._taken, 0.0)
             self._drain(self._taken)  # data taken during the previous frame, oldest first
+            # PT: dados levados durante o quadro anterior, os mais antigos primeiro
             old = self._cohort
             aged = np.zeros_like(old)  # one frame older; the last column accumulates
+            # PT: um quadro mais velho; a última coluna acumula
             aged[:, 1:] = old[:, :-1]
             aged[:, -1] += old[:, -1]
             aged[:, 0] += arrived
             self._cohort = aged
         else:
             self._cohort[:, 0] = buf  # first frame: everything queued counts as fresh
+            # PT: primeiro quadro: tudo o que está na fila conta como novo
         self._buf_ref = buf.copy()
         self._taken = np.zeros_like(buf)
         J = self._cohort.shape[1]
@@ -109,7 +136,7 @@ class FLS(ProportionalFair):
         rt = np.asarray(ctx.qos.is_rt, dtype=bool)
         self._quota = np.where(rt, (self._cohort * w).sum(axis=1), 0.0)
 
-    # ---------------------------------------------------------------- lower level
+    # ---------------------------------------------------------------- lower level / nível inferior
     def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
         if getattr(self, "_quota", None) is None or self._quota.shape[0] != ctx.n_ues:
             self._init(ctx.n_ues)
@@ -132,5 +159,8 @@ class FLS(ProportionalFair):
 
     @property
     def quota_bits(self) -> np.ndarray:
-        """Current RT quota [U] (bits) left in the frame."""
+        """Current RT quota [U] (bits) left in the frame.
+
+        PT-BR: Cota RT atual [U] (bits) restante no quadro.
+        """
         return self._quota

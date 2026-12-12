@@ -2,6 +2,11 @@
 
 FSPL(dB) = 32.45 + 20 log10(f / GHz) + 20 log10(d3D / m)
 (ITU-R P.525-4, eq. (4) rewritten for f in GHz and d in metres).
+
+PT-BR: Perda de percurso no espaço livre (componente de referência/mínimo).
+
+FSPL(dB) = 32.45 + 20 log10(f / GHz) + 20 log10(d3D / m) (ITU-R P.525-4, eq. (4) reescrita para f em GHz e d
+em metros).
 """
 
 from __future__ import annotations
@@ -22,7 +27,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class FreeSpace(Component):
-    """Free-space pathloss."""
+    """Free-space pathloss.
+
+    PT-BR: Perda de percurso no espaço livre.
+    """
 
     class Params(ParamsModel):
         min_distance_m: float = Field(

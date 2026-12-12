@@ -17,6 +17,26 @@ power 1/ν per layer) the per-RB, per-layer SINR of the UE receiver (``info.rece
    over the RI layers, TS 38.214 §5.2.2.1), as in ``csi/cqi``.
 
 Without ``h_white`` (SISO path) the component behaves exactly like ``csi/cqi`` (rank 1, no PMI).
+
+PT-BR: CSI MIMO: RI / PMI (codebook Type I de painel único) / CQI (``docs/specs/csi_harq_la.md`` §3.6,
+``docs/specs/antenna.md`` §4.6–4.7), com a maquinaria de período/offset/atraso/sub-banda de ``csi/cqi``.
+
+Entrada: ``SinrMeasurement.h_white`` [U,B,R,T] (interfaces v1.2, canal servidor branqueado pelo ruído +
+interferência). Para todo rank ν ≤ ``ri_max`` e matriz de codebook W (colunas de norma unitária, potência 1/ν
+por camada) a SINR por RB e por camada do receptor do UE (``info.receiver``) é
+``γ_b,l = SINR_l(h_white,b·W/√ν, I)``.
+
+1. Pré-seleção de PMI pela covariância wideband R̄ = mean_b HᴴH: ``log det(I + WᴴR̄W/ν)`` (limitante de
+   Jensen da capacidade), mantendo os ``pmi_candidates`` melhores;
+2. capacidade exata por RB dos candidatos ``Σ_b,l min(log2(1+γ_b,l), S_max)`` (Shannon truncado na eficiência
+   espectral máxima da tabela CQI) → PMI*(ν) (empates → menor índice);
+3. RI = argmax_ν capacidade(ν, PMI*(ν)) (empates → menor rank) — regra de capacidade truncada (a regra
+   ν·eff(CQI_wb(ν)) da spec é equivalente a menos da quantização do CQI);
+4. PMI de sub-banda opcional (``pmi_subband``): melhor candidato por sub-banda no rank RI;
+5. CQI a partir da SINR equivalente por RB *por camada* ``2^{mean_l log2(1+γ_b,l)} − 1`` (um codeword sobre as
+   RI camadas, TS 38.214 §5.2.2.1), como em ``csi/cqi``.
+
+Sem ``h_white`` (caminho SISO) o componente se comporta exatamente como ``csi/cqi`` (rank 1, sem PMI).
 """
 
 from __future__ import annotations
@@ -39,7 +59,11 @@ __all__ = ["MimoCsi", "layer_sinr"]
 
 def layer_sinr(hw: np.ndarray, W: np.ndarray, receiver: str = "mmse") -> np.ndarray:
     """Per-layer SINR [...,ν] of ``hw`` [...,R,T] (whitened) with precoder ``W`` [...,T,ν]
-    (unit-norm columns, power 1/ν per layer)."""
+    (unit-norm columns, power 1/ν per layer).
+
+    PT-BR: SINR por camada [...,ν] de ``hw`` [...,R,T] (branqueado) com o precoder ``W`` [...,T,ν] (colunas de norma
+    unitária, potência 1/ν por camada).
+    """
     nu = W.shape[-1]
     a = bmm(hw, W) / np.sqrt(nu)
     if receiver == "mmse":
@@ -66,7 +90,10 @@ def layer_sinr(hw: np.ndarray, W: np.ndarray, receiver: str = "mmse") -> np.ndar
     examples=[{"pmi_subband": True, "period_slots": 5, "delay_slots": 2}, {"mode": "perfect"}],
 )
 class MimoCsi(CqiCsi):
-    """CSI with RI/PMI selection."""
+    """CSI with RI/PMI selection.
+
+    PT-BR: CSI com seleção de RI/PMI.
+    """
 
     class Params(CqiCsi.Params):
         ri_max: int | None = Field(None, ge=1, le=4, description="Max rank (None: min(R, T, max_layers, 4)).")
@@ -86,7 +113,7 @@ class MimoCsi(CqiCsi):
         lim = min(info.n_rx, info.n_tx, info.max_layers, 4, self.cb.max_rank)
         self.ri_max = lim if self.params.ri_max is None else min(self.params.ri_max, lim)
         tab = CQI_TABLES[self.params.cqi_table]
-        self.max_se = float(self.params.max_se or np.nanmax(tab[:, 2]))  # CQI 0 row is NaN
+        self.max_se = float(self.params.max_se or np.nanmax(tab[:, 2]))  # CQI 0 row is NaN / PT: a linha do CQI 0 é NaN
 
     def measure(self, slot: int, meas: SinrMeasurement, rng: Any = None) -> None:
         hw = meas.h_white
@@ -99,10 +126,14 @@ class MimoCsi(CqiCsi):
         ri, pmi, s = self.select(np.asarray(hw)[ue])
         self._enqueue(slot, ue, s, ri.astype(np.int8), pmi)
 
-    # ------------------------------------------------------------------ selection
+    # ------------------------------------------------------------------ selection / seleção
     def select(self, hw: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(RI [U'], PMI [U'] or [U',S], per-RB per-layer equivalent SINR [U',B]) for whitened
-        channels ``hw`` [U',B,R,T]."""
+        channels ``hw`` [U',B,R,T].
+
+        PT-BR: (RI [U'], PMI [U'] ou [U',S], SINR equivalente por RB e por camada [U',B]) para canais branqueados ``hw``
+        [U',B,R,T].
+        """
         assert self.info is not None
         rec = self.info.receiver
         n_u, n_b = hw.shape[0], hw.shape[1]
@@ -129,6 +160,7 @@ class MimoCsi(CqiCsi):
             ri = np.where(better, nu, ri)
             best_pmi = np.where(better, cand[uu, j], best_pmi)
         # equivalent per-layer SINR and (sub-band) PMI at the chosen rank
+        # PT: SINR equivalente por camada e PMI (de sub-banda) no rank escolhido
         s = np.empty((n_u, n_b))
         pmi_out: np.ndarray = best_pmi
         sb_on = self.params.pmi_subband and self.subband_size

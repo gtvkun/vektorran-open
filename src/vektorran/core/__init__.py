@@ -1,4 +1,7 @@
-"""Core of VektorRAN: config, registry, RNG, state, events, engine, results, interfaces."""
+"""Core of VektorRAN: config, registry, RNG, state, events, engine, results, interfaces.
+
+PT-BR: Núcleo do VektorRAN: config, registry, RNG, estado, eventos, motor, resultados, interfaces.
+"""
 
 from vektorran.core.component import Component, ParamsModel
 from vektorran.core.interfaces import (

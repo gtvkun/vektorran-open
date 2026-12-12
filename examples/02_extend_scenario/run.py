@@ -6,6 +6,10 @@
 Equivalent CLI:
     vektor run examples/02_extend_scenario/uma_small_ftp.yaml --show-config
     vektor run examples/02_extend_scenario/uma_small_ftp_40mhz.yaml --slots 400
+
+PT-BR: Tutorial 2 — criar cenários estendendo um cenário do catálogo (``extends`` no YAML).
+
+Comandos de exemplo e a CLI equivalente acima (400 slots por cenário; ``--quick``: 30 slots).
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ def main(argv: list[str] | None = None) -> None:
         res = Simulator(cfg).run(n)
         print("   " + ", ".join(f"{m}={res.summary[m]:.3f}" for m in METRICS))
         # The inheritance chain is stored with every result:
+        # PT: A cadeia de herança é guardada com todo resultado:
         assert res.provenance["lineage"] == cfg.lineage
 
 

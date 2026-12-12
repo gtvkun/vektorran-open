@@ -17,13 +17,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import ALGOS, train_run
+from common import ALGOS_V2, train_run
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bench", required=True)
-    ap.add_argument("--algo", choices=ALGOS, required=True)
+    ap.add_argument("--algo", choices=ALGOS_V2, required=True)
     ap.add_argument("--steps", type=int, default=40_000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--eval-every", type=int, default=10_000, help="validation period (steps)")

@@ -16,6 +16,26 @@ Common behaviour (:class:`PacketTraffic`)
   for GBR / delay-critical GBR, none for non-GBR; ``"on"``/``"off"`` force it. Deadlines are
   ``arrival_slot + ceil(discard_ms·2^μ)`` slots. ``gbr_bps`` defaults to the source's mean rate.
 * ``max_queue_bytes``: tail drop on arrival (``reason="overflow"``).
+
+PT-BR: Componentes de tráfego por pacotes (kind ``traffic``, ``traffic_qos.md``): CBR, FTP modelo 3, VoIP, vídeo NGMN,
+XR e misturas por grupo, todos sobre a :class:`~vektorran.traffic.queue.PacketQueue` SoA.
+
+Comportamento comum (:class:`PacketTraffic`):
+
+* Números aleatórios: na primeira chamada de ``arrive`` o stream ``traffic`` dado é usado uma vez para sortear
+  uma palavra de entropia; o UE ``u`` recebe então seu próprio gerador
+  ``SeedSequence(entropy, spawn_key=(u,))`` e a atribuição de grupos de uma mistura usa
+  ``spawn_key=(2**32,)``. As chegadas de um UE dependem, portanto, só da semente (números aleatórios comuns
+  entre escalonadores) e toda execução (``reset``) começa com uma cópia nova e independente do estado do
+  tráfego.
+* As chegadas são geradas em tempo contínuo em blocos de ``lookahead_ms`` (grade de tempo fixa) e liberadas no
+  slot ``floor(t / dt_s + 1e-9)``, usando a duração real do slot do motor ``dt_s``.
+* Os tamanhos são arredondados para bytes inteiros (≥ 1 B) e guardados em bits.
+* QoS: linha do 5QI da TS 23.501 Tabela 5.7.4-1 (``traffic.qos``); PDB da RAN = PDB − ``cn_delay_ms``
+  (opcionalmente substituído por ``pdb_ms``). Discard timer (``discard="auto"``): PDB·``discard_factor`` para
+  GBR / GBR crítico em atraso, nenhum para non-GBR; ``"on"``/``"off"`` o forçam. Os prazos são
+  ``arrival_slot + ceil(discard_ms·2^μ)`` slots. ``gbr_bps`` tem como default a taxa média da fonte.
+* ``max_queue_bytes``: descarte na cauda na chegada (``reason="overflow"``).
 """
 
 from __future__ import annotations
@@ -60,7 +80,10 @@ class _QueueParams(ParamsModel):
 
 
 class _GroupSpec:
-    """Internal: one traffic group (model, its parameters, QoS)."""
+    """Internal: one traffic group (model, its parameters, QoS).
+
+    PT-BR: Interno: um grupo de tráfego (modelo, seus parâmetros, QoS).
+    """
 
     def __init__(self, name: str, model: str, params: dict[str, Any], five_qi: int, gbr_bps: float | None, pdb_ms):
         self.name, self.model, self.params = name, model, dict(params)
@@ -122,7 +145,10 @@ def _make_source(model: str, ue: np.ndarray, rngs: list[np.random.Generator], p:
 
 
 def mean_rate_bps(model: str, p: dict[str, Any]) -> float:
-    """Theoretical mean source rate of a model with parameters ``p`` (0 for full buffer)."""
+    """Theoretical mean source rate of a model with parameters ``p`` (0 for full buffer).
+
+    PT-BR: Taxa média teórica da fonte de um modelo com parâmetros ``p`` (0 para full buffer).
+    """
     if model == "cbr":
         return 8.0 * p.get("size_bytes", 1500) / (p.get("period_ms", 10.0) / 1e3)
     if model == "ftp3":
@@ -147,12 +173,15 @@ def mean_rate_bps(model: str, p: dict[str, Any]) -> float:
 
 
 class PacketTraffic(Component):
-    """Base of the packet-queue traffic components (see module docstring)."""
+    """Base of the packet-queue traffic components (see module docstring).
+
+    PT-BR: Base dos componentes de tráfego com fila de pacotes (ver a docstring do módulo).
+    """
 
     MODEL: ClassVar[str] = ""
     Params: ClassVar[type[ParamsModel]] = _QueueParams
 
-    # ------------------------------------------------------------------ to override
+    # ------------------------------------------------------------------ to override / a sobrescrever
     def _groups(self) -> list[_GroupSpec]:
         p = self.params.model_dump()
         for k in _QueueParams.model_fields:
@@ -165,7 +194,7 @@ class PacketTraffic(Component):
     def _assign(self, n_ue: int, rng: np.random.Generator | None) -> np.ndarray:
         return np.zeros(n_ue, dtype=np.int64)
 
-    # ------------------------------------------------------------------ lifecycle
+    # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         n = info.n_ues
@@ -182,7 +211,10 @@ class PacketTraffic(Component):
         self._setup_qos(info.slot_duration_s)
 
     def _setup_qos(self, slot_s: float) -> None:
-        """QoS arrays and queue for the current group assignment."""
+        """QoS arrays and queue for the current group assignment.
+
+        PT-BR: Arrays de QoS e fila para a atribuição de grupos atual.
+        """
         assert self.info is not None
         p = self.params
         n = self.info.n_ues
@@ -228,7 +260,7 @@ class PacketTraffic(Component):
                 self.sources.append(source)
         self._init = True
 
-    # ------------------------------------------------------------------ Traffic protocol
+    # ------------------------------------------------------------------ Traffic protocol / protocolo Traffic
     def arrive(self, slot: int, t_s: float, dt_s: float, rng: np.random.Generator) -> None:
         if not self._init:
             self._first(dt_s, rng)
@@ -294,14 +326,20 @@ class PacketTraffic(Component):
         out["group"] = self.group.copy()
         return out
 
-    # ------------------------------------------------------------------ extra statistics
+    # ------------------------------------------------------------------ extra statistics / estatísticas extras
     def user_perceived_throughput_bps(self) -> np.ndarray:
-        """Per delivered packet (FTP: per file) ``size / delay`` [bit/s] (3GPP UPT)."""
+        """Per delivered packet (FTP: per file) ``size / delay`` [bit/s] (3GPP UPT).
+
+        PT-BR: Por pacote entregue (FTP: por arquivo) ``size / delay`` [bit/s] (UPT da 3GPP).
+        """
         r = self.queue.rec
         return r["bits"] / np.maximum(r["delay_s"], 1e-12)
 
     def summary_by_group(self, duration_s: float | None = None) -> dict[str, dict[str, float]]:
-        """Aggregated QoS per traffic group: goodput, PLR, mean/p95 delay, PDB violation ratio."""
+        """Aggregated QoS per traffic group: goodput, PLR, mean/p95 delay, PDB violation ratio.
+
+        PT-BR: QoS agregada por grupo de tráfego: goodput, PLR, atraso médio/p95, taxa de violação do PDB.
+        """
         st = self.queue.stats()
         rec = self.queue.rec
         out: dict[str, dict[str, float]] = {}
@@ -326,7 +364,7 @@ class PacketTraffic(Component):
         return out
 
 
-# ============================================================================ single models
+# ============================================================================ single models / modelos únicos
 _EX_DISCARD = {"discard": "on", "max_queue_bytes": 20000}
 
 
@@ -342,7 +380,10 @@ _EX_DISCARD = {"discard": "on", "max_queue_bytes": 20000}
     examples=[{"size_bytes": 100, "period_ms": 1.0, "jitter_ms": 0.5}, {**_EX_DISCARD, "five_qi": 3}],
 )
 class CbrTraffic(PacketTraffic):
-    """CBR packets."""
+    """CBR packets.
+
+    PT-BR: Pacotes CBR.
+    """
 
     MODEL = "cbr"
 
@@ -373,7 +414,10 @@ class CbrTraffic(PacketTraffic):
     examples=[{"file_size_bytes": 20000, "lambda_per_s": 20.0}, {"offered_load_bps": 2e6, "file_size_bytes": 10000}],
 )
 class Ftp3Traffic(PacketTraffic):
-    """FTP model 3 (each file is one packet of the queue, segmented into TBs)."""
+    """FTP model 3 (each file is one packet of the queue, segmented into TBs).
+
+    PT-BR: FTP modelo 3 (cada arquivo é um pacote da fila, segmentado em TBs).
+    """
 
     MODEL = "ftp3"
 
@@ -410,7 +454,10 @@ class Ftp3Traffic(PacketTraffic):
     examples=[{"p_switch": 0.1}],
 )
 class VoipTraffic(PacketTraffic):
-    """Two-state VoIP source."""
+    """Two-state VoIP source.
+
+    PT-BR: Fonte VoIP de dois estados.
+    """
 
     MODEL = "voip"
 
@@ -444,7 +491,10 @@ class VoipTraffic(PacketTraffic):
     examples=[{"frame_ms": 20.0}],
 )
 class NgmnVideoTraffic(PacketTraffic):
-    """NGMN near-real-time video."""
+    """NGMN near-real-time video.
+
+    PT-BR: Vídeo NGMN quase tempo real.
+    """
 
     MODEL = "video_ngmn"
 
@@ -481,7 +531,10 @@ class NgmnVideoTraffic(PacketTraffic):
     examples=[{"rate_mbps": 8.0, "fps": 30.0, "pdb_ms": 15.0}],
 )
 class XrTraffic(PacketTraffic):
-    """XR video frames (PDU sets modelled as one logical packet)."""
+    """XR video frames (PDU sets modelled as one logical packet).
+
+    PT-BR: Quadros de vídeo XR (PDU sets modelados como um pacote lógico).
+    """
 
     MODEL = "xr"
 
@@ -501,7 +554,7 @@ class XrTraffic(PacketTraffic):
         )
 
 
-# ============================================================================ mixture
+# ============================================================================ mixture / mistura
 _MODELS = ("full_buffer", "cbr", "ftp3", "voip", "video_ngmn", "xr")
 _DEFAULT_5QI = {"full_buffer": 9, "cbr": 9, "ftp3": 9, "voip": 1, "video_ngmn": 6, "xr": 89}
 _MODEL_PARAMS = {
@@ -514,7 +567,10 @@ _MODEL_PARAMS = {
 
 
 class TrafficGroup(BaseModel):
-    """One group of a mixture."""
+    """One group of a mixture.
+
+    PT-BR: Um grupo de uma mistura.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -531,6 +587,7 @@ class TrafficGroup(BaseModel):
     def _check(self) -> TrafficGroup:
         lookup(self.five_qi if self.five_qi is not None else _DEFAULT_5QI[self.model])
         if self.model in _MODEL_PARAMS:  # validate model parameters (only model-specific keys)
+            # PT: valida os parâmetros do modelo (só as chaves específicas do modelo)
             allowed = set(_MODEL_PARAMS[self.model].model_fields) - set(_QueueParams.model_fields)
             allowed -= {"five_qi", "gbr_bps", "pdb_ms"}
             bad = set(self.params) - allowed
@@ -543,7 +600,10 @@ class TrafficGroup(BaseModel):
 
 
 def largest_remainder(fractions: np.ndarray, n: int) -> np.ndarray:
-    """Integer counts summing to ``n`` proportional to ``fractions`` (Hamilton's method)."""
+    """Integer counts summing to ``n`` proportional to ``fractions`` (Hamilton's method).
+
+    PT-BR: Contagens inteiras que somam ``n`` proporcionais a ``fractions`` (método de Hamilton).
+    """
     f = np.asarray(fractions, dtype=float)
     q = f / f.sum() * n
     c = np.floor(q).astype(np.int64)
@@ -585,7 +645,10 @@ def largest_remainder(fractions: np.ndarray, n: int) -> np.ndarray:
     ],
 )
 class MixTraffic(PacketTraffic):
-    """Per-group traffic mixture (``traffic_qos.md`` §4.7)."""
+    """Per-group traffic mixture (``traffic_qos.md`` §4.7).
+
+    PT-BR: Mistura de tráfego por grupo (``traffic_qos.md`` §4.7).
+    """
 
     class Params(_QueueParams):
         assignment: Literal["fraction", "count", "by_ue_index"] = Field(
@@ -639,10 +702,13 @@ class MixTraffic(PacketTraffic):
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         if self.params.assignment == "by_ue_index":  # deterministic: known before the first arrival
+            # PT: determinístico: conhecido antes da primeira chegada
             self.group = self._assign(info.n_ues, None)
             self._setup_qos(info.slot_duration_s)
 
 
 # RLC AM wrapper (registered with the built-in traffic models; module listed here so that it is
 # loaded with ``vektorran.traffic.models``, see core.registry.BUILTIN_MODULES)
+# PT: wrapper RLC AM (registrado com os modelos de tráfego embutidos; módulo listado aqui para ser carregado com
+# ``vektorran.traffic.models``, ver core.registry.BUILTIN_MODULES)
 from vektorran.traffic import rlc_am as _rlc_am  # noqa: E402, F401

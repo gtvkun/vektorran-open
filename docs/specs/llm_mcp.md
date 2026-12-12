@@ -1,171 +1,174 @@
-# Spec: LLMs e servidor MCP (`mcp/`, extra `[mcp]`)
+# Spec: LLMs and the MCP server (`mcp/`, extra `[mcp]`)
 
-> Objetivo: permitir que LLMs (via Model Context Protocol) **rodem estudos** no VektorRAN, criem
-> cenários a partir de texto, gerem/evoluam componentes (escalonadores, recompensas) sob testes de
-> contrato, e traduzam intenções de operador em configurações — com salvaguardas fortes.
-> Dependências: `schedulers.md` (contratos), `rl.md` (recompensas, benchmarks), registro/catálogo
-> (ARCHITECTURE.md §Catálogo).
+> Goal: let LLMs (through the Model Context Protocol) **run studies** in VektorRAN, create
+> scenarios from text, generate/evolve components (schedulers, rewards) under contract
+> tests, and translate operator intents into configurations — with strong safeguards.
+> Dependencies: `schedulers.md` (contracts), `rl.md` (rewards, benchmarks), registry/catalog
+> (ARCHITECTURE.md §Catalog).
 
-## 1. Servidor MCP
+## 1. MCP server
 
-### 1.1 Transporte e execução
-- Implementado com o SDK Python oficial do MCP (`mcp` ≥ 1.x, classe `mcp.server.fastmcp.FastMCP` — conferido).
-  Transportes: `stdio` (default, uso local por clientes como IDEs/assistentes) e `streamable-http`
-  (opcional, bind em `127.0.0.1` por default).
-- Comando: `vektor mcp serve [--transport stdio|http] [--workspace DIR] [--max-workers N]`.
-- Execução de simulações em **processos separados** (`concurrent.futures.ProcessPoolExecutor`),
-  com fila de jobs, limites (§5) e resultados persistidos em `workspace/runs/<run_id>/`
-  (config resolvida, `results.nc` xarray/NetCDF, `provenance.json`, logs).
-- Toda ferramenta retorna JSON estruturado (`structuredContent`) **e** um resumo textual curto.
-  Erros: objeto `{"error": {"code": "...", "message": "...", "details": {...}}}`.
+### 1.1 Transport and execution
+- Implemented with the official MCP Python SDK (`mcp` ≥ 1.x, class `mcp.server.fastmcp.FastMCP` — checked).
+  Transports: `stdio` (default, local use by clients such as IDEs/assistants) and `streamable-http`
+  (optional, bound to `127.0.0.1` by default).
+- Command: `vektor mcp serve [--transport stdio|http] [--workspace DIR] [--max-workers N]`.
+- Simulations run in **separate processes** (`concurrent.futures.ProcessPoolExecutor`),
+  with a job queue, limits (§5) and results persisted in `workspace/runs/<run_id>/`
+  (resolved config, `results.nc` xarray/NetCDF, `provenance.json`, logs).
+- Every tool returns structured JSON (`structuredContent`) **and** a short text summary.
+  Errors: object `{"error": {"code": "...", "message": "...", "details": {...}}}`.
 
-### 1.2 Ferramentas
+### 1.2 Tools
 
-| Ferramenta | Entrada (JSON Schema resumido) | Saída | Efeitos |
+| Tool | Input (summarized JSON Schema) | Output | Effects |
 |---|---|---|---|
-| `list_catalog` | `{kind?: str, status?: "validated"\|"tested"\|"experimental", query?: str}` | lista de `{name, kind, summary, status, version}` | nenhum |
-| `show_component` | `{name: str, kind?: str}` | `ComponentCard` completo (params com tipo/default/faixa/unidade, referências, exemplos), JSON Schema dos params | nenhum |
-| `show_scenario` | `{name: str, resolved?: bool}` | YAML (e config resolvida com cadeia `extends`) | nenhum |
-| `validate_scenario` | `{yaml: str}` | `{valid, errors[], resolved_config}` | nenhum |
-| `create_scenario_from_text` | `{description: str, base?: str, save_as?: str}` | ver §2 | grava YAML no workspace (não no catálogo do pacote) |
-| `run_scenario` | `{scenario: str\|yaml, overrides?: dict, seeds?: int[], slots?: int, metrics?: str[], wait?: bool}` | `{run_id, status, summary?}` | cria job |
-| `get_results` | `{run_id: str, metrics?: str[], aggregate?: "mean"\|"per_seed"\|"cdf", format?: "json"\|"csv"}` | métricas (tabelas pequenas; arrays grandes → caminho de arquivo) | nenhum |
-| `compare` | `{runs: str[] \| {scenario, variants: {name: overrides}}, metrics: str[], paired?: bool}` | tabela por métrica com média, IC95% (bootstrap pareado por seed), ranking | pode criar jobs |
-| `sweep` | `{scenario, grid: {param_path: values[]}, seeds, metrics, max_runs?: int}` | `{sweep_id, n_runs, table}` | cria jobs (limitado) |
-| `job_status` / `cancel_job` | `{run_id}` | estado / confirmação | cancelamento |
-| `test_component` | `{path_or_code: str, kind: str}` | relatório de testes de contrato (§3) | roda em sandbox |
-| `plot` (opcional) | `{run_id, metric, kind: "cdf"\|"timeseries"\|"bar"}` | PNG (recurso MCP) | nenhum |
+| `list_catalog` | `{kind?: str, status?: "validated"\|"tested"\|"experimental", query?: str}` | list of `{name, kind, summary, status, version}` | none |
+| `show_component` | `{name: str, kind?: str}` | full `ComponentCard` (params with type/default/range/unit, references, examples), JSON Schema of the params | none |
+| `show_scenario` | `{name: str, resolved?: bool}` | YAML (and resolved config with the `extends` chain) | none |
+| `validate_scenario` | `{yaml: str}` | `{valid, errors[], resolved_config}` | none |
+| `create_scenario_from_text` | `{description: str, base?: str, save_as?: str}` | see §2 | writes YAML to the workspace (not to the package catalog) |
+| `run_scenario` | `{scenario: str\|yaml, overrides?: dict, seeds?: int[], slots?: int, metrics?: str[], wait?: bool}` | `{run_id, status, summary?}` | creates a job |
+| `get_results` | `{run_id: str, metrics?: str[], aggregate?: "mean"\|"per_seed"\|"cdf", format?: "json"\|"csv"}` | metrics (small tables; large arrays → file path) | none |
+| `compare` | `{runs: str[] \| {scenario, variants: {name: overrides}}, metrics: str[], paired?: bool}` | table per metric with mean, 95% CI (bootstrap paired by seed), ranking | may create jobs |
+| `sweep` | `{scenario, grid: {param_path: values[]}, seeds, metrics, max_runs?: int}` | `{sweep_id, n_runs, table}` | creates jobs (limited) |
+| `job_status` / `cancel_job` | `{run_id}` | state / confirmation | cancellation |
+| `test_component` | `{path_or_code: str, kind: str}` | contract test report (§3) | runs in a sandbox |
+| `plot` (optional) | `{run_id, metric, kind: "cdf"\|"timeseries"\|"bar"}` | PNG (MCP resource) | none |
 
-Recursos MCP (`resources`): `vektorran://catalog`, `vektorran://scenario/<name>`,
-`vektorran://run/<id>/summary`, `vektorran://specs/<file>` (estas specs — dão contexto ao LLM).
-Prompts MCP (`prompts`): `compare-schedulers`, `design-reward`, `explain-result`.
+MCP resources (`resources`): `vektorran://catalog`, `vektorran://scenario/<name>`,
+`vektorran://run/<id>/summary`, `vektorran://specs/<file>` (these specs — they give context to the LLM).
+MCP prompts (`prompts`): `compare-schedulers`, `design-reward`, `explain-result`.
 
-### 1.3 Esquemas
-Os JSON Schemas de entrada são gerados dos modelos pydantic (`model_json_schema()`) — fonte única.
-`param_path` usa notação de ponto (`mac.scheduler.params.tc_slots`); validação contra o schema do
-cenário antes de enfileirar. Teste: para cada ferramenta, chamadas com entrada inválida retornam
-`error.code="invalid_input"` sem criar job.
+### 1.3 Schemas
+The input JSON Schemas are generated from the pydantic models (`model_json_schema()`) — single source.
+`param_path` uses dot notation (`mac.scheduler.params.tc_slots`); validation against the scenario
+schema before enqueueing. Test: for every tool, calls with invalid input return
+`error.code="invalid_input"` without creating a job.
 
 ## 2. `create_scenario_from_text`
 
-Fluxo (determinístico na parte do simulador; o LLM é o **cliente**, não o servidor):
-1. O servidor **não** chama LLM por default. A ferramenta recebe `description` e devolve um
-   *template guiado*: o JSON Schema completo do cenário, o cenário `base` sugerido (por busca
-   lexical simples no catálogo: palavras-chave → cenário), e campos obrigatórios. O LLM-cliente
-   preenche e chama `validate_scenario`/`create_scenario_from_text` com `yaml`.
-   Modo opcional `server_llm=true` (config do servidor, chave de API do usuário via variável de
-   ambiente) faz a geração no servidor com o mesmo ciclo.
-2. Validação em camadas:
-   a. **JSON Schema/pydantic** (tipos, faixas, enums, unidades);
-   b. **regras semânticas** (ex.: combinação μ/banda válida — `phy_tables.md` §4; frações de mistura
-      somam 1; 5QI existe; MCS table ↔ CQI table compatíveis; tempo de simulação ≥ warm-up);
-   c. **orçamento** (estimativa de custo: C·U·B·R·T·slots·seeds ≤ limite; §5);
-   d. **dry run** de 10 slots com 1 seed (detecta exceções).
-3. Resposta: `{valid, yaml, resolved_config, diff_from_base, warnings[], estimated_cost_s}`.
-   Inválido ⇒ lista de erros com `path` e mensagem — o LLM corrige e reenvia (máx. `max_repair_rounds`=3
-   no modo servidor).
-Testes: T1 descrição "1 célula 20 MHz 30 kHz, 10 UEs full buffer, PF" com YAML correto → valid;
-T2 `mu: 0` com 100 MHz → erro em `phy.bandwidth_mhz` (N/A na Tab. 5.3.2-1); T3 frações 0.5+0.6 → erro.
+Flow (deterministic on the simulator side; the LLM is the **client**, not the server):
+1. The server does **not** call an LLM by default. The tool receives `description` and returns a
+   *guided template*: the full JSON Schema of the scenario, the suggested `base` scenario (by a simple
+   lexical search in the catalog: keywords → scenario), and the mandatory fields. The LLM client
+   fills it in and calls `validate_scenario`/`create_scenario_from_text` with `yaml`.
+   Optional mode `server_llm=true` (server config, user API key through an environment
+   variable) does the generation on the server with the same cycle.
+2. Layered validation:
+   a. **JSON Schema/pydantic** (types, ranges, enums, units);
+   b. **semantic rules** (e.g. valid μ/bandwidth combination — `phy_tables.md` §4; mix fractions
+      sum to 1; the 5QI exists; MCS table ↔ CQI table compatible; simulation time ≥ warm-up);
+   c. **budget** (cost estimate: C·U·B·R·T·slots·seeds ≤ limit; §5);
+   d. **dry run** of 10 slots with 1 seed (detects exceptions).
+3. Response: `{valid, yaml, resolved_config, diff_from_base, warnings[], estimated_cost_s}`.
+   Invalid ⇒ list of errors with `path` and message — the LLM fixes them and resubmits (max. `max_repair_rounds`=3
+   in server mode).
+Tests: T1 description "1 cell 20 MHz 30 kHz, 10 full-buffer UEs, PF" with correct YAML → valid;
+T2 `mu: 0` with 100 MHz → error in `phy.bandwidth_mhz` (N/A in Tab. 5.3.2-1); T3 fractions 0.5+0.6 → error.
 
-## 3. Geração de componentes por LLM com testes de contrato
-Fluxo `vektor new <kind> --from <nome>` (ARCHITECTURE) + LLM:
-1. O LLM recebe: ficha do componente-base, Protocol do kind, specs relevantes, testes de contrato.
-2. Gera código em `workspace/components/<name>/` (classe + `ComponentCard` + exemplo).
-3. `test_component` executa, **em sandbox** (§5): lint (`ruff`), checagem de tipos opcional, importação
-   restrita, testes de contrato do kind (`testing/`), teste de desempenho (orçamento de tempo), e
-   comparação de referência (roda o benchmark mínimo do kind contra 2 baselines).
-4. Status: falha → `experimental` com relatório; passou → `tested` (nunca `validated` automaticamente —
-   `validated` exige revisão humana contra referência publicada).
-5. Procedência: card registra `author: "llm:<modelo>"`, prompt/hash, data.
+## 3. LLM generation of components with contract tests
+Flow `vektor new <kind> --from <name>` (ARCHITECTURE) + LLM:
+1. The LLM receives: the card of the base component, the Protocol of the kind, the relevant specs, the contract tests.
+2. It generates code in `workspace/components/<name>/` (class + `ComponentCard` + example).
+3. `test_component` runs, **in a sandbox** (§5): lint (`ruff`), optional type checking, restricted
+   import, the contract tests of the kind (`testing/`), a performance test (time budget), and a
+   reference comparison (runs the minimal benchmark of the kind against 2 baselines).
+4. Status: failure → `experimental` with a report; passed → `tested` (never `validated` automatically —
+   `validated` requires human review against a published reference).
+5. Provenance: the card records `author: "llm:<model>"`, prompt/hash, date.
 
-Restrições do código gerado (verificadas por AST antes de importar): sem `import` fora da allowlist
-(`numpy`, `scipy`, `math`, `vektorran.*`, `typing`, `dataclasses`), sem `open`, `exec`, `eval`,
-`__import__`, `subprocess`, `os`, `socket`, acesso a atributos dunder; tamanho ≤ 400 linhas.
+Restrictions on the generated code (checked by AST before importing): no `import` outside the allowlist
+(`numpy`, `scipy`, `math`, `vektorran.*`, `typing`, `dataclasses`), no `open`, `exec`, `eval`,
+`__import__`, `subprocess`, `os`, `socket`, access to dunder attributes; size ≤ 400 lines.
 
-## 4. Busca automatizada guiada por LLM
+## 4. LLM-guided automated search
 
-### 4.1 Projeto de recompensa estilo Eureka
-Referência: Y. J. Ma et al., "Eureka: Human-level reward design via coding large language models",
+### 4.1 Eureka-style reward design
+Reference: Y. J. Ma et al., "Eureka: Human-level reward design via coding large language models",
 arXiv:2310.12931, 2023 (ICLR 2024).
-- Entrada: descrição da tarefa (ex. "maximizar vazão com p95 de atraso de VoIP < 50 ms"), código-fonte
-  das observações/estado disponíveis (`rl.md` §5–6: termos de recompensa e `SlotReport`).
-- Loop (`vektor llm eureka`): para iteração i = 1..N_iter (default 5):
-  1. LLM gera K candidatos (default 8) de função de recompensa em Python (assinatura
-     `reward(report: SlotReport, prev: SlotReport, params) -> float`, mesmas restrições de §3).
-  2. Cada candidato treina uma política curta (ex. PPO, `train_steps`=2·10⁵, seeds 2) no benchmark.
-  3. Avaliação pela **métrica de fitness fixa e definida pelo humano** (não pela recompensa gerada!),
-     ex. vazão média sujeita a satisfação VoIP ≥ 95% (penalidade se violado), em `eval_seeds`.
-  4. "Reward reflection": estatísticas por termo da recompensa (média, correlação com fitness)
-     devolvidas ao LLM em texto para a próxima geração.
-- Saída: melhor recompensa + histórico completo (`workspace/eureka/<id>/`), reprodutível dado o log
-  das respostas do LLM.
+- Input: task description (e.g. "maximize throughput with VoIP p95 delay < 50 ms"), source code
+  of the available observations/state (`rl.md` §5–6: reward terms and `SlotReport`).
+- Loop (`vektor llm eureka`): for iteration i = 1..N_iter (default 5):
+  1. The LLM generates K candidates (default 8) of a reward function in Python (signature
+     `reward(report: SlotReport, prev: SlotReport, params) -> float`, same restrictions as §3).
+  2. Each candidate trains a short policy (e.g. PPO, `train_steps`=2·10⁵, 2 seeds) on the benchmark.
+  3. Evaluation by the **fixed fitness metric defined by the human** (not by the generated reward!),
+     e.g. mean throughput subject to VoIP satisfaction ≥ 95% (penalty if violated), on `eval_seeds`.
+  4. "Reward reflection": per-term statistics of the reward (mean, correlation with fitness)
+     returned to the LLM as text for the next generation.
+- Output: best reward + full history (`workspace/eureka/<id>/`), reproducible given the log
+  of the LLM responses.
 
-### 4.2 Evolução de métricas de escalonamento estilo FunSearch
-Referência: B. Romera-Paredes et al., "Mathematical discoveries from program search with large
-language models", Nature 625, 468–475, 2024 (publicado online dez. 2023).
-- Programa evoluído: apenas a função `metric(features) -> scores[U,B]` de um `MetricScheduler`,
-  com features fixas (`r`, `R̄`, `W`, `Q`, `τ`, `δ`, `is_gbr`, …, `rl.md` §4.2).
-- Banco de programas em "ilhas" (default 4 ilhas, migração a cada 20 gerações); prompt "best-shot":
-  2 programas da ilha ordenados por score → o LLM propõe `metric_v3`.
-- Avaliador determinístico: benchmark(s) curtos com `eval_seeds` fixos; score = fitness escalar
-  definida pelo usuário (ex. utilidade PF média + penalidade de violação de PDB); timeout por
-  avaliação; programas que falham nos testes de contrato recebem −inf.
-- Deduplicação por hash do AST normalizado; registro de todos os programas e scores.
-- Saída: top-k métricas como componentes `experimental` (com cards gerados) + comparação contra
-  PF/M-LWDF/EXP/LOG no(s) benchmark(s) e em um benchmark **de validação não visto** (evita overfitting).
+### 4.2 FunSearch-style evolution of scheduling metrics
+Reference: B. Romera-Paredes et al., "Mathematical discoveries from program search with large
+language models", Nature 625, 468–475, 2024 (published online Dec. 2023).
+- Evolved program: only the function `metric(features) -> scores[U,B]` of a `MetricScheduler`,
+  with fixed features (`r`, `R̄`, `W`, `Q`, `τ`, `δ`, `is_gbr`, …, `rl.md` §4.2).
+- Program database in "islands" (default 4 islands, migration every 20 generations); "best-shot" prompt:
+  2 programs of the island sorted by score → the LLM proposes `metric_v3`.
+- Deterministic evaluator: short benchmark(s) with fixed `eval_seeds`; score = scalar fitness
+  defined by the user (e.g. mean PF utility + PDB violation penalty); timeout per
+  evaluation; programs that fail the contract tests get −inf.
+- Deduplication by hash of the normalized AST; all programs and scores are recorded.
+- Output: top-k metrics as `experimental` components (with generated cards) + comparison against
+  PF/M-LWDF/EXP/LOG on the benchmark(s) and on an **unseen validation** benchmark (avoids overfitting).
 
-### 4.3 Intent-based (escala de tempo não-RT)
-- Ferramenta `apply_intent` `{intent: str, scenario, constraints?}`: o LLM traduz a intenção
-  ("priorizar XR na célula 3 à noite mantendo p5 de vazão eMBB ≥ 5 Mb/s") para um **conjunto de
-  parâmetros permitidos** (allowlist: pesos de prioridade por 5QI, CIO/A3 offset, `tc_slots`, escolha
-  de escalonador do catálogo, frações de RB por fatia), nunca código.
-- Escala de tempo: ≥ segundos (non-RT, análogo ao laço non-RT RIC / rApps do O-RAN, > 1 s; em aberto:
-  conferir no documento primário O-RAN.WG1, cujo download exige aceitar a licença do O-RAN); aplicado como mudança de config em `t_apply` (eventos do motor).
-- Verificação: simulação "what-if" com a config proposta vs. atual (mesmas seeds); aplicada somente se
-  os KPIs-restrição da intenção forem satisfeitos (verificador determinístico escrito a partir de
-  `constraints` estruturadas, não do texto livre).
-- Registro: intenção, tradução, verificação e decisão em `provenance.json`.
+### 4.3 Intent-based (non-RT time scale)
+- Tool `apply_intent` `{intent: str, scenario, constraints?}`: the LLM translates the intent
+  ("prioritize XR in cell 3 at night while keeping eMBB 5th-percentile throughput ≥ 5 Mb/s") into a **set of
+  allowed parameters** (allowlist: priority weights per 5QI, CIO/A3 offset, `tc_slots`, choice
+  of a catalog scheduler, RB fractions per slice), never code.
+- Time scale: ≥ seconds (non-RT, analogous to the O-RAN non-RT RIC / rApps loop, > 1 s; open:
+  check the primary O-RAN.WG1 document, whose download requires accepting the O-RAN licence); applied as a config
+  change at `t_apply` (engine events).
+- Verification: "what-if" simulation with the proposed config vs. the current one (same seeds); applied only if
+  the constraint KPIs of the intent are satisfied (deterministic verifier written from the structured
+  `constraints`, not from the free text).
+- Record: intent, translation, verification and decision in `provenance.json`.
 
-## 5. Salvaguardas
-1. **Sandbox de código**: componentes gerados rodam em subprocesso com `resource` limits (CPU s,
-   memória — Linux) / Job Objects (Windows), sem rede (bloqueio de socket por monkeypatch +
-   verificação AST), diretório de trabalho temporário; timeout por teste (default 60 s).
-2. **Orçamento de computação** por chamada e por sessão: `max_runs_per_call` (default 50),
-   `max_slots_per_run` (10⁶), `max_total_cpu_s_per_session` (3600), estimativa prévia de custo;
-   `sweep` acima do limite → erro com estimativa (o LLM deve reduzir).
-3. **Escopo de escrita**: só em `workspace/`; nunca altera o catálogo do pacote nem arquivos do usuário
-   fora do workspace; nomes sanitizados (`[a-z0-9_-]{1,64}`).
-4. **Sem segredos/rede**: o servidor não faz requisições externas (exceto LLM opcional no modo
-   `server_llm`, com chave lida de variável de ambiente, nunca retornada).
-5. **Rastreabilidade**: todo run iniciado via MCP marca `origin: "mcp"`, cliente, ferramenta, entrada
-   completa; componentes gerados ficam `experimental` até revisão humana.
-6. **Honestidade de resultados**: `compare` sempre reporta IC e número de seeds; com < 3 seeds,
-   adiciona aviso "evidência fraca". Ferramentas não "resumem" resultados com afirmações causais.
-7. **Clean-room**: prompts de geração incluem a regra de clean-room do projeto; verificação
-   (heurística) de que o código gerado não contém nomes/identificadores característicos de
-   simuladores de licença restritiva (lista de bloqueio mantida pelos mantenedores).
-8. **Injeção de prompt**: textos de cards/cenários de terceiros (plugins) são marcados como dados no
-   retorno (`"untrusted": true`); o servidor nunca executa instruções contidas em dados.
+## 5. Safeguards
+1. **Code sandbox**: generated components run in a subprocess with `resource` limits (CPU s,
+   memory — Linux) / Job Objects (Windows), without network (socket blocked by monkeypatch +
+   AST check), temporary working directory; timeout per test (default 60 s).
+2. **Compute budget** per call and per session: `max_runs_per_call` (default 50),
+   `max_slots_per_run` (10⁶), `max_total_cpu_s_per_session` (3600), prior cost estimate;
+   `sweep` above the limit → error with the estimate (the LLM must reduce it).
+3. **Write scope**: only in `workspace/`; never changes the package catalog nor user files
+   outside the workspace; sanitized names (`[a-z0-9_-]{1,64}`).
+4. **No secrets/network**: the server makes no external requests (except the optional LLM in
+   `server_llm` mode, with the key read from an environment variable, never returned).
+5. **Traceability**: every run started via MCP is marked `origin: "mcp"`, client, tool, full
+   input; generated components stay `experimental` until human review.
+6. **Honest results**: `compare` always reports the CI and the number of seeds; with < 3 seeds,
+   it adds a "weak evidence" warning. Tools do not "summarize" results with causal claims.
+7. **Clean-room**: generation prompts include the project's clean-room rule; a (heuristic) check
+   that the generated code does not contain names/identifiers characteristic of
+   restrictively licensed simulators (block list maintained by the maintainers).
+8. **Prompt injection**: texts of third-party cards/scenarios (plugins) are marked as data in the
+   return value (`"untrusted": true`); the server never executes instructions contained in data.
 
-## 6. Testes
-- M1 `list_catalog(kind="scheduler")` inclui `pf`, `rr`, `max_ci` com status.
-- M2 `run_scenario` com `wait=true` em cenário mínimo (10 slots) retorna `status="done"` e métricas.
-- M3 `compare` de RR vs PF em `bench_fullbuffer_7` (3 seeds) → PF com vazão média ≥ RR (sanidade).
-- M4 `sweep` com grade que excede `max_runs_per_call` → erro `budget_exceeded` sem jobs criados.
-- M5 código gerado com `import os` → rejeitado na verificação AST.
-- M6 componente gerado que viola unicidade de RB → `test_component` falha o contrato 1 e status
-  permanece `experimental`.
-- M7 determinismo: mesmo `run_scenario` (mesmas seeds) via MCP e via CLI → resultados idênticos.
-- M8 cliente MCP de teste (SDK) lista ferramentas e seus schemas (snapshot).
+## 6. Tests
+- M1 `list_catalog(kind="scheduler")` includes `pf`, `rr`, `max_ci` with status.
+- M2 `run_scenario` with `wait=true` on a minimal scenario (10 slots) returns `status="done"` and metrics.
+- M3 `compare` of RR vs PF on `bench_fullbuffer_7` (3 seeds) → PF with mean throughput ≥ RR (sanity).
+- M4 `sweep` with a grid that exceeds `max_runs_per_call` → error `budget_exceeded` without jobs created.
+- M5 generated code with `import os` → rejected by the AST check.
+- M6 generated component that violates RB uniqueness → `test_component` fails contract 1 and the status
+  stays `experimental`.
+- M7 determinism: the same `run_scenario` (same seeds) via MCP and via CLI → identical results.
+- M8 test MCP client (SDK) lists the tools and their schemas (snapshot).
 
-## 7. Referências
-- Model Context Protocol, especificação, https://modelcontextprotocol.io (versão 2025-06-18 ou posterior — conferido; a versão corrente em 12/2026 é 2026-07-28, e as versões até 2025-11-25
-  usam o handshake `initialize`).
+## 7. References
+- Model Context Protocol, specification, https://modelcontextprotocol.io (version 2025-06-18 or later — checked; the
+  current version in 12/2026 is 2026-07-28, and the versions up to 2025-11-25 use the `initialize` handshake).
 - Y. J. Ma, W. Liang, G. Wang, D.-A. Huang, O. Bastani, D. Jayaraman, Y. Zhu, L. Fan, A. Anandkumar,
   "Eureka: Human-level reward design via coding large language models", arXiv:2310.12931, 2023; ICLR 2024.
 - B. Romera-Paredes, M. Barekatain, A. Novikov, M. Balog, M. P. Kumar, E. Dupont, F. J. R. Ruiz,
   J. S. Ellenberg, P. Wang, O. Fawzi, P. Kohli, A. Fawzi, "Mathematical discoveries from program search
   with large language models", Nature 625, 468–475, 2024.
-- O-RAN Alliance, "O-RAN Architecture Description" (O-RAN.WG1) — laços non-RT / near-RT / RT (em aberto: fontes secundárias citam O-RAN.WG1.O-RAN-Architecture-Description-v06.00,
-  03/2022, com RT < 10 ms, near-RT 10 ms–1 s, non-RT > 1 s; documento primário não conferido).
-- 3GPP TS 28.312, "Management and orchestration; Intent driven management services for mobile networks" (conferido: mesmo título em ETSI TS 128 312 V18.6.0, 2025-01).
+- O-RAN Alliance, "O-RAN Architecture Description" (O-RAN.WG1) — non-RT / near-RT / RT loops (open: secondary
+  sources cite O-RAN.WG1.O-RAN-Architecture-Description-v06.00, 03/2022, with RT < 10 ms, near-RT 10 ms–1 s,
+  non-RT > 1 s; primary document not checked).
+- 3GPP TS 28.312, "Management and orchestration; Intent driven management services for mobile networks" (checked:
+  same title in ETSI TS 128 312 V18.6.0, 2025-01).

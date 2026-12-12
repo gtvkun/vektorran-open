@@ -7,6 +7,16 @@
   cells (TR 36.839 / TR 36.932: bias 0–12 dB studied), random tie-breaking (``association``
   stream) and optional admission limit ``max_ues_per_cell`` (UEs in random order; a UE that
   finds its best cell full goes to the next best one with room).
+
+PT-BR: Associação inicial de célula (``docs/specs/rrm.md`` §4).
+
+* ``max_rx_power`` — componente de referência/mínimo: argmax(RSRP + bias do motor); empates vão para o menor
+  índice de célula.
+* ``max_rsrp`` — argmax sobre as células de (RSRP + bias CRE) (seleção de célula por RSRP da TS 38.304 §5.2.4,
+  aproximada) ou da SINR wideband a plena carga, com Cell Range Expansion para small cells (TR 36.839 /
+  TR 36.932: bias de 0–12 dB estudados), desempate aleatório (stream ``association``) e limite de admissão
+  opcional ``max_ues_per_cell`` (UEs em ordem aleatória; um UE que encontra sua melhor célula cheia vai para a
+  próxima melhor com vaga).
 """
 
 from __future__ import annotations
@@ -31,7 +41,10 @@ Array = np.ndarray
     author="VektorRAN contributors",
 )
 class MaxRxPower(Component):
-    """argmax over cells of RSRP + bias."""
+    """argmax over cells of RSRP + bias.
+
+    PT-BR: argmax sobre as células de RSRP + bias.
+    """
 
     def associate(
         self,
@@ -44,7 +57,10 @@ class MaxRxPower(Component):
 
 
 def argmax_random_ties(score: Array, rng: np.random.Generator, tol: float = 1e-9) -> Array:
-    """Column-wise argmax of ``score`` [C,U]; exact ties (within ``tol``) broken uniformly at random."""
+    """Column-wise argmax of ``score`` [C,U]; exact ties (within ``tol``) broken uniformly at random.
+
+    PT-BR: argmax por coluna de ``score`` [C,U]; empates exatos (dentro de ``tol``) desfeitos uniformemente ao acaso.
+    """
     best = score.max(axis=0, keepdims=True)
     ties = score >= best - tol
     r = rng.random(score.shape)
@@ -71,7 +87,10 @@ def argmax_random_ties(score: Array, rng: np.random.Generator, tol: float = 1e-9
     examples=[{"cre_bias_db": 6.0}, {"rule": "max_sinr", "max_ues_per_cell": 6}],
 )
 class MaxRsrp(Component):
-    """Max-RSRP (or max-SINR) association with CRE bias."""
+    """Max-RSRP (or max-SINR) association with CRE bias.
+
+    PT-BR: Associação por máximo RSRP (ou máxima SINR) com bias CRE.
+    """
 
     class Params(ParamsModel):
         rule: Literal["max_rsrp", "max_sinr"] = Field("max_rsrp", description="Selection quantity (rrm.md §4).")
@@ -96,7 +115,10 @@ class MaxRsrp(Component):
         tie_tol_db: float = Field(1e-9, ge=0, description="Scores within this of the best are ties (random pick).")
 
     def bias_db(self, n_cells: int) -> Array:
-        """Component bias per cell [C] (explicit list + CRE for small cells)."""
+        """Component bias per cell [C] (explicit list + CRE for small cells).
+
+        PT-BR: Bias do componente por célula [C] (lista explícita + CRE para small cells).
+        """
         p = self.params
         b = np.zeros(n_cells)
         if p.cell_bias_db is not None:
@@ -127,6 +149,9 @@ class MaxRsrp(Component):
             return best
         # admission (rrm.md §4): random UE order, best cell with room; if every cell is full the
         # UE stays on its best cell (over-subscription rather than no service)
+        # PT: admissão (rrm.md §4): ordem aleatória de UEs, melhor célula com vaga; se todas as células estiverem cheias
+        # o
+        # UE fica na sua melhor célula (sobreinscrição em vez de ficar sem serviço)
         order = np.argsort(-score, axis=0, kind="stable")
         order[0] = best
         load = np.zeros(n_c, dtype=np.int64)

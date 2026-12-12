@@ -1,4 +1,7 @@
-"""Full-buffer traffic (reference/minimal component): every UE always has data."""
+"""Full-buffer traffic (reference/minimal component): every UE always has data.
+
+PT-BR: Tráfego full-buffer (componente de referência/mínimo): todo UE sempre tem dados.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +21,10 @@ from vektorran.core.registry import register
     author="VektorRAN contributors",
 )
 class FullBuffer(Component):
-    """Full buffer: ``pull`` always returns the requested bits."""
+    """Full buffer: ``pull`` always returns the requested bits.
+
+    PT-BR: Full buffer: ``pull`` sempre devolve os bits pedidos.
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

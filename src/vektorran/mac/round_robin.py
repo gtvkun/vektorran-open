@@ -1,4 +1,7 @@
-"""Time-domain round robin (reference/minimal component)."""
+"""Time-domain round robin (reference/minimal component).
+
+PT-BR: Round robin no domínio do tempo (componente de referência/mínimo).
+"""
 
 from __future__ import annotations
 
@@ -20,7 +23,12 @@ from vektorran.mac.base import MetricScheduler
 )
 class RoundRobin(MetricScheduler):
     """metric[u,b] = slots since UE u was last scheduled (buffer-aware trimming hands the
-    remaining RBs to the next UEs in line)."""
+    remaining RBs to the next UEs in line).
+
+    PT-BR: metric[u,b] = slots desde a última vez que o UE u foi escalonado (o trim com consciência de buffer passa os
+    RBs
+    restantes para os próximos UEs da fila).
+    """
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

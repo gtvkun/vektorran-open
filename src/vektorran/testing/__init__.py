@@ -1,4 +1,7 @@
-"""Testing utilities: contract tests per component kind and synthetic fixtures."""
+"""Testing utilities: contract tests per component kind and synthetic fixtures.
+
+PT-BR: Utilitários de teste: testes de contrato por kind de componente e fixtures sintéticas.
+"""
 
 from vektorran.testing.contracts import (
     ContractEnv,
