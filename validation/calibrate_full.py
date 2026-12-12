@@ -19,11 +19,18 @@ config 2: largest/smallest eigenvalue of H^H H per PRB (= squared singular value
 scale + antenna only, no pathloss) and their ratio.
 
 Outputs ``validation/results/full_calibration/<campaign>.csv`` (percentiles 0..100 of every
-metric). Reference curves (3GPP R1-165975) are compared with the C-3 rule when
-``tests/calibration/r1_165975_full.csv`` exists (not shipped yet, see docs/validation.md).
+metric) and ``summary_<campaign>.csv``: comparison with the 3GPP R1-165975 reference
+(``tests/calibration/r1_165975_full.csv``, scripts/calibrate_extract_r1_165975.py) by the C-3
+rule; ``--merge`` joins the per-campaign summaries into ``summary.csv`` (campaigns can run in
+separate processes).
 
     python validation/calibrate_full.py                       # uma/umi 6 & 30 GHz, both configs
     python validation/calibrate_full.py uma:6:1 --drops 3
+    python validation/calibrate_full.py --merge
+    python validation/calibrate_full.py uma:30:1 umi:30:1 --drops 20 --jobs 4   # parallel + merge
+
+Finished drops are cached in ``results/full_calibration/cache/<campaign>/`` (not versioned), so
+an interrupted run continues where it stopped when re-run with the same arguments.
 """
 
 from __future__ import annotations
@@ -192,16 +199,34 @@ def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, n
     return out
 
 
-def run_campaign(scen: str, fc: float, config: int, drops: int = 10, seed: int = 1, top_k: int = 20) -> dict:
+def run_campaign(
+    scen: str, fc: float, config: int, drops: int = 10, seed: int = 1, top_k: int = 20, cache: Path | None = None
+) -> dict:
+    """Run ``drops`` drops (drop d uses seed + d; ``Simulator.reset`` rebuilds everything, so a
+    drop does not depend on the previous ones). With ``cache``, every finished drop is stored
+    as ``<cache>/drop_<seed+d>_k<top_k>.npz`` and reused: an interrupted campaign resumes."""
     from vektorran.core.engine import Simulator
 
     tilt = 110.0 if scen == "inh" else 102.0
-    sim = Simulator("3gpp_uma", seed=seed, overrides=_campaign_overrides(scen, fc, top_k))
+    sim = None
     acc: dict[str, list[np.ndarray]] = {}
     for d in range(drops):
-        if d:
-            sim.reset(seed + d)
-        for k, v in run_drop(sim, config, tilt).items():
+        f = None if cache is None else cache / f"drop_{seed + d}_k{top_k}.npz"
+        if f is not None and f.exists():
+            with np.load(f) as z:
+                res = {k: z[k] for k in z.files}
+        else:
+            if sim is None:
+                sim = Simulator("3gpp_uma", seed=seed + d, overrides=_campaign_overrides(scen, fc, top_k))
+            else:
+                sim.reset(seed + d)
+            res = run_drop(sim, config, tilt)
+            if f is not None:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                tmp = f.with_name(f.stem + ".tmp.npz")
+                np.savez_compressed(tmp, **res)
+                tmp.replace(f)  # atomic: a killed run never leaves a truncated drop
+        for k, v in res.items():
             acc.setdefault(k, []).append(v)
     return {k: np.concatenate(v) for k, v in acc.items()}
 
@@ -220,43 +245,95 @@ def load_full_reference(path: Path = REF_FULL) -> dict | None:
     }
 
 
+def compare_metric(metric: str, samples: np.ndarray, ref: dict) -> dict:
+    """C-3 comparison (calibration.md §4.3): |Δ(p)| ≤ max(1 dB, 2s) for dB metrics and
+    max(0.05, 2s) for the log10 DS/AS metrics; KS distance to the mean reference CDF."""
+    c = cal.compare(samples, {**ref, "min": None, "max": None})
+    if "log10" in metric:
+        c["tol"] = np.maximum(0.05, 2.0 * np.interp(c["p"], ref["p"], ref["std"]))
+        c["pass"] = np.abs(c["delta"]) <= c["tol"]
+    return c
+
+
+def summarize(rows: list[dict], path: Path) -> None:
+    keys: list[str] = []
+    for r in rows:
+        keys += [k for k in r if k not in keys]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=keys)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: (f"{v:.4f}" if isinstance(v, float) and not math.isnan(v) else v) for k, v in r.items()})
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("campaigns", nargs="*", default=list(CAMPAIGNS), help="scenario:fc_ghz:config")
     ap.add_argument("--drops", type=int, default=10)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--top-k", type=int, default=20)
+    ap.add_argument("--merge", action="store_true", help="only merge the per-campaign summaries into summary.csv")
+    ap.add_argument("--jobs", type=int, default=1, help="campaigns run in parallel processes (then merged)")
+    ap.add_argument("--no-cache", action="store_true", help="do not store/reuse finished drops")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.jobs > 1 and not a.merge:
+        import subprocess
+        import time
+
+        base = [sys.executable, str(Path(__file__).resolve()), "--drops", str(a.drops), "--seed", str(a.seed),
+                "--top-k", str(a.top_k)] + (["--no-cache"] if a.no_cache else [])  # fmt: skip
+        todo, running, rc = list(a.campaigns), [], 0
+        while todo or running:
+            while todo and len(running) < a.jobs:
+                running.append(subprocess.Popen([*base, todo.pop(0)]))
+            time.sleep(2.0)
+            for pr in [pr for pr in running if pr.poll() is not None]:
+                rc |= pr.returncode
+                running.remove(pr)
+        main(["--merge"])
+        return rc
+    if a.merge:
+        rows: list[dict] = []
+        for f in sorted(OUT.glob("summary_*.csv")):
+            with open(f, encoding="utf-8") as fh:
+                rows += list(csv.DictReader(fh))
+        summarize(rows, OUT / "summary.csv")
+        return 0
     ref = load_full_reference()
     pct = np.arange(101)
-    summary = []
     for c in a.campaigns:
         s, f, cfg = c.split(":")
-        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k)
-        with open(OUT / f"{s}_{f}ghz_cfg{cfg}.csv", "w", newline="", encoding="utf-8") as fh:
+        tag = f"{s}_{f}ghz_cfg{cfg}"
+        cache = None if a.no_cache else OUT / "cache" / tag
+        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k, cache)
+        with open(OUT / f"{tag}.csv", "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["percentile", *res])
             q = {k: np.percentile(v, pct) for k, v in res.items()}
             for i, p in enumerate(pct):
                 w.writerow([int(p)] + [f"{q[k][i]:.4f}" for k in res])
+        summary = []
         for k, v in res.items():
-            p5, p50, p95 = np.percentile(v, (5, 50, 95))
-            line = {"campaign": c, "metric": k, "p5": p5, "p50": p50, "p95": p95, "n": v.size}
-            if ref is not None and (s, float(f), int(cfg), k) in ref:
-                cmp_ = cal.compare(v, {**ref[(s, float(f), int(cfg), k)], "min": None, "max": None})
-                line["max_abs_delta"] = float(np.max(np.abs(cmp_["delta"])))
+            line: dict = {"campaign": c, "metric": k, "n": v.size, "drops": a.drops}
+            key = (s, float(f), int(cfg), k)
+            if ref is not None and key in ref:
+                cmp_ = compare_metric(k, v, ref[key])
+                for p, o, r_, d, t in zip(
+                    cmp_["p"], cmp_["ours"], cmp_["ref"], cmp_["delta"], cmp_["tol"], strict=True
+                ):
+                    line[f"p{int(p)}"] = float(o)
+                    line[f"ref_p{int(p)}"] = float(r_)
+                    line[f"d_p{int(p)}"] = float(d)
+                    line[f"tol_p{int(p)}"] = float(t)
                 line["ks"] = cmp_["ks"]
+                line["pass"] = bool(cmp_["pass"].all()) and cmp_["ks"] <= 0.05
+            else:
+                for p, o in zip((5, 10, 50, 90, 95), np.percentile(v, (5, 10, 50, 90, 95)), strict=True):
+                    line[f"p{p}"] = float(o)
             summary.append(line)
-            print(f"{c:<10} {k:<18} p5={p5:9.3f} p50={p50:9.3f} p95={p95:9.3f}", flush=True)
-    with open(OUT / "summary.csv", "w", newline="", encoding="utf-8") as fh:
-        keys = sorted(
-            {k for r in summary for k in r}, key=lambda x: list(summary[0]).index(x) if x in summary[0] else 99
-        )
-        w = csv.DictWriter(fh, fieldnames=keys)
-        w.writeheader()
-        for r in summary:
-            w.writerow({k: (f"{v:.4f}" if isinstance(v, float) and not math.isnan(v) else v) for k, v in r.items()})
+            print(f"{c:<10} {k:<18} p50={line['p50']:9.3f} pass={line.get('pass', '-')}", flush=True)
+        summarize(summary, OUT / f"summary_{tag}.csv")
     return 0
 
 

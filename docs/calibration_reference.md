@@ -86,6 +86,25 @@ Reproduce: `python scripts/calibrate.py` (about 1 min per campaign), or
 `VEKTORRAN_SLOW=1 pytest tests/calibration`. The fast tests in `tests/calibration` (reference
 file, T1 noise, comparison helper, a one-drop UMa smoke run) always run.
 
+### 1.2 TR 38.901 §7.8.2 full calibration (3GPP R1-165975)
+
+**Source.** 3GPP TSG RAN WG1 #85 (Nanjing, May 2016), **R1-165975**, Samsung, *"E-mail
+discussion summary of the full scale calibration"* (e-mail discussion [85-20], 19 companies).
+Public download:
+<https://www.3gpp.org/ftp/email_discussions/RAN1/Archives/RAN1_ChM_Calibration/R1-165975.zip>
+(23.2 MB), attachments `Phase2Config1Calibration_v35_CMCC.xlsx` (BS antenna config 1) and
+`Phase2Config2Calibration_v28_CMCC.xlsx` (config 2). One sheet per scenario/frequency (UMi,
+UMa, InH × 6/30/60/70 GHz); per company the CDF x value at 0..100 % of: coupling loss (given
+as coupling gain, dB), wideband SIR (dB), and for config 1 DS (ns) and ASD/ZSD/ASA/ZSA
+(degrees), for config 2 10log10 of the 1st and 2nd singular value and of their ratio.
+Companies per sheet: 19 (UMa/UMi), 16 (InH); some metrics have 18.
+
+**Reduction.** `python -I scripts/calibrate_extract_r1_165975.py <config1.xlsx> <config2.xlsx>
+tests/calibration/r1_165975_full.csv` (standard library only; the workbooks are treated as
+untrusted data, no macros). Output columns: scenario, fc_ghz, config, metric, percentile, mean,
+std (ddof 1), min, max, n. DS/AS are converted to log10(s)/log10(deg) per company before
+averaging. Results and pass/fail: [Validation §2](validation.md#2-full-calibration-tr-38901-782).
+
 ## 2. ITU-R M.2410-0 minimum requirements (eMBB)
 
 Source: Report ITU-R M.2410-0 (11/2017), *"Minimum requirements related to technical

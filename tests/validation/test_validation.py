@@ -144,6 +144,77 @@ def test_full_calibration_uma6_cfg1_properties() -> None:
     assert np.all(r["asa_log10_deg"] <= np.log10(np.degrees(np.sqrt(-2 * np.log(1e-12)))) + 1e-9)
 
 
+def test_full_reference_csv() -> None:
+    """R1-165975 reference (scripts/calibrate_extract_r1_165975.py): 6 GHz UMa/UMi campaigns of
+    both configs, 101 percentiles, monotone mean CDFs, ≥ 15 companies at the median."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    for s in ("uma", "umi"):
+        for cfg, metrics in ((1, cf.METRICS_1), (2, cf.METRICS_2)):
+            for m in metrics:
+                r = ref[(s, 6.0, cfg, m)]
+                assert r["p"].size == 101 and np.all(np.diff(r["mean"]) >= -1e-9), (s, cfg, m)
+    # spot values (UMa 6 GHz config 1, median): coupling gain -118.0 dB, SIR 4.42 dB
+    assert ref[("uma", 6.0, 1, "coupling_gain_db")]["mean"][50] == pytest.approx(-118.0016, abs=1e-3)
+    assert ref[("uma", 6.0, 1, "sir_db")]["mean"][50] == pytest.approx(4.4194, abs=1e-3)
+
+
+def test_compare_metric_log_tolerance() -> None:
+    """C-3 for log10 DS/AS: tolerance max(0.05, 2s) instead of max(1 dB, 2s)."""
+    p = np.arange(101.0)
+    ref = {"p": p, "mean": np.linspace(-1, 1, 101), "std": np.full(101, 0.01)}
+    x = np.random.default_rng(0).uniform(-1, 1, 200_000)
+    assert cf.compare_metric("ds_log10_s", x, ref)["pass"].all()
+    assert not cf.compare_metric("ds_log10_s", x + 0.1, ref)["pass"].any()
+    assert cf.compare_metric("sir_db", x + 0.1, ref)["pass"].all()
+
+
+def test_run_campaign_resumes_from_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Finished drops are cached and reused; only the missing drops are simulated."""
+    import vektorran.core.engine as eng
+
+    calls: list[int] = []
+
+    class FakeSim:
+        def __init__(self, scenario: str, seed: int, overrides: dict) -> None:
+            self.seed = seed
+
+        def reset(self, seed: int) -> None:
+            self.seed = seed
+
+    monkeypatch.setattr(eng, "Simulator", FakeSim)
+    monkeypatch.setattr(
+        cf, "run_drop", lambda sim, cfg, tilt: calls.append(sim.seed) or {"x": np.array([float(sim.seed)])}
+    )
+    r1 = cf.run_campaign("uma", 6.0, 1, drops=2, seed=5, cache=tmp_path)
+    r2 = cf.run_campaign("uma", 6.0, 1, drops=4, seed=5, cache=tmp_path)
+    assert calls == [5, 6, 7, 8]
+    np.testing.assert_array_equal(r1["x"], [5.0, 6.0])
+    np.testing.assert_array_equal(r2["x"], [5.0, 6.0, 7.0, 8.0])
+
+
+# metrics that pass C-3 (5 percentiles) in the 20-drop runs (docs/validation.md §2); the
+# ASA/ZSA lower tails and the DS KS distance do not and are tracked there
+_FULL_PASS = {
+    1: ("coupling_gain_db", "sir_db", "ds_log10_s", "asd_log10_deg", "zsd_log10_deg"),
+    2: ("coupling_gain_db", "sir_db", "eig_max_db", "eig_min_db", "eig_ratio_db"),
+}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("scen,cfg", [("uma", 1), ("uma", 2), ("umi", 1), ("umi", 2)])
+def test_full_calibration_6ghz_vs_r1_165975(scen: str, cfg: int) -> None:
+    """§7.8.2 at 6 GHz against the 3GPP R1-165975 curves: C-3 percentile rule with a 1.5x
+    margin for the sampling noise of 3 drops (the 20-drop runs pass without margin, worst
+    |Δ|/tol = 0.76, docs/validation.md §2)."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    r = cf.run_campaign(scen, 6.0, cfg, drops=3, seed=1)
+    for m in _FULL_PASS[cfg]:
+        c = cf.compare_metric(m, r[m], ref[(scen, 6.0, cfg, m)])
+        assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
+
+
 @pytest.mark.skipif(
     not (VAL / "results" / "s3_hex21_uma_fullbuffer" / "reference" / "links.csv").exists(), reason="no cached reference"
 )

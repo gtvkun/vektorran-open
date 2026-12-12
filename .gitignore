@@ -53,6 +53,9 @@ CLEANROOM.local.md
 # validation: keep the comparison outputs; the local driver of the private reference is never versioned
 !validation/results/
 validation/*.local.py
+validation/results/full_calibration/cache/
 
 # DRL benchmark quick (CI) runs
 benchmarks/drl/results_quick/
+# DRL benchmark trained models (published as a GitHub release asset, not in git)
+benchmarks/drl/release/

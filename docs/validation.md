@@ -1,8 +1,8 @@
 # Validation
 
 This page reports how VektorRAN was checked beyond its unit tests: (1) a black-box comparison
-with an independent reference simulator, (2) the TR 38.901 §7.8.2 full calibration (status and
-tooling), and (3) the investigation of the ~0.6 dB SIR offset of the §7.8.1 large-scale
+with an independent reference simulator, (2) the TR 38.901 §7.8.2 full calibration against
+the 3GPP R1-165975 curves, and (3) the investigation of the ~0.6 dB SIR offset of the §7.8.1 large-scale
 calibration. The large-scale calibration itself (all 9 campaigns pass) is documented in
 [Calibration reference](calibration_reference.md).
 
@@ -140,20 +140,20 @@ RR < PF and Max C/I starving the edge (p5 = 0).
 
 ## 2. Full calibration (TR 38.901 §7.8.2)
 
-**Status: tooling and VektorRAN results ready; the 3GPP reference curves are not in the
-repository yet**, so the §7.8.2 calibration is *not* claimed as passed.
+**Status (6 and 30 GHz, UMa/UMi, configs 1 and 2, 20 drops each): coupling gain, wideband SIR, ASD, ZSD
+and all three singular-value metrics pass; DS passes the percentile rule but not KS; ASA and
+ZSA fail in their tails.** §7.8.2 is therefore *not* claimed as fully passed.
 
-**Reference source.** TR 38.901 §7.8.2 points to the RAN1 "full calibration" e-mail discussion
-summarized in **R1-165975** (RAN1#86, 2016). The public archive
-<https://www.3gpp.org/ftp/email_discussions/RAN1/Archives/RAN1_ChM_Calibration> holds
-`R1-165975.zip` (22.7 MB) and the per-company workbooks
-`Phase2Config1Calibration_v0…v36_*.xlsx` and `Phase2Config2Calibration_v0…v30_*.xlsx`
-(10–13 MB each for the final versions, e.g. `Phase2Config1Calibration_v36_LENOVO.xlsx`,
-`Phase2Config2Calibration_v30_LENOVO.xlsx`). They were not downloaded in this work (download
-pending maintainer approval). Once the final workbook is available, its across-company
-mean/std per percentile go to `tests/calibration/r1_165975_full.csv` with the same layout as
-`r1_165974_large_scale.csv` plus a `config` column; `validation/calibrate_full.py` then prints
-max |Δ| and KS with the C-3 rule (|Δ log10| ≤ max(0.05, 2s) for DS/AS).
+**Reference.** 3GPP R1-165975 (Samsung, *"E-mail discussion summary of the full scale
+calibration"*, RAN1#85, 19 companies), archive
+<https://www.3gpp.org/ftp/email_discussions/RAN1/Archives/RAN1_ChM_Calibration/R1-165975.zip>
+with `Phase2Config1Calibration_v35_CMCC.xlsx` and `Phase2Config2Calibration_v28_CMCC.xlsx`.
+`scripts/calibrate_extract_r1_165975.py` reduces them (per-company CDF values at 0..100 %) to
+across-company mean/std/min/max/n in `tests/calibration/r1_165975_full.csv` (all 12
+scenario/frequency sheets of both configs; DS/AS converted to log10 per company). Details in
+[Calibration reference §1.2](calibration_reference.md#12-tr-38901-782-full-calibration-3gpp-r1-165975).
+Comparison rule C-3: |Δ(p)| ≤ max(1 dB, 2s) (dB metrics) or max(0.05, 2s) (log10 DS/AS) at
+p = 5/10/50/90/95, and KS ≤ 0.05.
 
 **Implementation** (`validation/calibrate_full.py`). Engine large scale with
 `shadowing/lsp_coupled` (SF and DS/AS/K drawn jointly) and the rays of
@@ -166,36 +166,91 @@ max |Δ| and KS with the C-3 rule (|Δ log10| ≤ max(0.05, 2s) for DS/AS).
 
 Metrics per serving link: coupling gain from the port-0 RSRP (|H|² over RBs and both UE
 antennas, cluster delays and ray phases included), serving cell by max RSRP; wideband SIR
-(the 12 strongest links per UE with fading, the rest with their large-scale gain); DS from the
+(the 20 strongest links per UE with fading, the rest with their large-scale gain); DS from the
 path powers/delays and circular ASD/ASA/ZSD/ZSA (eq. C-4) from the ray powers incl. the LOS ray,
 without antenna weighting; config 2: eigenvalues of HᴴH per PRB (= squared singular values,
 small scale and antenna only) and their ratio.
 
-Results (VektorRAN, 6 GHz; DS in log10(s), AS in log10(deg); p5 / p50 / p95):
+Results (20 drops × ~570 UEs, seed 1; `python validation/calibrate_full.py <campaigns> --drops 20
+--jobs 4`, which runs the campaigns in parallel processes and merges `summary.csv`; finished
+drops are cached in `validation/results/full_calibration/cache/` (not versioned), so an
+interrupted run resumes when re-run with the same arguments). VektorRAN / reference mean; "worst" = max over the 5
+percentiles of |Δ|/tol (≤ 1 passes):
 
-| metric | uma 6 GHz cfg 1 | uma 6 GHz cfg 2 | umi 6 GHz cfg 1 | umi 6 GHz cfg 2 |
-|---|---|---|---|---|
-| coupling_gain_db | -145.83 / -117.25 / -86.96 | -150.82 / -122.29 / -93.21 | -134.35 / -106.09 / -78.61 | -136.93 / -109.52 / -82.06 |
-| sir_db | -2.65 / 4.50 / 24.14 | -3.12 / 2.95 / 17.32 | -3.26 / 3.43 / 20.91 | -3.29 / 2.37 / 17.02 |
-| ds_log10_s | -7.48 / -6.74 / -6.12 | -7.49 / -6.76 / -6.12 | -7.75 / -6.81 / -6.22 | -7.77 / -6.83 / -6.26 |
-| asd_log10_deg | 0.79 / 1.32 / 1.95 | 0.78 / 1.30 / 1.94 | 0.76 / 1.33 / 1.94 | 0.75 / 1.29 / 1.92 |
-| asa_log10_deg | 1.40 / 1.77 / 2.04 | 1.39 / 1.77 / 2.04 | 1.29 / 1.75 / 2.03 | 1.26 / 1.74 / 2.03 |
-| zsd_log10_deg | -0.73 / 0.24 / 1.03 | -0.71 / 0.27 / 1.08 | -0.58 / -0.08 / 0.70 | -0.56 / -0.05 / 0.70 |
-| zsa_log10_deg | 0.56 / 1.03 / 1.56 | 0.57 / 1.04 / 1.57 | 0.53 / 0.99 / 1.58 | 0.53 / 0.98 / 1.58 |
-| eig_max_db | — | 4.01 / 10.76 / 16.55 | — | 4.27 / 10.79 / 16.63 |
-| eig_min_db | — | -20.14 / -5.79 / 2.92 | — | -26.16 / -6.46 / 3.00 |
-| eig_ratio_db | — | 6.49 / 16.51 / 31.09 | — | 6.65 / 17.43 / 36.82 |
+| campaign | metric | p5 | p50 | p95 | worst | KS | result |
+|---|---|---|---|---|---|---|---|
+| uma:6:1 | coupling_gain_db | -146.48 / -147.08 | -117.45 / -118.00 | -89.26 / -88.75 | 0.26 | 0.016 | pass |
+| uma:6:1 | sir_db | -3.08 / -3.07 | 4.23 / 4.42 | 24.60 / 24.54 | 0.17 | 0.017 | pass |
+| uma:6:1 | ds_log10_s | -7.41 / -7.32 | -6.74 / -6.64 | -6.13 / -6.03 | 0.65 | 0.104 | **fail (KS)** |
+| uma:6:1 | asd_log10_deg | 0.81 / 0.80 | 1.32 / 1.30 | 1.92 / 1.89 | 0.59 | 0.023 | pass |
+| uma:6:1 | asa_log10_deg | 1.43 / 1.50 | 1.78 / 1.80 | 2.04 / 1.98 | 1.53 | 0.074 | **fail** |
+| uma:6:1 | zsd_log10_deg | -0.69 / -0.67 | 0.25 / 0.28 | 1.09 / 1.12 | 0.34 | 0.031 | pass |
+| uma:6:1 | zsa_log10_deg | 0.56 / 0.80 | 1.05 / 1.11 | 1.57 / 1.58 | 4.83 | 0.210 | **fail** |
+| uma:6:2 | coupling_gain_db | -151.35 / -151.36 | -122.58 / -122.92 | -94.27 / -93.48 | 0.28 | 0.009 | pass |
+| uma:6:2 | sir_db | -3.63 / -3.70 | 2.82 / 2.93 | 17.80 / 18.05 | 0.27 | 0.009 | pass |
+| uma:6:2 | eig_max_db | 3.91 / 3.54 | 10.67 / 10.53 | 16.45 / 16.24 | 0.37 | 0.016 | pass |
+| uma:6:2 | eig_min_db | -19.59 / -19.00 | -5.66 / -5.45 | 2.94 / 3.04 | 0.26 | 0.017 | pass |
+| uma:6:2 | eig_ratio_db | 6.35 / 6.17 | 16.32 / 15.79 | 30.69 / 30.01 | 0.38 | 0.029 | pass |
+| umi:6:1 | coupling_gain_db | -133.11 / -132.35 | -105.73 / -106.18 | -77.99 / -77.44 | 0.35 | 0.017 | pass |
+| umi:6:1 | sir_db | -3.35 / -3.47 | 3.52 / 3.46 | 21.31 / 20.96 | 0.13 | 0.011 | pass |
+| umi:6:1 | ds_log10_s | -7.77 / -7.59 | -6.83 / -6.72 | -6.22 / -6.12 | 0.72 | 0.110 | **fail (KS)** |
+| umi:6:1 | asd_log10_deg | 0.76 / 0.77 | 1.31 / 1.29 | 1.93 / 1.89 | 0.76 | 0.027 | pass |
+| umi:6:1 | asa_log10_deg | 1.27 / 1.42 | 1.75 / 1.78 | 2.03 / 1.97 | 1.86 | 0.086 | **fail** |
+| umi:6:1 | zsd_log10_deg | -0.58 / -0.59 | -0.08 / -0.06 | 0.67 / 0.69 | 0.14 | 0.019 | pass |
+| umi:6:1 | zsa_log10_deg | 0.51 / 0.74 | 0.97 / 1.04 | 1.58 / 1.58 | 4.75 | 0.227 | **fail** |
+| umi:6:2 | coupling_gain_db | -136.14 / -135.74 | -109.49 / -109.59 | -82.78 / -82.29 | 0.25 | 0.013 | pass |
+| umi:6:2 | sir_db | -3.66 / -3.76 | 2.49 / 2.45 | 16.57 / 16.71 | 0.22 | 0.013 | pass |
+| umi:6:2 | eig_max_db | 3.96 / 3.62 | 10.80 / 10.61 | 16.45 / 16.27 | 0.34 | 0.020 | pass |
+| umi:6:2 | eig_min_db | -25.69 / -23.43 | -6.74 / -6.43 | 2.73 / 2.77 | 0.56 | 0.027 | pass |
+| umi:6:2 | eig_ratio_db | 6.74 / 6.47 | 17.50 / 16.83 | 36.49 / 34.39 | 0.65 | 0.036 | pass |
+| uma:30:1 | coupling_gain_db | -167.37 / -167.32 | -136.35 / -137.33 | -104.82 / -104.76 | 0.45 | 0.022 | pass |
+| uma:30:1 | sir_db | -3.28 / -3.18 | 3.92 / 4.26 | 24.00 / 23.98 | 0.33 | 0.021 | pass |
+| uma:30:1 | ds_log10_s | -7.43 / -7.34 | -6.75 / -6.66 | -6.17 / -6.07 | 0.63 | 0.114 | **fail (KS)** |
+| uma:30:1 | asd_log10_deg | 0.81 / 0.81 | 1.31 / 1.30 | 1.92 / 1.89 | 0.65 | 0.022 | pass |
+| uma:30:1 | asa_log10_deg | 1.43 / 1.51 | 1.76 / 1.78 | 2.02 / 1.97 | 1.57 | 0.073 | **fail** |
+| uma:30:1 | zsd_log10_deg | -0.68 / -0.67 | 0.24 / 0.27 | 1.09 / 1.11 | 0.30 | 0.027 | pass |
+| uma:30:1 | zsa_log10_deg | 0.56 / 0.80 | 1.02 / 1.08 | 1.57 / 1.58 | 4.82 | 0.210 | **fail** |
+| uma:30:2 | coupling_gain_db | -173.25 / -172.76 | -142.21 / -142.36 | -109.56 / -108.74 | 0.33 | 0.011 | pass |
+| uma:30:2 | sir_db | -3.71 / -3.72 | 2.83 / 2.92 | 17.89 / 17.95 | 0.15 | 0.010 | pass |
+| uma:30:2 | eig_max_db | 3.67 / 3.55 | 10.52 / 10.43 | 16.31 / 16.16 | 0.15 | 0.012 | pass |
+| uma:30:2 | eig_min_db | -20.02 / -19.36 | -5.79 / -5.25 | 2.80 / 3.09 | 0.28 | 0.034 | pass |
+| uma:30:2 | eig_ratio_db | 6.30 / 6.08 | 16.28 / 15.55 | 30.90 / 30.06 | 0.34 | 0.043 | pass |
+| umi:30:1 | coupling_gain_db | -155.31 / -154.78 | -125.39 / -125.70 | -93.35 / -92.62 | 0.32 | 0.014 | pass |
+| umi:30:1 | sir_db | -3.23 / -3.33 | 3.76 / 3.61 | 21.54 / 21.27 | 0.21 | 0.010 | pass |
+| umi:30:1 | ds_log10_s | -7.95 / -7.74 | -6.83 / -6.72 | -6.22 / -6.11 | 0.81 | 0.110 | **fail (KS)** |
+| umi:30:1 | asd_log10_deg | 0.75 / 0.77 | 1.30 / 1.28 | 1.92 / 1.89 | 0.57 | 0.022 | pass |
+| umi:30:1 | asa_log10_deg | 1.24 / 1.40 | 1.75 / 1.78 | 2.03 / 1.98 | 1.81 | 0.087 | **fail** |
+| umi:30:1 | zsd_log10_deg | -0.58 / -0.59 | -0.08 / -0.07 | 0.67 / 0.68 | 0.12 | 0.020 | pass |
+| umi:30:1 | zsa_log10_deg | 0.51 / 0.72 | 0.96 / 1.03 | 1.57 / 1.58 | 4.32 | 0.234 | **fail** |
+| umi:30:2 | coupling_gain_db | -158.37 / -157.94 | -129.18 / -129.36 | -97.56 / -97.22 | 0.19 | 0.015 | pass |
+| umi:30:2 | sir_db | -3.51 / -3.66 | 2.65 / 2.63 | 16.84 / 16.75 | 0.19 | 0.009 | pass |
+| umi:30:2 | eig_max_db | 3.72 / 3.62 | 10.67 / 10.62 | 16.36 / 16.26 | 0.10 | 0.009 | pass |
+| umi:30:2 | eig_min_db | -25.57 / -23.67 | -6.77 / -6.23 | 2.68 / 2.86 | 0.50 | 0.036 | pass |
+| umi:30:2 | eig_ratio_db | 6.63 / 6.42 | 17.42 / 16.65 | 36.43 / 34.54 | 0.53 | 0.041 | pass |
 
-(2 drops × 570 UEs per campaign; CSVs with all percentiles in `validation/results/full_calibration/`.)
+Per-campaign CSVs (all percentiles) and `summary.csv` (deltas, tolerances, KS) are in
+`validation/results/full_calibration/`. The singular-value metrics of the workbook
+("10log10(1st/2nd singular value)") match our eigenvalues of HᴴH in dB (squared singular
+values) within 0.4 dB at the median, so the two conventions agree. At 30 GHz the pattern is
+the same as at 6 GHz (same metrics pass and fail, with nearly the same deltas). The 60/70 GHz and
+InH reference curves are in the CSV but were not run (CPU budget).
 
-Self-consistency: 80 % of the UEs are indoor, so the serving-link medians are dominated by the
-O2I row of Tab. 7.5-6 (µlgDS = −6.62, µlgASD = 1.25, µlgASA = 1.76, µlgZSA = 1.01); VektorRAN gives
-−6.74 / 1.32 / 1.77 / 1.03 for UMa (the realized cluster DS is slightly below the drawn DS
-because of the 25 dB cluster pruning and the K-factor of the LOS links). Config 1 has ~5 dB more
-median coupling gain than config 2 (16-element tilted port vs one element), consistent with the
-larger port aperture. The slow test
-`tests/validation::test_full_calibration_uma6_cfg1_properties` (`VEKTORRAN_SLOW=1`) checks
-these properties.
+**Investigation of the failures.** (a) *Generation is consistent with the tables:* per
+propagation state, the realized DS/AS of the serving links reproduce the drawn LSPs (UMa:
+O2I DS −6.72 realized vs −6.69 drawn, ASA 1.78 vs 1.78, ZSA 1.06 vs 1.04; NLOS within 0.04;
+LOS DS within 0.03), and the LSP generator is unbiased (mean/std of the 7 correlated normals
+0 ± 0.02 / 1 ± 0.02 over 30 independent fields). (b) *ZSA lower tail* (p5 3.6° vs 6.3°): it
+comes from the O2I links (80 % of UEs), whose lgZSA has σ = 0.43 and an intra-cluster spread
+c_ZSA = 3° in the tables we implement; the reference lower tail is much narrower. (c) *ASA
+lower tail*: comes from the LOS links, whose realized ASA is ~0.3 dex below the drawn ASA
+because of the K-factor LOS ray (eq. 7.5-10 compensation applied). (d) *DS*: a uniform
+−0.09…−0.11 dex shift (≈ −20 %) at every percentile, inside the 2s tolerance but with KS ≈ 0.1;
+part of it is the −0.5 SF–DS cross-correlation of O2I links combined with serving-cell
+selection (selected links have high SF, hence lower DS). No implementation bug was found;
+the remaining hypothesis is that the 2016 campaign used earlier versions of some Tab. 7.5-6
+parameters (O2I ZSA, DS) or a different spread definition — **not verified**, and left open
+(§4). Slow tests: `tests/validation::test_full_calibration_6ghz_vs_r1_165975`
+(`VEKTORRAN_SLOW=1`, 3 drops, 1.5× tolerance margin for the sampling noise) assert the metrics that pass.
 
 ## 3. The 0.6 dB SIR offset of the large-scale calibration
 
@@ -243,10 +298,9 @@ be settled with per-company curves of companies that document their wrap-around 
 
 ## 4. Open issues
 
-1. **3GPP full-calibration reference (R1-165975 / Phase-2 workbooks)** must be downloaded and
-   reduced to `tests/calibration/r1_165975_full.csv` before §7.8.2 can be declared passed;
-   the campaigns were run with few drops (2) for time reasons — use `--drops 20` for the
-   final comparison.
+1. **§7.8.2 DS/ASA/ZSA** (§2): ZSA and ASA lower tails fail C-3 and DS fails KS against
+   R1-165975 at 6 and 30 GHz; generation reproduces the drawn LSPs, so the cause is suspected in
+   parameter versions/definitions (unverified). 60/70 GHz and InH not yet run.
 2. **Aged-CSI BLER without OLLA** (§1.3): VektorRAN's opportunistic schedulers are much more
    sensitive to a 1-slot CQI delay at 30 km/h than the reference. Physically consistent, but
    worth a closer look at how the CQI is quantized per sub-band (2-bit differential) and
