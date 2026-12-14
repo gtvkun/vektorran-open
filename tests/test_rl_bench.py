@@ -225,25 +225,25 @@ def test_run_all_quick():
 
 @pytest.mark.slow
 def test_run_v2_quick():
-    """benchmarks/drl/run_v2.py --quick: train (3 seeds → 1), evaluate, report and package."""
+    """benchmarks/drl/run_v2.py --quick: baselines, report and the short training demo."""
     import subprocess
     import sys
     from pathlib import Path
 
     pytest.importorskip("stable_baselines3")
-    pytest.importorskip("sb3_contrib")
     pytest.importorskip("matplotlib")
     here = Path(__file__).resolve().parents[1] / "benchmarks" / "drl"
     if not here.is_dir():
         pytest.skip("benchmarks/ not available")
-    for phase in ("train", "eval", "report", "package"):
+    for phase in ("baselines", "report", "demo"):
         p = subprocess.run(
-            [sys.executable, "run_v2.py", "--quick", "--force", "--jobs", "4", "--phase", phase, "--only",
+            [sys.executable, "run_v2.py", "--quick", "--force", "--jobs", "3", "--phase", phase, "--only",
              "bench_fullbuffer_7_v2"],
             cwd=here, capture_output=True, text=True, timeout=3600,
         )  # fmt: skip
         assert p.returncode == 0, phase + p.stdout[-3000:] + p.stderr[-3000:]
     res = here / "results_quick" / "v2"
-    assert (res / "tables" / "bench_fullbuffer_7_v2_agents.csv").is_file()
+    assert (res / "tables" / "bench_fullbuffer_7_v2.csv").is_file()
     assert (res / "figures" / "fig_v2_primary.png").is_file()
-    assert (here / "release" / "vektorran_drl_benchmark_v2_models_quick.zip").is_file()
+    assert (res / "demo" / "td3_s0" / "eval.json").is_file()
+    assert "usage demo" in p.stdout

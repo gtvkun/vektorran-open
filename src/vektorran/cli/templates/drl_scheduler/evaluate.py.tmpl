@@ -1,0 +1,72 @@
+"""Evaluate a trained {{name}} agent on the benchmark protocol against every baseline.
+
+    python evaluate.py runs/ddpg_s0/best_model.zip              # 20 evaluation seeds
+    python evaluate.py runs/ddpg_s0_quick/best_model.zip --quick
+    python evaluate.py runs/custom_s0/best_model.pt --seeds eval:5
+    python evaluate.py model.onnx                               # an exported actor
+
+Same seeds for every policy (paired comparison); report in ``eval/<run>/``: ``report.md``,
+``paired.csv`` (difference to each baseline with 95 % CI), ``summary.csv``, ``per_seed.csv``,
+``paired.png``. Equivalent CLI: ``vektor rl evaluate <model> --bench <bench> --env env.yaml``.
+
+PT-BR: Avalia um agente {{name}} treinado no protocolo do benchmark contra todas as referências.
+Mesmas sementes para todas as políticas (comparação pareada); relatório em ``eval/<execução>/``:
+``report.md``, ``paired.csv`` (diferença para cada referência com IC de 95 %), ``summary.csv``,
+``per_seed.csv``, ``paired.png``. CLI equivalente: ``vektor rl evaluate <modelo> --bench
+<bench> --env env.yaml``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from train import ENV_YAML, QUICK, bench_name  # noqa: E402
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("model", help="best_model.zip / .pt / .onnx")
+    ap.add_argument("--seeds", default="eval", help="eval | val | eval:5 | 1000-1004 | 1,2,3")
+    ap.add_argument("--quick", action="store_true", help="2 seeds, short episodes (smoke test)")
+    ap.add_argument("--extra", nargs="*", default=["gpf_b2", "gpf_b5"], help="extra baselines (gpf_b<β>)")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+
+    from vektorran.rl.harness import evaluate_on_bench
+
+    model = Path(a.model)
+    meta_f = model.parent / "agent.json"
+    meta = json.loads(meta_f.read_text()) if meta_f.is_file() else {}
+    policy = model
+    if model.suffix == ".pt":  # pure-PyTorch agent / PT-BR: agente em PyTorch puro
+        from agent import load_agent
+
+        policy = load_agent(model)
+    name = f"{meta.get('algo', model.stem)}-s{meta['seed']}" if "seed" in meta else model.stem
+    tag = (model.parent.name if meta else model.stem) + ("_onnx" if model.suffix == ".onnx" else "")
+    out = Path(a.out or ROOT / "eval" / tag)
+    rep = evaluate_on_bench(
+        policy,
+        bench_name(),
+        name=name,
+        seeds="eval:2" if a.quick and a.seeds == "eval" else a.seeds,
+        env_config=ENV_YAML,  # imports the plugins; same obs/action as the ONNX sidecar
+        # PT-BR: importa os plugins; mesma obs/ação do arquivo auxiliar do ONNX
+        extra_baselines=a.extra,
+        out=out,
+        algo=meta.get("algo"),
+        episode_slots=QUICK["episode_slots"] if a.quick else None,
+        progress=print,
+    )
+    print(rep.markdown)
+    print(f"report: {out / 'report.md'}")
+    return rep
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,45 @@
+# {{name}}: um escalonador DRL feito com o VektorRAN
+
+*English: [README.md](README.md)*
+
+Gerado por `vektor new drl-scheduler {{name}}` (benchmark `{{bench}}`). Tudo aqui é seu para
+editar; o VektorRAN fornece o simulador, o ambiente, as classes base e o protocolo de avaliação.
+
+| arquivo | o que fazer com ele |
+|---|---|
+| `env.yaml` | ambiente de treino: estende `{{bench}}`, seleciona a sua observação, ação e recompensa |
+| `observation.py` | atributos por UE que o agente vê (`PerUeObservation`) |
+| `reward.py` | o seu termo de recompensa (`CellRewardTerm`); o peso fica em `env.yaml` |
+| `action.py` | como a saída do agente vira métrica de escalonamento (`PfModulationAction`, `a = 0` é o PF) |
+| `agent.py` | DDPG/TD3/SAC/PPO do SB3 com hiperparâmetros, e `TorchDDPG`, um modelo em PyTorch puro |
+| `train.py` | treino com validação contra o PF, checkpoints, logs CSV/TensorBoard e retomada |
+| `evaluate.py` | avaliação nas 20 sementes de avaliação do benchmark contra todas as referências (IC 95 % pareado) |
+| `export_onnx.py` | exporta o ator para ONNX |
+| `tests/` | testes de contrato de observação/recompensa/ação e verificações de sanidade do ambiente |
+
+## Fluxo de trabalho
+
+```bash
+pytest tests                                   # contratos: rode depois de cada edição
+python train.py --quick                        # execução rápida (1–2 min) do pipeline inteiro
+python evaluate.py runs/ddpg_s0_quick/best_model.zip --quick
+
+python train.py --algo ddpg --steps 100000     # uma execução de verdade (horas numa CPU de notebook)
+python evaluate.py runs/ddpg_s0/best_model.zip # relatório em eval/ddpg_s0/report.md
+python export_onnx.py runs/ddpg_s0/best_model.zip
+```
+
+- **Interrompeu?** Rode o mesmo comando `train.py` de novo: ele retoma do último checkpoint.
+- **Acompanhar o treino ao vivo:** `vektor gui`, aba *Training monitor*, pasta `runs/`. Também
+  dá para usar `tensorboard --logdir runs`.
+- **Depurar:** `vektor rl inspect env.yaml` mostra estatísticas da observação, os termos de
+  recompensa, os problemas encontrados (NaN, atributos constantes, termos dominantes) e se as
+  ações mudam a alocação.
+- **Seu próprio algoritmo:** edite `TorchDDPG` em `agent.py` (laço Gymnasium cru) e treine com
+  `python train.py --algo custom`.
+
+A avaliação sempre usa a recompensa e as sementes do benchmark, nunca a sua recompensa de
+treino. Assim os resultados são comparáveis com as referências publicadas e com outros agentes.
+Relate a diferença pareada para o PF com o IC e o número de sementes de treino.
+
+Tutorial: *Criar seu escalonador DRL do zero* na documentação do VektorRAN.

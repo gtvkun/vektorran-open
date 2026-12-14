@@ -20,7 +20,7 @@ def vapp(tmp_path_factory):
 
 def test_build_app_tabs(vapp):
     names = list(vapp.tabs._names)
-    assert names == ["Catalog", "Scenario editor", "New component", "Run", "Compare", "Results"]
+    assert names == ["Catalog", "Scenario editor", "New component", "Run", "Compare", "Results", "Training monitor"]
     assert "proportional_fair" in vapp.cat_cards.object
     vapp.cat_kind.value = "pathloss"
     assert "free_space" in vapp.cat_cards.object and "proportional_fair" not in vapp.cat_cards.object

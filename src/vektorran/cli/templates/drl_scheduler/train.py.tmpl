@@ -1,0 +1,227 @@
+"""Train the {{name}} scheduler.
+
+    python train.py --quick                 # smoke run (~1-2 min): checks the whole pipeline
+    python train.py --algo ddpg --steps 100000 --seed 0
+    python train.py --algo custom           # the pure-PyTorch DDPG of agent.py
+
+Every ``--eval-every`` steps the deterministic policy and proportional fair are evaluated on the
+benchmark's validation seeds (benchmark reward); ``best_model`` keeps the best validation
+return. Run folder ``runs/<algo>_s<seed>[_quick]/``:
+
+* ``val_curve.csv`` (step, return, pf_return, diff, ...), ``progress.csv`` (algorithm losses),
+  ``monitor.csv`` (training episodes), TensorBoard events (``tensorboard --logdir runs``);
+* ``best_model`` / ``final_model`` (``.zip`` for SB3, ``.pt`` for ``custom``), ``agent.json``;
+* ``ckpt_*`` files: run the same command again to resume an interrupted run, or with a larger
+  ``--steps`` to continue training (``--fresh`` starts over).
+
+``vektor gui`` → tab "Training monitor" shows the curves live.
+
+PT-BR: Treina o escalonador {{name}}.
+
+A cada ``--eval-every`` passos a política determinística e o proportional fair são avaliados
+nas sementes de validação do benchmark (recompensa do benchmark); ``best_model`` guarda o
+melhor retorno de validação. Pasta da execução ``runs/<algo>_s<semente>[_quick]/``: curvas
+(``val_curve.csv``, ``progress.csv``, ``monitor.csv``, TensorBoard), modelos e arquivos
+``ckpt_*``: rode o mesmo comando de novo para retomar uma execução interrompida, ou com
+``--steps`` maior para continuar treinando (``--fresh`` recomeça). ``vektor gui`` → aba
+"Training monitor" mostra as curvas ao vivo.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import gymnasium as gym
+import numpy as np
+import yaml
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from agent import ALGOS, hyperparams, load_agent, make_agent  # noqa: E402
+
+ENV_YAML = ROOT / "env.yaml"
+QUICK = dict(steps=400, eval_every=200, n_val=1, episode_slots=40, warmup_slots=20)
+
+
+def bench_name():
+    """Benchmark scenario that env.yaml extends. PT-BR: Cenário de benchmark que env.yaml estende."""
+    return yaml.safe_load(ENV_YAML.read_text(encoding="utf-8"))["extends"]
+
+
+class SeedCycle(gym.Wrapper):
+    """Successive episodes use the benchmark's training seeds (never the validation/evaluation ones).
+
+    PT-BR: Episódios sucessivos usam as sementes de treino do benchmark (nunca as de validação/avaliação).
+    """
+
+    def __init__(self, env, seeds, start=0):
+        super().__init__(env)
+        self.seeds, self.k = list(seeds), int(start)
+
+    def reset(self, **kwargs):
+        kwargs["seed"] = int(self.seeds[self.k % len(self.seeds)])
+        self.k += 1
+        return self.env.reset(**kwargs)
+
+
+class CsvLog:
+    """Append rows (dicts) to a CSV file, header from the first row. PT-BR: Acrescenta linhas a um CSV."""
+
+    def __init__(self, path):
+        self.path, self.fields = Path(path), None
+        if self.path.is_file():
+            with open(self.path, encoding="utf-8") as fh:
+                self.fields = next(csv.reader(fh), None)
+
+    def __call__(self, row):
+        new = self.fields is None
+        self.fields = self.fields or list(row)
+        with open(self.path, "a", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=self.fields, extrasaction="ignore")
+            if new:
+                w.writeheader()
+            w.writerow(row)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--algo", default="ddpg", choices=ALGOS)
+    ap.add_argument("--steps", type=int, default=100_000, help="total training steps (slots)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--eval-every", type=int, default=10_000)
+    ap.add_argument("--n-val", type=int, default=3, help="validation seeds per evaluation")
+    ap.add_argument("--quick", action="store_true", help="tiny smoke run: %s" % QUICK)
+    ap.add_argument("--out", default=None, help="run folder (default runs/<algo>_s<seed>)")
+    ap.add_argument("--fresh", action="store_true", help="delete the run folder and start over")
+    a = ap.parse_args(argv)
+    if a.quick:
+        a.steps, a.eval_every, a.n_val = QUICK["steps"], QUICK["eval_every"], QUICK["n_val"]
+    short = {k: QUICK[k] for k in ("episode_slots", "warmup_slots")} if a.quick else {}
+    out = Path(a.out or ROOT / "runs" / f"{a.algo}_s{a.seed}{'_quick' if a.quick else ''}")
+    if a.fresh and out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True, exist_ok=True)
+    ext = ".pt" if a.algo == "custom" else ".zip"
+
+    from stable_baselines3.common.monitor import Monitor
+
+    from vektorran.rl.bench import load_benchmark
+    from vektorran.rl.env import VektorRanEnv
+    from vektorran.rl.evaluation import run_episode
+    from vektorran.rl.harness import bench_env
+
+    bench = bench_name()
+    spec = load_benchmark(str(ENV_YAML))
+    seeds = np.roll(spec.train_seeds, -101 * a.seed)
+    val_seeds = list(spec.val_seeds[: a.n_val])
+    state = json.loads((out / "ckpt.json").read_text()) if (out / "ckpt.json").is_file() else None
+    resume = state is not None and state.get("algo") == a.algo
+    if resume and state["step"] >= a.steps:
+        print(f"{out}: already trained for {state['step']} steps (use a larger --steps or --fresh)")
+        return out
+
+    env = SeedCycle(VektorRanEnv(str(ENV_YAML), **short), seeds, start=state["episodes"] if resume else 0)
+    env = Monitor(env, str(out / "monitor.csv"), override_existing=not resume)
+    val_env = bench_env(bench, ENV_YAML, **short)
+    print(f"{a.algo} on {bench} (env.yaml), {a.steps} steps, obs {env.observation_space.shape}, "
+          f"action {env.action_space.shape}, run folder {out}")  # fmt: skip
+
+    # ---- model (new or resumed) / PT-BR: modelo (novo ou retomado)
+    if resume:
+        part = len(list(out.glob("progress_part*.csv")))
+        if (out / "progress.csv").is_file() and a.algo != "custom":
+            (out / "progress.csv").rename(out / f"progress_part{part}.csv")
+        if a.algo == "custom":
+            from agent import TorchDDPG
+
+            model = TorchDDPG.load(out / "ckpt_model.pt", env=env)
+        else:
+            model = load_agent(out / "ckpt_model.zip", a.algo, env=env)
+            if (out / "ckpt_replay.pkl").is_file():
+                model.load_replay_buffer(str(out / "ckpt_replay.pkl"))
+        done, best, wall = state["step"], state["best"], state["wall_s"]
+        print(f"resumed at step {done}")
+    else:
+        model = make_agent(a.algo, env, seed=a.seed, quick=a.quick)
+        done, best, wall = 0, -np.inf, 0.0
+    if a.algo == "custom":
+        model.set_env(env)
+        log = CsvLog(out / "progress.csv")
+        try:
+            from torch.utils.tensorboard import SummaryWriter
+
+            tb = SummaryWriter(str(out / "tb"))
+        except ImportError:  # tensorboard not installed / PT-BR: tensorboard não instalado
+            tb = None
+
+        def custom_log(row):
+            log(row)
+            if tb is not None:
+                for k, v in row.items():
+                    if k != "step":
+                        tb.add_scalar(f"train/{k}", v, row["step"])
+
+        model.log = custom_log
+    else:
+        from stable_baselines3.common.logger import configure
+
+        fmts = ["csv"]
+        try:
+            import tensorboard  # noqa: F401
+
+            fmts.append("tensorboard")
+        except ImportError:
+            pass
+        model.set_logger(configure(str(out), fmts))
+
+    # ---- validation reference (PF, once) / PT-BR: referência de validação (PF, uma vez)
+    pf = {s: run_episode(val_env, "proportional_fair", s) for s in val_seeds}
+    curve = CsvLog(out / "val_curve.csv")
+    meta = {"algo": a.algo, "bench": bench, "env": "env.yaml", "seed": a.seed, "quick": a.quick,
+            "hyperparams": hyperparams(a.algo, a.quick), "val_seeds": val_seeds, **short}  # fmt: skip
+    (out / "agent.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+
+    while done < a.steps:
+        n = min(a.eval_every - done % a.eval_every, a.steps - done)
+        t0 = time.time()
+        model.learn(n, reset_num_timesteps=False)
+        wall += time.time() - t0
+        done += n
+        # validation / PT-BR: validação
+        got = {s: run_episode(val_env, model, s) for s in val_seeds}
+        ret = float(np.mean([got[s]["return"] for s in val_seeds]))
+        pf_ret = float(np.mean([pf[s]["return"] for s in val_seeds]))
+        row = {"step": done, "wall_s": round(wall, 1), "return": ret, "pf_return": pf_ret, "diff": ret - pf_ret}
+        for m in ("cell_tput_mbps", "jain", "tput_p5_mbps"):
+            if m in got[val_seeds[0]]:
+                row[m] = float(np.mean([got[s][m] for s in val_seeds]))
+                row[f"pf_{m}"] = float(np.mean([pf[s][m] for s in val_seeds]))
+        curve(row)
+        if ret > best:
+            best = ret
+            model.save(str(out / f"best_model{ext}"))
+        print(f"step {done:>8}: return {ret:9.3f}  PF {pf_ret:9.3f}  diff {ret - pf_ret:+8.3f}  ({wall:.0f} s)")
+        # checkpoint / PT-BR: checkpoint
+        if a.algo == "custom":
+            model.save(out / "ckpt_model.pt", with_buffer=True)
+        else:
+            model.save(str(out / "ckpt_model.zip"))
+            if hasattr(model, "save_replay_buffer"):
+                model.save_replay_buffer(str(out / "ckpt_replay.pkl"))
+        episodes = env.env.k if hasattr(env, "env") else 0
+        ck = {"algo": a.algo, "step": done, "episodes": episodes, "best": best, "wall_s": wall}
+        (out / "ckpt.json").write_text(json.dumps(ck), encoding="utf-8")
+    model.save(str(out / f"final_model{ext}"))
+    print(f"done: best validation return {best:.3f} -> {out / ('best_model' + ext)}")
+    print(f"next: python evaluate.py {out / ('best_model' + ext)}{' --quick' if a.quick else ''}")
+    return out
+
+
+if __name__ == "__main__":
+    main()

@@ -10,6 +10,18 @@ with ONNX Runtime on ``n_check`` observations (``|a_torch − a_onnx|_∞ ≤ at
 sidecar ``<path>.json`` stores the observation/action specs and ``u_max`` that
 ``scheduler/onnx`` (:class:`~vektorran.rl.onnx_scheduler.OnnxScheduler`) needs to run the policy
 without PyTorch.
+
+PT-BR: Exportação ONNX de políticas treinadas (``docs/specs/rl.md`` §9; precisa de ``torch`` + ``onnx`` +
+``onnxruntime``).
+
+:func:`to_onnx` exporta o ator **determinístico** de um modelo Stable-Baselines3 (TD3, DDPG, SAC, PPO, A2C, DQN)
+ou qualquer ``torch.nn.Module`` ``obs -> action`` com eixo de batch dinâmico (entrada ``obs`` ``[N, *obs_shape]``
+float32), incluindo o pós-processamento de ação do SB3 (desescalonamento de ações Box comprimidas, clipping,
+argmax). A normalização de observação do VektorRAN é fixa e física, então nenhuma estatística precisa ser
+embutida. A exportação é validada com o ONNX Runtime em ``n_check`` observações (``|a_torch − a_onnx|_∞ ≤ atol``)
+e um arquivo JSON auxiliar ``<path>.json`` guarda as specs de observação/ação e o ``u_max`` de que o
+``scheduler/onnx`` (:class:`~vektorran.rl.onnx_scheduler.OnnxScheduler`) precisa para rodar a política sem
+PyTorch.
 """
 
 from __future__ import annotations
@@ -65,7 +77,12 @@ def to_onnx(
     seed: int = 0,
 ) -> dict[str, Any]:
     """Export ``model`` for ``env`` (a ``VektorRanEnv``, single agent cell, array observation)
-    to ``path``; returns ``{"path", "sidecar", "max_abs_err", "n_check"}``."""
+    to ``path``; returns ``{"path", "sidecar", "max_abs_err", "n_check"}``.
+
+    PT-BR: Exporta ``model`` para ``env`` (um ``VektorRanEnv``, uma célula agente, observação em array) em ``path``;
+    devolve
+    ``{"path", "sidecar", "max_abs_err", "n_check"}``.
+    """
     import torch
     from gymnasium import spaces
 
@@ -78,6 +95,7 @@ def to_onnx(
     path.parent.mkdir(parents=True, exist_ok=True)
     dummy = torch.zeros((1, *obs_space.shape), dtype=torch.float32)
     with warnings.catch_warnings():  # legacy (TorchScript) exporter: deprecation / tracer notices
+        # PT: exportador legado (TorchScript): avisos de depreciação / do tracer
         warnings.simplefilter("ignore")
         torch.onnx.export(
             mod,

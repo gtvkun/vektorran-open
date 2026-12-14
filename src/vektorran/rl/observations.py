@@ -8,6 +8,17 @@ scenarios and an exported ONNX model needs no normalization statistics); every v
 
 ``observe(ctx, last_report, *, view=None)``: ``view`` (:class:`~vektorran.rl.view.CellView`)
 selects the agent cell; without it the cell ``params.cell`` is used.
+
+PT-BR: Construtores de observação (kind ``observation``, ``docs/specs/rl.md`` §5).
+
+Todas as observações são o que o gNB sabe no momento da decisão (CSI atrasada, estimativas da LA, filas, estado
+do HARQ, a EWMA do framework) — nunca o canal verdadeiro do slot. A normalização é **fixa e física** (mesmas
+constantes em todo cenário, para que uma política se transfira entre cenários e um modelo ONNX exportado não
+precise de estatísticas de normalização); todo valor está em [0, 1] e as posições de UE de preenchimento são
+todas zero.
+
+``observe(ctx, last_report, *, view=None)``: ``view`` (:class:`~vektorran.rl.view.CellView`) seleciona a célula
+agente; sem ela é usada a célula ``params.cell``.
 """
 
 from __future__ import annotations
@@ -23,6 +34,7 @@ from vektorran.rl.base import RlComponent, gym_spaces
 from vektorran.rl.view import CellView, bits_max_rb
 
 #: Column order of the per-UE feature matrix (``rl.md`` §5.1 + ``eligible``).
+#: PT-BR: Ordem das colunas da matriz de features por UE (``rl.md`` §5.1 + ``eligible``).
 UE_FEATURES: tuple[str, ...] = (
     "valid",
     "eligible",
@@ -47,6 +59,7 @@ UE_FEATURES: tuple[str, ...] = (
 _LOG_TPUT = np.log1p(1e9)  # 1 Gbit/s
 _LOG_BUF = np.log1p(1e8)  # 100 MB
 _LOG_PDB = np.log10(1100.0)  # largest PDB of TS 23.501 Table 5.7.4-1 is 1000 ms (+10 %)
+# PT: o maior PDB da TS 23.501 Tabela 5.7.4-1 é 1000 ms (+10 %)
 
 
 def _clip01(x: np.ndarray) -> np.ndarray:
@@ -54,12 +67,18 @@ def _clip01(x: np.ndarray) -> np.ndarray:
 
 
 def sinr_norm(x_db: np.ndarray) -> np.ndarray:
-    """clip((x + 10) / 40, 0, 1): −10 dB → 0, 30 dB → 1."""
+    """clip((x + 10) / 40, 0, 1): −10 dB → 0, 30 dB → 1.
+
+    PT-BR: clip((x + 10) / 40, 0, 1): −10 dB → 0, 30 dB → 1.
+    """
     return _clip01((np.asarray(x_db, dtype=float) + 10.0) / 40.0)
 
 
 #: Optional within-cell relative columns of ``ue_features`` (``relative=True``): each value is
 #: divided by its maximum over the visible UEs of the cell (scale-free; 1 = best UE of the cell).
+#: PT-BR: Colunas relativas opcionais dentro da célula de ``ue_features`` (``relative=True``): cada valor é dividido
+#: pelo
+#: seu máximo sobre os UEs visíveis da célula (sem escala; 1 = melhor UE da célula).
 REL_FEATURES: tuple[str, ...] = ("rate_rel", "tput_rel", "pf_rel", "hol_rel", "cell_load")
 
 
@@ -68,7 +87,13 @@ def relative_feature_matrix(ctx: SlotContext, view: CellView) -> np.ndarray:
 
     ``rate_rel`` = r̂_u / max r̂ (r̂ = mean bits/RB of the LA estimate), ``tput_rel`` = R̄_u / max R̄,
     ``pf_rel`` = (r̂_u/R̄_u) / max(r̂/R̄) (the wideband PF metric), ``hol_rel`` = W_u / max W
-    (0 when no UE has data waiting), ``cell_load`` = visible UEs / U_max (same in every row)."""
+    (0 when no UE has data waiting), ``cell_load`` = visible UEs / U_max (same in every row).
+
+    PT-BR: Matriz float32 [U_max, 5] de :data:`REL_FEATURES` para ``view`` (linhas de preenchimento = 0). ``rate_rel`` =
+    r̂_u / max r̂ (r̂ = bits/RB médios da estimativa da LA), ``tput_rel`` = R̄_u / max R̄, ``pf_rel`` = (r̂_u/R̄_u) /
+    max(r̂/R̄) (a métrica PF de banda larga), ``hol_rel`` = W_u / max W (0 quando nenhum UE tem dados esperando),
+    ``cell_load`` = UEs visíveis / U_max (igual em toda linha).
+    """
     u = view.safe
     valid = view.valid
     nb = ctx.info.n_rb
@@ -88,7 +113,10 @@ def relative_feature_matrix(ctx: SlotContext, view: CellView) -> np.ndarray:
 
 
 def ue_feature_matrix(ctx: SlotContext, view: CellView, csi_age_ref_slots: float = 10.0) -> np.ndarray:
-    """[U_max, F] float32 matrix of :data:`UE_FEATURES` for ``view`` (padding rows = 0)."""
+    """[U_max, F] float32 matrix of :data:`UE_FEATURES` for ``view`` (padding rows = 0).
+
+    PT-BR: Matriz float32 [U_max, F] de :data:`UE_FEATURES` para ``view`` (linhas de preenchimento = 0).
+    """
     info = ctx.info
     u = view.safe
     valid = view.valid
@@ -162,7 +190,10 @@ class UeFeatures(RlComponent):
 
     @property
     def features(self) -> tuple[str, ...]:
-        """Column names of the observation matrix."""
+        """Column names of the observation matrix.
+
+        PT-BR: Nomes das colunas da matriz de observação.
+        """
         allf = UE_FEATURES + (REL_FEATURES if self.params.relative else ())
         return tuple(self.params.columns) if self.params.columns else allf
 
@@ -302,12 +333,14 @@ class GraphObservation(RlComponent):
         sinr[~v.valid] = 0.0
         rate[~v.valid] = 0.0
         # RB nodes
+        # PT: nós de RB
         occ = np.zeros(nb)
         if last_report is not None:
             occ = (np.asarray(last_report.allocation.rb_owner)[v.cell] >= 0).astype(float)
         nvalid = max(int(v.valid.sum()), 1)
         x_rb = np.stack([occ, sinr.sum(axis=0) / nvalid], axis=1)
         # cell nodes
+        # PT: nós de célula
         serv = np.asarray(ctx.serving_cell)
         n_per = np.bincount(serv[serv >= 0], minlength=nc)[:nc].astype(float)
         util = np.zeros(nc)
@@ -318,11 +351,13 @@ class GraphObservation(RlComponent):
         sb = np.bincount(serv[serv >= 0], weights=bufn[serv >= 0], minlength=nc)[:nc]
         x_cell = np.stack([np.minimum(n_per / um, 1.0), util, np.divide(sb, np.maximum(n_per, 1.0))], axis=1)
         # UE–RB edges (complete bipartite over the visible UEs)
+        # PT: arestas UE–RB (bipartido completo sobre os UEs visíveis)
         uu, bb = np.meshgrid(np.arange(um), np.arange(nb), indexing="ij")
         m_ur = np.repeat(v.valid, nb)
         ei_ur = np.stack([np.where(m_ur, uu.ravel(), -1), np.where(m_ur, bb.ravel(), -1)]).astype(np.int64)
         ea_ur = np.stack([rate.ravel(), sinr.ravel()], axis=1)
         # cell -> UE interference edges (large-scale received power, as reported by L3 RSRP)
+        # PT: arestas de interferência célula -> UE (potência recebida de grande escala, como reportada pelo RSRP de L3)
         ei_cu = np.full((2, um * k), -1, dtype=np.int64)
         ea_cu = np.zeros((um * k, 1))
         m_cu = np.zeros(um * k, dtype=bool)
@@ -358,7 +393,10 @@ class GraphObservation(RlComponent):
 
 
 def graph_to_pyg(obs: dict[str, np.ndarray]) -> Any:  # pragma: no cover - optional dependency
-    """Convert a ``graph`` observation to ``torch_geometric.data.HeteroData`` (needs PyG)."""
+    """Convert a ``graph`` observation to ``torch_geometric.data.HeteroData`` (needs PyG).
+
+    PT-BR: Converte uma observação ``graph`` em ``torch_geometric.data.HeteroData`` (precisa do PyG).
+    """
     import torch
     from torch_geometric.data import HeteroData
 

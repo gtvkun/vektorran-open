@@ -1,8 +1,10 @@
 # DRL scheduler benchmark
 
 > Two versions: **v1** (sections 1–3, discussion, cost, files: unchanged, reproduced by
-> `run_all.py`) and **[v2](#benchmark-v2)** (recalibrated reward, smaller action scale,
-> per-UE shared actor, 100 000 training steps and three training seeds, `run_v2.py`).
+> `run_all.py`) and **[v2](#benchmark-v2)**: a reference protocol (recalibrated reward,
+> smaller action scale) with baseline results only. **Bring your own agent**: build it with
+> [Build your DRL scheduler from scratch](tutorials/10-drl-from-scratch.md) and evaluate it
+> with `vektor rl evaluate <model> --bench <name>`.
 
 This page is the reference result for deep-reinforcement-learning (DRL) schedulers in
 VektorRAN: four benchmark scenarios with a fixed evaluation protocol, four agents (DDPG, TD3,
@@ -282,3 +284,163 @@ resumed: finished runs and evaluations are skipped (`--force` re-runs them).
     * `reference/`: the tables of this page (CSV / Markdown) and `selected.json`.
 * `results/` (git-ignored): models, logs (`progress.csv`, TensorBoard `tb/`), learning curves
   (`val_curve.csv`) and per-seed evaluations.
+
+## Benchmark v2
+
+v2 is a **reference protocol with baseline results: bring your own agent.** VektorRAN does not
+ship trained agents for it. You develop your scheduler with the toolkit (`vektor new
+drl-scheduler`, see [Build your DRL scheduler from scratch](tutorials/10-drl-from-scratch.md)),
+and you compare it with the baselines below on the same evaluation seeds:
+
+```bash
+vektor rl evaluate runs/ddpg_s0/best_model.zip --bench bench_fullbuffer_7_v2 --env-config env.yaml
+```
+
+The command writes `report.md`, `paired.csv` (difference to every baseline, 95 % paired
+bootstrap CI), `summary.csv`, `per_seed.csv` and `paired.png`. The baselines are computed once
+per benchmark configuration and cached. Your training reward may differ from the benchmark
+reward; the evaluation always uses the benchmark reward. Report the paired difference to PF
+with its CI and the number of training seeds.
+
+v1 found no headroom for DRL above PF and listed what to change. v2 applies the changes to the
+protocol. The v1 files, results and text above are unchanged and are still reproduced by
+`run_all.py`.
+
+```bash
+python benchmarks/drl/sweep_weights.py --bench bench_fullbuffer_7_v2   # calibration of the weight
+python benchmarks/drl/run_v2.py --phase baselines --jobs 3             # baselines (resumable)
+python benchmarks/drl/run_v2.py --phase report                         # tables + figures
+python benchmarks/drl/run_v2.py --phase demo                           # short training demo
+```
+
+The `demo` phase trains TD3 (per-UE shared actor) for 3000 steps and evaluates it on 5 seeds.
+It shows the tooling end to end and is a smoke test. It is **not** a benchmark result.
+
+### What changed from v1
+
+| | v1 | v2 |
+|---|---|---|
+| scenarios | `bench_*` | `bench_*_v2` (same network, UEs, traffic, seeds) |
+| CSI delay | 4 slots (2 ms), pinned | catalog default 4·2^μ slots = 4 ms (TS 38.214 §5.2.2.5) |
+| handover (mobility) | 30 ms preparation / 30 ms interruption, pinned | component default 40 / 40 ms |
+| full-buffer reward | throughput + 0.6·Jain (+ 1·pf_utility inherited, see below) | throughput + **1.0**·Jain, exactly |
+| QoS reward | throughput + delay_norm + 0.5·gbr_deficit + drops (+ 0.6·Jain + 1·pf_utility inherited) | throughput + delay_norm + 0.5·gbr_deficit + drops, exactly |
+| action | `scores`, κ = 2 | `scores`, **κ = 0.5** (metric PF·e^{0.5·a}, a ∈ [−1, 1]) |
+| extra baselines | – | generalized PF r/R̄^β with β = 2 and β = 5 |
+| agents | DDPG, TD3, SAC, PPO-rule, trained and reported | none: bring your own |
+
+**Correction to v1.** The v1 scenarios extend `drl_small`, and the scenario loader merges the
+`rl.reward` mappings. So the v1 rewards also contain the `drl_small` term `pf_utility: 1.0`,
+and the v1 QoS reward also contains `jain: 0.6`. The v1 tables used these rewards for every
+policy, so the comparisons stay paired and valid. The reward descriptions in section 1 are
+incomplete, though. The v2 scenarios set the unwanted terms to 0 explicitly, and a test checks
+the effective weights.
+
+### Calibration of the fairness weight
+
+`sweep_weights.py` runs round robin and the generalized PF family M = r / R̄^β (β = 0 is
+Max C/I, β = 1 is PF) on 10 calibration seeds (800–809). These seeds are inside the training
+range and disjoint from the validation and evaluation seeds. The script records Σ throughput
+and Σ Jain per episode, so the return of every rule can be computed for any weight w without
+re-running.
+
+![Calibration sweep](assets/benchmark_drl/fig_v2_sweep.png)
+
+The trade-off is almost linear in β:
+
+* with w ≤ 0.3, Max C/I is the best rule;
+* with w ≈ 0.6 (the v1 weight), all rules from β = 0 to 1.5 are within ±6 points, and none is
+  significantly better than PF;
+* with w ≥ 1, the best fixed rule is a fairer one than PF.
+
+v2 uses **w = 1.0**. PF is then clearly not optimal: β = 3–5 score about 14 points above it on
+the calibration seeds, and the paired CI excludes 0. PF still beats Max C/I by 43 and round
+robin by 37. The return of the family is flat for β ≥ 2, so the weight does not point at one
+obvious rule. A larger weight (1.5) gives more headroom (+47), but its optimum is "as fair as
+possible". That optimum is close to round robin with a channel tie-break, which is a less
+interesting target. The same weight is used, without separate calibration, for
+`bench_mobility_v2` and `bench_multicell_v2`.
+
+### Baseline results
+
+20 evaluation seeds per benchmark. The tables give the mean of each metric, and the paired
+difference of the episode return to PF with its 95 % bootstrap CI (**bold** when the CI
+excludes 0). Tables: `benchmarks/drl/reference/v2/`.
+
+![v2 baselines: paired difference to PF](assets/benchmark_drl/fig_v2_primary.png)
+
+**bench_fullbuffer_7_v2** (return = Σ throughput + 1.0·Σ Jain)
+
+| policy | Δ return vs PF [95 % CI] | return | cell tput [Mbit/s] | UE p5 [Mbit/s] | Jain |
+|---|---|---|---|---|---|
+| PF | reference | 309.3 | 15.6 | 1.035 | 0.711 |
+| RR | **−32.2 [−37.1, −27.0]** | 277.2 | 11.6 | 0.721 | 0.678 |
+| Max C/I | **−49.8 [−63.3, −34.8]** | 259.6 | 25.1 | 0.069 | 0.309 |
+| M-LWDF | 0 (= PF) | 309.3 | 15.6 | 1.035 | 0.711 |
+| EXP / LOG rule | **−32.6 [−45.8, −21.0]** | 276.8 | 13.1 | 0.824 | 0.669 |
+| GPF β = 2 | **+15.4 [+8.5, +22.5]** | 324.7 | 11.4 | 1.265 | 0.887 |
+| GPF β = 5 | **+19.3 [+8.8, +30.2]** | 328.6 | 8.56 | 1.306 | 0.965 |
+
+**bench_qos_mixed_v2** (return = throughput + delay_norm + 0.5·gbr_deficit + drops)
+
+| policy | Δ return vs PF [95 % CI] | return | cell tput [Mbit/s] | UE p5 [Mbit/s] | delay p95 [ms] | loss ratio |
+|---|---|---|---|---|---|---|
+| PF | reference | 16.6 | 12.0 | 0.050 | 85.6 | 0.038 |
+| RR | **−17.2 [−22.7, −11.9]** | −0.5 | 10.0 | 0.046 | 80.2 | 0.048 |
+| Max C/I | −1.0 [−7.2, +5.3] | 15.7 | 13.2 | 0.019 | 58.7 | 0.068 |
+| M-LWDF | **−4.4 [−7.2, −1.7]** | 12.2 | 10.9 | 0.056 | 79.7 | 0.026 |
+| EXP rule | **−28.4 [−39.0, −18.3]** | −11.8 | 9.57 | 0.033 | 87.6 | 0.025 |
+| LOG rule | **−23.3 [−31.7, −15.3]** | −6.6 | 10.1 | 0.053 | 86.8 | 0.034 |
+
+**bench_mobility_v2** (return = Σ throughput + 1.0·Σ Jain)
+
+| policy | Δ return vs PF [95 % CI] | return | cell tput [Mbit/s] | UE p5 [Mbit/s] | Jain |
+|---|---|---|---|---|---|
+| PF | reference | 253.1 | 10.6 | 0.503 | 0.575 |
+| RR | **−5.4 [−9.2, −1.9]** | 247.6 | 8.90 | 0.470 | 0.599 |
+| Max C/I | **−26.6 [−43.1, −9.7]** | 226.5 | 19.7 | 0.080 | 0.273 |
+| M-LWDF | 0 (= PF) | 253.1 | 10.6 | 0.503 | 0.575 |
+| EXP / LOG rule | −4.4 [−11.3, +2.5] | 248.7 | 10.0 | 0.478 | 0.570 |
+| GPF β = 2 | **+27.2 [+18.0, +36.3]** | 280.3 | 6.69 | 0.701 | 0.801 |
+| GPF β = 5 | **+46.3 [+32.0, +60.1]** | 299.4 | 4.66 | 0.787 | 0.955 |
+
+**bench_multicell_v2** (3 agent cells, return = Σ throughput + 1.0·Σ Jain, averaged over cells)
+
+| policy | Δ return vs PF [95 % CI] | return | cell tput [Mbit/s] | UE p5 [Mbit/s] | Jain |
+|---|---|---|---|---|---|
+| PF | reference | 314.7 | 16.0 | 0.570 | 0.664 |
+| RR | **−31.2 [−34.3, −28.0]** | 283.5 | 12.1 | 0.373 | 0.616 |
+| Max C/I | **−45.6 [−55.2, −36.6]** | 269.1 | 25.8 | 0.001 | 0.263 |
+| M-LWDF | 0 (= PF) | 314.7 | 16.0 | 0.570 | 0.664 |
+| EXP / LOG rule | **−31.1 [−38.5, −24.4]** | 283.7 | 13.6 | 0.325 | 0.609 |
+| GPF β = 2 | **+12.7 [+8.7, +16.5]** | 327.5 | 11.8 | 0.784 | 0.780 |
+| GPF β = 5 | **+16.6 [+10.2, +22.3]** | 331.3 | 8.86 | 0.814 | 0.826 |
+
+![v2 baselines: throughput / cell-edge trade-off](assets/benchmark_drl/fig_v2_tradeoff.png)
+
+What this means for your agent:
+
+* **There is headroom above PF.** A fixed, fairer PF rule (GPF β = 2–5) beats PF significantly
+  on the three throughput/Jain benchmarks. An agent that does not beat **GPF β = 5** has not
+  learned more than a better fixed exponent. That is the bar to clear.
+* **QoS is different.** No baseline beats PF there. Max C/I ties it: its lower delay
+  compensates its unfairness.
+* With `scores` / `pf_mult` (κ = 0.5) the action a = 0 is PF exactly, so an agent whose actor
+  starts at zero starts at the reference (`vektorran.rl.sb3.pf_residual_init`).
+* The action range limits how far an agent can move from PF. GPF β = 5 corresponds to
+  a_u = −4·ln R̄_u / κ (up to a constant), that is per-UE offsets of 8·Δln R̄ with κ = 0.5.
+  These leave a ∈ [−1, 1] as soon as two UEs' average throughputs differ by more than about
+  30 %. An agent therefore has to reach the GPF behaviour through the state (for example by
+  acting on the UEs that matter in each slot), not by copying the rule.
+
+### Files (v2)
+
+* `src/vektorran/catalog/bench/*_v2.yaml`: the protocol (scenario, reward, seeds, metrics,
+  baselines).
+* `vektorran.rl.harness`: `evaluate_on_bench` (behind `vektor rl evaluate --bench`).
+* `vektorran.rl.extend`, `vektorran.testing.rl`, `vektorran.rl.debug`: base classes, contract
+  checks and debugging helpers for your own observation, reward and action.
+* `vektorran.rl.policies`: per-UE shared (permutation-equivariant) actors `SetTD3Policy` and
+  `SetSACPolicy` for SB3.
+* `benchmarks/drl/run_v2.py`, `report_v2.py`, `sweep_weights.py`; `reference/v2/`: tables of
+  this section and the calibration sweep.

@@ -8,6 +8,14 @@
 * :func:`make_model` / :func:`train` build and train an SB3 agent on a
   :class:`~vektorran.rl.env.VektorRanEnv` with the defaults of the DDPG example
   (``examples/rl/train_ddpg_scores.py``).
+
+PT-BR: Auxiliares do Stable-Baselines3 por trás de ``vektor rl`` (extra ``[rl]``).
+
+* :func:`load_model` carrega um checkpoint ``.zip`` do SB3. Contorna uma incompatibilidade entre versões recentes
+  do PyTorch (2.15) e o SB3 2.9: ``torch.load`` falha (erro de "checkpoint file is corrupted") ao ler um membro
+  ``.pth`` direto do arquivo zip do SB3. O arquivo não está corrompido; os membros são lidos para a memória antes.
+* :func:`make_model` / :func:`train` montam e treinam um agente SB3 num :class:`~vektorran.rl.env.VektorRanEnv`
+  com os padrões do exemplo DDPG (``examples/rl/train_ddpg_scores.py``).
 """
 
 from __future__ import annotations
@@ -23,15 +31,21 @@ from typing import Any
 import numpy as np
 
 #: SB3 algorithms usable from ``vektor rl train`` (``sb3_contrib`` is not required).
+#: PT-BR: Algoritmos SB3 utilizáveis a partir de ``vektor rl train`` (``sb3_contrib`` não é necessário).
 ALGOS = ("ddpg", "td3", "sac", "ppo", "a2c")
 OFF_POLICY = ("ddpg", "td3", "sac")
 #: ``sb3_contrib`` algorithms that :func:`load_model` also knows (``maskppo`` = MaskablePPO).
+#: PT-BR: Algoritmos do ``sb3_contrib`` que :func:`load_model` também conhece (``maskppo`` = MaskablePPO).
 CONTRIB_ALGOS = {"maskppo": "MaskablePPO"}
 
 
 def algo_class(algo: str) -> type:
     """SB3 class for ``algo`` (case-insensitive name from :data:`ALGOS`, or ``maskppo`` for
-    ``sb3_contrib.MaskablePPO``)."""
+    ``sb3_contrib.MaskablePPO``).
+
+    PT-BR: Classe SB3 para ``algo`` (nome de :data:`ALGOS` sem diferenciar maiúsculas, ou ``maskppo`` para
+    ``sb3_contrib.MaskablePPO``).
+    """
     import stable_baselines3 as sb3
 
     name = algo.lower()
@@ -46,7 +60,10 @@ def algo_class(algo: str) -> type:
 
 @contextlib.contextmanager
 def _in_memory_torch_load() -> Iterator[None]:
-    """Make SB3's ``th.load(<zip member>)`` read the member into a BytesIO first."""
+    """Make SB3's ``th.load(<zip member>)`` read the member into a BytesIO first.
+
+    PT-BR: Faz o ``th.load(<membro do zip>)`` do SB3 ler o membro para um BytesIO antes.
+    """
     from stable_baselines3.common import save_util
 
     th = save_util.th
@@ -65,7 +82,10 @@ def _in_memory_torch_load() -> Iterator[None]:
 
 
 def infer_algo(path: str | Path) -> str | None:
-    """Algorithm guessed from the file name (``ddpg_scores.zip`` -> ``ddpg``), else None."""
+    """Algorithm guessed from the file name (``ddpg_scores.zip`` -> ``ddpg``), else None.
+
+    PT-BR: Algoritmo deduzido do nome do arquivo (``ddpg_scores.zip`` -> ``ddpg``), senão None.
+    """
     stem = Path(path).stem.lower()
     for a in (*CONTRIB_ALGOS, *ALGOS):
         if stem == a or stem.startswith(a + "_") or stem.endswith("_" + a):
@@ -74,7 +94,10 @@ def infer_algo(path: str | Path) -> str | None:
 
 
 def load_model(path: str | Path, algo: str | None = None, env: Any = None, **kwargs: Any) -> Any:
-    """Load an SB3 checkpoint (``algo`` inferred from the file name when omitted)."""
+    """Load an SB3 checkpoint (``algo`` inferred from the file name when omitted).
+
+    PT-BR: Carrega um checkpoint SB3 (``algo`` deduzido do nome do arquivo quando omitido).
+    """
     algo = algo or infer_algo(path)
     if algo is None:
         raise ValueError(f"cannot infer the algorithm of {path}; pass algo= (one of {', '.join(ALGOS)})")
@@ -97,7 +120,12 @@ def make_model(
 ) -> Any:
     """SB3 model with the example defaults: off-policy algorithms use a 50k replay buffer,
     300 learning-start steps, batch 128, ``gamma=0`` (immediate reward) and Gaussian exploration
-    noise ``noise`` (DDPG/TD3); on-policy ones use SB3 defaults with ``gamma=0.95``."""
+    noise ``noise`` (DDPG/TD3); on-policy ones use SB3 defaults with ``gamma=0.95``.
+
+    PT-BR: Modelo SB3 com os padrões do exemplo: algoritmos off-policy usam replay buffer de 50k, 300 passos antes de
+    aprender, batch 128, ``gamma=0`` (recompensa imediata) e ruído de exploração gaussiano ``noise`` (DDPG/TD3); os
+    on-policy usam os padrões do SB3 com ``gamma=0.95``.
+    """
     cls = algo_class(algo)
     a = algo.lower()
     opts: dict[str, Any] = {"learning_rate": learning_rate, "policy_kwargs": {"net_arch": list(net_arch)}}
@@ -117,7 +145,12 @@ def make_model(
 
 def seeded_env(env_kwargs: Mapping[str, Any], seeds: range = range(0, 1000)) -> Any:
     """``Monitor(VektorRanEnv(**env_kwargs))`` whose successive episodes use ``seeds`` (training
-    seeds disjoint from the evaluation seeds 1000+)."""
+    seeds disjoint from the evaluation seeds 1000+).
+
+    PT-BR: ``Monitor(VektorRanEnv(**env_kwargs))`` cujos episódios sucessivos usam ``seeds`` (sementes de treino
+    disjuntas
+    das sementes de avaliação 1000+).
+    """
     from stable_baselines3.common.monitor import Monitor
 
     from vektorran.rl.env import VektorRanEnv
@@ -143,7 +176,11 @@ def train(
 ) -> dict[str, Any]:
     """Train ``algo`` for ``steps`` environment steps; save ``<out>/<algo>.zip`` (and
     ``<out>/actor.onnx`` when ``onnx`` and the ``[onnx]`` extra is installed). Returns
-    ``{"model", "path", "onnx", "seconds"}``."""
+    ``{"model", "path", "onnx", "seconds"}``.
+
+    PT-BR: Treina ``algo`` por ``steps`` passos de ambiente; salva ``<out>/<algo>.zip`` (e ``<out>/actor.onnx`` quando
+    ``onnx`` e o extra ``[onnx]`` estão instalados). Devolve ``{"model", "path", "onnx", "seconds"}``.
+    """
     import torch
 
     torch.set_num_threads(1)
@@ -164,6 +201,7 @@ def train(
 
                 info["onnx"] = to_onnx(model, VektorRanEnv(**dict(env_kwargs)), out / "actor.onnx")
             except (ImportError, TypeError) as exc:  # no [onnx] extra / unsupported policy
+                # PT: sem o extra [onnx] / política não suportada
                 info["onnx_error"] = str(exc)
     return info
 
@@ -172,7 +210,13 @@ class NormalizedPolicy:
     """An SB3 model with fixed observation normalization ``clip((obs − μ)/√(σ² + ε), ±c)`` (the
     statistics of ``VecNormalize`` frozen at the end of training, stored as ``obs_norm.npz``).
     ``predict(obs, deterministic=True)`` accepts one observation (or a batch) like SB3;
-    ``action_masks`` is passed on to models that take it (``MaskablePPO``)."""
+    ``action_masks`` is passed on to models that take it (``MaskablePPO``).
+
+    PT-BR: Um modelo SB3 com normalização de observação fixa ``clip((obs − μ)/√(σ² + ε), ±c)`` (as estatísticas do
+    ``VecNormalize`` congeladas no fim do treino, guardadas em ``obs_norm.npz``). ``predict(obs, deterministic=True)``
+    aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o aceitam
+    (``MaskablePPO``).
+    """
 
     def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,
                  clip: float = 10.0, eps: float = 1e-8):  # fmt: skip
@@ -203,19 +247,28 @@ class NormalizedPolicy:
 
 
 def save_obs_norm(path: str | Path, vecnormalize: Any) -> None:
-    """Store the observation statistics of an SB3 ``VecNormalize`` as ``npz`` (no pickle)."""
+    """Store the observation statistics of an SB3 ``VecNormalize`` as ``npz`` (no pickle).
+
+    PT-BR: Guarda as estatísticas de observação de um ``VecNormalize`` do SB3 em ``npz`` (sem pickle).
+    """
     rms = vecnormalize.obs_rms
     np.savez(path, mean=rms.mean, var=rms.var, clip=vecnormalize.clip_obs, eps=vecnormalize.epsilon)
 
 
 def load_policy(model_path: str | Path, algo: str | None = None, obs_norm: str | Path | None = None) -> Any:
     """:func:`load_model` + the frozen observation normalization (``obs_norm.npz`` next to the
-    model, when present) → :class:`NormalizedPolicy` (usable by :func:`vektorran.rl.evaluate`)."""
+    model, when present) → :class:`NormalizedPolicy` (usable by :func:`vektorran.rl.evaluate`).
+
+    PT-BR: :func:`load_model` + a normalização de observação congelada (``obs_norm.npz`` ao lado do modelo, quando
+    existe)
+    → :class:`NormalizedPolicy` (utilizável por :func:`vektorran.rl.evaluate`).
+    """
     model_path = Path(model_path)
     model = load_model(model_path, algo=algo)
     if obs_norm is not None:
         norm = Path(obs_norm)
     else:  # <stem>_obs_norm.npz (e.g. td3_best_obs_norm.npz), else obs_norm.npz in the same folder
+        # PT: <stem>_obs_norm.npz (ex.: td3_best_obs_norm.npz), senão obs_norm.npz na mesma pasta
         norm = model_path.with_name(model_path.stem + "_obs_norm.npz")
         if not norm.is_file():
             norm = model_path.with_name("obs_norm.npz")
@@ -223,3 +276,38 @@ def load_policy(model_path: str | Path, algo: str | None = None, obs_norm: str |
         d = np.load(norm)
         return NormalizedPolicy(model, d["mean"], d["var"], float(d["clip"]), float(d["eps"]))
     return NormalizedPolicy(model)
+
+
+def pf_residual_init(model: Any, algo: str | None = None) -> Any:
+    """Zero the last actor layer so the initial deterministic action is ``a = 0``.
+
+    With an action whose neutral value reproduces proportional fair (``scores``/``pf_mult``,
+    :class:`~vektorran.rl.extend.PfModulationAction`) the untrained agent *is* PF, and learning
+    starts from a good scheduler instead of a random one. DDPG/TD3: actor and target; SAC: mean
+    to 0 and a small initial std; PPO/A2C: small logits (near-uniform choice). Returns ``model``.
+
+    PT-BR: Zera a última camada do ator para que a ação determinística inicial seja ``a = 0``.
+    Com uma ação cuja neutra reproduz o proportional fair, o agente não treinado *é* o PF e o
+    aprendizado começa de um bom escalonador em vez de um aleatório. DDPG/TD3: ator e alvo; SAC:
+    média 0 e desvio inicial pequeno; PPO/A2C: logits pequenos. Devolve ``model``.
+    """
+    import torch as th
+
+    a = (algo or type(model).__name__).lower()
+    with th.no_grad():
+        if a in ("ddpg", "td3"):
+            for actor in (model.actor, model.actor_target):
+                last = [m for m in actor.mu.modules() if isinstance(m, th.nn.Linear)][-1]
+                last.weight.zero_()
+                last.bias.zero_()
+        elif a == "sac":
+            mu = model.actor.mu if isinstance(model.actor.mu, th.nn.Linear) else model.actor.mu.linear
+            ls = model.actor.log_std if isinstance(model.actor.log_std, th.nn.Linear) else model.actor.log_std.linear
+            mu.weight.zero_()
+            mu.bias.zero_()
+            ls.bias.fill_(-1.0)  # initial std ≈ 0.37 before tanh / PT: desvio inicial ≈ 0,37 antes do tanh
+        elif hasattr(model, "policy") and hasattr(model.policy, "action_net"):
+            an = model.policy.action_net
+            an.weight.mul_(0.01)
+            an.bias.zero_()
+    return model

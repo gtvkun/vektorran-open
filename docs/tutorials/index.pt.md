@@ -17,6 +17,7 @@ bater exatamente com a mesma versão e a mesma semente.
 | 7 | [Calibração contra o 3GPP](07-calibration.md) | `examples/07_calibration_plot.py` | ~20 s por campanha |
 | 8 | [Escalonadores com aprendizado por reforço](08-rl.md) | `examples/rl/`, `vektor rl` | ~3 min (DDPG, 5000 passos) + ~3 min de avaliação |
 | 9 | [Assistentes LLM e o servidor MCP](09-llm-mcp.md) | um cliente MCP (`vektor mcp serve`) | ~3 min (comparação com 5 sementes) |
+| 10 | [Criar seu escalonador DRL do zero](10-drl-from-scratch.md) | `vektor new drl-scheduler` | ~2 min (execução rápida); horas para um treino de verdade |
 
 Rode cada script a partir da raiz do repositório (`python examples/...`) depois de
 `pip install -e ".[dev]"`. Os gráficos precisam do matplotlib (`pip install matplotlib`).

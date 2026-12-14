@@ -7,6 +7,15 @@
   ``info["lambda"]`` exposes λ. With SB3, :meth:`update_lambdas` can also be called from a
   callback.
 * :class:`ScalarizeReward` — reward = w · ``info["reward_vec"]`` (multi-objective → scalar).
+
+PT-BR: Wrappers do Gymnasium (``docs/specs/rl.md`` §6.1, §11).
+
+* :class:`LagrangianWrapper` — CMDP por relaxação lagrangiana (RCPO, Tessler et al. 2019):
+  ``r̃_t = r_t − Σ_k λ_k (c_k,t − d_k)`` com ``λ_k ← max(0, λ_k + η (Ĉ_k − d_k))`` no fim de cada episódio (ou a
+  cada ``update_every`` passos), Ĉ_k = custo médio desde a última atualização (Altman 1999). Os custos vêm de
+  ``info["costs"]`` (``delay``, ``drop``, ``gbr``); ``info["lambda"]`` expõe λ. Com SB3, :meth:`update_lambdas`
+  também pode ser chamado de um callback.
+* :class:`ScalarizeReward` — recompensa = w · ``info["reward_vec"]`` (multiobjetivo → escalar).
 """
 
 from __future__ import annotations
@@ -49,7 +58,10 @@ class LagrangianWrapper(gym.Wrapper):
         return {k: float(v) for k, v in zip(self.names, self.lam, strict=True)}
 
     def update_lambdas(self) -> None:
-        """λ ← max(0, λ + η (Ĉ − d)) with Ĉ the mean cost since the last update."""
+        """λ ← max(0, λ + η (Ĉ − d)) with Ĉ the mean cost since the last update.
+
+        PT-BR: λ ← max(0, λ + η (Ĉ − d)) com Ĉ o custo médio desde a última atualização.
+        """
         if self._n == 0:
             return
         c_hat = self._sum / self._n
@@ -72,7 +84,10 @@ class LagrangianWrapper(gym.Wrapper):
 
 
 class ScalarizeReward(gym.Wrapper):
-    """reward = Σ_k w_k · reward_vec_k (weights by term name, or an array in term order)."""
+    """reward = Σ_k w_k · reward_vec_k (weights by term name, or an array in term order).
+
+    PT-BR: recompensa = Σ_k w_k · reward_vec_k (pesos por nome de termo, ou um array na ordem dos termos).
+    """
 
     def __init__(self, env: gym.Env, weights: Mapping[str, float] | np.ndarray | list[float]):
         super().__init__(env)

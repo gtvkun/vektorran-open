@@ -9,6 +9,17 @@ per agent cell (lists); the environments stack or split them.
 Common random numbers: ``reset(seed)`` rebuilds every component from ``SeedSequence(seed)``
 (one stream per purpose, ``core/rng.py``), so channel, traffic arrivals and decoding uniforms
 do not depend on the actions; two policies evaluated with the same seed see the same channels.
+
+PT-BR: Driver de simulação compartilhado pelos ambientes Gymnasium e PettingZoo (``rl.md`` §2–3).
+
+:class:`SchedulingCore` possui um :class:`~vektorran.core.engine.Simulator` e o conduz com ``begin_slot`` /
+``end_slot``: uma decisão = ``decision_period`` slots das células agente (a ação é mantida e rematerializada a
+cada slot); as outras células usam o escalonador configurado (``mac.scheduler`` ou ``default_scheduler``).
+Observações, ações e recompensas são por célula agente (listas); os ambientes as empilham ou separam.
+
+Números aleatórios comuns: ``reset(seed)`` reconstrói todo componente a partir de ``SeedSequence(seed)`` (um fluxo
+por finalidade, ``core/rng.py``), então canal, chegadas de tráfego e uniformes de decodificação não dependem das
+ações; duas políticas avaliadas com a mesma semente veem os mesmos canais.
 """
 
 from __future__ import annotations
@@ -28,6 +39,9 @@ from vektorran.rl.view import CellView, auto_u_max, cell_view
 
 #: Defaults of the environment parameters (overridden by the scenario ``rl:`` section, then by
 #: explicit keyword arguments).
+#: PT-BR: Padrões dos parâmetros do ambiente (sobrescritos pela seção ``rl:`` do cenário e depois por argumentos
+#: nomeados
+#: explícitos).
 DEFAULTS: dict[str, Any] = {
     "action": "scores",
     "observation": "ue_features",
@@ -44,11 +58,17 @@ DEFAULTS: dict[str, Any] = {
 #: Keys of the scenario ``rl:`` section that describe the task but do not configure the
 #: environment (``benchmark``: evaluation protocol of the ``bench/`` scenarios, see
 #: :mod:`vektorran.rl.bench`).
+#: PT-BR: Chaves da seção ``rl:`` do cenário que descrevem a tarefa mas não configuram o ambiente (``benchmark``:
+#: protocolo
+#: de avaliação dos cenários ``bench/``, ver :mod:`vektorran.rl.bench`).
 INFO_KEYS: tuple[str, ...] = ("benchmark",)
 
 
 def spec_of(x: Any) -> tuple[str, dict[str, Any]]:
-    """``"name"`` or ``{"name": ..., "params": {...}}`` → ``(name, params)``."""
+    """``"name"`` or ``{"name": ..., "params": {...}}`` → ``(name, params)``.
+
+    PT-BR: ``"name"`` ou ``{"name": ..., "params": {...}}`` → ``(name, params)``.
+    """
     if isinstance(x, str):
         return x, {}
     if isinstance(x, Mapping):
@@ -61,7 +81,14 @@ class SchedulingCore:
     :data:`DEFAULTS`): ``action``, ``observation`` (component specs), ``reward`` (see
     :class:`RewardSet`), ``agent_cells`` (list or ``"all"``), ``decision_period``,
     ``episode_slots``, ``warmup_slots``, ``u_max``, ``default_scheduler`` (scheduler spec for
-    the non-agent cells and the warm-up), ``overrides`` (scenario overrides)."""
+    the non-agent cells and the warm-up), ``overrides`` (scenario overrides).
+
+    PT-BR: Ver a docstring do módulo. Parâmetros (``None`` = seção ``rl:`` do cenário, depois :data:`DEFAULTS`):
+    ``action``,
+    ``observation`` (specs de componente), ``reward`` (ver :class:`RewardSet`), ``agent_cells`` (lista ou
+    ``"all"``), ``decision_period``, ``episode_slots``, ``warmup_slots``, ``u_max``, ``default_scheduler`` (spec de
+    escalonador para as células não agente e o aquecimento), ``overrides`` (sobrescritas do cenário).
+    """
 
     def __init__(
         self,
@@ -98,7 +125,7 @@ class SchedulingCore:
         self._overrides = dict(self.base_overrides)
         self._build_sim(self._overrides, seed)
 
-    # ------------------------------------------------------------------ construction
+    # ------------------------------------------------------------------ construction / construção
     def _build_sim(self, overrides: Mapping[str, Any], seed: int | None) -> None:
         from vektorran.core.config import load_scenario
 
@@ -115,6 +142,7 @@ class SchedulingCore:
             cfg = cfg.with_overrides({"mac.scheduler": {"name": name, "params": params}})
         self.sim = Simulator(cfg, seed=seed)
         self._fresh_seed = seed  # the simulator was just reset with this seed
+        # PT: o simulador acabou de ser reiniciado com esta semente
         self.sim.add_observer(self._on_report)
         info = self.sim.info
         cells = conf["agent_cells"]
@@ -146,7 +174,7 @@ class SchedulingCore:
     def _on_report(self, report: SlotReport) -> None:
         self.action.observe(report)
 
-    # ------------------------------------------------------------------ properties
+    # ------------------------------------------------------------------ properties / propriedades
     @property
     def info(self) -> Any:
         return self.sim.info
@@ -166,14 +194,18 @@ class SchedulingCore:
         return self.action.space(self.sim.info)
 
     def make_scheduler(self, spec: Any) -> Any:
-        """A scheduler component reset for the current run (for baselines / behaviour policies)."""
+        """A scheduler component reset for the current run (for baselines / behaviour policies).
+
+        PT-BR: Um componente escalonador reiniciado para a execução atual (para referências / políticas de
+        comportamento).
+        """
         name, params = spec_of(spec)
         s = registry.create("scheduler", name, params)
         s.bind(self.sim.layout)
         s.reset(self.sim.info)
         return s
 
-    # ------------------------------------------------------------------ episode
+    # ------------------------------------------------------------------ episode / episódio
     def reset(self, seed: int, scenario_overrides: Mapping[str, Any] | None = None) -> tuple[list[Any], dict]:
         ov = deep_merge(self.base_overrides, dict(scenario_overrides)) if scenario_overrides else self.base_overrides
         if ov != self._overrides:
@@ -206,7 +238,10 @@ class SchedulingCore:
         return self.observe(), self._info_reset()
 
     def _queue(self) -> Any:
-        """The packet queue of the traffic model (``None`` for full buffer)."""
+        """The packet queue of the traffic model (``None`` for full buffer).
+
+        PT-BR: A fila de pacotes do modelo de tráfego (``None`` para buffer cheio).
+        """
         try:
             return getattr(self.sim.traffic, "queue", None)
         except AttributeError:  # pragma: no cover - traffic models without a queue
@@ -242,7 +277,10 @@ class SchedulingCore:
         return self.sim.scheduler.allocate(ctx)  # type: ignore[attr-defined]
 
     def step(self, actions: Sequence[Any]) -> tuple[list[Any], np.ndarray, bool, dict[str, Any]]:
-        """Apply one action per agent cell; returns ``(obs, rewards [A], truncated, info)``."""
+        """Apply one action per agent cell; returns ``(obs, rewards [A], truncated, info)``.
+
+        PT-BR: Aplica uma ação por célula agente; devolve ``(obs, rewards [A], truncated, info)``.
+        """
         if len(actions) != self.n_agents:
             raise ValueError(f"expected {self.n_agents} actions, got {len(actions)}")
 
@@ -255,7 +293,12 @@ class SchedulingCore:
     def step_scheduler(self, scheduler: Any, name: str = "") -> tuple[list[Any], np.ndarray, bool, dict[str, Any]]:
         """One decision where the agent cells are allocated by ``scheduler`` (a component, e.g.
         from :meth:`make_scheduler`); ``info["equivalent_action"]`` gives the action of the
-        configured mode closest to it (exact for ``rb_discrete``)."""
+        configured mode closest to it (exact for ``rb_discrete``).
+
+        PT-BR: Uma decisão em que as células agente são alocadas por ``scheduler`` (um componente, ex.: de
+        :meth:`make_scheduler`); ``info["equivalent_action"]`` dá a ação do modo configurado mais próxima dela (exata
+        para ``rb_discrete``).
+        """
         from vektorran.rl.materialize import merge_rows
 
         eq: list[Any] = []
@@ -305,6 +348,7 @@ class SchedulingCore:
             if k == 0:
                 rb_owner = np.asarray(alloc.rb_owner)[self.agent_cells].copy()
             # episode statistics (UEs of the agent cells)
+            # PT: estatísticas do episódio (UEs das células agente)
             in_a = cell_mask[np.asarray(report.ue["serving_cell"])]
             st["served_bits"] += np.where(in_a, report.ue["served_bits"], 0.0)
             st["present_slots"] += in_a
@@ -333,9 +377,12 @@ class SchedulingCore:
         }
         return self.observe(), rew, truncated, info
 
-    # ------------------------------------------------------------------ statistics
+    # ------------------------------------------------------------------ statistics / estatísticas
     def episode_metrics(self) -> dict[str, float]:
-        """Metrics of the episode so far (UEs of the agent cells, after warm-up)."""
+        """Metrics of the episode so far (UEs of the agent cells, after warm-up).
+
+        PT-BR: Métricas do episódio até agora (UEs das células agente, após o aquecimento).
+        """
         st = self.stats
         T = self.sim.info.slot_duration_s
         pres = st["present_slots"] > 0
@@ -360,7 +407,13 @@ class SchedulingCore:
     def _qos_metrics(self) -> dict[str, float]:
         """Packet statistics of the episode (after warm-up) for the UEs that spent at least half of
         the episode in the agent cells: delay p95 [ms] of delivered packets, packet loss ratio and
-        PDB-violation ratio (per arrived packet). NaN for full-buffer traffic."""
+        PDB-violation ratio (per arrived packet). NaN for full-buffer traffic.
+
+        PT-BR: Estatísticas de pacotes do episódio (após o aquecimento) para os UEs que passaram pelo menos metade do
+        episódio
+        nas células agente: p95 do atraso [ms] dos pacotes entregues, taxa de perda de pacotes e taxa de violação do
+        PDB (por pacote chegado). NaN para tráfego de buffer cheio.
+        """
         nan = float("nan")
         out = {"delay_p95_ms": nan, "delay_mean_ms": nan, "plr": nan, "pdb_violation_ratio": nan}
         q = self._queue()

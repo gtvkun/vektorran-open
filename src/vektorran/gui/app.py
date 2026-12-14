@@ -1,6 +1,7 @@
 """VektorRAN Panel application (``vektor gui``; needs ``pip install 'vektorran[gui]'``).
 
-Tabs: Catalog, Scenario editor, New component, Run, Compare, Results. All logic lives in
+Tabs: Catalog, Scenario editor, New component, Run, Compare, Results, Training monitor
+(:mod:`vektorran.gui.rl_monitor`). All logic lives in
 :mod:`vektorran.gui.backend`; this module only builds widgets and plots (Bokeh, shipped
 with Panel).
 
@@ -9,7 +10,7 @@ with Panel).
 
 PT-BR: Aplicação Panel do VektorRAN (``vektor gui``; precisa de ``pip install 'vektorran[gui]'``).
 
-Abas: Catalog, Scenario editor, New component, Run, Compare, Results. Toda a lógica fica em
+Abas: Catalog, Scenario editor, New component, Run, Compare, Results, Training monitor. Toda a lógica fica em
 :mod:`vektorran.gui.backend`; este módulo só monta widgets e gráficos (Bokeh, distribuído com o Panel).
 
 ``build_app(workspace=None)`` devolve o objeto Panel raiz (um por sessão de navegador);
@@ -274,6 +275,7 @@ class VektorApp:
             ("Run", self._run_tab()),
             ("Compare", self._compare_tab()),
             ("Results", self._results_tab()),
+            ("Training monitor", self._training_tab()),
             dynamic=False,
             sizing_mode="stretch_width",
         )
@@ -285,6 +287,16 @@ class VektorApp:
         self.root = pn.Column(
             pn.pane.HTML(f"<style>{CSS}</style>", height=0), header, self.tabs, sizing_mode="stretch_width"
         )
+
+    def _training_tab(self) -> Any:
+        """DRL training monitor (:mod:`vektorran.gui.rl_monitor`).
+
+        PT-BR: Monitor de treino DRL (:mod:`vektorran.gui.rl_monitor`).
+        """
+        from vektorran.gui.rl_monitor import TrainingMonitor
+
+        self.train_mon = TrainingMonitor()
+        return self.train_mon.panel
 
     def refresh_scenarios(self) -> None:
         opts = _scenario_options(self.ws)

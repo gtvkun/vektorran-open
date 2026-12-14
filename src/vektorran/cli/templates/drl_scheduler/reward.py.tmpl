@@ -1,0 +1,45 @@
+"""Reward term of {{name}} (weight in env.yaml, ``rl.reward.{{name}}_reward``).
+
+Edit ``value``: it receives a :class:`vektorran.rl.extend.CellSlot` (the agent cell's UEs, bits
+served in the slot, EWMA throughput before/after, head-of-line delays, slot capacity) and must
+return a finite float of order 1. Normalize with constants or ``s.capacity_bits``, never with
+statistics of the episode.
+
+PT-BR: Termo de recompensa de {{name}} (peso em env.yaml, ``rl.reward.{{name}}_reward``).
+
+Edite ``value``: ele recebe um :class:`vektorran.rl.extend.CellSlot` (UEs da célula agente,
+bits servidos no slot, vazão EWMA antes/depois, atrasos HOL, capacidade do slot) e deve
+devolver um float finito da ordem de 1. Normalize com constantes ou ``s.capacity_bits``, nunca
+com estatísticas do episódio.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.registry import register
+from vektorran.rl.extend import CellRewardTerm
+
+
+@register(
+    "reward",
+    "{{name}}_reward",
+    summary="{{name}}: fraction of the cell's UEs whose average throughput reaches a target.",
+    status="experimental",
+    author="{{author}}",
+    requires_extra="rl",
+)
+class {{Name}}Reward(CellRewardTerm):
+    """Fraction of UEs with EWMA throughput ≥ ``target_mbps`` (in [0, 1]).
+
+    PT-BR: Fração de UEs com vazão EWMA ≥ ``target_mbps`` (em [0, 1]).
+    """
+
+    class Params(CellRewardTerm.Params):
+        target_mbps: float = Field(1.0, gt=0, description="Throughput target per UE [Mbit/s].")
+
+    def value(self, s):
+        if s.n == 0:
+            return 0.0
+        return float(np.mean(s.avg_tput_after_bps >= self.params.target_mbps * 1e6))

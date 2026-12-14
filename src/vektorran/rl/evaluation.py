@@ -9,6 +9,17 @@ training seeds.
 ``policy`` may be a scheduler spec (``"proportional_fair"``, ``{"name": ..., "params": ...}``),
 an object with ``predict(obs, deterministic=True)`` (Stable-Baselines3; ``action_masks=`` is
 passed when accepted, e.g. MaskablePPO) or a callable ``obs -> action``.
+
+PT-BR: Avaliação pareada de uma política contra escalonadores clássicos (``docs/specs/rl.md`` §7).
+
+Cada política (a aprendida e cada escalonador de referência) roda um episódio por semente de avaliação; com a
+mesma semente todas veem os mesmos canais e chegadas de tráfego (números aleatórios comuns), então as diferenças
+são comparadas **por semente** (pareadas), com intervalos de confiança bootstrap (10⁴ reamostragens por padrão).
+As sementes de avaliação (padrão 1000–1019) devem ser disjuntas das sementes de treino.
+
+``policy`` pode ser uma spec de escalonador (``"proportional_fair"``, ``{"name": ..., "params": ...}``), um
+objeto com ``predict(obs, deterministic=True)`` (Stable-Baselines3; ``action_masks=`` é passado quando aceito,
+ex.: MaskablePPO) ou um callable ``obs -> action``.
 """
 
 from __future__ import annotations
@@ -25,7 +36,10 @@ DEFAULT_METRICS: tuple[str, ...] = ("return", "tput_mean_mbps", "tput_p5_mbps", 
 
 
 def bootstrap_ci(x: np.ndarray, n_boot: int = 10_000, ci: float = 0.95, seed: int = 0) -> tuple[float, float]:
-    """Percentile bootstrap CI of the mean of ``x``."""
+    """Percentile bootstrap CI of the mean of ``x``.
+
+    PT-BR: IC bootstrap por percentis da média de ``x``.
+    """
     x = np.asarray(x, dtype=float)
     if x.size < 2:
         m = float(x.mean()) if x.size else float("nan")
@@ -38,10 +52,13 @@ def bootstrap_ci(x: np.ndarray, n_boot: int = 10_000, ci: float = 0.95, seed: in
 
 @dataclass
 class EvalResult:
-    """Per-seed metrics of every policy + summary statistics."""
+    """Per-seed metrics of every policy + summary statistics.
+
+    PT-BR: Métricas por semente de cada política + estatísticas resumidas.
+    """
 
     seeds: list[int]
-    metrics: dict[str, dict[str, list[float]]]  # policy -> metric -> per seed
+    metrics: dict[str, dict[str, list[float]]]  # policy -> metric -> per seed / PT: política -> métrica -> por semente
     reference: str
     n_boot: int = 10_000
     ci: float = 0.95
@@ -49,7 +66,12 @@ class EvalResult:
 
     def summary(self, metrics: Sequence[str] = DEFAULT_METRICS) -> list[dict[str, Any]]:
         """Rows ``{policy, metric, mean, ci_low, ci_high, diff, diff_ci_low, diff_ci_high}``;
-        ``diff`` is the paired difference to the reference policy."""
+        ``diff`` is the paired difference to the reference policy.
+
+        PT-BR: Linhas ``{policy, metric, mean, ci_low, ci_high, diff, diff_ci_low, diff_ci_high}``; ``diff`` é a
+        diferença
+        pareada para a política de referência.
+        """
         rows = []
         ref = self.metrics[self.reference]
         for pol, mets in self.metrics.items():
@@ -135,7 +157,10 @@ def _actor(policy: Any, env: Any) -> Any:
 
 
 def run_episode(env: Any, policy: Any, seed: int, times: list[float] | None = None) -> dict[str, float]:
-    """One episode of ``policy`` on ``env`` (a :class:`~vektorran.rl.env.VektorRanEnv`)."""
+    """One episode of ``policy`` on ``env`` (a :class:`~vektorran.rl.env.VektorRanEnv`).
+
+    PT-BR: Um episódio de ``policy`` em ``env`` (um :class:`~vektorran.rl.env.VektorRanEnv`).
+    """
     base = env.unwrapped
     obs, _ = env.reset(seed=int(seed))
     sched = isinstance(policy, str | Mapping)
@@ -170,7 +195,13 @@ def evaluate(
 
     ``env``: a ``VektorRanEnv`` (or wrapper); default ``VektorRanEnv(**env_kwargs)``.
     ``reference``: label of the policy the paired differences are taken against (default: the
-    first baseline)."""
+    first baseline).
+
+    PT-BR: Avalia ``policy`` e ``baselines`` nas mesmas sementes (ver a docstring do módulo). ``env``: um
+    ``VektorRanEnv``
+    (ou wrapper); padrão ``VektorRanEnv(**env_kwargs)``. ``reference``: rótulo da política contra a qual as diferenças
+    pareadas são tomadas (padrão: a primeira referência).
+    """
     if env is None:
         from vektorran.rl.env import VektorRanEnv
 

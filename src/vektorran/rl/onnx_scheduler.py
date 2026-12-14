@@ -11,6 +11,18 @@ The inference time of every slot is measured (single-threaded CPU by default) an
 the per-TTI budget ``inference_budget_us`` (default 0.2 · slot duration, e.g. 100 µs at μ=1 —
 engineering choice with no normative value, ``docs/standards_check.md`` item 50); see
 :meth:`inference_stats`.
+
+PT-BR: ``scheduler/onnx``: uma política treinada como escalonador do catálogo (``docs/specs/rl.md`` §9).
+
+Carrega um ator ONNX exportado por :func:`vektorran.rl.export.to_onnx` e o roda dentro do simulador só com o
+ONNX Runtime (sem PyTorch, sem Gymnasium): por slot e célula controlada ele monta a observação (componente
+``observation``), roda a rede (uma chamada em lote para todas as células controladas) e materializa a ação
+(componente ``action``) pelo pipeline do ``MetricScheduler``. Células não controladas usam proportional fair. Sem
+modelo, é exatamente o proportional fair (a política neutra).
+
+O tempo de inferência de cada slot é medido (CPU com uma thread por padrão) e comparado com o orçamento por TTI
+``inference_budget_us`` (padrão 0,2 · duração do slot, ex.: 100 µs em μ=1 — escolha de engenharia sem valor
+normativo, ``docs/standards_check.md`` item 50); ver :meth:`inference_stats`.
 """
 
 from __future__ import annotations
@@ -41,7 +53,10 @@ def _spec(x: Any, default: str) -> tuple[str, dict[str, Any]]:
 
 
 def sidecar_path(model_path: str | Path) -> Path:
-    """JSON file written next to the model by ``to_onnx`` (observation/action/u_max)."""
+    """JSON file written next to the model by ``to_onnx`` (observation/action/u_max).
+
+    PT-BR: Arquivo JSON escrito ao lado do modelo por ``to_onnx`` (observation/action/u_max).
+    """
     return Path(str(model_path) + ".json")
 
 
@@ -135,7 +150,10 @@ class OnnxScheduler(ProportionalFair):
         return self._mat.allocate_decisions(ctx, decisions, base)
 
     def inference_stats(self) -> dict[str, float]:
-        """p50/p99/max per-slot inference time (µs), the budget and the fraction over budget."""
+        """p50/p99/max per-slot inference time (µs), the budget and the fraction over budget.
+
+        PT-BR: Tempo de inferência por slot p50/p99/máx (µs), o orçamento e a fração acima do orçamento.
+        """
         t = np.asarray(self.times_us, dtype=float)
         if t.size == 0:
             return {"n": 0.0, "budget_us": float(self.budget_us)}

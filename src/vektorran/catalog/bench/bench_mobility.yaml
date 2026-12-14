@@ -4,6 +4,11 @@
 # 120 km/h and 3.5 GHz the channel decorrelates in ~1 ms (2 slots), so the CSI the scheduler
 # sees is 4–14 slots old. The csi_age feature tells the agent how stale each report is.
 # Same action / reward as bench_fullbuffer_7.
+# PT: Benchmark de DRL v1 — buffer cheio com mobilidade veicular e CSI envelhecida (docs/benchmark_drl.md).
+#  bench_fullbuffer_7 com mobilidade em linha reta em três grupos iguais de velocidade 30 / 60 / 120 km/h (wrap-around),
+#  handover por evento A3 e CQI reportado a cada 10 slots com 4 slots de atraso: a 120 km/h e 3,5 GHz o canal
+#  descorrelaciona em ~1 ms (2 slots), então a CSI que o escalonador vê tem 4–14 slots. A feature csi_age diz ao agente
+#  quão velho é cada relatório. Mesma ação / recompensa de bench_fullbuffer_7.
 extends: bench_fullbuffer_7
 name: bench_mobility
 description: "DRL benchmark v1: bench_fullbuffer_7 with 30/60/120 km/h mobility, A3 handover and aged CSI."
@@ -24,4 +29,6 @@ rrm:
     name: a3
     # v1 keeps its original 30 ms preparation / 30 ms interruption (the component default is now
     # 40 / 40 ms, TR 36.839 V11.1.0 Tab. 5.2.4.1).
+    # PT: o v1 mantém seus 30 ms originais de preparação / 30 ms de interrupção (o padrão do componente agora é 40 / 40
+    #  ms, TR 36.839 V11.1.0 Tab. 5.2.4.1).
     params: {a3_offset_db: 3.0, hysteresis_db: 1.0, ttt_ms: 160, filter_k: 4, prep_delay_ms: 30, interruption_ms: 30}

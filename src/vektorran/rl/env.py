@@ -19,6 +19,16 @@ leading dimension ``C_a`` and the reward is the mean of the cell rewards. ``info
 ``invalid_actions``, ``rb_owner``, ``t``, ``slot``. ``reset(seed)`` reproduces channels and
 traffic (common random numbers); ``options={"scenario_overrides": {...}}`` changes the scenario
 (domain randomization). ``action_masks()`` serves ``sb3_contrib.MaskablePPO``.
+
+PT-BR: Ambiente Gymnasium ``VektorRAN/Scheduling-v0`` (``docs/specs/rl.md`` §2). Exemplo: ver acima.
+
+Um passo = ``decision_period`` slots da(s) célula(s) agente. ``terminated`` é sempre False (tarefa contínua);
+``truncated`` é True após ``episode_slots`` slots. Com várias células agente (``agent_cells=[...]`` ou
+``"all"``: agente centralizado) observações e ações ganham uma dimensão inicial ``C_a`` e a recompensa é a média
+das recompensas das células. ``info``: ``action_mask``, ``reward_terms``, ``reward_vec`` (multiobjetivo),
+``costs`` (CMDP), ``invalid_actions``, ``rb_owner``, ``t``, ``slot``. ``reset(seed)`` reproduz canais e tráfego
+(números aleatórios comuns); ``options={"scenario_overrides": {...}}`` muda o cenário (randomização de domínio).
+``action_masks()`` atende o ``sb3_contrib.MaskablePPO``.
 """
 
 from __future__ import annotations
@@ -33,7 +43,10 @@ from vektorran.rl.core import SchedulingCore
 
 
 def stack_space(space: spaces.Space, n: int) -> spaces.Space:
-    """Space of ``n`` stacked per-cell elements (leading dimension ``n``)."""
+    """Space of ``n`` stacked per-cell elements (leading dimension ``n``).
+
+    PT-BR: Espaço de ``n`` elementos por célula empilhados (dimensão inicial ``n``).
+    """
     if n == 1:
         return space
     if isinstance(space, spaces.Box):
@@ -71,7 +84,10 @@ def split(action: Any, n: int, space: spaces.Space) -> list[Any]:
 
 
 class VektorRanEnv(gym.Env):
-    """Single-agent (one or several centralized cells) scheduling environment."""
+    """Single-agent (one or several centralized cells) scheduling environment.
+
+    PT-BR: Ambiente de escalonamento de agente único (uma ou várias células centralizadas).
+    """
 
     metadata = {"render_modes": []}
 
@@ -99,7 +115,11 @@ class VektorRanEnv(gym.Env):
 
     def step_scheduler(self, scheduler: Any, name: str = "") -> tuple[Any, float, bool, bool, dict]:
         """Step where the agent cells use ``scheduler`` (component or spec) — baselines and
-        behaviour policies; ``info["equivalent_action"]`` is the matching action."""
+        behaviour policies; ``info["equivalent_action"]`` is the matching action.
+
+        PT-BR: Passo em que as células agente usam ``scheduler`` (componente ou spec) — referências e políticas de
+        comportamento; ``info["equivalent_action"]`` é a ação correspondente.
+        """
         if isinstance(scheduler, str | dict):
             name = name or (scheduler if isinstance(scheduler, str) else scheduler["name"])
             scheduler = self._scheduler_cache(scheduler)
@@ -116,7 +136,10 @@ class VektorRanEnv(gym.Env):
         return self._sched_cache[1]
 
     def action_masks(self) -> np.ndarray:
-        """Flattened mask (MaskablePPO convention); all True for modes without a mask."""
+        """Flattened mask (MaskablePPO convention); all True for modes without a mask.
+
+        PT-BR: Máscara achatada (convenção do MaskablePPO); toda True para modos sem máscara.
+        """
         m = [x for x in self._mask if x is not None]
         if not m:
             return np.ones(_flat_n(self.action_space), dtype=bool)
@@ -125,7 +148,7 @@ class VektorRanEnv(gym.Env):
     def episode_metrics(self) -> dict[str, float]:
         return self.core.episode_metrics()
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def _obs(self, obs: list[Any]) -> Any:
         return stack(obs, self._obs1)
 
@@ -157,7 +180,11 @@ def make_env(scenario: Any = "drl_small", n_envs: int = 1, vectorization: str = 
     """One environment, or ``n_envs`` in a ``gymnasium.vector`` Sync/AsyncVectorEnv.
 
     ``AsyncVectorEnv`` uses subprocesses (``spawn`` on Windows: call it under
-    ``if __name__ == "__main__":``)."""
+    ``if __name__ == "__main__":``).
+
+    PT-BR: Um ambiente, ou ``n_envs`` num Sync/AsyncVectorEnv do ``gymnasium.vector``. O ``AsyncVectorEnv`` usa
+    subprocessos (``spawn`` no Windows: chame-o sob ``if __name__ == "__main__":``).
+    """
     if n_envs == 1 and vectorization == "none":
         return VektorRanEnv(scenario, **kwargs)
     fns = [lambda: VektorRanEnv(scenario, **kwargs) for _ in range(n_envs)]

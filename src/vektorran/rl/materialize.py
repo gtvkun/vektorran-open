@@ -17,6 +17,26 @@ A :class:`Decision` is produced per agent cell by an action component
 
 ``la_offset_db`` [n] (optional) is added to the link-adaptation offset (OLLA Δ) while the
 MCS of the cell's new transmissions is chosen.
+
+PT-BR: Transforma decisões do agente numa :class:`Allocation` (``docs/specs/rl.md`` §1.2, §4).
+
+Uma ação nunca contorna as regras de MAC/PHY: as decisões passam pelo pipeline do
+:class:`~vektorran.mac.base.MetricScheduler` — retransmissões HARQ primeiro, elegibilidade (buffer, processo
+HARQ livre, interrupção de handover), descarte de RBs de 0 bit, corte ciente do buffer (decisões por métrica) e
+adaptação de enlace (``complete``). Células não controladas pelo agente mantêm a alocação do escalonador
+configurado (padrão), combinada linha a linha (por célula e por UE servido); todo passo do escalonador por
+métrica é por célula, então a combinação é exata.
+
+Uma :class:`Decision` é produzida por célula agente por um componente de ação (``to_scheduler``) numa de três
+formas:
+
+* ``metric`` [n, B] ou [n, 1] para os UEs ``ues`` da célula (maior vence) — passadas de métrica;
+* ``owner`` [B] (id global do UE, ``-1`` = deixar vazio, ``-2`` = fallback: argmax de ``metric``) — atribuição
+  explícita por RB (``rb_discrete``, ``softmax_share``);
+* ``rule`` — um componente escalonador cuja própria alocação é usada para aquela célula.
+
+``la_offset_db`` [n] (opcional) é somado ao offset da adaptação de enlace (Δ do OLLA) enquanto o MCS das novas
+transmissões da célula é escolhido.
 """
 
 from __future__ import annotations
@@ -36,10 +56,14 @@ _UE_FIELDS = ("mcs", "layers", "tbs_bits", "is_retx", "modcod", "harq_proc", "tb
 
 @dataclass
 class Decision:
-    """What an action means for one cell (see module docstring)."""
+    """What an action means for one cell (see module docstring).
+
+    PT-BR: O que uma ação significa para uma célula (ver a docstring do módulo).
+    """
 
     view: CellView
     ues: np.ndarray  # [n] global UEs of the cell the metric / offsets refer to
+    # PT: [n] UEs globais da célula a que a métrica / os offsets se referem
     metric: np.ndarray | None = None
     owner: np.ndarray | None = None
     rule: Any = None
@@ -56,7 +80,10 @@ def cell_ues(serving: np.ndarray, cell: int) -> np.ndarray:
 
 
 def merge_rows(dst: Allocation, src: Allocation, cells: np.ndarray | list[int], serving: np.ndarray) -> None:
-    """Copy the rows of ``cells`` (RBs) and of the UEs they serve from ``src`` into ``dst``."""
+    """Copy the rows of ``cells`` (RBs) and of the UEs they serve from ``src`` into ``dst``.
+
+    PT-BR: Copia de ``src`` para ``dst`` as linhas de ``cells`` (RBs) e dos UEs que elas servem.
+    """
     cm = np.zeros(dst.rb_owner.shape[0], dtype=bool)
     cm[np.asarray(cells, dtype=np.int64)] = True
     um = cm[np.asarray(serving)]
@@ -90,18 +117,28 @@ def _pad_k(x: np.ndarray, k: int) -> np.ndarray:
 
 class Materializer(MetricScheduler):
     """MetricScheduler that allocates only the agent cells from :class:`Decision` objects
-    (not registered: an internal tool of the RL environment and ``OnnxScheduler``)."""
+    (not registered: an internal tool of the RL environment and ``OnnxScheduler``).
+
+    PT-BR: MetricScheduler que aloca só as células agente a partir de objetos :class:`Decision` (não registrado:
+    ferramenta
+    interna do ambiente de RL e do ``OnnxScheduler``).
+    """
 
     def allocate_decisions(
         self, ctx: SlotContext, decisions: list[Decision], base: Allocation | None = None
     ) -> Allocation:
         """Allocation where the cells of ``decisions`` follow them and the other cells keep
-        ``base`` (``None`` = empty)."""
+        ``base`` (``None`` = empty).
+
+        PT-BR: Alocação em que as células de ``decisions`` as seguem e as outras células mantêm ``base`` (``None`` =
+        vazia).
+        """
         info = ctx.info
         n_c, n_u, n_b = info.n_cells, ctx.n_ues, info.n_rb
         serving = np.asarray(ctx.serving_cell)
         out = base if base is not None else Allocation.empty(n_c, n_u, n_b)
         # rule decisions: the rule's own allocation for those cells
+        # PT: decisões por regra: a própria alocação da regra para essas células
         by_rule: dict[int, tuple[Any, list[int]]] = {}
         for d in decisions:
             if d.rule is not None:
@@ -126,6 +163,7 @@ class Materializer(MetricScheduler):
                 self._place_retx(dataclasses.replace(ctx, retx=rr), owner, alloc, retx_mask)
         elig = np.asarray(self.eligible(ctx), dtype=bool) & ~retx_mask & ue_h
         # metric decisions
+        # PT: decisões por métrica
         met = [d for d in own if d.owner is None]
         if met:
             m = np.full((n_u, n_b), -np.inf)
@@ -137,6 +175,7 @@ class Materializer(MetricScheduler):
             if (elig & ue_m).any():
                 self._assign_new(ctx, owner, elig & ue_m, retx_mask, metric=m)
         # explicit per-RB decisions (+ fallback RBs by metric argmax, without trimming)
+        # PT: decisões explícitas por RB (+ RBs de fallback por argmax da métrica, sem corte)
         exp = [d for d in own if d.owner is not None]
         if exp:
             fb = np.zeros((n_c, n_b), dtype=bool)

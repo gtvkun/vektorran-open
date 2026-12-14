@@ -1,0 +1,47 @@
+"""Export a trained {{name}} actor to ONNX (inference without PyTorch, e.g. in the ``onnx`` scheduler).
+
+    python export_onnx.py runs/ddpg_s0/best_model.zip      # -> runs/ddpg_s0/best_model.onnx
+    vektor rl evaluate runs/ddpg_s0/best_model.onnx --bench <bench>
+
+The exported file is checked against PyTorch on random observations, and a JSON sidecar
+(``.onnx.json``) records the observation/action it expects. To run it inside a simulation,
+the plugins (observation.py, action.py) must be importable: list them under ``plugins:``.
+
+PT-BR: Exporta o ator treinado de {{name}} para ONNX (inferência sem PyTorch, por exemplo no
+escalonador ``onnx``). O arquivo exportado é conferido contra o PyTorch em observações
+aleatórias, e um JSON ao lado (``.onnx.json``) registra a observação/ação esperadas. Para
+rodá-lo numa simulação, os plugins (observation.py, action.py) precisam ser importáveis:
+liste-os em ``plugins:``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from agent import load_agent  # noqa: E402
+from train import ENV_YAML  # noqa: E402
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("model", help="best_model.zip / .pt")
+    ap.add_argument("--out", default=None, help="default: <model>.onnx")
+    a = ap.parse_args(argv)
+
+    from vektorran.rl.env import VektorRanEnv
+    from vektorran.rl.export import to_onnx
+
+    model = Path(a.model)
+    agent = load_agent(model)
+    module = agent.export_module() if model.suffix == ".pt" else agent
+    res = to_onnx(module, VektorRanEnv(str(ENV_YAML)), a.out or model.with_suffix(".onnx"))
+    print(f"{res['path']} (max |torch - onnx| = {res['max_abs_err']:.2g}); sidecar {res['sidecar']}")
+    return res
+
+
+if __name__ == "__main__":
+    main()

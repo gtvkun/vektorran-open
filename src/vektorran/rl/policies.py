@@ -14,6 +14,19 @@ standard MLPs over (observation, action).
 * :class:`SetSACPolicy` — for SAC (mean and log-std are both per-UE heads).
 
 The output layer (``head``) can be zeroed for a PF-residual start (``a = 0`` everywhere).
+
+PT-BR: Atores por UE compartilhados (equivariantes a permutações) para o Stable-Baselines3
+(extra ``[rl]``). A ação ``scores`` dá um valor por posição de UE da célula, e a observação
+``ue_features`` achatada é a matriz ``[U_max, F]`` de atributos por UE. Um ator MLP comum mapeia
+o vetor inteiro ``U_max·F`` em ``U_max`` saídas: precisa aprender a mesma regra por UE ``U_max``
+vezes, e a sua saída depende da ordem arbitrária das posições de UE. Os atores daqui seguem o
+estilo Deep Sets (Zaheer et al., NeurIPS 2017): uma rede pequena ``φ`` embute cada linha de UE,
+a média ``c`` dos embeddings resume a célula e uma segunda rede ``ρ`` mapeia ``[φ(x_u), c]`` na
+pontuação do UE ``u``. Todos os UEs compartilham os pesos, então o ator é equivariante a
+permutações das posições de UE e o seu tamanho não cresce com ``U_max``. Os críticos continuam
+MLPs comuns sobre (observação, ação). :class:`SetTD3Policy` serve para TD3 e DDPG,
+:class:`SetSACPolicy` para SAC. A camada de saída (``head``) pode ser zerada para um início
+residual-PF (``a = 0`` em toda parte).
 """
 
 from __future__ import annotations
@@ -35,7 +48,10 @@ def _mlp(n_in: int, arch: list[int], act: type[nn.Module]) -> tuple[nn.Sequentia
 
 
 class SetEncoder(nn.Module):
-    """``[B, U·F]`` → ``[B, U, d]``: ``ρ([φ(x_u), mean_v φ(x_v)])`` for every UE row ``u``."""
+    """``[B, U·F]`` → ``[B, U, d]``: ``ρ([φ(x_u), mean_v φ(x_v)])`` for every UE row ``u``.
+
+    PT-BR: ``[B, U·F]`` → ``[B, U, d]``: ``ρ([φ(x_u), média_v φ(x_v)])`` para cada linha de UE ``u``.
+    """
 
     def __init__(self, n_ues: int, n_feat: int, arch: list[int], act: type[nn.Module] = nn.ReLU):
         super().__init__()
@@ -51,7 +67,10 @@ class SetEncoder(nn.Module):
 
 
 class PerUeHead(nn.Module):
-    """``[B, U, d]`` → ``[B, U]`` with one linear map shared by all UEs (``self.linear``)."""
+    """``[B, U, d]`` → ``[B, U]`` with one linear map shared by all UEs (``self.linear``).
+
+    PT-BR: ``[B, U, d]`` → ``[B, U]`` com um mapa linear compartilhado por todos os UEs (``self.linear``).
+    """
 
     def __init__(self, d: int):
         super().__init__()
@@ -72,7 +91,10 @@ def _check(observation_space: Any, action_space: Any, n_ues: int) -> int:
 
 
 class SetTD3Policy(TD3Policy):
-    """TD3/DDPG policy whose actor is a per-UE shared network (see module docstring)."""
+    """TD3/DDPG policy whose actor is a per-UE shared network (see module docstring).
+
+    PT-BR: Política TD3/DDPG cujo ator é uma rede por UE compartilhada (ver docstring do módulo).
+    """
 
     def __init__(self, *args: Any, n_ues: int = 1, set_arch: list[int] | None = None, **kwargs: Any):
         self.n_ues = int(n_ues)
@@ -97,7 +119,10 @@ class SetTD3Policy(TD3Policy):
 
 
 class SetSACPolicy(SACPolicy):
-    """SAC policy whose actor (mean and log-std) is a per-UE shared network."""
+    """SAC policy whose actor (mean and log-std) is a per-UE shared network.
+
+    PT-BR: Política SAC cujo ator (média e log-desvio) é uma rede por UE compartilhada.
+    """
 
     def __init__(self, *args: Any, n_ues: int = 1, set_arch: list[int] | None = None, **kwargs: Any):
         self.n_ues = int(n_ues)

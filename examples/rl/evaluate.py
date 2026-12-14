@@ -6,6 +6,10 @@ scheduler.
     python examples/rl/evaluate.py --model runs/ddpg_scores/ddpg_scores.zip --algo ddpg
     python examples/rl/evaluate.py --onnx runs/ddpg_scores/actor.onnx
     python examples/rl/evaluate.py --dataset runs/pf_dataset --behavior proportional_fair
+
+PT-BR: Avalia uma política contra escalonadores clássicos com números aleatórios comuns e intervalos de confiança
+bootstrap pareados, grava um dataset offline e roda um ator ONNX exportado como escalonador. Uso: ver os
+comandos acima.
 """
 
 from __future__ import annotations

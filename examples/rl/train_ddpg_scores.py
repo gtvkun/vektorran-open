@@ -27,6 +27,24 @@ allocations but does not beat PF yet, and its gain over RR is not significant. T
 
 The trained actor is exported to ONNX (``<out>/actor.onnx``) and can then run in any scenario as
 ``mac: {scheduler: {name: onnx, params: {model_path: ..., cells: [0]}}}``.
+
+PT-BR: Treina um escalonador DDPG (ou TD3) com pontuações contínuas por UE em ``drl_fullbuffer`` e o compara com round
+robin, proportional fair e Max C/I em sementes reservadas (pareado, ICs bootstrap).
+
+Ação ``scores`` com ``score_map="pf_mult"``: M[u,b] = PF[u,b]·exp(3·a_u), a ∈ [-1,1]^U_max, de modo que o ator
+(tanh) começa perto do proportional fair e aprende a se afastar dele. Observação ``ue_features`` (normalização
+física fixa). Célula agente 0; as outras 20 células usam proportional fair. Tráfego: buffer cheio (compromisso
+vazão/justiça); recompensa = vazão da célula (fração da capacidade do slot) + incremento da utilidade PF; γ = 0
+por padrão (o termo de vazão é imediato e o termo PF é baseado em potencial), ruído de exploração σ = 0,1.
+
+A tabela acima é a execução de referência (5000 passos em 144 s numa CPU de notebook, semente 0; 10 sementes de
+avaliação 1000-1009, média [IC bootstrap de 95 %], diferença pareada para o RR). 5000 passos são um orçamento de
+teste rápido: o ator deriva do PF para alocações cientes do canal (injustas), mas ainda não supera o PF, e seu
+ganho sobre o RR não é significativo. Para resultados de pesquisa, treine por mais tempo (``--steps 50000``) e
+com várias sementes de treino.
+
+O ator treinado é exportado para ONNX (``<out>/actor.onnx``) e pode então rodar em qualquer cenário como
+``mac: {scheduler: {name: onnx, params: {model_path: ..., cells: [0]}}}``.
 """
 
 from __future__ import annotations
@@ -44,6 +62,8 @@ from vektorran.rl.env import VektorRanEnv
 
 # The catalog scenario `drl_fullbuffer` carries the whole RL setting in its `rl:` section
 # (action, observation, reward, agent cell, episode length); keyword arguments would override it.
+# PT: O cenário de catálogo `drl_fullbuffer` traz toda a configuração de RL na sua seção `rl:` (ação, observação,
+# recompensa, célula agente, duração do episódio); argumentos nomeados a sobrescreveriam.
 ENV_KWARGS = {"scenario": "drl_fullbuffer"}
 TRAIN_SEEDS = range(0, 1000)
 EVAL_SEEDS = range(1000, 1010)
@@ -71,6 +91,7 @@ def main() -> None:
 
     env = Monitor(VektorRanEnv(**ENV_KWARGS))
     # training episodes use seeds 0..999 (disjoint from the evaluation seeds 1000..)
+    # PT: os episódios de treino usam as sementes 0..999 (disjuntas das sementes de avaliação 1000..)
     seeds = iter(TRAIN_SEEDS)
     reset = env.reset
     env.reset = lambda **kw: reset(**{**kw, "seed": next(seeds)})  # type: ignore[method-assign]
@@ -117,7 +138,7 @@ def main() -> None:
 
         info = to_onnx(model, eval_env, out / "actor.onnx")
         print(f"ONNX actor: {info['path']} (max |torch - onnx| = {info['max_abs_err']:.2e})")
-    except ImportError as exc:  # onnx / onnxruntime not installed
+    except ImportError as exc:  # onnx / onnxruntime not installed / PT: onnx / onnxruntime não instalados
         print(f"ONNX export skipped: {exc}")
 
 

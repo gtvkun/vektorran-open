@@ -2,8 +2,9 @@
 
     python benchmarks/drl/report_v2.py [--results benchmarks/drl/results/v2] [--publish]
 
-Every trained agent has three training seeds; each seed is evaluated on the 20 evaluation seeds
-(best validation checkpoint and last checkpoint). Per benchmark:
+v2 publishes the baselines only (reference protocol; bring your own agent). Agents evaluated into
+``eval/<bench>/<algo>-s<seed>.json`` (``evaluate.py --run-dir``) are aggregated over their
+training seeds (best validation checkpoint and last checkpoint). Per benchmark:
 
 * ``tables/<bench>.csv`` — every evaluated policy: mean [95 % CI] of every metric and the
   paired difference to PF [95 % CI] (same evaluation seeds = same channels and arrivals);
@@ -11,9 +12,25 @@ Every trained agent has three training seeds; each seed is evaluated on the 20 e
   the primary metric to PF of each training seed, their mean, and a 95 % bootstrap CI of the
   pooled paired differences (training seeds × evaluation seeds), next to the baselines.
 
-Figures (``figures/``): ``fig_v2_primary.png`` (paired difference to PF, per training seed and
-pooled), ``fig_v2_tradeoff.png``, ``fig_v2_learning.png`` (validation return, mean and range over
-training seeds) and ``fig_v2_sweep.png`` (calibration sweep of the fairness weight).
+Figures (``figures/``): ``fig_v2_primary.png`` (paired difference to PF), ``fig_v2_tradeoff.png``,
+``fig_v2_sweep.png`` (calibration sweep of the fairness weight) and, with ``--learning``,
+``fig_v2_learning.png`` (validation return over training seeds).
+
+PT-BR: Tabelas e figuras do benchmark de DRL v2 (``docs/benchmark_drl.md``, "Benchmark v2"). Uso: ver o comando acima.
+
+O v2 publica só as referências (protocolo de referência; traga seu próprio agente). Agentes avaliados em
+``eval/<bench>/<algo>-s<seed>.json`` (``evaluate.py --run-dir``) são agregados sobre suas sementes de treino
+(melhor checkpoint de validação e último checkpoint). Por benchmark:
+
+* ``tables/<bench>.csv`` — toda política avaliada: média [IC de 95 %] de cada métrica e a diferença pareada para o
+  PF [IC de 95 %] (mesmas sementes de avaliação = mesmos canais e chegadas);
+* ``tables/<bench>_agents.csv`` / ``.md`` — por agente e checkpoint: a diferença pareada da métrica principal
+  para o PF de cada semente de treino, a média delas e um IC bootstrap de 95 % das diferenças pareadas agrupadas
+  (sementes de treino × sementes de avaliação), ao lado das referências.
+
+Figuras (``figures/``): ``fig_v2_primary.png`` (diferença pareada para o PF), ``fig_v2_tradeoff.png``,
+``fig_v2_sweep.png`` (varredura de calibração do peso de justiça) e, com ``--learning``, ``fig_v2_learning.png``
+(retorno de validação sobre as sementes de treino).
 """
 
 from __future__ import annotations
@@ -59,7 +76,10 @@ def base_label(p: str) -> str:
 
 
 def split_algo(name: str) -> tuple[str, str]:
-    """``"sacg0.99"`` → ``("sac", "g0.99")`` (algorithm + tuning-variant tag)."""
+    """``"sacg0.99"`` → ``("sac", "g0.99")`` (algorithm + tuning-variant tag).
+
+    PT-BR: ``"sacg0.99"`` → ``("sac", "g0.99")`` (algoritmo + tag da variante de ajuste).
+    """
     base = next((a for a in sorted(DRL, key=len, reverse=True) if name.startswith(a)), name)
     return base, name[len(base) :]
 
@@ -191,9 +211,12 @@ def fig_primary(res: Path, summ: dict[str, dict]) -> None:
         ax.set_title(b, fontsize=9, color=INK)
         ax.set_xlabel(f"Δ {METRIC_LABEL.get(s['pm'], s['pm'])} vs PF", fontsize=8, color=INK2)
         _style(ax)
+    agents = any(s["agents"] for s in summ.values())
     fig.suptitle(
-        "v2: paired difference to PF (20 eval seeds; DRL: ◇ mean over 3 training seeds, ○ each seed, "
-        "bar = pooled 95 % CI)",
+        "v2: paired difference to PF (20 eval seeds; DRL: ◇ mean over training seeds, ○ each seed, "
+        "bar = pooled 95 % CI)"
+        if agents
+        else "v2 baselines: paired difference to PF (20 evaluation seeds, bar = 95 % bootstrap CI)",
         fontsize=9.5,
         color=INK,
     )
@@ -224,7 +247,11 @@ def fig_tradeoff(res: Path, summ: dict[str, dict]) -> None:
         ax.set_title(b, fontsize=9, color=INK)
         _style(ax)
         ax.grid(axis="y", color="#e6e6e6", linewidth=0.8)
-    fig.suptitle("v2: throughput / cell-edge trade-off (means; DRL = ◇ mean over training seeds)", fontsize=10)
+    agents = any(s["agents"] for s in summ.values())
+    fig.suptitle(
+        "v2: throughput / cell-edge trade-off (means" + ("; DRL = ◇ mean over training seeds)" if agents else ")"),
+        fontsize=10,
+    )
     fig.tight_layout()
     fig.savefig(res / "figures" / "fig_v2_tradeoff.png", dpi=160)
     plt.close(fig)
@@ -257,6 +284,7 @@ def fig_learning(res: Path) -> None:
             ax.plot(x, y.mean(0), color=COLOR[algo], linewidth=2, label=f"{LABEL[algo]} ({len(curves)} seeds)")
             if algo in ("sac", "td3", "ddpg") and pf is None:
                 pf = float(y[:, 0].mean())  # step-0 actor outputs a = 0, i.e. exactly PF
+                # PT: no passo 0 o ator produz a = 0, isto é, exatamente o PF
         if pf is not None:
             ax.axhline(pf, color=INK2, linestyle="--", linewidth=1)
             ax.annotate("PF", (ax.get_xlim()[0], pf), textcoords="offset points", xytext=(2, 3), fontsize=7, color=INK2)
@@ -325,6 +353,7 @@ def main() -> None:
         action="store_true",
         help="copy tables to benchmarks/drl/reference/v2/ and figures to docs/assets/benchmark_drl/",
     )
+    ap.add_argument("--learning", action="store_true", help="also plot the learning curves of results/v2/runs")
     a = ap.parse_args()
     res = Path(a.results)
     (res / "figures").mkdir(parents=True, exist_ok=True)
@@ -332,7 +361,9 @@ def main() -> None:
     if summ:
         fig_primary(res, summ)
         fig_tradeoff(res, summ)
-    fig_learning(res)
+    if a.learning:  # only for your own runs; v2 publishes no trained agents
+        # PT: só para as suas execuções; o v2 não publica agentes treinados
+        fig_learning(res)
     fig_sweep(res)
     if a.publish:
         import shutil
@@ -346,7 +377,8 @@ def main() -> None:
         for f in res.glob("sweep_*.json"):
             shutil.copy2(f, ref / f.name)
         for f in (res / "figures").glob("fig_v2_*.png"):
-            shutil.copy2(f, figs / f.name)
+            if f.name != "fig_v2_learning.png" or a.learning:
+                shutil.copy2(f, figs / f.name)
     for b, s in summ.items():
         print(f"\n## {b}\n")
         print(markdown(s))

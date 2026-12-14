@@ -198,6 +198,8 @@ where = ["src"]
 vektorran = [
   "catalog/*.yaml",
   "catalog/bench/*.yaml",
+  "cli/templates/drl_scheduler/*.tmpl",
+  "cli/templates/drl_scheduler/tests/*.tmpl",
   "py.typed",
   "phy/abstraction/data/*.npz",
   "phy/abstraction/data/*/*",

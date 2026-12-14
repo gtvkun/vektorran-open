@@ -10,6 +10,18 @@ and their load — enabling interference coordination; the observation becomes a
 ``{"own": ..., "neighbors": [k, B+1]}``.
 
 RLlib: ``ParallelPettingZooEnv(VektorRanParallelEnv(...))`` with a shared policy.
+
+PT-BR: ``ParallelEnv`` do PettingZoo para escalonamento multicelular (``docs/specs/rl.md`` §3).
+
+Agentes ``"cell_<c>"`` para ``c`` em ``agent_cells`` (padrão: todas as células); todos agem a cada passo de
+decisão. Os espaços são os espaços por célula do ambiente de agente único. Recompensa por agente
+(``reward_scope``): ``"local"`` (própria célula), ``"global"`` (média sobre os agentes) ou ``"mixed"``:
+``r_c = (1−ρ)·r_local,c + ρ·mean_c' r_local,c'`` (``rho``, padrão 0,5). ``neighbor_obs=k`` acrescenta, para
+observações em array, ``k`` linhas descrevendo as ``k`` células agente mais interferentes (potência recebida de
+grande escala nos UEs da célula): sua ocupação de RBs no slot anterior e sua carga — permitindo coordenação de
+interferência; a observação vira um ``Dict`` ``{"own": ..., "neighbors": [k, B+1]}``.
+
+RLlib: ``ParallelPettingZooEnv(VektorRanParallelEnv(...))`` com uma política compartilhada.
 """
 
 from __future__ import annotations

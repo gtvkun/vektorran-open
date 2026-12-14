@@ -10,6 +10,17 @@ mode's reference behaviour (PF for ``scores``/``la_offset``/``metric_weights``) 
 scheduler (exact for ``rb_discrete``, the neutral action otherwise; used for offline datasets).
 
 UEs of the cell beyond ``U_max`` (``view.overflow``) always get the neutral treatment.
+
+PT-BR: Modos de ação (kind ``action``, ``docs/specs/rl.md`` §4).
+
+Cada modo define ``space(info)`` (um espaço ``gymnasium`` para **uma** célula agente), ``mask(ctx, *, view=None)``
+(``None`` ou um array booleano, True = permitido) e ``to_scheduler(action, ctx, *, view=None) -> Decision`` (ver
+:mod:`vektorran.rl.materialize`): a ação é materializada pelo pipeline do ``MetricScheduler``, nunca por fora
+dele. ``neutral()`` é a ação que reproduz o comportamento de referência do modo (PF para
+``scores``/``la_offset``/``metric_weights``) e ``from_allocation(alloc, ctx, view)`` a ação "equivalente" a uma
+alocação de outro escalonador (exata para ``rb_discrete``, a ação neutra nos demais; usada em datasets offline).
+
+UEs da célula além de ``U_max`` (``view.overflow``) sempre recebem o tratamento neutro.
 """
 
 from __future__ import annotations
@@ -29,17 +40,24 @@ from vektorran.rl.materialize import Decision, cell_ues
 from vektorran.rl.view import CellView
 
 PF_EPS_BPS = 1e-9  # same ε as ``proportional_fair`` (bit-exact neutral action)
+# PT: mesmo ε do ``proportional_fair`` (ação neutra idêntica bit a bit)
 
 
 def pf_rows(ctx: SlotContext, ues: np.ndarray) -> np.ndarray:
-    """PF metric r_{u,b}/(R̄_u+ε) of ``ues`` — the exact expression of ``proportional_fair``."""
+    """PF metric r_{u,b}/(R̄_u+ε) of ``ues`` — the exact expression of ``proportional_fair``.
+
+    PT-BR: Métrica PF r_{u,b}/(R̄_u+ε) de ``ues`` — a expressão exata do ``proportional_fair``.
+    """
     rate = np.broadcast_to(np.asarray(ctx.rate_rb_bps), (ctx.n_ues, ctx.info.n_rb))[ues]
     avg = np.asarray(ctx.avg_tput_bps)[ues] + PF_EPS_BPS
     return rate / avg[:, None]
 
 
 class ActionBase(RlComponent):
-    """Common helpers of the action modes."""
+    """Common helpers of the action modes.
+
+    PT-BR: Auxiliares comuns dos modos de ação.
+    """
 
     def mask(self, ctx: SlotContext, *, view: CellView | None = None) -> np.ndarray | None:
         return None
@@ -125,7 +143,7 @@ class ScoresAction(ActionBase):
             raw = pi * n_b
             quota = np.floor(raw).astype(np.int64)
             rest = n_b - int(quota.sum())
-            if rest > 0:  # largest remainder (Hamilton)
+            if rest > 0:  # largest remainder (Hamilton) / PT: maior resto (Hamilton)
                 quota[np.argsort(-(raw - quota), kind="stable")[:rest]] += 1
             cand = vis[el]
             q = dict(zip(cand.tolist(), quota.tolist(), strict=True))
@@ -192,7 +210,7 @@ class RbDiscreteAction(ActionBase):
         m = self.mask(ctx, view=v)
         allowed = m[np.arange(n_b), a]
         empty = a == v.u_max
-        invalid = ~allowed  # "empty" is always allowed
+        invalid = ~allowed  # "empty" is always allowed / PT: "vazio" é sempre permitido
         bad = -2 if self.params.invalid_policy == "fallback" else -1
         owner = np.where(empty, -1, np.where(allowed, v.ues[np.minimum(a, v.u_max - 1)], bad))
         ues = self._ues(ctx, v)
@@ -396,6 +414,7 @@ class HierarchicalAction(ActionBase):
         super().reset(info)
         self.labels, self.rules = _make_rules(list(self.params.rules), info, self.layout)
         self._state: dict[int, list[int]] = {}  # cell -> [slot counter, current rule]
+        # PT: célula -> [contador de slots, regra atual]
 
     def observe(self, report: SlotReport) -> None:
         for r in self.rules:

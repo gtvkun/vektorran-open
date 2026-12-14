@@ -9,6 +9,15 @@ difference to proportional fair [95 % CI] (same seeds = same channels and arriva
 difference of the primary metric to PF (``fig_primary.png``), throughput trade-off
 (``fig_tradeoff.png``), QoS metrics (``fig_qos.png``), learning curves on the validation seeds
 (``fig_learning_curves.png``).
+
+PT-BR: Tabelas (CSV + Markdown) e figuras (PNG) do benchmark de DRL a partir de ``results/eval`` e ``results/runs``
+(``docs/benchmark_drl.md``). Uso: ver o comando acima.
+
+Por benchmark: média [IC bootstrap de 95 %] de cada métrica sobre as sementes de avaliação e a diferença pareada
+para o proportional fair [IC de 95 %] (mesmas sementes = mesmos canais e chegadas), em ``tables/<bench>.csv`` /
+``.md``; todas as linhas em ``tables/summary.csv``. Figuras: diferença pareada da métrica principal para o PF
+(``fig_primary.png``), compromisso de vazão (``fig_tradeoff.png``), métricas de QoS (``fig_qos.png``), curvas de
+aprendizado nas sementes de validação (``fig_learning_curves.png``).
 """
 
 from __future__ import annotations
@@ -41,6 +50,9 @@ LABEL = {
 }
 #: Fixed categorical order (reference palette of the dataviz method): DRL agents get the hues,
 #: classic rules are neutral grays (identity also by label / marker, never color alone).
+#: PT-BR: Ordem categórica fixa (paleta de referência do método de dataviz): os agentes de DRL recebem as cores, as
+#: regras
+#: clássicas são cinzas neutros (a identidade também vem do rótulo / marcador, nunca só da cor).
 COLOR = {"ddpg": "#257de0", "td3": "#f47230", "sac": "#00b894", "ppo": "#f2a600"}
 GRAY = "#8c8c8c"
 INK, INK2 = "#191919", "#666666"
@@ -128,7 +140,10 @@ def _fmt(x: float) -> str:
 
 
 def markdown(bench: str, rows: list[dict], pols: list[str], metrics: list[str], n: int) -> str:
-    """Table: mean [CI]; second line Δ vs PF [CI], bold when the CI excludes 0."""
+    """Table: mean [CI]; second line Δ vs PF [CI], bold when the CI excludes 0.
+
+    PT-BR: Tabela: média [IC]; segunda linha Δ vs PF [IC], em negrito quando o IC exclui 0.
+    """
     idx = {(r["policy"], r["metric"]): r for r in rows}
     head = "| policy | " + " | ".join(METRIC_LABEL.get(m, m) for m in metrics) + " |"
     lines = [head, "|---" * (len(metrics) + 1) + "|"]
@@ -146,7 +161,7 @@ def markdown(bench: str, rows: list[dict], pols: list[str], metrics: list[str], 
     return "\n".join(lines) + "\n"
 
 
-# ------------------------------------------------------------------------------------- figures
+# ------------------------------------------------------------------------------------- figures / figuras
 def _style(ax: object) -> None:
     ax.spines[["top", "right"]].set_visible(False)  # type: ignore[attr-defined]
     for s in ("left", "bottom"):
@@ -196,6 +211,9 @@ def fig_tradeoff(res: Path, summ: dict[str, list[dict]]) -> None:
         pols = order(sorted({r["policy"] for r in summ[b]}))
         # policies with identical means (e.g. a best checkpoint that is PF, M-LWDF without
         # deadlines) are drawn once with a joint label
+        # PT: políticas com médias idênticas (ex.: um melhor checkpoint que é o PF, M-LWDF sem prazos) são desenhadas
+        # uma vez
+        # com um rótulo conjunto
         groups: dict[tuple[float, float], list[str]] = {}
         for p in pols:
             key = (round(idx[(p, "cell_tput_mbps")]["mean"], 9), round(idx[(p, "tput_p5_mbps")]["mean"], 9))
@@ -273,6 +291,7 @@ def fig_learning(res: Path) -> None:
             ax.plot(x, y, color=COLOR[algo], linewidth=2, marker="o", ms=3, label=LABEL[algo])
             if algo != "ppo" and pf is None:
                 pf = y[0]  # step-0 actor outputs a = 0, i.e. exactly PF
+                # PT: no passo 0 o ator produz a = 0, isto é, exatamente o PF
         if pf is not None:
             ax.axhline(pf, color=INK2, linestyle="--", linewidth=1)
             ax.annotate("PF", (ax.get_xlim()[0], pf), textcoords="offset points", xytext=(2, 3), fontsize=7, color=INK2)

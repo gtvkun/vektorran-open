@@ -14,6 +14,16 @@ the next seed of ``seeds`` (``terminal_observation`` is stored in the infos, as 
     from vektorran.rl.marl import ParallelVecEnv
     venv = ParallelVecEnv(VektorRanParallelEnv("bench_multicell", agent_cells=[0, 1, 2]), seeds=range(900))
     model = SAC("MlpPolicy", venv)          # one shared actor/critic for the three cells
+
+PT-BR: Treino multiagente com parâmetros compartilhados usando bibliotecas de agente único (``docs/specs/rl.md`` §3).
+
+:class:`ParallelVecEnv` expõe um ``ParallelEnv`` do PettingZoo cujos agentes têm todos os mesmos espaços (ex.:
+:class:`~vektorran.rl.parallel.VektorRanParallelEnv`) como um ``VecEnv`` do Stable-Baselines3 com um
+subambiente por agente: um ``step`` do ambiente vetorial é um passo do ambiente paralelo, e a transição de cada
+agente vai para o mesmo replay buffer / rollout — a receita padrão de compartilhamento de parâmetros (Gupta,
+Egorov & Kochenderfer 2017; Terry et al. 2020). Os episódios terminam juntos para todos os agentes (truncamento);
+o próximo episódio começa automaticamente com a próxima semente de ``seeds`` (``terminal_observation`` fica nos
+infos, como o SB3 espera). Exemplo: ver acima.
 """
 
 from __future__ import annotations
@@ -26,7 +36,10 @@ from stable_baselines3.common.vec_env.base_vec_env import VecEnv
 
 
 class ParallelVecEnv(VecEnv):
-    """SB3 ``VecEnv`` view of a PettingZoo ``ParallelEnv`` (one sub-env per agent)."""
+    """SB3 ``VecEnv`` view of a PettingZoo ``ParallelEnv`` (one sub-env per agent).
+
+    PT-BR: Visão ``VecEnv`` do SB3 de um ``ParallelEnv`` do PettingZoo (um subambiente por agente).
+    """
 
     def __init__(self, penv: Any, seeds: Iterable[int] | None = None):
         self.penv = penv
@@ -39,7 +52,7 @@ class ParallelVecEnv(VecEnv):
         self._len = 0
         self.render_mode = None
 
-    # ------------------------------------------------------------------ helpers
+    # ------------------------------------------------------------------ helpers / auxiliares
     def _next_seed(self) -> int | None:
         if self._seeds is None:
             return None
@@ -51,7 +64,7 @@ class ParallelVecEnv(VecEnv):
     def _stack(self, obs: dict[str, Any]) -> np.ndarray:
         return np.stack([np.asarray(obs[a]) for a in self.agents])
 
-    # ------------------------------------------------------------------ VecEnv API
+    # ------------------------------------------------------------------ VecEnv API / API do VecEnv
     def reset(self) -> np.ndarray:
         obs, _ = self.penv.reset(seed=self._next_seed())
         self._ret[:] = 0.0

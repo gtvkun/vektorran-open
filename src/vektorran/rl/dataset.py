@@ -30,6 +30,21 @@ key                         content
 Behaviour policies: any scheduler spec (``"proportional_fair"``, ``"round_robin"``,
 ``"mlwdf"``...), ``"random_valid"``, ``"pf_eps"`` (PF with probability ε of a random valid
 action), a callable ``obs -> action`` or an object with ``predict``.
+
+PT-BR: Datasets de RL offline (``docs/specs/rl.md`` §10).
+
+Formato ``vektorran-offline-v1``: um único ``.npz`` comprimido (só NumPy, sem dependência extra) com o layout de
+episódios do Minari (Farama) — por episódio ``T+1`` observações e ``T`` ações/recompensas — concatenado sobre os
+episódios. As chaves estão na tabela acima: observações, ações (a ação aplicada ou, quando a política de
+comportamento é um escalonador, a ação **equivalente**), recompensas, termos de recompensa, custos de CMDP,
+terminações (sempre False: tarefa contínua), truncamentos, máscara de ação, alocação real (``rb_owner``),
+comprimentos e sementes dos episódios e ``meta`` (JSON com ``dataset_id``, formato, versões, configuração do
+ambiente, política de comportamento e espaços).
+
+:func:`load_dataset` devolve um :class:`OfflineDataset` com ``episodes()`` e ``transitions()`` (``obs, actions,
+rewards, next_obs, terminals, timeouts`` — estilo D4RL). Políticas de comportamento: qualquer spec de
+escalonador (``"proportional_fair"``, ``"round_robin"``, ``"mlwdf"``...), ``"random_valid"``, ``"pf_eps"`` (PF
+com probabilidade ε de uma ação válida aleatória), um callable ``obs -> action`` ou um objeto com ``predict``.
 """
 
 from __future__ import annotations
@@ -46,7 +61,10 @@ FORMAT = "vektorran-offline-v1"
 
 
 def random_valid_action(env: Any, rng: np.random.Generator) -> Any:
-    """A uniformly random action respecting the current mask (if any)."""
+    """A uniformly random action respecting the current mask (if any).
+
+    PT-BR: Uma ação uniformemente aleatória que respeita a máscara atual (se houver).
+    """
     base = env.unwrapped
     space = base.action_space
     masks = [m for m in base._mask if m is not None]
@@ -58,7 +76,7 @@ def random_valid_action(env: Any, rng: np.random.Generator) -> Any:
         m = np.asarray(m, dtype=bool)
         if m.ndim == 1:  # Discrete
             out.append(int(rng.choice(np.flatnonzero(m))))
-        else:  # [B, n] per-RB choices
+        else:  # [B, n] per-RB choices / PT: [B, n] escolhas por RB
             out.append(np.array([int(rng.choice(np.flatnonzero(row))) for row in m], dtype=np.int64))
     return out[0] if len(out) == 1 else np.stack(out)
 
@@ -79,7 +97,10 @@ def record_dataset(
     epsilon: float = 0.1,
     rng_seed: int = 0,
 ) -> Path:
-    """Record ``episodes`` episodes of ``behavior`` on ``env`` (a ``VektorRanEnv``) to ``path``."""
+    """Record ``episodes`` episodes of ``behavior`` on ``env`` (a ``VektorRanEnv``) to ``path``.
+
+    PT-BR: Grava ``episodes`` episódios de ``behavior`` em ``env`` (um ``VektorRanEnv``) em ``path``.
+    """
     from vektorran import __version__
     from vektorran.core.interfaces import INTERFACE_VERSION
     from vektorran.rl.evaluation import _actor
@@ -190,7 +211,10 @@ class OfflineDataset:
         return [k for k in self.arrays if k == "actions" or k.startswith("actions/")]
 
     def episodes(self) -> Iterator[dict[str, Any]]:
-        """One dict per episode (observations have T+1 entries)."""
+        """One dict per episode (observations have T+1 entries).
+
+        PT-BR: Um dict por episódio (as observações têm T+1 entradas).
+        """
         o0 = a0 = 0
         step_keys = [k for k in self.arrays if k not in ("episode_lengths", "episode_seeds", "meta")]
         step_keys = [k for k in step_keys if k not in self._obs_keys()]
@@ -203,7 +227,11 @@ class OfflineDataset:
 
     def transitions(self) -> dict[str, np.ndarray]:
         """Flat transitions ``obs, actions, rewards, next_obs, terminals, timeouts`` (array
-        observations/actions only)."""
+        observations/actions only).
+
+        PT-BR: Transições planas ``obs, actions, rewards, next_obs, terminals, timeouts`` (só observações/ações em
+        array).
+        """
         if "observations" not in self.arrays or "actions" not in self.arrays:
             raise ValueError("transitions() needs array (non-Dict) observations and actions")
         obs, nxt = [], []

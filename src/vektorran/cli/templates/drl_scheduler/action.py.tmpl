@@ -1,0 +1,44 @@
+"""Action of {{name}}: how the agent's output becomes a scheduling decision.
+
+The agent outputs ``a ∈ [-1, 1]^U_max`` (one value per UE slot of the agent cell). Edit
+``modulate``: turn ``a`` and the proportional-fair metric into the metric the MAC uses (larger
+wins per RB; HARQ retransmissions, eligibility and link adaptation are handled for you). Keep
+``a = 0`` equal to PF: the agent then starts as a PF scheduler, and ``tests/`` checks it.
+
+PT-BR: Ação de {{name}}: como a saída do agente vira uma decisão de escalonamento.
+
+O agente produz ``a ∈ [-1, 1]^U_max`` (um valor por posição de UE da célula agente). Edite
+``modulate``: transforme ``a`` e a métrica proportional fair na métrica usada pela MAC (maior
+vence em cada RB; retransmissões HARQ, elegibilidade e adaptação de enlace ficam por conta da
+base). Mantenha ``a = 0`` igual ao PF: o agente começa como um escalonador PF, e ``tests/``
+confere isso.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from pydantic import Field
+
+from vektorran.core.registry import register
+from vektorran.rl.extend import PfModulationAction
+
+
+@register(
+    "action",
+    "{{name}}_action",
+    summary="{{name}}: per-UE multiplicative modulation of PF, metric = PF · exp(κ·a).",
+    status="experimental",
+    author="{{author}}",
+    requires_extra="rl",
+)
+class {{Name}}Action(PfModulationAction):
+    """``metric = PF · exp(κ · a)``: a = +1 multiplies a UE's PF priority by e^κ.
+
+    PT-BR: ``métrica = PF · exp(κ · a)``: a = +1 multiplica a prioridade PF do UE por e^κ.
+    """
+
+    class Params(PfModulationAction.Params):
+        kappa: float = Field(0.5, gt=0, description="Modulation strength κ.")
+
+    def modulate(self, a, pf, ctx, view):
+        return pf * np.exp(self.params.kappa * a)[:, None]

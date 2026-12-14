@@ -43,6 +43,7 @@ plugins:
             7. Calibration: 7. Calibração
             8. RL schedulers: 8. Escalonadores com RL
             9. LLMs and MCP: 9. LLMs e MCP
+            10. Build your DRL scheduler: 10. Criar seu escalonador DRL
             How-to guides: Guias práticos
             Add a component: Adicionar um componente
             Plugin packages: Pacotes de plugin
@@ -87,6 +88,7 @@ nav:
       - 7. Calibration: tutorials/07-calibration.md
       - 8. RL schedulers: tutorials/08-rl.md
       - 9. LLMs and MCP: tutorials/09-llm-mcp.md
+      - 10. Build your DRL scheduler: tutorials/10-drl-from-scratch.md
   - How-to guides:
       - Overview: howto/index.md
       - Add a component: howto/add-component.md

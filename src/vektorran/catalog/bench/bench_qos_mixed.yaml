@@ -8,6 +8,14 @@
 # Action: per-UE scores modulating PF (a = 0 is PF). Observation: all per-UE features (queue,
 # HOL/PDB, QoS class, GBR ratio, ...) + relative features. Reward per slot: throughput
 # + 1.0 · delay_norm (mean HOL/PDB, clipped) + 0.5 · gbr_deficit + 1.0 · drops.
+# PT: Benchmark de DRL v1 — tráfego de QoS misto com prazos (docs/benchmark_drl.md). Mesma rede de bench_fullbuffer_7
+#  com 8 UEs por setor: 25 % VoIP (5QI 1, PDB 100 ms), 50 % vídeo (modelo NGMN com quadros de 20 ms e fatias maiores, ≈
+#  2 Mbit/s por UE, 5QI 2, PDB 150 ms, GBR 1,5 Mbit/s; pacotes GBR são descartados no PDB) e 25 % FTP modelo 3 (arquivos
+#  de 100 kB, 5 arquivos/s ≈ 4 Mbit/s por UE, 5QI 9, sobre RLC AM). A carga oferecida fica perto da capacidade da célula
+#  sob proportional fair, então o escalonador decide quem espera e quais pacotes de vídeo perdem o prazo. 200 slots de
+#  aquecimento deixam as filas crescerem. Ação: pontuações por UE que modulam o PF (a = 0 é o PF). Observação: todas as
+#  features por UE (fila, HOL/PDB, classe de QoS, razão de GBR, ...) + features relativas. Recompensa por slot: vazão +
+#  1,0 · delay_norm (HOL/PDB médio, limitado) + 0,5 · gbr_deficit + 1,0 · drops.
 extends: bench_fullbuffer_7
 name: bench_qos_mixed
 description: "DRL benchmark v1: 21 cells, 8 UEs/cell, VoIP + video + FTP3 with deadlines; reward = tput − delay − GBR deficit − drops."

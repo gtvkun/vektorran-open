@@ -17,6 +17,7 @@ exactly with the same version and seed.
 | 7 | [Calibration against 3GPP](07-calibration.md) | `examples/07_calibration_plot.py` | ~20 s per campaign |
 | 8 | [Reinforcement-learning schedulers](08-rl.md) | `examples/rl/`, `vektor rl` | ~3 min (DDPG, 5000 steps) + ~3 min evaluation |
 | 9 | [LLM assistants and the MCP server](09-llm-mcp.md) | an MCP client (`vektor mcp serve`) | ~3 min (5-seed compare) |
+| 10 | [Build your DRL scheduler from scratch](10-drl-from-scratch.md) | `vektor new drl-scheduler` | ~2 min (quick run); hours for a real training |
 
 Run every script from the repository root (`python examples/...`) after
 `pip install -e ".[dev]"`. Plots need matplotlib (`pip install matplotlib`).

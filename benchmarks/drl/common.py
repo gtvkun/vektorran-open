@@ -11,6 +11,20 @@
 
 Everything runs on CPU in one thread per process; ``run_all.py`` starts processes in parallel
 (``subprocess``, Windows-safe).
+
+PT-BR: Código compartilhado dos scripts do benchmark de DRL (``docs/benchmark_drl.md``).
+
+* :data:`ALGO_DEFAULTS` — hiperparâmetros de DDPG, TD3, SAC (``scores`` contínuos em torno do PF) e PPO
+  (``rule_choice`` entre as seis regras clássicas); :data:`HP_GRID` é a pequena busca de taxa de aprendizado feita
+  em ``bench_fullbuffer_7`` (``run_all.py``).
+* :func:`train_run` — uma execução de treino: normalização de observação/recompensa (``VecNormalize``),
+  inicialização do ator como resíduo do PF, validação periódica nas sementes de validação do benchmark (curva de
+  aprendizado ``val_curve.csv``, melhor checkpoint), logs CSV/TensorBoard do SB3.
+* :func:`eval_policy` — métricas por semente de uma execução treinada ou de um escalonador de referência nas
+  sementes de avaliação (números aleatórios comuns), escritas em JSON e combinadas por ``report.py``.
+
+Tudo roda em CPU com uma thread por processo; ``run_all.py`` dispara processos em paralelo (``subprocess``,
+seguro no Windows).
 """
 
 from __future__ import annotations
@@ -28,9 +42,11 @@ RESULTS = ROOT / "results"
 
 ALGOS = ("ddpg", "td3", "sac", "ppo")
 #: Benchmark v2 adds MaskablePPO (``sb3_contrib``) on the explicit per-RB action ``rb_discrete``.
+#: PT-BR: O benchmark v2 acrescenta o MaskablePPO (``sb3_contrib``) com a ação explícita por RB ``rb_discrete``.
 ALGOS_V2 = ("ddpg", "td3", "sac", "ppo", "maskppo")
 
 #: Hyperparameters (after the small search; see HP_GRID and docs/benchmark_drl.md).
+#: PT-BR: Hiperparâmetros (após a pequena busca; ver HP_GRID e docs/benchmark_drl.md).
 ALGO_DEFAULTS: dict[str, dict[str, Any]] = {
     "ddpg": {
         "learning_rate": 1e-3,
@@ -86,6 +102,10 @@ ALGO_DEFAULTS: dict[str, dict[str, Any]] = {
 #: Benchmark v2 (after the pilot of ``run_v2.py --phase pilot``, docs/benchmark_drl.md): the
 #: continuous agents use the per-UE shared actor of :mod:`vektorran.rl.policies` (``set_arch``),
 #: critics stay MLPs; MaskablePPO acts on ``rb_discrete``.
+#: PT-BR: Benchmark v2 (após o piloto de ``run_v2.py --phase pilot``, docs/benchmark_drl.md): os agentes contínuos usam
+#: o
+#: ator compartilhado por UE de :mod:`vektorran.rl.policies` (``set_arch``), os críticos continuam MLPs; o
+#: MaskablePPO age sobre ``rb_discrete``.
 _OFF_V2 = {"buffer_size": 100_000, "learning_starts": 2_000, "batch_size": 256, "tau": 0.005, "gamma": 0.9,
            "train_freq": 1, "gradient_steps": 1, "net_arch": [256, 256], "set_arch": [64, 64]}  # fmt: skip
 ALGO_DEFAULTS_V2: dict[str, dict[str, Any]] = {
@@ -97,6 +117,7 @@ ALGO_DEFAULTS_V2: dict[str, dict[str, Any]] = {
 }
 
 #: Small hyperparameter search (learning rate), run on ``bench_fullbuffer_7`` by ``run_all.py``.
+#: PT-BR: Pequena busca de hiperparâmetros (taxa de aprendizado), rodada em ``bench_fullbuffer_7`` por ``run_all.py``.
 HP_GRID: dict[str, list[dict[str, Any]]] = {
     "ddpg": [{"learning_rate": 3e-4}, {"learning_rate": 1e-3}],
     "td3": [{"learning_rate": 3e-4}, {"learning_rate": 1e-3}],
@@ -105,12 +126,17 @@ HP_GRID: dict[str, list[dict[str, Any]]] = {
 }
 
 #: Settings of ``--quick`` (CI smoke run: tiny episodes, few seeds).
+#: PT-BR: Configurações de ``--quick`` (execução rápida de CI: episódios minúsculos, poucas sementes).
 QUICK = {"episode_slots": 30, "warmup_slots": 10, "n_val": 1, "n_eval": 2}
 
 
 def env_kwargs_for(algo: str, spec: Any, quick: bool = False) -> dict[str, Any]:
     """Environment overrides of a run: PPO uses ``rule_choice`` over the benchmark baselines,
-    MaskablePPO the per-RB action ``rb_discrete``."""
+    MaskablePPO the per-RB action ``rb_discrete``.
+
+    PT-BR: Sobrescritas de ambiente de uma execução: o PPO usa ``rule_choice`` sobre as referências do benchmark, o
+    MaskablePPO a ação por RB ``rb_discrete``.
+    """
     kw: dict[str, Any] = {}
     if algo == "ppo":
         kw["action"] = {"name": "rule_choice", "params": {"rules": list(spec.baselines)}}
@@ -131,12 +157,18 @@ def _seed_cycle(seeds: list[int], rng_seed: int) -> Any:
 def make_train_venv(spec: Any, algo: str, seed: int, env_kw: dict[str, Any], skip: int = 0) -> Any:
     """Training ``VecEnv``: single-agent ``DummyVecEnv`` (Monitor) or, for multi-agent
     benchmarks, :class:`~vektorran.rl.marl.ParallelVecEnv` (shared policy); training seeds are
-    the benchmark's ``train_seeds`` in a run-specific random order."""
+    the benchmark's ``train_seeds`` in a run-specific random order.
+
+    PT-BR: ``VecEnv`` de treino: ``DummyVecEnv`` de agente único (Monitor) ou, em benchmarks multiagente,
+    :class:`~vektorran.rl.marl.ParallelVecEnv` (política compartilhada); as sementes de treino são as ``train_seeds``
+    do benchmark numa ordem aleatória própria da execução.
+    """
     from stable_baselines3.common.monitor import Monitor
     from stable_baselines3.common.vec_env import DummyVecEnv
 
     seeds = _seed_cycle(spec.train_seeds, seed)
     for _ in range(skip):  # resumed run: continue the episode order where it stopped
+        # PT: execução retomada: continua a ordem dos episódios de onde parou
         next(seeds)
     if spec.multi_agent:
         from vektorran.rl.marl import ParallelVecEnv
@@ -157,7 +189,13 @@ def build_model(
 ) -> Any:
     """SB3 model with ``hp`` (see :data:`ALGO_DEFAULTS`) and the PF-residual initialization:
     the last actor layer is zeroed, so the initial deterministic action is ``a = 0`` (= PF for
-    ``scores``); PPO starts with a preference for the PF rule."""
+    ``scores``); PPO starts with a preference for the PF rule.
+
+    PT-BR: Modelo SB3 com ``hp`` (ver :data:`ALGO_DEFAULTS`) e a inicialização como resíduo do PF: a última camada do
+    ator é
+    zerada, então a ação determinística inicial é ``a = 0`` (= PF para ``scores``); o PPO começa com preferência pela
+    regra PF.
+    """
     import torch as th
 
     from vektorran.rl.sb3 import algo_class
@@ -169,7 +207,7 @@ def build_model(
     cls = algo_class(algo)
     kw: dict[str, Any] = {"policy_kwargs": {"net_arch": list(net)}}
     policy: Any = "MlpPolicy"
-    if set_arch and algo in ("ddpg", "td3", "sac"):  # per-UE shared actor (v2)
+    if set_arch and algo in ("ddpg", "td3", "sac"):  # per-UE shared actor (v2) / PT: ator compartilhado por UE (v2)
         from vektorran.rl.policies import SetSACPolicy, SetTD3Policy
 
         policy = SetSACPolicy if algo == "sac" else SetTD3Policy
@@ -192,10 +230,13 @@ def build_model(
             ls = model.actor.log_std if isinstance(model.actor.log_std, th.nn.Linear) else model.actor.log_std.linear
             mu.weight.zero_()
             mu.bias.zero_()
-            ls.bias.fill_(-1.0)  # initial std ≈ 0.37 before tanh
+            ls.bias.fill_(-1.0)  # initial std ≈ 0.37 before tanh / PT: desvio inicial ≈ 0,37 antes do tanh
         elif algo == "maskppo":
             # no PF-neutral action exists here: start close to uniform over the valid UEs and
             # rarely leave an RB empty (last choice of every RB)
+            # PT: aqui não existe ação neutra equivalente ao PF: começa perto do uniforme sobre os UEs válidos e
+            # raramente deixa
+            # um RB vazio (última escolha de cada RB)
             an = model.policy.action_net
             an.weight.mul_(0.01)
             an.bias.zero_()
@@ -211,7 +252,10 @@ def build_model(
 
 
 class Validator:
-    """Deterministic evaluation on the validation seeds (learning curve + best checkpoint)."""
+    """Deterministic evaluation on the validation seeds (learning curve + best checkpoint).
+
+    PT-BR: Avaliação determinística nas sementes de validação (curva de aprendizado + melhor checkpoint).
+    """
 
     def __init__(self, spec: Any, env_kw: dict[str, Any], seeds: list[int], out: Path, algo: str):
         self.spec = spec
@@ -224,7 +268,10 @@ class Validator:
         self.t0 = time.perf_counter()
 
     def restore(self, best: float, steps: int) -> None:
-        """Resumed run: learning-curve rows up to the checkpoint and the best validation score."""
+        """Resumed run: learning-curve rows up to the checkpoint and the best validation score.
+
+        PT-BR: Execução retomada: linhas da curva de aprendizado até o checkpoint e a melhor pontuação de validação.
+        """
         self.best = float(best)
         f = self.out / "val_curve.csv"
         if f.is_file():
@@ -278,7 +325,12 @@ def train_run(
     quick: bool = False,
 ) -> dict[str, Any]:
     """Train one agent; writes ``<out>/<algo>_best.zip`` (+ ``_obs_norm.npz``), ``<algo>_final``,
-    ``val_curve.csv``, ``progress.csv`` and TensorBoard events, and ``run.json``."""
+    ``val_curve.csv``, ``progress.csv`` and TensorBoard events, and ``run.json``.
+
+    PT-BR: Treina um agente; escreve ``<out>/<algo>_best.zip`` (+ ``_obs_norm.npz``), ``<algo>_final``,
+    ``val_curve.csv``,
+    ``progress.csv``, eventos do TensorBoard e ``run.json``.
+    """
     import torch
     from stable_baselines3.common.callbacks import BaseCallback
     from stable_baselines3.common.logger import configure
@@ -306,6 +358,7 @@ def train_run(
         vecnorm = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=float(hp["gamma"]), clip_obs=10.0)
         model = build_model(algo, vecnorm, hp, seed, str(out / "tb"), rules=list(spec.baselines))
     else:  # resume from the last checkpoint (model + optimizer, VecNormalize, replay buffer, curve)
+        # PT: retoma do último checkpoint (modelo + otimizador, VecNormalize, replay buffer, curva)
         from vektorran.rl.sb3 import load_model
 
         done = int(ck["steps"])
@@ -332,6 +385,7 @@ def train_run(
         prev = float(ck["train_seconds"]) if ck else 0.0
         state = {"steps": n, "next": nxt, "best": validator.best, "train_seconds": prev + time.perf_counter() - t0}
         (out / "ckpt.json").write_text(json.dumps(state), encoding="utf-8")  # written last: marks a complete ckpt
+        # PT: escrito por último: marca um checkpoint completo
 
     class ValCallback(BaseCallback):
         def __init__(self) -> None:
@@ -371,6 +425,7 @@ def train_run(
     }
     (out / "run.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     for f in ("ckpt.zip", "ckpt_vecnorm.pkl", "ckpt_replay.pkl", "ckpt.json"):  # finished: drop the checkpoint
+        # PT: terminado: descarta o checkpoint
         (out / f).unlink(missing_ok=True)
     return info
 
@@ -384,7 +439,11 @@ def _read_ckpt(out: Path) -> dict[str, Any] | None:
 
 def scheduler_spec(policy: str) -> Any:
     """Scheduler of a baseline label: a registered name, or ``gpf_b<β>`` for the generalized PF
-    ``M = r / R̄^β`` (``proportional_fair`` with ``beta = β``; β = 1 is PF, β = 0 Max C/I)."""
+    ``M = r / R̄^β`` (``proportional_fair`` with ``beta = β``; β = 1 is PF, β = 0 Max C/I).
+
+    PT-BR: Escalonador de um rótulo de referência: um nome registrado, ou ``gpf_b<β>`` para o PF generalizado
+    ``M = r / R̄^β`` (``proportional_fair`` com ``beta = β``; β = 1 é o PF, β = 0 o Max C/I).
+    """
     if policy.startswith("gpf_b"):
         return {"name": "proportional_fair", "params": {"beta": float(policy[5:])}}
     return policy
@@ -401,7 +460,11 @@ def eval_policy(
     seeds: list[int] | None = None,
 ) -> dict[str, Any]:
     """Per-seed metrics of ``policy`` on the evaluation seeds. ``policy`` is a baseline scheduler
-    name, or an algorithm name with ``run_dir`` (trained run)."""
+    name, or an algorithm name with ``run_dir`` (trained run).
+
+    PT-BR: Métricas por semente de ``policy`` nas sementes de avaliação. ``policy`` é o nome de um escalonador de
+    referência, ou o nome de um algoritmo com ``run_dir`` (execução treinada).
+    """
     import torch
 
     from vektorran.rl.bench import load_benchmark, shared_policy
@@ -420,6 +483,7 @@ def eval_policy(
         res.metrics[label] = res.metrics.pop(sched if isinstance(sched, str) else sched["name"])
     else:
         # label "<algo>[<tag>]-..." (e.g. "sacg0.99-s0-final"): the algorithm is the longest known prefix
+        # PT: rótulo "<algo>[<tag>]-..." (ex.: "sacg0.99-s0-final"): o algoritmo é o maior prefixo conhecido
         algo = next(a for a in sorted(ALGOS_V2, key=len, reverse=True) if policy.startswith(a))
         env = spec.make_env(parallel=False, **env_kwargs_for(algo, spec, quick))
         pol = load_policy(Path(run_dir) / f"{algo}_{which}.zip", algo=algo)

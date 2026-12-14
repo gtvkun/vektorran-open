@@ -6,6 +6,12 @@
 Writes the best (validation) and final checkpoints with their frozen observation normalization,
 ``val_curve.csv`` (learning curve on the validation seeds), ``progress.csv`` + TensorBoard logs
 and ``run.json``. ``--hp '{"learning_rate": 3e-4}'`` overrides hyperparameters.
+
+PT-BR: Treina um agente de DRL num cenário de benchmark (``docs/benchmark_drl.md``). Uso: ver o comando acima.
+
+Escreve o melhor checkpoint (de validação) e o final com sua normalização de observação congelada,
+``val_curve.csv`` (curva de aprendizado nas sementes de validação), ``progress.csv`` + logs do TensorBoard e
+``run.json``. ``--hp '{"learning_rate": 3e-4}'`` sobrescreve hiperparâmetros.
 """
 
 from __future__ import annotations

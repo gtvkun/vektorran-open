@@ -11,6 +11,17 @@
 # + 0.6 · Jain index of the EWMA throughputs. The weight 0.6 makes PF and Max C/I score about the
 # same on a preliminary version of this scenario, so that no classic rule targets the optimum
 # (in the final version PF scores higher; see docs/benchmark_drl.md).
+# PT: Benchmark de DRL v1 — buffer cheio, compromisso vazão/justiça (docs/benchmark_drl.md). 7 sites x 3 setores (21
+#  células, wrap-around), 6 UEs por setor (126 UEs), UMa + desvanecimento TDL, 3,5 GHz, 10 MHz a 30 kHz (24 PRB), CQI
+#  periódico atrasado + OLLA + HARQ (de drl_small). O desvanecimento rápido é calculado para as 2 células mais fortes de
+#  cada UE (servidora + principal interferente; as outras contribuem com sua potência de grande escala), para manter o
+#  treino viável numa CPU de notebook. O agente escalona a célula 0; as outras 20 células usam proportional fair (a
+#  interferência é realista mas não controlada). Ação: pontuações por UE que modulam o PF, M = PF·exp(2·a_u) (a = 0 é o
+#  PF bit a bit). Observação: features por UE (achatadas) restritas ao que importa com buffers cheios, mais as features
+#  relativas dentro da célula (taxa, R̄, métrica PF relativa ao melhor UE da célula). Recompensa por slot: vazão da
+#  célula (fração da capacidade do slot) + 0,6 · índice de Jain das vazões EWMA. O peso 0,6 faz o PF e o Max C/I
+#  pontuarem quase igual numa versão preliminar deste cenário, para que nenhuma regra clássica mire o ótimo (na versão
+#  final o PF pontua mais; ver docs/benchmark_drl.md).
 extends: drl_small
 name: bench_fullbuffer_7
 description: "DRL benchmark v1: 21 cells, 6 UEs/cell, full buffer; reward = throughput + 0.6·Jain; agent cell 0."
@@ -24,6 +35,8 @@ channel:
       top_k_cells: 2
 # Benchmark v1 keeps its original CSI delay of 4 slots (2 ms at mu=1); the catalog default is
 # now 4·2^mu slots = 4 ms (TS 38.214 §5.2.2.5), which a v2 of the benchmark should adopt.
+# PT: O benchmark v1 mantém seu atraso de CSI original de 4 slots (2 ms em mu=1); o padrão do catálogo agora é 4·2^mu
+#  slots = 4 ms (TS 38.214 §5.2.2.5), que um v2 do benchmark deveria adotar.
 phy:
   csi:
     name: cqi
@@ -47,8 +60,10 @@ rl:
     version: 1
     env: gymnasium
     train_seeds: [0, 899]       # inclusive range; episodes cycle through it
-    val_seeds: [900, 904]       # model selection / learning curves
+                                # PT: faixa inclusiva; os episódios percorrem-na em ciclo
+    val_seeds: [900, 904]       # model selection / learning curves / PT: seleção de modelo / curvas de aprendizado
     eval_seeds: [1000, 1019]    # held-out, paired comparison (common random numbers)
+                                # PT: reservadas, comparação pareada (números aleatórios comuns)
     primary_metric: return
     metrics: [return, cell_tput_mbps, tput_mean_mbps, tput_p5_mbps, jain, pf_utility, bler]
     baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

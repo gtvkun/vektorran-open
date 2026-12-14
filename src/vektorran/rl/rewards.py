@@ -11,6 +11,19 @@ the cell ``params.cell`` is used.
 ``clip(scale · Σ_k w_k r_k)`` and the vector ``reward_vec`` (all terms, fixed order: the
 multi-objective reward, mo-gymnasium style) plus the CMDP costs ``costs`` (``delay``, ``drop``,
 ``gbr``; positive, see :class:`vektorran.rl.wrappers.LagrangianWrapper`).
+
+PT-BR: Termos de recompensa (kind ``reward``, ``docs/specs/rl.md`` §6) e sua composição ponderada.
+
+Todo termo é calculado **por célula agente** a partir do relatório do slot:
+``reward(report, prev, ctx, *, view=None, data=None) -> float``, em que ``ctx`` é o :class:`SlotContext` em que a
+decisão foi tomada (estado *antes* do slot), ``report`` o :class:`SlotReport` daquele slot (estado *depois*),
+``prev`` o relatório anterior (pode ser ``None``) e ``data`` um :class:`StepData` (atrasos HOL após o slot,
+contagem de ações inválidas). Sem view, é usada a célula ``params.cell``.
+
+:class:`RewardSet` combina termos ``{name: weight}`` na recompensa escalar ``clip(scale · Σ_k w_k r_k)`` e no
+vetor ``reward_vec`` (todos os termos, ordem fixa: a recompensa multiobjetivo, estilo mo-gymnasium) mais os
+custos de CMDP ``costs`` (``delay``, ``drop``, ``gbr``; positivos, ver
+:class:`vektorran.rl.wrappers.LagrangianWrapper`).
 """
 
 from __future__ import annotations
@@ -31,14 +44,20 @@ from vektorran.rl.view import CellView, bits_max_rb
 
 @dataclass
 class StepData:
-    """Extra per-slot data for reward terms."""
+    """Extra per-slot data for reward terms.
 
-    hol_delay_s: np.ndarray | None = None  # [U] after the slot
-    invalid: dict[int, int] = field(default_factory=dict)  # cell -> invalid actions
+    PT-BR: Dados extras por slot para os termos de recompensa.
+    """
+
+    hol_delay_s: np.ndarray | None = None  # [U] after the slot / PT: [U] após o slot
+    invalid: dict[int, int] = field(default_factory=dict)  # cell -> invalid actions / PT: célula -> ações inválidas
 
 
 class RewardTerm(RlComponent):
-    """Base of the reward terms (per cell)."""
+    """Base of the reward terms (per cell).
+
+    PT-BR: Base dos termos de recompensa (por célula).
+    """
 
     def _cell(self, view: CellView | None) -> int:
         return int(view.cell) if view is not None else int(self.params.cell)
@@ -276,6 +295,11 @@ class RewardSet:
     ``spec`` forms: ``"pf_utility"``; ``{"pf_utility": 1.0, "throughput": 0.5}``;
     ``{"terms": {...}, "clip": [-10, 10], "scale": 1.0}``; a term may be
     ``{"weight": w, "params": {...}}``.
+
+    PT-BR: Soma ponderada de termos de recompensa (config ``reward:``, ``rl.md`` §6). Formas de ``spec``:
+    ``"pf_utility"``;
+    ``{"pf_utility": 1.0, "throughput": 0.5}``; ``{"terms": {...}, "clip": [-10, 10], "scale": 1.0}``; um termo pode
+    ser ``{"weight": w, "params": {...}}``.
     """
 
     def __init__(self, spec: Any):
@@ -311,7 +335,10 @@ class RewardSet:
         view: CellView,
         data: StepData,
     ) -> tuple[float, np.ndarray]:
-        """(scalar reward, vector of term values) for one cell and one slot."""
+        """(scalar reward, vector of term values) for one cell and one slot.
+
+        PT-BR: (recompensa escalar, vetor dos valores dos termos) para uma célula e um slot.
+        """
         vec = np.array([t.reward(report, prev, ctx, view=view, data=data) for t in self.terms], dtype=float)
         r = self.scale * float(self.w @ vec)
         if self.clip is not None:
@@ -320,7 +347,10 @@ class RewardSet:
 
     @staticmethod
     def costs(report: SlotReport, ctx: SlotContext, view: CellView, data: StepData) -> np.ndarray:
-        """CMDP costs (``delay``, ``drop``, ``gbr``) ≥ 0 for one cell and one slot."""
+        """CMDP costs (``delay``, ``drop``, ``gbr``) ≥ 0 for one cell and one slot.
+
+        PT-BR: Custos de CMDP (``delay``, ``drop``, ``gbr``) ≥ 0 para uma célula e um slot.
+        """
         u = np.flatnonzero(np.asarray(report.ue["serving_cell"]) == view.cell)
         viol = _violation(report, ctx, data, u)
         lost = _lost_bits(report, u)

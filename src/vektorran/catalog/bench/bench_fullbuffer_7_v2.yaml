@@ -12,6 +12,17 @@
 #   ≈ 43 and round robin by ≈ 37, and the return of the family is flat for β ≥ 2, so a fixed rule
 #   cannot simply be read off the weight (docs/benchmark_drl.md, "Benchmark v2");
 # * the reward is exactly throughput + 1.0 · Jain (v1 also inherited 1 · pf_utility from drl_small).
+# PT: Benchmark de DRL v2 — buffer cheio, compromisso vazão/justiça (docs/benchmark_drl.md, "v2"). Mesma rede do v1
+#  (bench_fullbuffer_7): 7 sites x 3 setores (21 células, wrap-around), 6 UEs por setor, UMa + desvanecimento TDL (2
+#  células mais fortes por UE), 3,5 GHz, 10 MHz a 30 kHz (24 PRB), CQI periódico + OLLA + HARQ. Mudanças em relação ao
+#  v1: (1) adota os padrões do catálogo da checagem de normas: atraso de CSI da medição ao uso de 4·2^mu slots = 4 ms
+#  (TS 38.214 §5.2.2.5; o v1 fixava 2 ms); (2) ganho de ação menor kappa = 0,5: M = PF·exp(0,5·a_u), a ∈ [-1, 1] escala
+#  a métrica PF de um UE por no máximo e^±0,5 (a = 0 continua sendo o PF bit a bit), então a exploração aleatória fica
+#  perto do PF; (3) peso de Jain 1,0 (v1: 0,6), escolhido com uma varredura da família PF generalizado M = r / R̄^β (β =
+#  0 é Max C/I, β = 1 é PF; benchmarks/drl/sweep_weights.py): com 1,0 o PF não é a melhor regra fixa (β = 3–5 pontua ≈
+#  14 a mais por episódio, IC pareado exclui 0), o PF supera o Max C/I por ≈ 43 e o round robin por ≈ 37, e o retorno da
+#  família é plano para β ≥ 2, então uma regra fixa não pode simplesmente ser lida do peso (docs/benchmark_drl.md,
+#  "Benchmark v2"); (4) a recompensa é exatamente vazão + 1,0 · Jain (o v1 também herdava 1 · pf_utility de drl_small).
 extends: drl_small
 name: bench_fullbuffer_7_v2
 description: "DRL benchmark v2: 21 cells, 6 UEs/cell, full buffer, CSI 4 ms; reward = throughput + 1.0·Jain; agent cell 0."
@@ -34,6 +45,7 @@ rl:
       columns: [valid, eligible, cqi_wb, sinr_est_db, rate_wb, avg_tput, harq_free, retx_pending, csi_age,
                 olla_offset, rate_rel, tput_rel, pf_rel, cell_load]
   reward: {throughput: 1.0, jain: 1.0, pf_utility: 0.0}  # pf_utility 0: drop the drl_small default term
+                                                         # PT: pf_utility 0: remove o termo padrão de drl_small
   agent_cells: [0]
   decision_period: 1
   episode_slots: 300

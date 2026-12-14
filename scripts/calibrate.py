@@ -15,6 +15,19 @@ Usage::
 
     python scripts/calibrate.py                       # all 9 campaigns, 20 drops
     python scripts/calibrate.py uma:6 umi:30 --drops 5 --seed 1
+
+PT-BR: Calibração de grande escala da TR 38.901 §7.8.1 (``docs/specs/calibration.md`` §3).
+
+Roda as campanhas só de grande escala da Tabela 7.8-1 (sem desvanecimento rápido) pelo próprio pipeline de grande
+escala do motor (``Simulator.reset`` → implantação, LOS, perda de percurso incl. O2I, sombreamento, ganhos de
+antena com o tilt da coluna 10x1) e compara os percentis da CDF de
+
+* ganho de acoplamento da célula servidora, CG = G_BS − PL + SF (= −perda de acoplamento, eq. C-1),
+* SINR de geometria com ruído branco e SIR sem ruído (eq. C-2, todas as células em potência plena),
+
+com a referência entre empresas da 3GPP R1-165974 (``tests/calibration/r1_165974_large_scale.csv``, ver
+``docs/calibration_reference.md``). Aceitação (eq. C-3): |Δ(p)| ≤ max(1 dB, 2·s(p)) para p ∈ {5, 10, 50, 90, 95}
+%, mais a distância KS até a CDF de referência média. Uso: ver os comandos acima.
 """
 
 from __future__ import annotations
@@ -37,7 +50,10 @@ UE_NOISE_FIGURE_DB = 9.0  # Tab. 7.8-1
 
 @dataclass(frozen=True)
 class Campaign:
-    """Table 7.8-1 settings of one (scenario, carrier frequency)."""
+    """Table 7.8-1 settings of one (scenario, carrier frequency).
+
+    PT-BR: Configuração da Tabela 7.8-1 de um (cenário, frequência da portadora).
+    """
 
     scenario: str
     fc_ghz: float
@@ -76,6 +92,7 @@ class Campaign:
             "deployment": dep,
             "channel.scenario": scen,
             "channel.fading": {"name": "flat", "params": {}},  # no fast fading (Tab. 7.8-1)
+            # PT: sem desvanecimento rápido (Tab. 7.8-1)
             "antenna": {"name": "tr38901_panel", "params": {"m": 10, "n": 1, "p": 1, "elec_tilt_deg": tilt}},
             "phy.csi": {"name": "ideal", "params": {}},
             "phy.link_abstraction": {"name": "shannon", "params": {}},
@@ -84,16 +101,22 @@ class Campaign:
             "traffic": {"name": "full_buffer", "params": {}},
         }
         if self.scenario == "inh":  # Tab. 7.8-1: Indoor-office = open office (LOS prob. eq. P-25)
+            # PT: Tab. 7.8-1: Indoor-office = escritório aberto (prob. de LOS eq. P-25)
             out["channel.los"] = {"name": "tr38901", "params": {"variant": "open"}}
         return out
 
 
 def drop_metrics(sim, camp: Campaign) -> dict[str, np.ndarray]:
-    """Per-UE metrics of the current drop (eqs. C-1, C-2) from ``sim.links``."""
+    """Per-UE metrics of the current drop (eqs. C-1, C-2) from ``sim.links``.
+
+    PT-BR: Métricas por UE do drop atual (eqs. C-1, C-2) a partir de ``sim.links``.
+    """
     cg = np.asarray(sim.links.coupling_db, dtype=float)  # [C,U] G − PL + SF (gain, dB)
+    # PT: [C,U] G − PL + SF (ganho, dB)
     serv = np.argmax(cg, axis=0)  # min coupling loss, 0 dB handover margin
+    # PT: perda de acoplamento mínima, margem de handover de 0 dB
     u = np.arange(cg.shape[1])
-    p_mw = 10.0 ** ((camp.tx_power_dbm + cg) / 10.0)  # total power of every cell
+    p_mw = 10.0 ** ((camp.tx_power_dbm + cg) / 10.0)  # total power of every cell / PT: potência total de toda célula
     s = p_mw[serv, u]
     i = p_mw.sum(axis=0) - s
     n = 10.0 ** (camp.noise_dbm / 10.0)
@@ -105,7 +128,10 @@ def drop_metrics(sim, camp: Campaign) -> dict[str, np.ndarray]:
 
 
 def run_campaign(camp: Campaign, drops: int = 20, seed: int = 1) -> dict[str, np.ndarray]:
-    """Samples of every metric over ``drops`` independent drops."""
+    """Samples of every metric over ``drops`` independent drops.
+
+    PT-BR: Amostras de toda métrica sobre ``drops`` drops independentes.
+    """
     from vektorran.core.engine import Simulator
 
     sim = Simulator("3gpp_uma", seed=seed, overrides=camp.overrides())
@@ -119,7 +145,10 @@ def run_campaign(camp: Campaign, drops: int = 20, seed: int = 1) -> dict[str, np
 
 
 def load_reference(path: Path = REF_CSV) -> dict[tuple[str, float, str], dict[str, np.ndarray]]:
-    """{(scenario, fc_ghz, metric): {"p", "mean", "std", "min", "max"}} (percentiles 0..100)."""
+    """{(scenario, fc_ghz, metric): {"p", "mean", "std", "min", "max"}} (percentiles 0..100).
+
+    PT-BR: {(scenario, fc_ghz, metric): {"p", "mean", "std", "min", "max"}} (percentis 0..100).
+    """
     rows: dict[tuple[str, float, str], list[dict[str, str]]] = {}
     with open(path, encoding="utf-8") as f:
         for r in csv.DictReader(line for line in f if not line.startswith("#")):
@@ -134,13 +163,17 @@ def load_reference(path: Path = REF_CSV) -> dict[tuple[str, float, str], dict[st
 
 
 def compare(samples: np.ndarray, ref: dict[str, np.ndarray], percentiles=PERCENTILES) -> dict:
-    """Percentile deltas, C-3 tolerance, and KS distance to the mean reference CDF."""
+    """Percentile deltas, C-3 tolerance, and KS distance to the mean reference CDF.
+
+    PT-BR: Diferenças de percentil, tolerância C-3 e distância KS até a CDF de referência média.
+    """
     p = np.asarray(percentiles, dtype=float)
     ours = np.percentile(samples, p)
     mean = np.interp(p, ref["p"], ref["mean"])
     std = np.interp(p, ref["p"], ref["std"])
     tol = np.maximum(1.0, 2.0 * std)
     inner = (ref["p"] >= 1) & (ref["p"] <= 99)  # 0/100 % are the (noisy) extremes
+    # PT: 0/100 % são os extremos (ruidosos)
     x = np.sort(samples)
     f_ours = np.arange(1, x.size + 1) / x.size
     xr, pr = np.maximum.accumulate(ref["mean"][inner]), ref["p"][inner] / 100.0

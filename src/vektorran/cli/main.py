@@ -660,18 +660,30 @@ def _status_suggestion(current: str, ok: bool) -> tuple[str, str]:
 # ============================================================================ new
 @app.command("new")
 def new_cmd(
-    kind: str = typer.Argument(..., help="Component kind, or 'scenario'."),
-    base: str = typer.Option(..., "--from", help="Catalog component (or scenario) to derive from."),
-    name: str = typer.Option(..., "--name", help="Name of the new component/scenario (lower_snake_case)."),
+    kind: str = typer.Argument(..., help="Component kind, 'scenario', or 'drl-scheduler'."),
+    project: str = typer.Argument(None, help="(drl-scheduler) project name (lower_snake_case)."),
+    base: str = typer.Option(None, "--from", help="Catalog component (or scenario) to derive from."),
+    name: str = typer.Option(None, "--name", help="Name of the new component/scenario (lower_snake_case)."),
+    bench: str = typer.Option("bench_fullbuffer_7_v2", "--bench", help="(drl-scheduler) benchmark to extend."),
+    force: bool = typer.Option(False, "--force", help="(drl-scheduler) overwrite a non-empty folder."),
     directory: Path = typer.Option(Path("."), "--dir", help="Where to create the files."),
     sets: list[str] = typer.Option(None, "--set", help="(scenario) overrides written into the new YAML."),
     description: str = typer.Option("", "--description", help="(scenario) description."),
     plugin: list[str] = PluginOpt,
 ) -> None:
-    """Create a component folder (module + card, contract test, example) or a derived scenario.
+    """Create a component folder, a derived scenario, or a DRL-scheduler project (drl-scheduler <name>).
 
-    PT-BR: Cria uma pasta de componente (módulo + ficha, teste de contrato, exemplo) ou um cenário derivado.
+    PT-BR: Cria uma pasta de componente, um cenário derivado ou um projeto de escalonador DRL (drl-scheduler <nome>).
     """
+    if kind in ("drl-scheduler", "drl_scheduler"):
+        from vektorran.cli.rl_tools import new_drl_scheduler
+
+        if not (project or name):
+            raise _fail("give the project name: vektor new drl-scheduler <name>")
+        new_drl_scheduler(project or name, directory, bench, force)
+        return
+    if base is None or name is None:
+        raise _fail("--from and --name are required (or use: vektor new drl-scheduler <name>)")
     _load_plugins(plugin)
     if kind == "scenario":
         from vektorran.cli.scaffold import generate_scenario
@@ -809,22 +821,40 @@ def rl_train(
 
 @rl_app.command("evaluate")
 def rl_evaluate(
+    policy: str = typer.Argument(
+        None, help="(with --bench) SB3 .zip, ONNX .onnx, or Python policy 'file.py:name' / 'module:name'."
+    ),
+    bench: str = typer.Option(None, "--bench", help="Benchmark protocol: report vs all its baselines."),
+    env_config: Path = typer.Option(None, "--env-config", help="(--bench) YAML giving the agent's observation/action."),
+    extra: list[str] = typer.Option(None, "--extra", help="(--bench) extra baseline, e.g. gpf_b2 (repeatable)."),
+    episode_slots: int = typer.Option(None, "--episode-slots", help="(--bench) shorter episodes (smoke tests)."),
     scenario: str = RlScenarioOpt,
     model: Path = typer.Option(None, "--model", "-m", help="SB3 checkpoint (.zip) to evaluate."),
     algo: str = typer.Option(None, "--algo", help="SB3 class of --model (inferred from the file name)."),
     baselines: str = typer.Option("rr,pf,max_ci", "--baselines", help="Schedulers to compare with."),
-    seeds: int = typer.Option(5, "--seeds", help="Number of evaluation seeds."),
+    seeds: str = typer.Option(
+        None, "--seeds", help="Number of seeds (default 5); with --bench: eval | val | eval:5 | 1000-1004 | n."
+    ),
     first_seed: int = typer.Option(1000, "--first-seed", help="First evaluation seed (training uses 0..999)."),
     reference: str = typer.Option(None, "--reference", help="Policy the paired differences refer to."),
-    out: Path = typer.Option(None, "--out", "-o", help="Write the table (.md or .json)."),
+    out: Path = typer.Option(None, "--out", "-o", help="Write the table (.md or .json); with --bench a folder."),
     as_json: bool = typer.Option(False, "--json"),
     env: list[str] = RlEnvOpt,
     sets: list[str] = RlSetOpt,
 ) -> None:
-    """Evaluate a policy and baselines on the same seeds (mean, bootstrap CI, paired difference).
+    """Evaluate a policy and baselines on the same seeds; with --bench, a full report vs all baselines.
 
-    PT-BR: Avalia uma política e as referências nas mesmas sementes (média, IC por bootstrap, diferença pareada).
+    PT-BR: Avalia uma política e as referências nas mesmas sementes; com --bench, relatório completo contra todas.
     """
+    if bench is not None or policy is not None:
+        if bench is None or policy is None:
+            raise _fail("give both the policy and --bench: vektor rl evaluate <model-or-policy> --bench <name>")
+        from vektorran.cli.rl_tools import evaluate_bench
+
+        evaluate_bench(policy, bench, seeds=seeds, env_config=env_config, out=out, algo=algo, name=None,
+                       extra=extra, episode_slots=episode_slots)  # fmt: skip
+        return
+    seeds_n = int(seeds) if seeds else 5
     kw = _rl_env_kwargs(scenario, env, sets)
     from vektorran.rl import evaluate
     from vektorran.rl.env import VektorRanEnv
@@ -850,7 +880,7 @@ def rl_evaluate(
         VektorRanEnv(**kw),
         name=name,
         baselines=names,
-        seeds=range(first_seed, first_seed + seeds),
+        seeds=range(first_seed, first_seed + seeds_n),
         reference=reference or (names[0] if names else None),
     )
     _write_eval(res, out, as_json)
@@ -892,6 +922,11 @@ def rl_record_dataset(
         VektorRanEnv(**kw), beh, episodes, out, seeds=range(first_seed, first_seed + episodes), epsilon=epsilon
     )
     typer.echo(f"dataset written to {path}")
+
+
+from vektorran.cli import rl_tools as _rl_tools  # noqa: E402  (vektor rl inspect)
+
+_rl_tools.register(rl_app)
 
 
 # ============================================================================ gui / mcp

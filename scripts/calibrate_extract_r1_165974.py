@@ -17,6 +17,21 @@ Usage (the workbook is untrusted input: run with ``python -I``)::
         tests/calibration/r1_165974_large_scale.csv
 
 Only the standard library is used (minimal xlsx reader).
+
+PT-BR: Extrai a referência de calibração de grande escala da TR 38.901 §7.8.1 da 3GPP R1-165974.
+
+Fonte (pública): 3GPP TSG RAN WG1 #85, R1-165974, Samsung, "E-mail discussion summary of the large scale
+calibration" (Nanjing, maio de 2016), anexo ``Phase1Calibration_v42_CMCC.xlsx``,
+https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/TSGR1_85/Docs/R1-165974.zip
+
+A planilha tem uma aba por cenário/frequência (``UMa-6GHz`` ... ``Indoor-70GHz``) com, para cada empresa, o valor
+x da CDF empírica em 0, 1, ..., 100 % de três métricas: ganho de acoplamento (dB, isto é, −perda de
+acoplamento), SINR de geometria com ruído branco (dB) e SIR de geometria (dB). Este script escreve, por (cenário,
+fc, métrica, percentil), a média entre empresas, o desvio-padrão (ddof=1), mín, máx e o número de empresas — a
+forma usada por ``scripts/calibrate.py`` e ``docs/specs/calibration.md`` (C-3).
+
+Uso: ver o comando acima (a planilha é entrada não confiável: rode com ``python -I``). Só a biblioteca padrão é
+usada (leitor xlsx mínimo).
 """
 
 from __future__ import annotations
@@ -35,8 +50,10 @@ _NS = {
 }
 SHEETS = {"UMa": "uma", "UMi": "umi", "Indoor": "inh"}
 # first company column of each metric block, the "Mean" column ends the block
+# PT: primeira coluna de empresa de cada bloco de métrica; a coluna "Mean" encerra o bloco
 BLOCKS = {"coupling_gain_db": 1, "geometry_sinr_db": 32, "geometry_sir_db": 63}
 HEADER_ROW, FIRST_ROW = 24, 28  # 0-based rows: company names; CDF 0 %
+# PT: linhas a partir de 0: nomes das empresas; CDF 0 %
 
 
 def _col(c: str) -> int:

@@ -3,6 +3,10 @@
 # (PettingZoo, one agent per cell, shared policy), reward scope "mixed" (rho = 0.5);
 # neighbor_obs = 0 keeps the single-cell observation, so a policy trained on
 # bench_fullbuffer_7_v2 runs here unchanged.
+# PT: Benchmark de DRL v2 — multiagente, três células controladas (docs/benchmark_drl.md, "v2"). bench_fullbuffer_7_v2
+#  em que os três setores do site central (células 0, 1, 2) são agentes (PettingZoo, um agente por célula, política
+#  compartilhada), escopo de recompensa "mixed" (rho = 0,5); neighbor_obs = 0 mantém a observação de célula única, então
+#  uma política treinada em bench_fullbuffer_7_v2 roda aqui sem mudanças.
 extends: bench_fullbuffer_7_v2
 name: bench_multicell_v2
 description: "DRL benchmark v2: bench_fullbuffer_7_v2 with 3 agent cells (PettingZoo, shared policy, mixed reward)."

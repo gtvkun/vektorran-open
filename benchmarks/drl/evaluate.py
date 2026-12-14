@@ -4,6 +4,9 @@ benchmark and write its per-seed metrics as JSON (merged by ``report.py``).
     python benchmarks/drl/evaluate.py --bench bench_fullbuffer_7 --policy proportional_fair --out pf.json
     python benchmarks/drl/evaluate.py --bench bench_fullbuffer_7 --policy td3 \
         --run-dir benchmarks/drl/results/runs/bench_fullbuffer_7/td3 --out td3.json
+
+PT-BR: Avalia uma política (um escalonador de referência ou uma execução treinada) nas sementes de avaliação de um
+benchmark e escreve suas métricas por semente em JSON (combinadas por ``report.py``). Uso: ver os comandos acima.
 """
 
 from __future__ import annotations

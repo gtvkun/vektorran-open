@@ -9,6 +9,15 @@ learned (state-dependent) policy, and the optimum is not a trivial known rule.
 
     python benchmarks/drl/sweep_weights.py --bench bench_fullbuffer_7_v2 --out sweep.json --jobs 4
     python benchmarks/drl/sweep_weights.py --report sweep.json
+
+PT-BR: Calibração do peso de justiça de um benchmark de compromisso (``docs/benchmark_drl.md``, v2).
+
+Roda uma família de regras fixas — round robin e o PF generalizado ``M = r / R̄^β`` para uma grade de β (β = 0 é o
+Max C/I, β = 1 é o PF) — em sementes de calibração disjuntas das de validação e avaliação, registra a soma por
+episódio de cada termo da recompensa e calcula o retorno ``Σ_t (throughput + w·jain)`` de cada regra para uma
+grade de pesos ``w``. Um peso é útil para um benchmark quando a melhor regra fixa *não* é o PF e o supera com
+folga: então há espaço para uma política aprendida (dependente do estado), e o ótimo não é uma regra conhecida
+trivial. Uso: ver os comandos acima.
 """
 
 from __future__ import annotations
@@ -25,6 +34,7 @@ import numpy as np
 BETAS = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0)
 WEIGHTS = (0.0, 0.3, 0.6, 1.0, 1.5, 2.0, 3.0, 5.0)
 SEEDS = tuple(range(800, 810))  # inside train_seeds, disjoint from val (900+) and eval (1000+)
+# PT: dentro de train_seeds, disjuntas de val (900+) e eval (1000+)
 
 
 def policies() -> list[tuple[str, Any]]:
