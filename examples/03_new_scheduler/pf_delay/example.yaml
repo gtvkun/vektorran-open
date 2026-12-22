@@ -1,0 +1,8 @@
+# Example scenario using scheduler/pf_delay.
+#   vektor run example.yaml --slots 200 --out results/
+#   vektor compare --scenario example.yaml --schedulers proportional_fair,pf_delay
+extends: minimal
+name: example_pf_delay
+plugins: [./pf_delay.py]
+mac:
+  scheduler: pf_delay

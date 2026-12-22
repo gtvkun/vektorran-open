@@ -1,0 +1,24 @@
+# 3gpp_uma with a QoS traffic mix (TS 23.501 5QIs) and the M-LWDF delay-aware scheduler.
+# 5 UEs per sector: 40 % VoIP (5QI 1, PDB 100 ms), 30 % NGMN video (5QI 2, GBR), 30 % FTP model 3
+# (5QI 9, 0.5 MB files). The FTP group runs over RLC AM (ARQ, TS 38.322), VoIP/video over UM
+# (HARQ failures are lost). Use `vektor compare --scenario qos_mix --schedulers ...` for the QoS rules.
+extends: 3gpp_uma
+name: qos_mix
+description: 3gpp_uma with VoIP / video / FTP3 traffic mix, M-LWDF scheduler.
+deployment:
+  params:
+    ue_per_cell: 5
+traffic:
+  name: rlc_am
+  params:
+    groups: [ftp]
+    inner:
+      name: mix
+      params:
+        assignment: fraction
+        groups:
+          - {name: voip, model: voip, fraction: 0.4, five_qi: 1}
+          - {name: video, model: video_ngmn, fraction: 0.3, five_qi: 2, gbr_bps: 1000000}
+          - {name: ftp, model: ftp3, fraction: 0.3, five_qi: 9, params: {file_size_bytes: 500000, lambda_per_s: 0.5}}
+mac:
+  scheduler: mlwdf

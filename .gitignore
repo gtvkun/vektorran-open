@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# docs
+site/
+docs/catalog/
+
+# results / data
+results/
+runs/
+*.nc
+*.parquet
+*.npz
+!src/vektorran/phy/abstraction/data/*.npz
+# default GRU CSI predictor shipped in the wheel (small, ~16 kB) / PT: GRU padrão empacotado no wheel
+!src/vektorran/phy/prediction/data/*.npz
+*.onnx
+*.onnx.json
+vektor_workspace/
+mcp_workspace/
+.vektorran/
+# trained models (SB3 checkpoints) and profiler dumps
+models/
+*.prof
+*.pstats
+/prof
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+src/vektorran/_docs/
+!src/vektorran/phy/abstraction/data/**/*.npz
+*.zip
+
+# local maintainer notes
+CLEANROOM.local.md
+
+# validation: keep the comparison outputs; local, machine-specific scripts are never versioned / PT: scripts locais nunca são versionados
+!validation/results/
+validation/*.local.py
+validation/results/full_calibration/cache/
+
+# DRL benchmark quick (CI) runs
+benchmarks/drl/results_quick/
+# DRL benchmark trained models (published as a GitHub release asset, not in git)
+benchmarks/drl/release/

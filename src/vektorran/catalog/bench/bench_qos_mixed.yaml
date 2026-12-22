@@ -1,0 +1,54 @@
+# DRL benchmark v1 — mixed QoS traffic with deadlines (docs/benchmark_drl.md).
+# Same network as bench_fullbuffer_7 with 8 UEs per sector: 25 % VoIP (5QI 1, PDB 100 ms),
+# 50 % video (NGMN model with 20 ms frames and larger slices, ≈ 2 Mbit/s per UE, 5QI 2,
+# PDB 150 ms, GBR 1.5 Mbit/s; GBR packets are discarded at the PDB) and 25 % FTP model 3
+# (100 kB files, 5 files/s ≈ 4 Mbit/s per UE, 5QI 9, over RLC AM). The offered load is close to
+# the capacity of the cell under proportional fair, so the scheduler decides who waits and
+# which video packets miss their deadline. 200 warm-up slots let the queues build up.
+# Action: per-UE scores modulating PF (a = 0 is PF). Observation: all per-UE features (queue,
+# HOL/PDB, QoS class, GBR ratio, ...) + relative features. Reward per slot: throughput
+# + 1.0 · delay_norm (mean HOL/PDB, clipped) + 0.5 · gbr_deficit + 1.0 · drops.
+# PT: Benchmark de DRL v1 — tráfego de QoS misto com prazos (docs/benchmark_drl.md). Mesma rede de bench_fullbuffer_7
+#  com 8 UEs por setor: 25 % VoIP (5QI 1, PDB 100 ms), 50 % vídeo (modelo NGMN com quadros de 20 ms e fatias maiores, ≈
+#  2 Mbit/s por UE, 5QI 2, PDB 150 ms, GBR 1,5 Mbit/s; pacotes GBR são descartados no PDB) e 25 % FTP modelo 3 (arquivos
+#  de 100 kB, 5 arquivos/s ≈ 4 Mbit/s por UE, 5QI 9, sobre RLC AM). A carga oferecida fica perto da capacidade da célula
+#  sob proportional fair, então o escalonador decide quem espera e quais pacotes de vídeo perdem o prazo. 200 slots de
+#  aquecimento deixam as filas crescerem. Ação: pontuações por UE que modulam o PF (a = 0 é o PF). Observação: todas as
+#  features por UE (fila, HOL/PDB, classe de QoS, razão de GBR, ...) + features relativas. Recompensa por slot: vazão +
+#  1,0 · delay_norm (HOL/PDB médio, limitado) + 0,5 · gbr_deficit + 1,0 · drops.
+extends: bench_fullbuffer_7
+name: bench_qos_mixed
+description: "DRL benchmark v1: 21 cells, 8 UEs/cell, VoIP + video + FTP3 with deadlines; reward = tput − delay − GBR deficit − drops."
+deployment:
+  params:
+    ue_per_cell: 8
+traffic:
+  name: rlc_am
+  params:
+    groups: [ftp]
+    inner:
+      name: mix
+      params:
+        assignment: fraction
+        groups:
+          - {name: voip, model: voip, fraction: 0.25, five_qi: 1}
+          - name: video
+            model: video_ngmn
+            fraction: 0.5
+            five_qi: 2
+            gbr_bps: 1500000
+            params: {frame_ms: 20.0, size_k_bytes: 350.0, size_max_bytes: 3000.0}
+          - {name: ftp, model: ftp3, fraction: 0.25, five_qi: 9, params: {file_size_bytes: 100000, lambda_per_s: 5.0}}
+rl:
+  observation: {name: ue_features, params: {flatten: true, relative: true, columns: null}}
+  reward: {throughput: 1.0, delay_norm: 1.0, gbr_deficit: 0.5, drops: 1.0}
+  warmup_slots: 200
+  benchmark:
+    version: 1
+    env: gymnasium
+    train_seeds: [0, 899]
+    val_seeds: [900, 904]
+    eval_seeds: [1000, 1019]
+    primary_metric: return
+    metrics: [return, cell_tput_mbps, tput_p5_mbps, delay_p95_ms, plr, pdb_violation_ratio, jain, bler]
+    baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

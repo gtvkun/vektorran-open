@@ -1,0 +1,31 @@
+# Example of an external VektorRAN plugin package (docs/howto/plugins.md).
+# Install it next to VektorRAN and its components appear in the catalog:
+#   pip install ./examples/plugin_package        (or: pip install -e ...)
+#   vektor catalog scheduler                     -> ... pf_min_rate
+#   vektor run minimal --set mac.scheduler=pf_min_rate
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vektorran-demo-plugin"
+version = "0.1.0"
+description = "Example VektorRAN plugin: a min-rate PF scheduler and the close-in (CI) pathloss model."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = ["vektorran>=0.1.0.dev0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+# One entry-point group per component kind: vektorran.<kind>. The value is "module:Class"
+# (or just a module: importing it runs the @register decorators).
+[project.entry-points."vektorran.scheduler"]
+pf_min_rate = "vektorran_demo_plugin.scheduler:PfMinRate"
+
+[project.entry-points."vektorran.pathloss"]
+close_in = "vektorran_demo_plugin.pathloss:CloseIn"
+
+[tool.setuptools.packages.find]
+where = ["src"]

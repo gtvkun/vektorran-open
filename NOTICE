@@ -1,0 +1,10 @@
+VektorRAN
+Copyright 2026 The VektorRAN contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+VektorRAN is an independent, clean-room implementation written from public
+standards (3GPP, ITU-R) and the scientific literature. It contains no code or
+data derived from other system-level simulators distributed under restrictive
+licenses. Third-party open-source packages are used only as dependencies and
+remain under their own licenses.

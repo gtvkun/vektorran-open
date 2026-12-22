@@ -1,0 +1,30 @@
+# TR 38.901 UMa TDD scenario with both links: DDDSU slot pattern on one 3.5 GHz carrier.
+# Same deployment and channel as 3gpp_uma. Each 2.5 ms period (mu = 1) has 3 DL slots, one
+# special slot counted as DL (slot-level approximation of a 10:2:2 DL:GP:UL split) and 1 UL
+# slot (`uplink.duplex: tdd`). DL: CQI + OLLA + HARQ, PF. UL (`link: both`, separate UL
+# instances of the DL components): open-loop power control P0 = -87 dBm, alpha = 0.8, SRS-like
+# CSI measured in the UL slots, periodic + SR-triggered BSR with Short-BSR quantization, PF.
+# The DL report is the slot report; the UL report is report.extra["ul_report"] (metric `uplink`).
+# PT: Cenário TDD UMa da TR 38.901 com os dois enlaces: padrão DDDSU numa portadora de 3.5 GHz. 4 slots DL (S
+# contado como DL) e 1 slot UL por período de 2.5 ms. DL: CQI + OLLA + HARQ, PF. UL (`link: both`): controle de
+# potência em malha aberta P0 = -87 dBm, alfa = 0.8, CSI tipo SRS nos slots UL, BSR periódico + por SR com
+# quantização Short BSR, PF. O report UL fica em report.extra["ul_report"] (métrica `uplink`).
+extends: 3gpp_uma
+name: 3gpp_uma_tdd
+description: TR 38.901 UMa TDD DDDSU, DL + UL on one 20 MHz carrier, 570 UEs, CQI/OLLA/HARQ DL, P0=-87 dBm alpha=0.8 UL, PF both links.
+link: both
+uplink:
+  duplex:
+    name: tdd
+    params: {pattern: DDDSU, special: dl}
+  power_control:
+    name: fractional
+    params: {p0_dbm: -87.0, alpha: 0.8, p_cmax_dbm: 23.0}
+  bsr:
+    name: periodic
+    params: {period_slots: 10, delay_slots: 4, quantization: short}
+  csi:
+    name: ideal
+    params: {delay_slots: 2, period_slots: 1}
+  gnb_noise_figure_db: 5.0
+metrics: [throughput, sinr, jain, bler, uplink]

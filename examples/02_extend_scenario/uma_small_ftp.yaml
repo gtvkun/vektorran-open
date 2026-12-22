@@ -1,0 +1,20 @@
+# Tutorial 2 — a scenario that inherits from the built-in 3gpp_uma and changes only what differs.
+# Everything not written here (channel, antenna, PHY, HARQ, ...) comes from 3gpp_uma.
+extends: 3gpp_uma
+name: uma_small_ftp
+description: 3gpp_uma reduced to 7 sites, FTP model 3 traffic and an alpha-fair scheduler.
+simulation:
+  n_slots: 1000
+deployment:
+  params:
+    n_rings: 1          # 7 sites x 3 sectors instead of 19 x 3
+    ue_per_cell: 10
+traffic:
+  name: ftp3            # new component name: the parameters of full_buffer are dropped
+  params:
+    file_size_bytes: 500000
+    lambda_per_s: 2.0
+mac:
+  scheduler:
+    name: alpha_fair
+    params: {alpha: 2.0}

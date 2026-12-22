@@ -1,0 +1,30 @@
+# DRL benchmark v2 — full buffer with vehicular mobility (docs/benchmark_drl.md, "v2").
+# bench_fullbuffer_7_v2 with straight-line mobility in three equal speed groups 30 / 60 / 120 km/h
+# (wrap-around), LOS drawn per position, max-RSRP association and event-A3 handover with the
+# component defaults (40 ms preparation, 40 ms interruption; v1 pinned 30 / 30 ms). CQI every
+# 10 slots with the standard 4 ms delay: at 120 km/h and 3.5 GHz the channel decorrelates in
+# about 1 ms, so the scheduler sees CSI that is 8–18 slots old (feature csi_age).
+# PT: Benchmark de DRL v2 — buffer cheio com mobilidade veicular (docs/benchmark_drl.md, "v2"). bench_fullbuffer_7_v2
+#  com mobilidade em linha reta em três grupos iguais de velocidade 30 / 60 / 120 km/h (wrap-around), LOS sorteado por
+#  posição, associação por RSRP máximo e handover por evento A3 com os padrões do componente (40 ms de preparação, 40 ms
+#  de interrupção; o v1 fixava 30 / 30 ms). CQI a cada 10 slots com o atraso padrão de 4 ms: a 120 km/h e 3,5 GHz o
+#  canal descorrelaciona em cerca de 1 ms, então o escalonador vê CSI com 8–18 slots (feature csi_age).
+extends: bench_fullbuffer_7_v2
+name: bench_mobility_v2
+description: "DRL benchmark v2: bench_fullbuffer_7_v2 with 30/60/120 km/h mobility, A3 handover (40/40 ms) and aged CSI."
+mobility:
+  name: linear
+  params:
+    speed_dist: groups
+    speed_groups_kmh: [30.0, 60.0, 120.0]
+    boundary: auto
+channel:
+  los:
+    name: tr38901
+    params:
+      draw: spatial
+rrm:
+  association: max_rsrp
+  handover:
+    name: a3
+    params: {a3_offset_db: 3.0, hysteresis_db: 1.0, ttt_ms: 160, filter_k: 4}

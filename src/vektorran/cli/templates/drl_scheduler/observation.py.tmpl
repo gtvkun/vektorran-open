@@ -1,0 +1,55 @@
+"""Observation of {{name}}: built-in per-UE columns (env.yaml) + your own features.
+
+Edit :class:`{{Name}}Observation`: add names to ``FEATURES`` and compute them in
+``ue_features``. Return an array ``[U_max, len(FEATURES)]``; values should be in [0, 1] (the base
+class clips and replaces NaN by 0, and zeroes the padding rows). Run ``pytest tests`` after
+every change.
+
+PT-BR: Observação de {{name}}: colunas embutidas por UE (env.yaml) + atributos seus.
+
+Edite :class:`{{Name}}Observation`: acrescente nomes em ``FEATURES`` e calcule-os em
+``ue_features``. Devolva um array ``[U_max, len(FEATURES)]``; os valores devem ficar em [0, 1]
+(a classe base recorta, troca NaN por 0 e zera as linhas de preenchimento). Rode ``pytest
+tests`` depois de cada mudança.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from vektorran.core.registry import register
+from vektorran.rl.extend import PerUeObservation
+
+
+@register(
+    "observation",
+    "{{name}}_obs",
+    summary="{{name}}: built-in per-UE columns + slots since each UE was last served.",
+    status="experimental",
+    author="{{author}}",
+    requires_extra="rl",
+)
+class {{Name}}Observation(PerUeObservation):
+    """Per-UE features; adds ``starvation`` = slots since the UE was last served / 50 (capped at 1).
+
+    PT-BR: Atributos por UE; acrescenta ``starvation`` = slots desde o último atendimento / 50
+    (limitado a 1).
+    """
+
+    FEATURES = ("starvation",)
+
+    def reset(self, info):
+        super().reset(info)
+        # per-episode state / PT-BR: estado por episódio
+        self.idle = np.zeros(info.n_ues)
+        self._last_slot = -1
+
+    def ue_features(self, ctx, last_report, view):
+        # update once per slot (observe() runs once per agent cell)
+        # PT-BR: atualiza uma vez por slot (observe() roda uma vez por célula agente)
+        if last_report is not None and ctx.slot != self._last_slot:
+            served = np.asarray(last_report.ue["served_bits"]) > 0
+            self.idle = np.where(served, 0.0, self.idle + 1.0)
+            self._last_slot = ctx.slot
+        starvation = np.minimum(self.idle / 50.0, 1.0)
+        return view.gather(starvation)[:, None]  # [U_max, 1]

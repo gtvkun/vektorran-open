@@ -1,0 +1,25 @@
+# TR 38.901 Indoor Hotspot - office variant of 3gpp_uma (Tab. 7.2-2 / Tab. 7.8-1): 120 m x 50 m
+# room, 12 ceiling sites (ISD 20 m, h_BS 3 m) x 3 sectors, UEs uniform in the room at 1 m (not
+# O2I), no wrap-around. 6 GHz, 20 MHz at 30 kHz (51 PRB), 24 dBm per sector, 10x1 column with
+# 110° electrical tilt (Tab. 7.8-1). LOS: **open office** (eq. P-25), as in the Tab. 7.8-1
+# calibration; the component default of `los/tr38901` stays the mixed office
+# (--set channel.los.params.variant=mixed for it).
+extends: 3gpp_uma
+name: 3gpp_inh
+description: TR 38.901 InH-Office (open office), 36 sectors, 360 UEs, 6 GHz / 20 MHz / mu=1, TDL, PF, full buffer.
+carrier:
+  fc_ghz: 6.0
+  bs_tx_power_dbm: 24
+deployment:
+  name: inh_office
+  params:
+    n_sectors: 3
+    ue_per_cell: 10
+channel:
+  scenario: inh_office
+  los:
+    name: tr38901
+    params: {variant: open}
+antenna:
+  name: tr38901_panel
+  params: {m: 10, n: 1, p: 1, elec_tilt_deg: 110.0}

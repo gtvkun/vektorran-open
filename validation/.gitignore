@@ -1,0 +1,8 @@
+# Reference data is private and never versioned: only aggregate comparison results are.
+# (docs/validation.md §1; the reference CSVs are read from --reference / VEKTORRAN_REFERENCE_DATA)
+results/**/reference/
+results/**/reference_*/
+results/*/per_ue_*.csv
+# local adapters of private references
+*.local.py
+*.local.*

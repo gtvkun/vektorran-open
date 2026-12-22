@@ -1,0 +1,10 @@
+# Denser variant of `minimal`: 10 UEs per cell (210 UEs) and 50 RBs. Only the differences
+# are written here; everything else is inherited.
+extends: minimal
+name: minimal_dense
+description: minimal with 210 UEs and 50 RBs (benchmark scenario).
+carrier:
+  n_rb: 50
+deployment:
+  params:
+    ue_per_cell: 10

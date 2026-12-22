@@ -1,0 +1,68 @@
+# Release: on a `v*` tag, build the sdist + wheel, check them, and publish to PyPI with Trusted Publishing (OIDC,
+# no API token). Publishing is gated by the repository variable PYPI_PUBLISH == 'true', so this workflow only builds
+# and checks until the PyPI project and its trusted publisher are configured (see RELEASING.md).
+# PT: Release: numa tag `v*`, constrói sdist + wheel, verifica e publica no PyPI via Trusted Publishing (OIDC, sem
+# PT: token). A publicação depende da variável do repositório PYPI_PUBLISH == 'true'; até o projeto no PyPI e o
+# PT: trusted publisher serem configurados, o workflow só constrói e verifica (ver RELEASING.md).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: "Tag matches the package version / PT: a tag bate com a versão do pacote"
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          python - <<'EOF'
+          import os, tomllib
+          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          assert tag == version, f"tag v{tag} != pyproject version {version}"
+          print("version", version)
+          EOF
+      - name: "Build and check / PT: construir e verificar"
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check --strict dist/*
+      - name: "Smoke-test the wheel / PT: teste rápido do wheel"
+        working-directory: /tmp
+        run: |
+          python -m venv /tmp/whl
+          /tmp/whl/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          /tmp/whl/bin/vektor catalog > /dev/null
+          /tmp/whl/bin/vektor test csi_predictor nn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    # Does nothing until the maintainer sets the repository variable PYPI_PUBLISH=true (RELEASING.md).
+    # PT: Não faz nada até o mantenedor definir a variável do repositório PYPI_PUBLISH=true (RELEASING.md).
+    if: startsWith(github.ref, 'refs/tags/v') && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/vektorran/
+    permissions:
+      id-token: write  # OIDC token for Trusted Publishing / PT: token OIDC para o Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

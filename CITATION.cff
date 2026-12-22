@@ -1,0 +1,35 @@
+# This CITATION.cff file was written by hand. Validate with: pip install cffconvert && cffconvert --validate
+# On each release update `version` and `date-released` (they must match pyproject.toml and the tag), and add the
+# Zenodo DOI under `identifiers` / `doi` once it exists (see RELEASING.md).
+# PT: Arquivo escrito à mão. Valide com: pip install cffconvert && cffconvert --validate
+# PT: A cada versão atualize `version` e `date-released` (iguais ao pyproject.toml e à tag) e acrescente o DOI do
+# PT: Zenodo em `identifiers` / `doi` quando existir (ver RELEASING.md).
+cff-version: 1.2.0
+message: "If you use VektorRAN in your research, please cite it using these metadata."
+type: software
+title: "VektorRAN: an open-source vectorized system-level simulator for 5G/6G radio access networks"
+abstract: >-
+  VektorRAN is an open-source (Apache-2.0), vectorized system-level simulator for 5G/6G
+  radio access networks written in Python. It targets radio-resource-management research,
+  in particular classic, optimization-based and deep-reinforcement-learning schedulers,
+  and is built from a catalog of inheritable, contract-tested components implemented from
+  3GPP and ITU-R specifications.
+authors:
+  - family-names: "Domingos"
+    given-names: "Gustavo"
+  - name: "The VektorRAN contributors"
+version: "0.1.0.dev0"
+# date-released: "YYYY-MM-DD"   # set at the first tagged release / PT: definir na primeira versão com tag
+# doi: "10.5281/zenodo.XXXXXXX" # Zenodo concept DOI / PT: DOI-conceito do Zenodo
+license: Apache-2.0
+repository-code: "https://github.com/gtvkun/vektorran-open"
+url: "https://github.com/gtvkun/vektorran-open"
+keywords:
+  - 5G
+  - 6G
+  - NR
+  - system-level simulation
+  - radio resource management
+  - scheduling
+  - reinforcement learning
+  - 3GPP TR 38.901

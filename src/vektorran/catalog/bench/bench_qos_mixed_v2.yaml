@@ -1,0 +1,49 @@
+# DRL benchmark v2 — mixed QoS traffic with deadlines (docs/benchmark_drl.md, "v2").
+# bench_qos_mixed (v1) on the v2 network (standard 4 ms CSI delay, kappa = 0.5): 8 UEs per sector,
+# 25 % VoIP (5QI 1, PDB 100 ms), 50 % video (NGMN model, 20 ms frames, ≈ 2 Mbit/s per UE, 5QI 2,
+# PDB 150 ms, GBR 1.5 Mbit/s, discarded at the PDB) and 25 % FTP model 3 (100 kB files, 5/s,
+# 5QI 9, over RLC AM); 200 warm-up slots. Reward per slot: throughput + 1.0 · delay_norm
+# + 0.5 · gbr_deficit + 1.0 · drops. The Jain and PF-utility terms of the parent scenarios are
+# set to 0 explicitly (in v1 they were inherited by the scenario merge: 0.6 · Jain + 1 · pf_utility).
+# PT: Benchmark de DRL v2 — tráfego de QoS misto com prazos (docs/benchmark_drl.md, "v2"). bench_qos_mixed (v1) na rede
+#  do v2 (atraso de CSI padrão de 4 ms, kappa = 0,5): 8 UEs por setor, 25 % VoIP (5QI 1, PDB 100 ms), 50 % vídeo (modelo
+#  NGMN, quadros de 20 ms, ≈ 2 Mbit/s por UE, 5QI 2, PDB 150 ms, GBR 1,5 Mbit/s, descartados no PDB) e 25 % FTP modelo 3
+#  (arquivos de 100 kB, 5/s, 5QI 9, sobre RLC AM); 200 slots de aquecimento. Recompensa por slot: vazão + 1,0 ·
+#  delay_norm + 0,5 · gbr_deficit + 1,0 · drops. Os termos de Jain e de utilidade PF dos cenários pais são zerados
+#  explicitamente (no v1 eram herdados pela fusão de cenários: 0,6 · Jain + 1 · pf_utility).
+extends: bench_fullbuffer_7_v2
+name: bench_qos_mixed_v2
+description: "DRL benchmark v2: 21 cells, 8 UEs/cell, VoIP + video + FTP3 with deadlines; reward = tput − delay − GBR deficit − drops."
+deployment:
+  params:
+    ue_per_cell: 8
+traffic:
+  name: rlc_am
+  params:
+    groups: [ftp]
+    inner:
+      name: mix
+      params:
+        assignment: fraction
+        groups:
+          - {name: voip, model: voip, fraction: 0.25, five_qi: 1}
+          - name: video
+            model: video_ngmn
+            fraction: 0.5
+            five_qi: 2
+            gbr_bps: 1500000
+            params: {frame_ms: 20.0, size_k_bytes: 350.0, size_max_bytes: 3000.0}
+          - {name: ftp, model: ftp3, fraction: 0.25, five_qi: 9, params: {file_size_bytes: 100000, lambda_per_s: 5.0}}
+rl:
+  observation: {name: ue_features, params: {flatten: true, relative: true, columns: null}}
+  reward: {throughput: 1.0, delay_norm: 1.0, gbr_deficit: 0.5, drops: 1.0, jain: 0.0, pf_utility: 0.0}
+  warmup_slots: 200
+  benchmark:
+    version: 2
+    env: gymnasium
+    train_seeds: [0, 899]
+    val_seeds: [900, 904]
+    eval_seeds: [1000, 1019]
+    primary_metric: return
+    metrics: [return, cell_tput_mbps, tput_p5_mbps, delay_p95_ms, plr, pdb_violation_ratio, jain, bler]
+    baselines: [round_robin, proportional_fair, max_ci, mlwdf, exp_rule, log_rule]

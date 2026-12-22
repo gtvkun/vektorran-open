@@ -1,0 +1,318 @@
+"""Agents of {{name}}: Stable-Baselines3 (DDPG, TD3, SAC, PPO) or your own PyTorch agent.
+
+* :func:`make_agent` builds an SB3 agent with the hyper-parameters of :data:`HYPERPARAMS` (edit
+  them here). The last actor layer starts at zero, so the untrained agent outputs ``a = 0``,
+  which is proportional fair with the action of action.py (PF-residual start).
+* :class:`TorchDDPG` is a complete DDPG in plain PyTorch (~150 lines) driving the raw Gymnasium
+  loop: ``obs, info = env.reset(seed)`` → ``env.step(action)`` → replay buffer → actor/critic
+  updates. Use it as the template for an algorithm SB3 does not have (``--algo custom``).
+
+Both expose the same small interface used by train.py / evaluate.py: ``learn(n_steps)``,
+``predict(obs, deterministic=True) -> (action, None)``, ``save(path)``, ``load_agent(path)``.
+
+PT-BR: Agentes de {{name}}: Stable-Baselines3 (DDPG, TD3, SAC, PPO) ou o seu próprio agente
+PyTorch.
+
+* :func:`make_agent` monta um agente SB3 com os hiperparâmetros de :data:`HYPERPARAMS` (edite
+  aqui). A última camada do ator começa em zero, então o agente não treinado produz ``a = 0``,
+  que é o proportional fair com a ação de action.py (início residual-PF).
+* :class:`TorchDDPG` é um DDPG completo em PyTorch puro (~150 linhas) dirigindo o laço
+  Gymnasium cru: ``obs, info = env.reset(seed)`` → ``env.step(ação)`` → buffer de replay →
+  atualizações de ator/crítico. Use-o como modelo para um algoritmo que o SB3 não tem
+  (``--algo custom``).
+
+Os dois expõem a mesma interface pequena usada por train.py / evaluate.py: ``learn(n_passos)``,
+``predict(obs, deterministic=True) -> (ação, None)``, ``save(caminho)``, ``load_agent(caminho)``.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch import nn
+
+ALGOS = ("ddpg", "td3", "sac", "ppo", "custom")
+
+#: Hyper-parameters per algorithm (``quick`` overrides them for the smoke run).
+#: PT-BR: Hiperparâmetros por algoritmo (``quick`` os substitui na execução rápida).
+HYPERPARAMS = {
+    "ddpg": dict(learning_rate=3e-4, buffer_size=100_000, learning_starts=1000, batch_size=256, tau=0.005,
+                 gamma=0.9, noise=0.3, net_arch=[256, 256]),
+    "td3": dict(learning_rate=3e-4, buffer_size=100_000, learning_starts=1000, batch_size=256, tau=0.005,
+                gamma=0.9, noise=0.3, net_arch=[256, 256], policy_delay=2, target_policy_noise=0.2),
+    "sac": dict(learning_rate=3e-4, buffer_size=100_000, learning_starts=1000, batch_size=256, tau=0.005,
+                gamma=0.9, net_arch=[256, 256], ent_coef="auto"),
+    "ppo": dict(learning_rate=3e-4, n_steps=1024, batch_size=128, n_epochs=10, gamma=0.9, net_arch=[256, 256]),
+    "custom": dict(learning_rate=3e-4, buffer_size=100_000, learning_starts=1000, batch_size=256, tau=0.005,
+                   gamma=0.9, noise=0.3, net_arch=[256, 256]),
+}  # fmt: skip
+QUICK = dict(buffer_size=5_000, learning_starts=100, batch_size=64, n_steps=128, net_arch=[64, 64])
+
+
+def hyperparams(algo, quick=False, **overrides):
+    """Hyper-parameters of ``algo`` (+ the quick ones, + ``overrides``).
+
+    PT-BR: Hiperparâmetros de ``algo`` (+ os rápidos, + ``overrides``).
+    """
+    hp = dict(HYPERPARAMS[algo])
+    if quick:
+        hp.update({k: v for k, v in QUICK.items() if k in hp})
+    hp.update(overrides)
+    return hp
+
+
+# ============================================================================ SB3
+def make_agent(algo, env, seed=0, quick=False, tensorboard_log=None, **overrides):
+    """SB3 agent (or :class:`TorchDDPG` for ``algo="custom"``) on ``env``.
+
+    PT-BR: Agente SB3 (ou :class:`TorchDDPG` para ``algo="custom"``) em ``env``.
+    """
+    hp = hyperparams(algo, quick, **overrides)
+    if algo == "custom":
+        return TorchDDPG(env.observation_space, env.action_space, seed=seed, **hp)
+    from vektorran.rl.sb3 import algo_class, pf_residual_init
+
+    net = hp.pop("net_arch")
+    noise = hp.pop("noise", None)
+    kw = {"policy_kwargs": {"net_arch": list(net)}}
+    if algo in ("ddpg", "td3"):
+        from stable_baselines3.common.noise import NormalActionNoise
+
+        n = int(np.prod(env.action_space.shape))
+        kw["action_noise"] = NormalActionNoise(np.zeros(n), float(noise) * np.ones(n))
+    kw.update(hp)
+    cls = algo_class(algo)
+    model = cls("MlpPolicy", env, seed=seed, verbose=0, device="cpu", tensorboard_log=tensorboard_log, **kw)
+    return pf_residual_init(model, algo)
+
+
+def load_agent(path, algo=None, env=None):
+    """Load a saved agent (SB3 ``.zip`` or :class:`TorchDDPG` ``.pt``).
+
+    PT-BR: Carrega um agente salvo (SB3 ``.zip`` ou :class:`TorchDDPG` ``.pt``).
+    """
+    path = Path(path)
+    if path.suffix == ".pt":
+        return TorchDDPG.load(path)
+    if algo is None:
+        meta = path.parent / "agent.json"
+        algo = json.loads(meta.read_text())["algo"] if meta.is_file() else None
+    from vektorran.rl.sb3 import load_model
+
+    return load_model(path, algo=algo, env=env, device="cpu")
+
+
+# ============================================================================ pure PyTorch / PyTorch puro
+def mlp(sizes, out_act=None):
+    layers = []
+    for i in range(len(sizes) - 1):
+        layers.append(nn.Linear(sizes[i], sizes[i + 1]))
+        if i < len(sizes) - 2:
+            layers.append(nn.ReLU())
+    if out_act is not None:
+        layers.append(out_act)
+    return nn.Sequential(*layers)
+
+
+class ReplayBuffer:
+    """Fixed-size FIFO of transitions (s, a, r, s', done).
+
+    PT-BR: FIFO de tamanho fixo de transições (s, a, r, s', fim).
+    """
+
+    def __init__(self, obs_dim, act_dim, size):
+        self.s = np.zeros((size, obs_dim), np.float32)
+        self.a = np.zeros((size, act_dim), np.float32)
+        self.r = np.zeros(size, np.float32)
+        self.s2 = np.zeros((size, obs_dim), np.float32)
+        self.d = np.zeros(size, np.float32)
+        self.size, self.n, self.i = size, 0, 0
+
+    def add(self, s, a, r, s2, d):
+        self.s[self.i], self.a[self.i], self.r[self.i], self.s2[self.i], self.d[self.i] = s, a, r, s2, d
+        self.i = (self.i + 1) % self.size
+        self.n = min(self.n + 1, self.size)
+
+    def sample(self, k, rng):
+        j = rng.integers(0, self.n, k)
+        return [torch.as_tensor(x[j]) for x in (self.s, self.a, self.r, self.s2, self.d)]
+
+
+class TorchDDPG:
+    """DDPG (deterministic actor, Q critic, target networks, Gaussian exploration) in plain PyTorch.
+
+    ``env`` is attached with :meth:`set_env`; :meth:`learn` runs the raw Gymnasium loop. The
+    actor's last layer starts at zero (``a = 0`` = PF).
+
+    PT-BR: DDPG (ator determinístico, crítico Q, redes alvo, exploração gaussiana) em PyTorch
+    puro. ``env`` é ligado com :meth:`set_env`; :meth:`learn` roda o laço Gymnasium cru. A
+    última camada do ator começa em zero (``a = 0`` = PF).
+    """
+
+    algo = "custom"
+    _STATE = ("actor", "critic", "actor_t", "critic_t", "opt_a", "opt_c")
+
+    def __init__(
+        self, observation_space, action_space, seed=0, learning_rate=3e-4, buffer_size=100_000,
+        learning_starts=1000, batch_size=256, tau=0.005, gamma=0.9, noise=0.3, net_arch=(256, 256),
+    ):  # fmt: skip
+        self.cfg = dict(learning_rate=learning_rate, buffer_size=buffer_size, learning_starts=learning_starts,
+                        batch_size=batch_size, tau=tau, gamma=gamma, noise=noise, net_arch=list(net_arch))  # fmt: skip
+        torch.manual_seed(seed)
+        self.rng = np.random.default_rng(seed)
+        self.obs_dim = int(np.prod(observation_space.shape))
+        self.act_dim = int(np.prod(action_space.shape))
+        self.low = np.asarray(action_space.low, np.float32)
+        self.high = np.asarray(action_space.high, np.float32)
+        self.actor = mlp([self.obs_dim, *net_arch, self.act_dim], nn.Tanh())
+        with torch.no_grad():  # PF-residual start / PT-BR: início residual-PF
+            self.actor[-2].weight.zero_()
+            self.actor[-2].bias.zero_()
+        self.critic = mlp([self.obs_dim + self.act_dim, *net_arch, 1])
+        self.actor_t, self.critic_t = copy.deepcopy(self.actor), copy.deepcopy(self.critic)
+        self.opt_a = torch.optim.Adam(self.actor.parameters(), lr=learning_rate)
+        self.opt_c = torch.optim.Adam(self.critic.parameters(), lr=learning_rate)
+        self.buffer = ReplayBuffer(self.obs_dim, self.act_dim, buffer_size)
+        self.num_timesteps = 0
+        self.env = None
+        self._obs = None
+        self.log = None  # callable(dict) receiving training statistics / PT-BR: recebe estatísticas
+
+    def set_env(self, env):
+        self.env, self._obs = env, None
+
+    def predict(self, obs, state=None, episode_start=None, deterministic=True):
+        with torch.no_grad():
+            a = self.actor(torch.as_tensor(np.asarray(obs, np.float32).reshape(-1, self.obs_dim))).numpy()
+        a = a[0] if np.asarray(obs).ndim == 1 else a
+        return self.low + 0.5 * (a + 1.0) * (self.high - self.low), None
+
+    def learn(self, total_timesteps, **_ignored):
+        env, cfg = self.env, self.cfg
+        if self._obs is None:
+            self._obs, _ = env.reset()
+        for _ in range(int(total_timesteps)):
+            # 1) act: deterministic actor + Gaussian noise (random before learning_starts)
+            #    PT-BR: agir: ator determinístico + ruído gaussiano (aleatório antes de learning_starts)
+            if self.num_timesteps < cfg["learning_starts"]:
+                a = self.rng.uniform(self.low, self.high).astype(np.float32)
+            else:
+                a = self.predict(self._obs)[0] + cfg["noise"] * self.rng.standard_normal(self.act_dim)
+                a = np.clip(a, self.low, self.high).astype(np.float32)
+            obs2, r, term, trunc, _info = env.step(a)
+            # 2) store; truncation (end of episode) is not a terminal state for bootstrapping
+            #    PT-BR: guardar; truncamento (fim do episódio) não é estado terminal no bootstrap
+            self.buffer.add(self._obs.reshape(-1), a.reshape(-1), r, np.asarray(obs2).reshape(-1), float(term))
+            self._obs = obs2
+            if term or trunc:
+                self._obs, _ = env.reset()
+            self.num_timesteps += 1
+            # 3) update / PT-BR: atualizar
+            if self.num_timesteps >= cfg["learning_starts"] and self.buffer.n >= cfg["batch_size"]:
+                self._update()
+        return self
+
+    def _update(self):
+        cfg = self.cfg
+        s, a, r, s2, d = self.buffer.sample(cfg["batch_size"], self.rng)
+        a = (a - torch.as_tensor(self.low)) / torch.as_tensor(self.high - self.low) * 2 - 1  # to [-1, 1]
+        with torch.no_grad():
+            q_t = self.critic_t(torch.cat([s2, self.actor_t(s2)], 1)).squeeze(1)
+            y = r + cfg["gamma"] * (1 - d) * q_t
+        q = self.critic(torch.cat([s, a], 1)).squeeze(1)
+        loss_c = ((q - y) ** 2).mean()
+        self.opt_c.zero_grad()
+        loss_c.backward()
+        self.opt_c.step()
+        loss_a = -self.critic(torch.cat([s, self.actor(s)], 1)).mean()
+        self.opt_a.zero_grad()
+        loss_a.backward()
+        self.opt_a.step()
+        with torch.no_grad():
+            for net, tgt in ((self.actor, self.actor_t), (self.critic, self.critic_t)):
+                for p, pt in zip(net.parameters(), tgt.parameters(), strict=True):
+                    pt.mul_(1 - cfg["tau"]).add_(cfg["tau"] * p)
+        if self.log is not None and self.num_timesteps % 100 == 0:
+            self.log({"step": self.num_timesteps, "critic_loss": float(loss_c), "actor_loss": float(loss_a),
+                      "q_mean": float(q.mean())})  # fmt: skip
+
+    def save(self, path, with_buffer=False):
+        """Networks + optimizers (+ replay buffer for resuming) in one ``.pt`` file.
+
+        PT-BR: Redes + otimizadores (+ buffer de replay para retomar) num arquivo ``.pt``.
+        """
+        # Only tensors and plain Python values, so load() can use torch.load(weights_only=True)
+        # (no pickle code execution on downloaded checkpoints).
+        # PT: Só tensores e valores Python simples, para que load() use torch.load(weights_only=True)
+        # PT: (sem execução de código pickle em checkpoints baixados).
+        t = torch.from_numpy
+        state = {
+            "cfg": dict(self.cfg), "obs_dim": int(self.obs_dim), "act_dim": int(self.act_dim),
+            "low": t(np.array(self.low)), "high": t(np.array(self.high)), "num_timesteps": int(self.num_timesteps),
+            "nets": {k: getattr(self, k).state_dict() for k in self._STATE},
+        }  # fmt: skip
+        if with_buffer:
+            b = self.buffer
+            state["buffer"] = {k: t(np.array(getattr(b, k)[: b.n])) for k in ("s", "a", "r", "s2", "d")}
+            state["buffer"]["i"] = int(b.i)
+        torch.save(state, str(path))
+
+    @classmethod
+    def load(cls, path, env=None, trusted=False):
+        """Load a checkpoint written by :meth:`save`. ``weights_only=True`` by default; pass
+        ``trusted=True`` only for an old checkpoint of your own (numpy arrays inside).
+
+        PT-BR: Carrega um checkpoint escrito por :meth:`save`. ``weights_only=True`` por padrão; passe
+        ``trusted=True`` só para um checkpoint antigo seu (com arrays numpy dentro).
+        """
+        try:
+            st = torch.load(str(path), weights_only=not trusted)
+        except Exception as e:  # pickle.UnpicklingError for legacy checkpoints
+            # PT: pickle.UnpicklingError para checkpoints antigos
+            raise RuntimeError(
+                f"{path}: not loadable with weights_only=True ({e}); if it is your own legacy checkpoint, "
+                "use load(path, trusted=True) once and save() it again"
+            ) from e
+        from gymnasium import spaces
+
+        def arr(x):
+            return x.numpy() if isinstance(x, torch.Tensor) else np.asarray(x)
+
+        obs_space = spaces.Box(0.0, 1.0, (st["obs_dim"],), np.float32)
+        act_space = spaces.Box(arr(st["low"]), arr(st["high"]), dtype=np.float32)
+        agent = cls(obs_space, act_space, **st["cfg"])
+        for k, v in st["nets"].items():
+            getattr(agent, k).load_state_dict(v)
+        agent.num_timesteps = st["num_timesteps"]
+        if "buffer" in st:
+            b, n = st["buffer"], len(st["buffer"]["r"])
+            for k in ("s", "a", "r", "s2", "d"):
+                getattr(agent.buffer, k)[:n] = arr(b[k])
+            agent.buffer.n, agent.buffer.i = n, int(b["i"])
+        if env is not None:
+            agent.set_env(env)
+        return agent
+
+    def export_module(self):
+        """``obs -> action`` torch module for :func:`vektorran.rl.export.to_onnx`.
+
+        PT-BR: Módulo torch ``obs -> ação`` para :func:`vektorran.rl.export.to_onnx`.
+        """
+        low, high = torch.as_tensor(self.low), torch.as_tensor(self.high)
+        actor = copy.deepcopy(self.actor).eval()
+
+        class Actor(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.net = actor
+                self.register_buffer("low", low)
+                self.register_buffer("high", high)
+
+            def forward(self, obs):
+                return self.low + 0.5 * (self.net(obs) + 1.0) * (self.high - self.low)
+
+        return Actor()

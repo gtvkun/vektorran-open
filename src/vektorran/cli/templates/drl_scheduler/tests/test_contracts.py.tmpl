@@ -1,0 +1,74 @@
+"""Contract tests of {{name}}: run ``pytest tests`` after every change to observation.py,
+reward.py or action.py.
+
+PT-BR: Testes de contrato de {{name}}: rode ``pytest tests`` depois de cada mudança em
+observation.py, reward.py ou action.py.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from vektorran.core.config import load_scenario
+from vektorran.testing.rl import assert_rl_contracts, check_env_neutral_is_pf
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV_YAML = ROOT / "env.yaml"
+RL = dict(load_scenario(str(ENV_YAML)).rl or {})  # also imports the plugins / PT-BR: também importa os plugins
+
+
+def _spec(x):
+    return (x, {}) if isinstance(x, str) else (x["name"], dict(x.get("params") or {}))
+
+
+def test_observation_contract():
+    """Inside its space, finite, zero on padding slots. PT-BR: Dentro do espaço, finita, zero no preenchimento."""
+    name, params = _spec(RL["observation"])
+    assert_rl_contracts("observation", name, params)
+
+
+def test_action_contract():
+    """Neutral action = PF, random actions change the allocation. PT-BR: Neutra = PF, aleatórias mudam a alocação."""
+    name, params = _spec(RL["action"])
+    assert_rl_contracts("action", name, params)
+
+
+def test_reward_contract():
+    """Finite and of order 1. PT-BR: Finita e da ordem de 1."""
+    assert_rl_contracts("reward", "{{name}}_reward")
+
+
+def test_env_neutral_action_is_pf():
+    """In the real environment the neutral action reproduces PF slot by slot (sanity check).
+
+    PT-BR: No ambiente real a ação neutra reproduz o PF slot a slot (verificação de sanidade).
+    """
+    check_env_neutral_is_pf(ENV_YAML, slots=8)
+
+
+def test_env_actions_matter():
+    """Random actions change the allocation in the real environment.
+
+    PT-BR: Ações aleatórias mudam a alocação no ambiente real.
+    """
+    from vektorran.rl.debug import action_sensitivity
+
+    res = action_sensitivity(str(ENV_YAML), n_states=3, n_actions=3, episode_slots=8, warmup_slots=5)
+    assert res["changed_fraction"] > 0
+
+
+@pytest.mark.parametrize("policy", ["random", "neutral"])
+def test_env_inspection(policy):
+    """No NaN/inf, observation inside its space, finite rewards over a short rollout.
+
+    PT-BR: Sem NaN/inf, observação dentro do espaço e recompensas finitas num rollout curto.
+    """
+    from vektorran.rl.debug import inspect_env
+
+    ins = inspect_env(str(ENV_YAML), policy=policy, steps=8, episode_slots=8, warmup_slots=5)
+    fatal = [p for p in ins.problems if "NaN" in p or "outside" in p or "reward is" in p]
+    assert not fatal, fatal
+    assert np.isfinite([r["reward"] for r in ins.rows]).all()

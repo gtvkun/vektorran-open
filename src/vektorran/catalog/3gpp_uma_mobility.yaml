@@ -1,0 +1,45 @@
+# TR 38.901 UMa (3gpp_uma) with connected-mode mobility:
+# UEs move in straight lines (wrap-around at the cluster edge) in three equal speed groups
+# 30 / 60 / 120 km/h (UE u is in group u mod 3), event-A3 handover (TS 38.331: a3-Offset 3 dB,
+# hysteresis 1 dB, TTT 160 ms, L3 filter fc4) with 10 + 40 ms report/preparation delay and 40 ms
+# interruption (TR 36.839 V11.1.0 Tab. 5.2.4.1), radio link monitoring / RLF (Qout -8 dB, Qin -6 dB, T310 1 s) and the HO
+# statistics metric (per speed group). The LOS state is spatially consistent (TR 38.901 §7.6.3.3)
+# so that it does not flip at every large-scale refresh while UEs move.
+# 10000 slots at mu=1 = 5 s (a 120 km/h UE travels ~167 m).
+extends: 3gpp_uma
+name: 3gpp_uma_mobility
+description: 3gpp_uma with 30/60/120 km/h linear mobility, A3 handover (RLF/MRO) and HO statistics.
+simulation:
+  n_slots: 10000
+mobility:
+  name: linear
+  params:
+    speed_dist: groups
+    speed_groups_kmh: [30.0, 60.0, 120.0]
+    boundary: auto
+channel:
+  los:
+    name: tr38901
+    params:
+      draw: spatial
+rrm:
+  association: max_rsrp
+  handover:
+    name: a3
+    params:
+      a3_offset_db: 3.0
+      hysteresis_db: 1.0
+      ttt_ms: 160
+      filter_k: 4
+      l1_period_ms: 40
+      report_delay_ms: 10
+      prep_delay_ms: 40
+      interruption_ms: 40
+      rlf_enabled: true
+metrics:
+  - throughput
+  - sinr
+  - jain
+  - bler
+  - name: handover
+    params: {n_ue_groups: 3}

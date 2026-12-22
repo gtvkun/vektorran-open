@@ -1,0 +1,28 @@
+# TR 38.901 UMa uplink (PUSCH) system-level scenario, FDD UL carrier, full buffer.
+# Same deployment and channel as 3gpp_uma (19 sites x 3 sectors, ISD 500 m, 3.5 GHz, 20 MHz at
+# 30 kHz = 51 PRB, 10 UEs per sector, TDL fading); the link is the UL: `link: ul`.
+# UE: power class 3 (P_CMAX = 23 dBm, TS 38.101-1), 0 dBi antenna; gNB noise figure 5 dB.
+# Power control (TS 38.213 §7.1.1): open loop P0 = -87 dBm, alpha = 0.8, no closed loop.
+# CSI: SRS-like per-PRB SINR measured every slot with the interference of the previous slot,
+# usable 2 slots later; OLLA + NR HARQ (IR) as the DL; PF scheduler; the gNB knows the buffers
+# (full buffer, BSR ideal). Run `vektor run 3gpp_uma_ul -n 500` for a quick look.
+# PT: Cenário sistêmico de uplink (PUSCH) UMa da TR 38.901, portadora UL FDD, full buffer. Mesma implantação e
+# canal do 3gpp_uma; o enlace é o UL (`link: ul`). UE classe de potência 3 (23 dBm), antena 0 dBi; figura de
+# ruído do gNB 5 dB. Controle de potência em malha aberta P0 = -87 dBm, alfa = 0.8. CSI tipo SRS com atraso de
+# 2 slots; OLLA + HARQ NR; PF; BSR ideal (full buffer).
+extends: 3gpp_uma
+name: 3gpp_uma_ul
+description: TR 38.901 UMa uplink (PUSCH), FDD, 57 sectors, 570 UEs, 20 MHz, P0=-87 dBm alpha=0.8, SRS CSI, OLLA+HARQ, PF, full buffer.
+link: ul
+uplink:
+  duplex: fdd
+  power_control:
+    name: fractional
+    params: {p0_dbm: -87.0, alpha: 0.8, p_cmax_dbm: 23.0}
+  bsr: ideal
+  csi:
+    name: ideal
+    params: {delay_slots: 2, period_slots: 1}
+  gnb_noise_figure_db: 5.0
+  ue_antenna_gain_db: 0.0
+metrics: [uplink, throughput, sinr, jain, bler]

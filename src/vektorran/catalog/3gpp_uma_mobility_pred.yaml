@@ -1,0 +1,22 @@
+# 3gpp_uma_mobility (30/60/120 km/h linear mobility, A3 handover) with CSI prediction:
+# the periodic CQI reports (10 slots, delay n_CSI_ref = 4 ms, TS 38.214 §5.2.2.5) are aged
+# 8..17 slots when the gNB uses them; csi/predictive forecasts the wideband and sub-band CQI
+# at the time of use with a least-squares AR(4) predictor fitted online per UE
+# (docs/specs/csi_prediction.md). Swap the predictor with
+#   --set phy.csi.params.predictor.name=kalman   (or none / wiener / nn)
+# and compare with tutorial 12. `track_truth` adds the online NMSE / CQI-accuracy statistics
+# (sim.csi.stats()); it costs ~30 % run time.
+extends: 3gpp_uma_mobility
+name: 3gpp_uma_mobility_pred
+description: 3gpp_uma_mobility with CSI prediction at the time of use (AR(4) on the CQI reports).
+phy:
+  csi:
+    name: predictive
+    params:
+      base:
+        name: cqi
+        params: {period_slots: 10}
+      predictor:
+        name: ar
+        params: {order: 4, history: 32}
+      track_truth: false

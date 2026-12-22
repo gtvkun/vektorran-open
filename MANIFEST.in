@@ -1,0 +1,11 @@
+include LICENSE NOTICE README.md README.pt-BR.md CHANGELOG.md CITATION.cff RELEASING.md setup.py
+recursive-include docs *.md
+prune docs/catalog
+recursive-include src/vektorran *.yaml *.tmpl *.npz *.json py.typed
+prune src/vektorran/_docs
+recursive-include tests *.py *.csv
+prune validation
+prune benchmarks
+prune site
+prune build
+global-exclude *.py[cod]
