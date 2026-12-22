@@ -1,5 +1,6 @@
 site_name: VektorRAN
 site_description: Open-source vectorized system-level simulator for 5G/6G RANs
+site_url: https://gtvkun.github.io/vektorran-open/
 repo_url: https://github.com/gtvkun/vektorran-open
 docs_dir: docs
 theme:
