@@ -9,4 +9,4 @@ import numpy as np
 
 Array = np.ndarray
 
-INTERFACE_VERSION = "1.8"
+INTERFACE_VERSION = "1.9"

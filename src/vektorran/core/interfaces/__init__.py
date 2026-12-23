@@ -26,6 +26,9 @@ version, incompatible changes the major one. v1.5: :class:`Allocation` contract 
 (``SlotContext.ul``); MIMO/UL paths moved to ``phy.mimo_path`` / ``uplink.path`` ("Changes in v1.6").
 v1.7: component cards declare ``interface_version`` and ``capabilities``; lazy registry ("Changes in v1.7").
 v1.8: kind ``ris_control`` and the optional scenario section ``ris`` (``docs/specs/ris.md``, "Changes in v1.8").
+v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` and ``slice_allocator``,
+``MetricScheduler.rb_allowed`` and the optional sections ``carriers``, ``slicing``, ``beam_management``
+("Changes in v1.9").
 
 Package layout: :mod:`~vektorran.core.interfaces.static` (port layout, system info, layout),
 :mod:`~vektorran.core.interfaces.phy` (channel / PHY data), :mod:`~vektorran.core.interfaces.mac` (allocation, slot
@@ -61,6 +64,10 @@ mudanças incompatíveis a major. v1.5: contrato de :class:`Allocation` verifica
 (``SlotContext.ul``); caminhos MIMO/UL movidos para ``phy.mimo_path`` / ``uplink.path`` ("Mudanças na v1.6").
 v1.7: as fichas de componente declaram ``interface_version`` e ``capabilities``; registry preguiçoso ("Mudanças na
 v1.7").
+v1.8: kind ``ris_control`` e a seção opcional de cenário ``ris`` (``docs/specs/ris.md``, "Mudanças na v1.8").
+v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` e ``slice_allocator``,
+``MetricScheduler.rb_allowed`` e as seções opcionais ``carriers``, ``slicing``, ``beam_management``
+("Mudanças na v1.9").
 
 Organização do pacote: :mod:`~vektorran.core.interfaces.static` (layout de portas, informação do sistema, layout),
 :mod:`~vektorran.core.interfaces.phy` (dados de canal / PHY), :mod:`~vektorran.core.interfaces.mac` (alocação,

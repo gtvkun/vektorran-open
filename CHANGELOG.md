@@ -9,8 +9,84 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
+### Added
+- Interfaces v1.9 (additive): `SlotContext.ca` (`CaInfo`), new kinds `beam_scheduler` and `slice_allocator`,
+  `MetricScheduler.rb_allowed`, new optional scenario sections `carriers:`, `slicing:` and `beam_management:` and
+  their report keys. Scenarios without these sections are bit-exact (goldens unchanged).
+- Carrier aggregation, downlink (docs/specs/carrier_aggregation.md): optional section `carriers:` with up to 15
+  secondary component carriers (frequency, bandwidth / `n_rb`, BS power, UE noise figure, per-CC fading, CSI, link
+  adaptation, link abstraction, HARQ and scheduler), UE capability (`max_ccs_per_ue`, `capable_fraction`), static
+  SCell activation and `carriers.power_split: per_cc | shared`. Each SCell has its own pathloss at the CC
+  frequency, fading, CSI, OLLA, HARQ entity, scheduler and TB pipeline; all CCs share one traffic buffer per UE.
+  Validation rejects overlapping channels, duplicate CC names, `n_rb` above TS 38.101-1/-2 Table 5.3.2-1 and
+  out-of-range powers. Cross-CC policies `carriers.policy: independent | cross_cc_pf` (PF on the aggregated
+  throughput, Wang et al., IEEE TWC 2010) and `SlotContext.ca`; `Simulator.ca` (`CarrierAggregationPath`).
+  Per-CC report fields (`ue.cc_*`, `cell.cc_*`, `extra["cc_reports"]`), a `cc` dimension in the results dataset,
+  Parquet export (`ue_cc.parquet`, `cell_cc.parquet`), metric `carrier_aggregation` (alias `ca`) and catalog
+  scenario `3gpp_uma_ca` (UMa, n78 3.5 GHz + n41 2.6 GHz, 20 MHz each). Dual connectivity: design only (spec §9).
+- RAN slicing, downlink (docs/specs/slicing.md, tutorial 16): optional section `slicing:` (S-NSSAI-like identity
+  with TS 23.501 SST values, UE mapping by UE index / traffic group / 5QI, per-slice scheduler, TS 28.541 RRM
+  policy ratios, SLA targets). New kind `slice_allocator` (`static`, `rrm_policy`, `sla_dynamic`, `external`) with
+  contracts `slice_budget_valid` and `slice_budget_deterministic`; two-level scheduler `scheduler/sliced`
+  (contiguous PRB regions, one intra-slice metric scheduler per slice, retransmissions inside the slice budget,
+  sharing of unused PRBs by priority and weight; one slice with every PRB is bit-exact with the plain scheduler).
+  Per-slice KPIs (`report.extra["slicing"]`, metric `slicing`); RL action `slice_shares`, observation
+  `slice_features`, reward `slice_sla`; catalog scenarios `slicing_embb_urllc` and `drl_slicing`.
+- Beam management for FR2 analog beamforming (docs/specs/beam_management.md, package `vektorran.beam`): optional
+  section `beam_management:` with a grid of analog beams on the `tr38901_panel` antenna (≤ 64 SSB beams, `L_max`
+  by carrier frequency, TS 38.213 §4.1), optional UE beams, SSB P1 sweeping, optional CSI-RS P2/P3 refinement,
+  quantized and delayed L1-RSRP reports (TS 38.214 §5.2.1.4), the analog constraint (one beam per RF chain and
+  slot), beam-aware per-RB SINR and CSI, beam failure detection and recovery (TS 38.213 §6, TS 38.321 §5.17) with
+  radio link failure and re-establishment, and a two-state Markov blockage. New kind `beam_scheduler`
+  (`round_robin`, `max_weight`, `external`) with contract tests; RL action `beam_select` (also a continuous
+  `beam_space: box`) and observation `beam_features`; beam KPIs in `Simulator.summary()` (`beam_switch_rate_hz`,
+  `beam_failure_rate_hz`, `beam_outage_frac`, `beam_misalignment_db`, ...) and per-UE report fields
+  (`serving_beam`, `beam_misalignment_db`, `beam_recovery`); catalog scenario `3gpp_umi_fr2` (UMi, 28 GHz,
+  100 MHz, μ = 3).
+- `MetricScheduler.rb_allowed`: optional `[C,B]` mask of the PRBs that `_assign_new` and the MILP scheduler may
+  give (default `None`: unchanged).
+- Link abstraction: the analytic implementation gap Δ = 1 dB is validated against NR LDPC reference points
+  simulated with Sionna 2.2.1 (28 cases, 12 modcods of MCS tables 1–3, 1/4/16 PRB): fitted Δ 0.72–1.22 dB (mean
+  0.96), SNR error at BLER 10 % within ±0.28 dB (spec §6.5). New `scripts/gen_reference_bler_sionna.py`,
+  `validation/link_abstraction_check.py`, reference data in `validation/results/link_abstraction_sionna/` and
+  helper `vektorran.phy.abstraction.analytic.snr_at_bler`. No default change.
+- Sensitivity studies for the MU-MIMO SUS ε (`validation/sus_epsilon_study.py`) and the NOMA FTPA α_F
+  (`validation/noma_ftpa_study.py`); the defaults 0.4 / 0.4 are kept and documented as tunable.
+- TR 38.901 §7.8.2 full calibration: all 24 campaigns of 3GPP R1-165975 (UMa, UMi, InH × 6/30/60/70 GHz × BS
+  configs 1 and 2); results in docs/validation.md §2. `validation/calibrate_full.py`: InH and 60/70 GHz in the
+  default campaign list, `--report VARIANT` (pass/fail matrix), about 2× faster drops, new drop cache layout
+  (older caches are ignored); fast tests and slow regression tests for 60/70 GHz and InH.
+
 ### Changed
 - macOS is no longer a supported platform and is no longer tested in CI (Linux and Windows only).
+- The `bler` metric, the `bler` reward and the RL episode statistics count the transport blocks of every
+  component carrier; single-carrier results are unchanged.
+- `pathloss` (TR 38.901 kinds): `o2i_sigma_from_lsp` now defaults to `true`, so `sigma_sf_db` reports the
+  Tab. 7.5-6 O2I σ_SF (7 dB UMa/UMi, 8 dB RMa; InH excluded); the `tr36873` branch applies to UMa/UMi only. The
+  engine does not call this helper: simulation results are unchanged.
+- Standards check: 83 items, 58 confirmed, 23 corrected, 2 open (O-RAN loop timing documents).
+
+### Fixed
+- `validation/calibrate_full.py` applies the Tab. 7.8-2 UE array orientation Ω_UT,β = 90° (it used 0°;
+  `--ue-beta` restores the old value). This changes the config-2 singular values (InH σ2 median −25.3 → −21.6 dB,
+  reference −19.0 dB). Calibration script only.
+- The schedulers spec gives the SUS ε as 0.4, like the code (it said 0.3).
+
+### Known issues
+- Carrier aggregation: downlink and SISO only, one numerology for all CCs, static SCell activation, co-located
+  CCs, independent fading per CC, no PDCCH capacity model or cross-carrier scheduling; the RL agent acts on the
+  PCell only (docs/specs/carrier_aggregation.md §10).
+- Slicing: downlink only; contiguous PRB regions in configuration order; intra-slice schedulers must be metric
+  schedulers (`mu_sus`, `onnx` rejected); SLA checks use EWMA throughput and HOL delay (docs/specs/slicing.md).
+- Beam management: geometric (LOS) beam directions without angular spread; SISO and downlink only; the
+  handover-failure check assumes best-beam interferers; RRC re-establishment delay not modelled
+  (docs/specs/beam_management.md §11).
+- Carrier aggregation, slicing and beam management cannot be combined with one another yet, and carrier
+  aggregation and beam management also reject `ris:` (all rejected at validation).
+- TR 38.901 §7.8.2: InH angle spreads (and, narrowly, InH SIR and σ1) do not pass; checking them needs the InH
+  parameters of TR 38.900 V14.0.0. Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
+- Link-abstraction validation does not cover code rates below 1/5 (the Sionna 2.2.1 LDPC encoder rejects them)
+  nor sizes of 32 PRB or more.
 
 ## [0.1.0] — 2026-12-23
 

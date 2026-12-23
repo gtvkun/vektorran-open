@@ -197,7 +197,8 @@ before the CPU budget of the shared machine forced 10 drops), 10 drops for the o
 campaigns in parallel processes and merges `summary.csv`; finished drops are cached in
 `validation/results/full_calibration/cache/` (not versioned), so an interrupted run resumes when
 re-run with the same arguments. `python validation/calibrate_full.py --report v17` prints the
-matrix below from `summary.csv`.
+matrix below from `summary.csv`. `--merge` and `--report` use only the summary rows of the selected
+`--ue-beta` (default 90). Still open: the `2016_sf_indep` variant was not run for config 2.
 
 Default model (v17). ✓ = C-3 pass; ✗ a / b = worst |Δ|/tol over p5..p95 (≤ 1 passes) / KS
 distance; "✗ ks" = only the KS criterion fails. σ1, σ2 = largest/smallest PRB singular value:

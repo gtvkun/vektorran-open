@@ -265,7 +265,15 @@ Sem fatiamento, o proportional fair dá ao tenant *a* cerca de `1/(k+1)` dos PRB
 depende mais da carga de *b*. Com `rrm_policy` os 20 % de PRBs fora dos dois mínimos são divididos entre os dois
 tenants de mesma prioridade por peso (1:1 aqui).
 
-## 9. Referências
+## 9. Questões em aberto
+
+- `report.extra["slicing"]` deve virar um campo próprio do `SlotReport` (e um campo do gravador de resultados)?
+- As regiões devem ser escolhidas conforme o canal (por exemplo, as melhores sub-bandas por fatia) como opção de um
+  alocador?
+- S-NSSAI: quando várias fatias compartilham um SST sem `sd`, o `sd` é atribuído pela posição da fatia (`000001`,
+  ...). Um erro explícito seria preferível?
+
+## 10. Referências
 
 - 3GPP TS 23.501 V17, *System architecture for the 5G System*, §5.15 (fatiamento de rede), §5.15.2 (S-NSSAI),
   Tabela 5.15.2.2-1 (valores de SST padronizados).

@@ -21,7 +21,7 @@ def _sched(name="proportional_fair", **params):
 
 def test_provenance_has_interface_version():
     sim = Simulator("minimal", overrides=FAST)
-    assert INTERFACE_VERSION == "1.8"
+    assert INTERFACE_VERSION == "1.9"
     assert sim.provenance()["interface_version"] == INTERFACE_VERSION
 
 

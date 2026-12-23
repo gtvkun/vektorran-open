@@ -204,7 +204,8 @@ roda as campanhas em processos paralelos e junta o `summary.csv`; os drops concl
 cache em `validation/results/full_calibration/cache/` (não versionado), então uma rodada
 interrompida continua ao ser repetida com os mesmos argumentos.
 `python validation/calibrate_full.py --report v17` imprime a matriz abaixo a partir do
-`summary.csv`.
+`summary.csv`. `--merge` e `--report` usam só as linhas de resumo do `--ue-beta`
+selecionado (padrão 90). Ainda em aberto: a variante `2016_sf_indep` não foi rodada para a config 2.
 
 Modelo padrão (v17). ✓ = passa na C-3; ✗ a / b = pior |Δ|/tol em p5..p95 (≤ 1 passa) /
 distância KS; "✗ ks" = só o critério KS falha. σ1, σ2 = maior/menor valor singular do PRB:

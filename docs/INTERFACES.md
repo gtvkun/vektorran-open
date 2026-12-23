@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.8)
+# Interfaces v1 (v1.9)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.8"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.9"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces/` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -31,6 +31,10 @@ v1.7 (additive, see [Changes in v1.7](#changes-in-v17)) lets a component card de
 registry lazy (one source of truth for the built-ins, `Registry` class).
 v1.8 (additive, see [Changes in v1.8](#changes-in-v18)) adds reconfigurable intelligent surfaces: the kind
 `ris_control` and the optional scenario section `ris:` (spec [ris](specs/ris.md)).
+v1.9 (additive, see [Changes in v1.9](#changes-in-v19)) adds carrier aggregation (`SlotContext.ca`, section
+`carriers:`), RAN slicing (kind `slice_allocator`, section `slicing:`, `MetricScheduler.rb_allowed`) and FR2 beam
+management (kind `beam_scheduler`, section `beam_management:`) (specs [carrier_aggregation](specs/carrier_aggregation.md),
+[slicing](specs/slicing.md), [beam_management](specs/beam_management.md)).
 
 ## Conventions
 
@@ -95,6 +99,7 @@ gives `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` in the sp
 | `extra` | dict | **reserved for plugins**; the framework never puts first-class data here |
 | `link` | str | v1.4: `"dl"` or `"ul"` |
 | `ul` | `UlInfo \| None` | v1.6: UL-only fields, `None` in DL: `phr_db [U]` (reported power headroom), `bsr_bits [U]` (last usable BSR). The flat `phr_db` / `bsr_bits` fields (v1.4) stay as aliases |
+| `ca` | `CaInfo \| None` | v1.9: carrier-aggregation fields, `None` without `carriers:`: `cc` (0 = PCell), `n_cc`, `configured [U]`, `policy`, `avg_tput_cc_bps [U]`, `avg_tput_agg_bps [U]`, `granted_bits [U]` (new data already granted on lower-index CCs this slot), `fc_hz` |
 
 Helpers: `eligible()` = `eligible_base & (buffer_bits > 0) & harq_free`, `cell_ues()`,
 `buffer_bytes`, `csi_sinr_lin`, `est_rate_rb_bps()` (alias of `rate_rb_bps`).
@@ -134,6 +139,8 @@ and `LargeScalePolicy.due()` are the hooks.
 | `duplex` | `slot_type(slot) -> "D" \| "U" \| "S" \| "F"`; `dl_active(slot)`; `ul_active(slot)` (v1.4) | | [uplink](specs/uplink.md) | `fdd`, `tdd` |
 | `bsr` | `update(slot, buffer_bits [U])`; `known_bits(slot) -> [U]`; `granted(ue [K], bits [K])` (v1.4) | bits (`inf` = unbounded) | [uplink](specs/uplink.md) | `ideal`, `periodic` |
 | `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radians; `None` = keep | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
+| `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | beam indices, `K` = RF chains, `-1` = unused | [beam_management](specs/beam_management.md) | `round_robin`, `max_weight`, `external` |
+| `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | integer PRBs `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
 
 ### `MetricScheduler` (base of most schedulers)
 
@@ -144,6 +151,8 @@ and `LargeScalePolicy.due()` are the hooks.
 (4) `complete()` calls `la.decide`; UEs with TBS 0 lose their RBs, (5) `post_allocate`.
 `MetricScheduler.finalize(ctx, rb_owner)` builds a full `Allocation` from an external
 decision (RL agents).
+v1.9: `rb_allowed` (`[C,B]` bool or `None`, default) restricts the new-data passes (and the MILP scheduler)
+to a PRB set; the sliced scheduler uses it for the slice regions.
 
 ## Slot pipeline
 
@@ -303,3 +312,20 @@ exactly as in v1.7 (bit-exact; no module of `vektorran.ris` is imported).
 | Kind | `ris_control` (`RisControl` Protocol): `configure(slot, view, rng)`; built-ins `random`, `aligned`, `codebook`, `external`; contracts `ris_control_shapes_finite`, `ris_control_deterministic`, `ris_control_idle_when_unchanged`. |
 | Engine | `Simulator.ris` (`vektorran.ris.path.RisPath` or `None`). Hooks: the cascaded power is added to `links.coupling_db` / `links.rx_rb_mw` in `update_large_scale`; `ris.begin_slot(slot)` before the handover step (re-configuration, only the changed UE columns, `links.version` bumped); `ris.fading(fo)` on the SISO fading output. New RNG stream `ris`. |
 | RL | Action `ris_phase` (`Dict(sched, ris)`), needs `ris.control: external`; catalog scenarios `6g_ris_uma`, `6g_ris_drl`. |
+
+## Changes in v1.9
+
+Carrier aggregation, RAN slicing and FR2 beam management (specs [carrier_aggregation](specs/carrier_aggregation.md),
+[slicing](specs/slicing.md), [beam_management](specs/beam_management.md)). Additive: a scenario without `carriers:`,
+`slicing:` or `beam_management:` runs exactly as in v1.8 (bit-exact; goldens unchanged). The three sections cannot
+be combined with one another yet (rejected at validation).
+
+| Area | Addition |
+|---|---|
+| Context | `SlotContext.ca` (`CaInfo`, default `None`), exported by `vektorran.core.interfaces`; one context per component carrier. |
+| Config | `ScenarioConfig.carriers` (`CarrierAggregationConfig`: secondary CCs, `max_ccs_per_ue`, `capable_fraction`, `policy: independent \| cross_cc_pf`, `power_split: per_cc \| shared`); `vektorran.core.config.tabulated_n_rb`. `ScenarioConfig.slicing` (`SlicingConfig`: `slices` [`SliceConfig`], `allocator`, `period_slots`, `default_slice`). `ScenarioConfig.beam_management` (codebook, UE beams, P1/P2/P3, reports, beam failure, blockage, `scheduler`). `resolved()` and config dumps omit the sections when unused. |
+| Kinds | `beam_scheduler` (`BeamScheduler`: `select(slot, view, rng)`; contracts `beam_scheduler_shapes`, `_deterministic`, `_serves_demand`, recommended `_idle_without_demand`, `_no_starvation`). `slice_allocator` (`SliceAllocator`: `budgets(slot, state, rng)`; contracts `slice_budget_valid`, `slice_budget_deterministic`). |
+| MAC | `MetricScheduler.rb_allowed` (`[C,B]` bool or `None`) restricts `_assign_new` and the MILP scheduler to a PRB set. New scheduler `sliced` (two-level). |
+| Engine | `Simulator.ca` (`CarrierAggregationPath`: `contexts()`, `set_allocation(k, alloc)`, `clear_allocation(k)`, `configured`, `infos()`); `Simulator.bm` (`BeamPath` or `None`); `Simulator.reset` wraps `mac.scheduler` into `scheduler/sliced` when `slicing:` is set. New RNG streams `slicing` and `beam`. |
+| Report | With CA: per-CC keys `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; the additive fields are aggregated over the CCs; the results dataset can have a `cc` dimension. With slicing: `extra["slicing"]` (`SliceSlotStats`). With beam management: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` and beam KPIs in `Simulator.summary()`. |
+| RL | Actions `slice_shares` and `beam_select`, observations `slice_features` and `beam_features`, reward `slice_sla`; the RL core rejects a scheduling action without `slice_aware = True` on a slicing scenario. |

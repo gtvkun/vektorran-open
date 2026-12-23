@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.8)
+# Interfaces v1 (v1.9)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.8"` (também guardado na proveniência dos
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.9"` (também guardado na proveniência dos
 resultados como `interface_version`). Esta página é o contrato que os autores de componentes
 seguem; a fonte da verdade é `src/vektorran/core/interfaces/`, e os contratos executáveis
 estão em `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -33,6 +33,11 @@ A v1.7 (aditiva, veja [Mudanças na v1.7](#mudancas-na-v17)) permite que a ficha
 registry preguiçoso (fonte única de verdade para os embutidos, classe `Registry`).
 A v1.8 (aditiva, veja [Mudanças na v1.8](#mudancas-na-v18)) acrescenta as superfícies inteligentes
 reconfiguráveis: o kind `ris_control` e a seção opcional de cenário `ris:` (spec [ris](specs/ris.md)).
+A v1.9 (aditiva, veja [Mudanças na v1.9](#mudancas-na-v19)) acrescenta a agregação de portadoras
+(`SlotContext.ca`, seção `carriers:`), o fatiamento da RAN (kind `slice_allocator`, seção `slicing:`,
+`MetricScheduler.rb_allowed`) e a gestão de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
+[carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
+[beam_management](specs/beam_management.md)).
 
 ## Convenções
 
@@ -97,6 +102,7 @@ fornece `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` nas esp
 | `extra` | dict | **reservado para plugins**; o framework nunca coloca dados de primeira classe aqui |
 | `link` | str | v1.4: `"dl"` ou `"ul"` |
 | `ul` | `UlInfo \| None` | v1.6: campos só de UL, `None` no DL: `phr_db [U]` (headroom de potência reportado), `bsr_bits [U]` (último BSR utilizável). Os campos planos `phr_db` / `bsr_bits` (v1.4) continuam como aliases |
+| `ca` | `CaInfo \| None` | v1.9: campos de agregação de portadoras, `None` sem `carriers:`: `cc` (0 = PCell), `n_cc`, `configured [U]`, `policy`, `avg_tput_cc_bps [U]`, `avg_tput_agg_bps [U]`, `granted_bits [U]` (dados novos já concedidos nas CCs de índice menor neste slot), `fc_hz` |
 
 Auxiliares: `eligible()` = `eligible_base & (buffer_bits > 0) & harq_free`, `cell_ues()`,
 `buffer_bytes`, `csi_sinr_lin`, `est_rate_rb_bps()` (apelido de `rate_rb_bps`).
@@ -136,6 +142,8 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 | `duplex` | `slot_type(slot) -> "D" \| "U" \| "S" \| "F"`; `dl_active(slot)`; `ul_active(slot)` (v1.4) | | [uplink](specs/uplink.md) | `fdd`, `tdd` |
 | `bsr` | `update(slot, buffer_bits [U])`; `known_bits(slot) -> [U]`; `granted(ue [K], bits [K])` (v1.4) | bits (`inf` = sem limite) | [uplink](specs/uplink.md) | `ideal`, `periodic` |
 | `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radianos; `None` = mantém | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
+| `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | índices de feixe, `K` = cadeias de RF, `-1` = sem uso | [beam_management](specs/beam_management.md) | `round_robin`, `max_weight`, `external` |
+| `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | PRBs inteiros `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
 
 ### `MetricScheduler` (base da maioria dos escalonadores)
 
@@ -146,6 +154,8 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 (4) `complete()` chama `la.decide`; UEs com TBS 0 perdem seus RBs, (5) `post_allocate`.
 `MetricScheduler.finalize(ctx, rb_owner)` monta uma `Allocation` completa a partir de uma
 decisão externa (agentes de RL).
+v1.9: `rb_allowed` (`[C,B]` bool ou `None`, o padrão) restringe as passadas de dados novos (e o escalonador
+MILP) a um conjunto de PRBs; o escalonador fatiado o usa para as regiões das fatias.
 
 ## Pipeline do slot
 
@@ -307,3 +317,21 @@ exatamente como na v1.7 (idêntico bit a bit; nenhum módulo de `vektorran.ris` 
 | Kind | `ris_control` (Protocol `RisControl`): `configure(slot, view, rng)`; embutidos `random`, `aligned`, `codebook`, `external`; contratos `ris_control_shapes_finite`, `ris_control_deterministic`, `ris_control_idle_when_unchanged`. |
 | Motor | `Simulator.ris` (`vektorran.ris.path.RisPath` ou `None`). Ganchos: a potência em cascata é somada a `links.coupling_db` / `links.rx_rb_mw` em `update_large_scale`; `ris.begin_slot(slot)` antes do passo de handover (reconfiguração, só as colunas de UE alteradas, `links.version` incrementado); `ris.fading(fo)` sobre a saída de desvanecimento SISO. Novo stream de RNG `ris`. |
 | RL | Ação `ris_phase` (`Dict(sched, ris)`), exige `ris.control: external`; cenários de catálogo `6g_ris_uma`, `6g_ris_drl`. |
+
+## Mudanças na v1.9
+
+Agregação de portadoras, fatiamento da RAN e gestão de feixes em FR2 (specs
+[carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
+[beam_management](specs/beam_management.md)). Aditiva: um cenário sem `carriers:`, `slicing:` ou `beam_management:`
+roda exatamente como na v1.8 (idêntico bit a bit; goldens inalterados). As três seções ainda não podem ser combinadas
+entre si (rejeitado na validação).
+
+| Área | Adição |
+|---|---|
+| Contexto | `SlotContext.ca` (`CaInfo`, padrão `None`), exportado por `vektorran.core.interfaces`; um contexto por portadora componente. |
+| Config | `ScenarioConfig.carriers` (`CarrierAggregationConfig`: CCs secundárias, `max_ccs_per_ue`, `capable_fraction`, `policy: independent \| cross_cc_pf`, `power_split: per_cc \| shared`); `vektorran.core.config.tabulated_n_rb`. `ScenarioConfig.slicing` (`SlicingConfig`: `slices` [`SliceConfig`], `allocator`, `period_slots`, `default_slice`). `ScenarioConfig.beam_management` (codebook, feixes do UE, P1/P2/P3, relatórios, falha de feixe, bloqueio, `scheduler`). `resolved()` e os dumps de configuração omitem as seções quando não usadas. |
+| Kinds | `beam_scheduler` (`BeamScheduler`: `select(slot, view, rng)`; contratos `beam_scheduler_shapes`, `_deterministic`, `_serves_demand`, recomendados `_idle_without_demand`, `_no_starvation`). `slice_allocator` (`SliceAllocator`: `budgets(slot, state, rng)`; contratos `slice_budget_valid`, `slice_budget_deterministic`). |
+| MAC | `MetricScheduler.rb_allowed` (`[C,B]` bool ou `None`) restringe `_assign_new` e o escalonador MILP a um conjunto de PRBs. Novo escalonador `sliced` (dois níveis). |
+| Motor | `Simulator.ca` (`CarrierAggregationPath`: `contexts()`, `set_allocation(k, alloc)`, `clear_allocation(k)`, `configured`, `infos()`); `Simulator.bm` (`BeamPath` ou `None`); `Simulator.reset` envolve o `mac.scheduler` em `scheduler/sliced` quando `slicing:` está definida. Novos streams de RNG `slicing` e `beam`. |
+| Report | Com CA: chaves por CC `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; os campos aditivos são agregados sobre as CCs; o dataset de resultados pode ter uma dimensão `cc`. Com fatiamento: `extra["slicing"]` (`SliceSlotStats`). Com gestão de feixes: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` e KPIs de feixe em `Simulator.summary()`. |
+| RL | Ações `slice_shares` e `beam_select`, observações `slice_features` e `beam_features`, recompensa `slice_sla`; o núcleo de RL rejeita uma ação de escalonamento sem `slice_aware = True` num cenário com fatiamento. |

@@ -264,7 +264,14 @@ Without slicing, proportional fair gives tenant *a* about `1/(k+1)` of the PRBs.
 longer depends on the load of *b*. With `rrm_policy` the 20 % of PRBs outside both minimums are split between the
 two equal-priority tenants by weight (1:1 here).
 
-## 9. References
+## 9. Open questions
+
+- Should `report.extra["slicing"]` become a first-class `SlotReport` field (and a field of the results recorder)?
+- Should the regions be chosen channel-aware (for example the best sub-bands per slice) as an allocator option?
+- S-NSSAI: when several slices share an SST without `sd`, `sd` is assigned from the slice position (`000001`, ...).
+  Would a hard error be preferable?
+
+## 10. References
 
 - 3GPP TS 23.501 V17, *System architecture for the 5G System*, §5.15 (network slicing), §5.15.2 (S-NSSAI),
   Table 5.15.2.2-1 (standardized SST values).

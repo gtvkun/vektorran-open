@@ -50,6 +50,7 @@ plugins:
             13. RIS: 13. RIS
             14. Non-terrestrial networks (NTN): 14. Redes não terrestres (NTN)
             15. LLM-assisted design: 15. Projeto assistido por LLM
+            16. RAN slicing: 16. Fatiamento da RAN
             How-to guides: Guias práticos
             Add a component: Adicionar um componente
             Plugin packages: Pacotes de plugin
@@ -59,7 +60,7 @@ plugins:
             MCP server: Servidor MCP
             Extending (catalog, inheritance, vektor new): Extensão (catálogo, herança, vektor new)
             Architecture: Arquitetura
-            Interfaces v1.4: Interfaces v1.4
+            Interfaces v1.9: Interfaces v1.9
             Calibration reference: Referência de calibração
             Validation: Validação
             Benchmarks: Benchmarks
@@ -101,6 +102,7 @@ nav:
       - 13. RIS: tutorials/13-ris.md
       - 14. Non-terrestrial networks (NTN): tutorials/14-ntn.md
       - 15. LLM-assisted design: tutorials/15-llm-design.md
+      - 16. RAN slicing: tutorials/16-slicing.md
   - How-to guides:
       - Overview: howto/index.md
       - Add a component: howto/add-component.md
@@ -111,7 +113,7 @@ nav:
   - MCP server: mcp.md
   - Extending (catalog, inheritance, vektor new): extending.md
   - Architecture: ARCHITECTURE.md
-  - Interfaces v1.4: INTERFACES.md
+  - Interfaces v1.9: INTERFACES.md
   - Calibration reference: calibration_reference.md
   - Validation: validation.md
   - Benchmarks: benchmarks.md
@@ -127,6 +129,7 @@ nav:
           - 3gpp_inh: catalog/scenario__3gpp_inh.md
           - 3gpp_rma: catalog/scenario__3gpp_rma.md
           - 3gpp_uma: catalog/scenario__3gpp_uma.md
+          - 3gpp_uma_ca: catalog/scenario__3gpp_uma_ca.md
           - 3gpp_uma_cdl: catalog/scenario__3gpp_uma_cdl.md
           - 3gpp_uma_mimo: catalog/scenario__3gpp_uma_mimo.md
           - 3gpp_uma_mobility: catalog/scenario__3gpp_uma_mobility.md
@@ -134,15 +137,18 @@ nav:
           - 3gpp_uma_tdd: catalog/scenario__3gpp_uma_tdd.md
           - 3gpp_uma_ul: catalog/scenario__3gpp_uma_ul.md
           - 3gpp_umi: catalog/scenario__3gpp_umi.md
+          - 3gpp_umi_fr2: catalog/scenario__3gpp_umi_fr2.md
           - 6g_ris_drl: catalog/scenario__6g_ris_drl.md
           - 6g_ris_uma: catalog/scenario__6g_ris_uma.md
           - drl_fullbuffer: catalog/scenario__drl_fullbuffer.md
+          - drl_slicing: catalog/scenario__drl_slicing.md
           - drl_small: catalog/scenario__drl_small.md
           - minimal: catalog/scenario__minimal.md
           - minimal_dense: catalog/scenario__minimal_dense.md
           - ntn_geo: catalog/scenario__ntn_geo.md
           - ntn_leo600: catalog/scenario__ntn_leo600.md
           - qos_mix: catalog/scenario__qos_mix.md
+          - slicing_embb_urllc: catalog/scenario__slicing_embb_urllc.md
       - Components:
           - deployment:
               - explicit: catalog/deployment__explicit.md
@@ -248,6 +254,7 @@ nav:
               - proportional_fair: catalog/scheduler__proportional_fair.md
               - round_robin: catalog/scheduler__round_robin.md
               - score: catalog/scheduler__score.md
+              - sliced: catalog/scheduler__sliced.md
               - weighted: catalog/scheduler__weighted.md
           - traffic:
               - cbr: catalog/traffic__cbr.md
@@ -265,18 +272,23 @@ nav:
               - a3: catalog/handover__a3.md
           - metric:
               - bler: catalog/metric__bler.md
+              - carrier_aggregation: catalog/metric__carrier_aggregation.md
               - handover: catalog/metric__handover.md
               - jain: catalog/metric__jain.md
               - sinr: catalog/metric__sinr.md
+              - slicing: catalog/metric__slicing.md
               - throughput: catalog/metric__throughput.md
               - uplink: catalog/metric__uplink.md
           - observation:
+              - beam_features: catalog/observation__beam_features.md
               - graph: catalog/observation__graph.md
+              - slice_features: catalog/observation__slice_features.md
               - ue_features: catalog/observation__ue_features.md
               - ue_features_csi: catalog/observation__ue_features_csi.md
               - ue_rb_tensor: catalog/observation__ue_rb_tensor.md
               - ul_ue_features: catalog/observation__ul_ue_features.md
           - action:
+              - beam_select: catalog/action__beam_select.md
               - hierarchical: catalog/action__hierarchical.md
               - la_offset: catalog/action__la_offset.md
               - metric_weights: catalog/action__metric_weights.md
@@ -284,6 +296,7 @@ nav:
               - ris_phase: catalog/action__ris_phase.md
               - rule_choice: catalog/action__rule_choice.md
               - scores: catalog/action__scores.md
+              - slice_shares: catalog/action__slice_shares.md
           - reward:
               - alpha_utility: catalog/reward__alpha_utility.md
               - bler: catalog/reward__bler.md
@@ -295,6 +308,7 @@ nav:
               - jain: catalog/reward__jain.md
               - pf_utility: catalog/reward__pf_utility.md
               - rb_usage: catalog/reward__rb_usage.md
+              - slice_sla: catalog/reward__slice_sla.md
               - throughput: catalog/reward__throughput.md
           - ul_power_control:
               - fractional: catalog/ul_power_control__fractional.md
@@ -309,10 +323,21 @@ nav:
               - codebook: catalog/ris_control__codebook.md
               - external: catalog/ris_control__external.md
               - random: catalog/ris_control__random.md
+          - beam_scheduler:
+              - external: catalog/beam_scheduler__external.md
+              - max_weight: catalog/beam_scheduler__max_weight.md
+              - round_robin: catalog/beam_scheduler__round_robin.md
+          - slice_allocator:
+              - external: catalog/slice_allocator__external.md
+              - rrm_policy: catalog/slice_allocator__rrm_policy.md
+              - sla_dynamic: catalog/slice_allocator__sla_dynamic.md
+              - static: catalog/slice_allocator__static.md
   # END catalog
   - Specs:
       - antenna: specs/antenna.md
+      - beam_management: specs/beam_management.md
       - calibration: specs/calibration.md
+      - carrier_aggregation: specs/carrier_aggregation.md
       - csi_harq_la: specs/csi_harq_la.md
       - csi_prediction: specs/csi_prediction.md
       - deployment: specs/deployment.md
@@ -329,5 +354,6 @@ nav:
       - rrm: specs/rrm.md
       - schedulers: specs/schedulers.md
       - shadowing: specs/shadowing.md
+      - slicing: specs/slicing.md
       - traffic_qos: specs/traffic_qos.md
       - uplink: specs/uplink.md
