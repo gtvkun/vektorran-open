@@ -212,7 +212,12 @@ def test_shared_buffer_conservation_and_no_double_count(drl_ca_run):
     assert np.all(served <= st["arrived_bits"] + 1e-6)
     ids = [int(t) for r in reports for c in r.extra["cc_reports"] for t in c.extra["harq_events"].acked_tb]
     assert len(ids) == len(set(ids)), "a TB id was acknowledged twice"
-    assert res.summary["cc1_sum_tput_mbps"] > 0.0 and res.summary["multi_cc_fraction"] > 0.0
+    sm = res.summary
+    assert sm["cc1_sum_tput_mbps"] > 0.0 and 0.0 < sm["multi_cc_fraction"] <= 1.0
+    assert sm["ca_sum_tput_mbps"] == pytest.approx(sm["cc0_sum_tput_mbps"] + sm["cc1_sum_tput_mbps"])
+    assert sm["ca_sum_tput_mbps"] == pytest.approx(sm["sum_tput_mbps"])  # throughput metric sees the aggregate
+    for k in (0, 1):
+        assert 0.0 < sm[f"cc{k}_rb_utilization"] <= 1.0 and 0.0 <= sm[f"cc{k}_initial_bler"] < 0.5
 
 
 def test_scell_sees_residual_buffer():

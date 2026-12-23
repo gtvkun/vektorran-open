@@ -29,6 +29,10 @@ computes the per-RB, per-layer post-receiver SINR (MMSE/ZF/MRC) with the precode
 of the actual allocations (``phy.precoder``, MU groups with ``phy.mimo.mu_precoder``). The SISO
 path is untouched.
 
+Carrier aggregation (``carriers:``, ``docs/specs/carrier_aggregation.md``): the path above is the PCell; the
+secondary component carriers run in :mod:`vektorran.ca.path` (pathloss at their frequency, own fading, CSI, LA,
+HARQ entity, scheduler and TB pipeline over the shared traffic buffer) and the slot report is the aggregate.
+
 Interfaces v1.1 hooks: optional keywords (``pathloss.compute(ue_idx=, cell_site=)``,
 ``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) are only
 passed to components whose signature accepts them; ``link_adaptation.reset_offset(ue)`` is called
@@ -63,6 +67,11 @@ Caminho MIMO (interfaces v1.2, :mod:`vektorran.phy.mimo_path`): quando ``phy.mim
 espacial), o passo 5 entrega o canal servidor branqueado ao modelo de CSI (RI/PMI/CQI) e o passo 7 calcula a
 SINR pós-receptor por RB e por camada (MMSE/ZF/MRC) com a interferência precodificada das alocações reais
 (``phy.precoder``, grupos MU com ``phy.mimo.mu_precoder``). O caminho SISO não é alterado.
+
+Agregação de portadoras (``carriers:``, ``docs/specs/carrier_aggregation.md``): o caminho acima é a PCell; as
+portadoras componentes secundárias rodam em :mod:`vektorran.ca.path` (perda de percurso na sua frequência,
+desvanecimento, CSI, LA, entidade HARQ, escalonador e pipeline de TB próprios sobre o buffer de tráfego
+compartilhado) e o report do slot é o agregado.
 
 Hooks das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
 ``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) só são passadas a

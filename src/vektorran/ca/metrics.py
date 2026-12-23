@@ -29,7 +29,7 @@ from vektorran.core.registry import register
         "3GPP TS 38.300 V17.x §5.4.1 (carrier aggregation; version to be confirmed)",
         "3GPP TS 38.321 V17.x §5.3.2.1 (one HARQ entity per serving cell)",
     ],
-    status="experimental",
+    status="tested",
     author="VektorRAN contributors",
 )
 class CarrierAggregationMetric(Component):
