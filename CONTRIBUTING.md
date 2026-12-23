@@ -97,10 +97,10 @@ kind must pass.
    * **Plugin package (recommended for new research models).** Publish your own package and
      declare an entry point in group `vektorran.<kind>` (value `module:Class` or a module); see
      `docs/howto/plugins.md` and `examples/plugin_package/`. No change to this repository is needed.
-   * **Core catalog.** Move the module into the right subpackage (`src/vektorran/mac/` ...), add
-     it to `BUILTIN_MODULES` in `core/registry.py` and to the `vektorran.<kind>` entry points in
-     `pyproject.toml`, add specific unit tests (reference values from the cited standard/paper)
-     and run `python scripts/gen_cards.py` to regenerate the catalog pages. Open a *New
+   * **Core catalog.** Move the module into the right subpackage (`src/vektorran/mac/` ...); the
+     `@register` decorator is the only declaration. Add specific unit tests (reference values
+     from the cited standard/paper) and run `python scripts/gen_cards.py`, which updates the
+     built-in index `src/vektorran/core/_builtin_index.py` and regenerates the catalog pages. Open a *New
      component* issue first for anything large.
 
 ### Component status

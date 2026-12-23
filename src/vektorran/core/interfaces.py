@@ -24,6 +24,7 @@ Versioning: :data:`INTERFACE_VERSION` follows semantic versioning; additions bum
 version, incompatible changes the major one. v1.5: :class:`Allocation` contract checked by the engine
 (``docs/INTERFACES.md``, "Changes in v1.5"). v1.6: UL-only context fields grouped in :class:`UlInfo`
 (``SlotContext.ul``); MIMO/UL paths moved to ``phy.mimo_path`` / ``uplink.path`` ("Changes in v1.6").
+v1.7: component cards declare ``interface_version`` and ``capabilities``; lazy registry ("Changes in v1.7").
 
 PT-BR: Interfaces v1 (``typing.Protocol``) de todo kind de componente, mais as classes de dados que fluem por um slot
 da simulação. A referência legível e oficial é ``docs/INTERFACES.md``; o comportamento detalhado dos modelos
@@ -51,6 +52,8 @@ Versionamento: :data:`INTERFACE_VERSION` segue versionamento semântico; adiçõ
 mudanças incompatíveis a major. v1.5: contrato de :class:`Allocation` verificado pelo motor
 (``docs/INTERFACES.md``, "Mudanças na v1.5"). v1.6: campos de contexto só de UL agrupados em :class:`UlInfo`
 (``SlotContext.ul``); caminhos MIMO/UL movidos para ``phy.mimo_path`` / ``uplink.path`` ("Mudanças na v1.6").
+v1.7: as fichas de componente declaram ``interface_version`` e ``capabilities``; registry preguiçoso ("Mudanças na
+v1.7").
 """
 
 from __future__ import annotations
@@ -67,7 +70,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 Array = np.ndarray
 
-INTERFACE_VERSION = "1.6"
+INTERFACE_VERSION = "1.7"
 
 
 # ============================================================================ static info / informação estática

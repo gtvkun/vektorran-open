@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.6)
+# Interfaces v1 (v1.7)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.6"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.7"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces.py` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -26,6 +26,9 @@ v1.6 (additive, see [Changes in v1.6](#changes-in-v16)) groups the UL-only conte
 `SlotContext.ul` (`UlInfo`), moves the engine's MIMO and uplink paths out of `core`
 (`vektorran.phy.mimo_path`, `vektorran.uplink.path`; the old modules are deprecated shims) and
 runs both links through one shared TB pipeline (`vektorran.core.tb_pipeline`).
+v1.7 (additive, see [Changes in v1.7](#changes-in-v17)) lets a component card declare the minimum
+`interface_version` it needs and the optional keywords it takes (`capabilities`), and makes the
+registry lazy (one source of truth for the built-ins, `Registry` class).
 
 ## Conventions
 
@@ -271,3 +274,17 @@ interface changes: every catalog scenario runs **bit-exact** with v1.5.
 | Optional keywords | `vektorran.core.component.accepts(fn, name)` is the single signature check (also importable from `vektorran.core.engine`). |
 | Imports | `core/` imports no leaf package at module level; a SISO downlink run never loads the MIMO or uplink physics. |
 | LOS under mobility | When a partial (mobility) large-scale refresh re-draws a random LOS state independently (a LOS model without `sample`, or `draw: rng`), the engine warns once (`UserWarning`): no spatial consistency (TR 38.901 §7.6.3.3). The built-in `los/*` models default to `draw: hash`, which is consistent; the default is unchanged. |
+
+## Changes in v1.7
+
+Registry and versioned interfaces (review findings ARQ-02, ARQ-03, ARQ-07, PERF-06). Additive:
+components that declare nothing behave exactly as in v1.6, and every catalog scenario runs
+**bit-exact**.
+
+| Area | Change |
+|---|---|
+| `ComponentCard.interface_version` | Optional minimum interface version (`"1.7"`). At registration, another major version raises `InterfaceVersionError`; a newer minor version only warns (the engine ignores the optional features it does not know). Inherited by child cards. |
+| `ComponentCard.capabilities` | Optional list of the optional keywords the component takes, as `"method.keyword"` (the table `vektorran.core.component.OPTIONAL_KEYWORDS`: `compute.ue_idx`, `compute.cell_site`, `sample.ue_idx`, `sample.ue_pos_m`, `measure.rng`, `register_tx.modcod`, `delivered.tx_slot`, `start.rng`, `step.rng`, `weights.ues`, `weights.layers`, `allocate.cells`). When declared, `accepts(fn, name)` answers from the list instead of the signature, so a `**kwargs` method no longer receives every keyword. Registration checks each entry: a method that does not take the keyword raises `TypeError` (no silent typo); an unknown entry warns. `None` (default) keeps the signature check. Not inherited. `capabilities_of(cls)` gives the effective set (shown on the catalog pages). |
+| Built-in index | The `@register` decorators are the single source of truth. `scripts/gen_cards.py` writes `vektorran/core/_builtin_index.py` (`kind/name → module:Class`, aliases); the built-ins are no longer `vektorran.<kind>` entry points of VektorRAN itself (external packages are unchanged). `BUILTIN_MODULES` is derived from the index. Built-in names and aliases are reserved even before their module is imported. |
+| Lazy loading | `get` / `create` / `canonical_name` import only the module of the component asked for; entry points are read from the metadata and imported only for a name that is not built in (the group of that kind first), or by `catalog` / `aliases` / `load_plugins`, which load everything. `import vektorran` no longer imports the engine (PEP 562 `__getattr__`). |
+| `Registry` | `vektorran.core.registry.Registry(builtins=, builtin_aliases=, entry_points=)` holds the state; the module functions use the default instance (`default_registry()`). An isolated `Registry()` resolves the built-ins and the entry points without touching the default one. |

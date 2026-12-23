@@ -2,9 +2,10 @@
 
 Você pode distribuir escalonadores, modelos de canal ou de tráfego sem mexer no repositório do
 VektorRAN. Publique-os como um pacote Python normal que declara **entry points** no grupo
-`vektorran.<kind>`. Quando o registro é carregado, ele importa todos os entry points. Os
-componentes passam a aparecer no `vektor catalog`, podem ser usados em qualquer cenário e são
-cobertos pelos testes de contrato do `vektor test`.
+`vektorran.<kind>`. O registro os lê dos metadados dos pacotes instalados e os importa quando
+precisa deles (veja *Quando os plugins são importados* abaixo). Os componentes passam a aparecer
+no `vektor catalog`, podem ser usados em qualquer cenário e são cobertos pelos testes de contrato
+do `vektor test`.
 
 Um exemplo completo e instalável está em
 [`examples/plugin_package/`](https://github.com/gtvkun/vektorran-open/tree/main/examples/plugin_package):
@@ -37,8 +38,8 @@ close_in = "vektorran_demo_plugin.pathloss:CloseIn"
 
 O valor é `module:Class` ou só `module`. Importar o módulo executa seus decoradores
 `@register`. Se uma classe não estiver decorada, ela é registrada com o nome do entry point. Os
-próprios componentes embutidos do VektorRAN são declarados da mesma forma no seu
-`pyproject.toml`.
+próprios componentes embutidos do VektorRAN não são entry points: os decoradores `@register` deles
+são indexados em `vektorran/core/_builtin_index.py` (gerado pelo `scripts/gen_cards.py`).
 
 Um plugin que falha ao ser importado gera um aviso e é ignorado. Ele nunca quebra o simulador.
 
@@ -63,8 +64,28 @@ class PfMinRate(ProportionalFair):
         return super().metric(ctx) * (1.0 + p.k * deficit)[:, None]
 ```
 
-Escolha nomes distintos. Um plugin não pode reutilizar o nome de um componente existente do
-mesmo tipo.
+Escolha nomes distintos. Um plugin não pode reutilizar o nome ou o alias de um componente
+existente do mesmo tipo; os nomes e aliases embutidos ficam reservados mesmo antes de o módulo deles
+ser carregado.
+
+### Versão de interface e capabilities
+
+Dois campos opcionais da ficha deixam explícito o que um plugin espera do motor:
+
+```python
+@register("pathloss", "close_in", interface_version="1.7",
+          capabilities=["compute.ue_idx", "compute.cell_site"], ...)
+class CloseIn(Component):
+    def compute(self, d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, *, ue_idx=None, cell_site=None, **kwargs): ...
+```
+
+* `interface_version`: a versão mínima de interface de que o componente precisa. Outra versão major é
+  recusada no registro (`InterfaceVersionError`); uma minor mais nova só gera aviso.
+* `capabilities`: as palavras-chave opcionais (`"method.keyword"`) que o motor deve passar. Sem o campo,
+  o motor olha a assinatura do método, e um método com `**kwargs` recebe todas as palavras-chave
+  opcionais. Com ele, o motor passa exatamente as listadas, e uma palavra-chave listada que o método não
+  recebe é um erro no registro. A lista das palavras-chave opcionais está em
+  [Interfaces, Mudanças na v1.7](../INTERFACES.md#mudancas-na-v17).
 
 ## 3. Instale, descubra, teste
 
@@ -104,6 +125,20 @@ def test_all_contracts(vektor_component):
 O `tests/test_examples.py` constrói e instala este pacote de exemplo em uma pasta temporária e
 roda os seus testes. É a verificação da CI de que o mecanismo funciona.
 
+## Quando os plugins são importados
+
+O registro é preguiçoso, então `import vektorran` e `vektor --help` continuam rápidos:
+
+| chamada | o que é importado |
+|---|---|
+| `get` / `create` / um cenário que cita um embutido | só o módulo desse embutido |
+| um nome que não é embutido | os entry points daquele kind; se ainda for desconhecido, todos os entry points |
+| `catalog()`, `vektor catalog`, `aliases()`, `load_plugins()` | todo módulo embutido e todo entry point |
+
+Um plugin que falha ao ser importado gera um aviso quando é necessário pela primeira vez, não no
+`import vektorran`. Para testes, `vektorran.core.registry.Registry()` cria um registro isolado com as
+mesmas regras de busca.
+
 ## Alternativas a um pacote
 
 | necessidade | use |
@@ -138,6 +173,7 @@ explicitamente com `--plugin` / `import_path` ou instalados por entry points est
 disponíveis.
 
 Trate uma pasta de cenário que contém arquivos `.py` como um script: leia-a antes de rodá-la, ou
-carregue-a com `allow_plugins=False`. Pacotes de entry point rodam quando o registro carrega, como
-qualquer pacote instalado. Para código escrito por um LLM, veja o sandbox do
+carregue-a com `allow_plugins=False`. Pacotes de entry point rodam quando o registro precisa deles
+pela primeira vez (um nome que não é embutido, ou o catálogo completo), como qualquer pacote
+instalado. Para código escrito por um LLM, veja o sandbox do
 [servidor MCP](../mcp.md) (*Modelo de ameaça*).

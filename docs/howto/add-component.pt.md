@@ -73,12 +73,17 @@ channel:
   pathloss: {name: log_distance, params: {exponent: 3.0}}
 ```
 
+Como `compute` recebe `**kwargs`, o motor passa a ele todas as palavras-chave opcionais de pathloss
+(`ue_idx`, `cell_site`). Para receber só algumas, ou para que um erro de digitação seja pego no registro,
+declare-as na ficha: `capabilities=["compute.ue_idx"]`. Acrescente `interface_version="1.7"` se o
+componente depende de um recurso dessa versão (veja [plugins](plugins.md#versao-de-interface-e-capabilities)).
+
 ## Regras de herança das fichas
 
 Quando uma classe registrada herda de outra classe registrada, os campos da ficha que você não
 informa (`summary`, `references`, `author`, `description`) são copiados do pai. `status`
 recomeça em `experimental`, `version` recomeça em `0.1.0`, e a ficha registra o `parent`. O
-`vektor show` exibe a linhagem.
+`vektor show` exibe a linhagem. `aliases` e `capabilities` não são herdados; `interface_version` é.
 
 ## Níveis de status
 
@@ -90,7 +95,8 @@ recomeça em `experimental`, `version` recomeça em `0.1.0`, e a ficha registra 
 
 ## Contribuindo para o núcleo
 
-Mova o módulo para o subpacote certo em `src/vektorran/`. Adicione-o a `BUILTIN_MODULES` em
-`core/registry.py` e aos entry points `vektorran.<kind>` no `pyproject.toml`. Acrescente testes
-unitários com valores de referência da fonte citada e regenere as páginas do catálogo com
-`python scripts/gen_cards.py`. Veja o `CONTRIBUTING.md` e a sua **regra de clean-room**.
+Mova o módulo para o subpacote certo em `src/vektorran/`. O decorador `@register` é a única
+declaração que você escreve: rode `python scripts/gen_cards.py`, que atualiza o índice dos embutidos
+`src/vektorran/core/_builtin_index.py` (usado pelo registry preguiçoso) e regenera as páginas do
+catálogo (`tests/test_registry.py::test_builtin_index_is_current` falha até você rodar). Acrescente
+testes unitários com valores de referência da fonte citada. Veja o `CONTRIBUTING.md` e a sua **regra de clean-room**.

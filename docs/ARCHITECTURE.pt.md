@@ -100,8 +100,12 @@ elegibilidade (fila, HARQ), alocação por RB, MCS por link adaptation e montage
 
 ## Catálogo, herança e contribuição
 - `ComponentCard`: `name, kind, summary, params` (modelo pydantic: tipo, default, faixa,
-  unidade), `references`, `status` (`validated|tested|experimental`), `version`, `author`, `examples`.
-- `@register(kind, name, card=...)`; plugins externos via entry points `vektorran.<kind>`.
+  unidade), `references`, `status` (`validated|tested|experimental`), `version`, `author`, `examples`,
+  `aliases`, `requires_extra`, `interface_version` (versão mínima de interface) e `capabilities`
+  (palavras-chave opcionais recebidas, `"method.keyword"`).
+- `@register(kind, name, card=...)` é a declaração única de um embutido (indexado de forma preguiçosa em
+  `core/_builtin_index.py` pelo `scripts/gen_cards.py`); plugins externos via entry points `vektorran.<kind>`.
+  O registry (`core.registry.Registry`) importa o módulo de um componente só quando ele é pedido.
 - Cenário YAML com `extends: <nome>`; resultado registra a cadeia de herança.
 - `vektor new <kind> --from <nome>` gera pasta com código-base, ficha, testes e exemplo de comparação.
 - `vektor test <nome>` roda os testes de contrato do tipo; passou → `tested`.

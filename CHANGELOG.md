@@ -16,8 +16,14 @@ release is in the release notes page of the documentation.
   (`vektorran.core.mimo` / `vektorran.core.uplink` remain as deprecated shims); `core/` no longer
   imports leaf packages at module level. Results are bit-exact with the previous version.
 - `SlotContext.ul` (`UlInfo`) groups the UL-only fields; `phr_db` / `bsr_bits` stay as aliases.
+- Component registry (interfaces v1.7): the `@register` decorator is the single source of truth
+  (generated index `core/_builtin_index.py`; built-in entry points removed from `pyproject.toml`);
+  components and third-party plugins are imported lazily, so `import vektorran` takes ~10 ms
+  instead of ~1.2 s; a `Registry` class backs the module-level functions.
 
 ### Added
+- Optional `interface_version` and `capabilities` fields on component cards, checked at
+  registration and used by the engine to decide which optional keywords a method accepts.
 - A one-time warning when mobility re-draws the LOS state independently (LOS model without
   `sample`, or `draw: rng`).
 

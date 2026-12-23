@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.6)
+# Interfaces v1 (v1.7)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.6"` (também guardado na proveniência dos
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.7"` (também guardado na proveniência dos
 resultados como `interface_version`). Esta página é o contrato que os autores de componentes
 seguem; a fonte da verdade é `src/vektorran/core/interfaces.py`, e os contratos executáveis
 estão em `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -28,6 +28,9 @@ A v1.6 (aditiva, veja [Mudanças na v1.6](#mudancas-na-v16)) agrupa os campos de
 `SlotContext.ul` (`UlInfo`), tira do `core` os caminhos MIMO e de uplink do motor
 (`vektorran.phy.mimo_path`, `vektorran.uplink.path`; os módulos antigos são shims obsoletos) e roda os dois
 enlaces por um único pipeline de TB compartilhado (`vektorran.core.tb_pipeline`).
+A v1.7 (aditiva, veja [Mudanças na v1.7](#mudancas-na-v17)) permite que a ficha de um componente declare a
+`interface_version` mínima de que precisa e as palavras-chave opcionais que recebe (`capabilities`), e torna o
+registry preguiçoso (fonte única de verdade para os embutidos, classe `Registry`).
 
 ## Convenções
 
@@ -275,3 +278,17 @@ muda: todo cenário do catálogo roda **idêntico bit a bit** à v1.5.
 | Palavras-chave opcionais | `vektorran.core.component.accepts(fn, name)` é a verificação de assinatura única (também importável de `vektorran.core.engine`). |
 | Imports | O `core/` não importa nenhum pacote-folha no nível do módulo; uma execução SISO de downlink nunca carrega a física MIMO nem a de uplink. |
 | LOS sob mobilidade | Quando uma atualização parcial (mobilidade) de grande escala sorteia de novo um estado LOS aleatório de forma independente (um modelo de LOS sem `sample`, ou `draw: rng`), o motor avisa uma vez (`UserWarning`): sem consistência espacial (TR 38.901 §7.6.3.3). Os modelos `los/*` embutidos usam `draw: hash` por padrão, que é consistente; o padrão não muda. |
+
+## Mudanças na v1.7
+
+Registry e interfaces versionadas (achados da revisão ARQ-02, ARQ-03, ARQ-07, PERF-06). Aditiva: componentes
+que não declaram nada se comportam exatamente como na v1.6, e todo cenário do catálogo roda **bit a bit
+igual**.
+
+| Área | Mudança |
+|---|---|
+| `ComponentCard.interface_version` | Versão mínima de interface opcional (`"1.7"`). No registro, outra versão major gera `InterfaceVersionError`; uma minor mais nova só gera aviso (o motor ignora os recursos opcionais que não conhece). Herdada pelas fichas filhas. |
+| `ComponentCard.capabilities` | Lista opcional das palavras-chave opcionais que o componente recebe, como `"method.keyword"` (a tabela `vektorran.core.component.OPTIONAL_KEYWORDS`: `compute.ue_idx`, `compute.cell_site`, `sample.ue_idx`, `sample.ue_pos_m`, `measure.rng`, `register_tx.modcod`, `delivered.tx_slot`, `start.rng`, `step.rng`, `weights.ues`, `weights.layers`, `allocate.cells`). Quando declarada, `accepts(fn, name)` responde pela lista em vez da assinatura, então um método com `**kwargs` deixa de receber todas as palavras-chave. O registro verifica cada entrada: um método que não recebe a palavra-chave gera `TypeError` (sem erro de digitação silencioso); uma entrada desconhecida gera aviso. `None` (padrão) mantém a verificação pela assinatura. Não é herdada. `capabilities_of(cls)` dá o conjunto efetivo (mostrado nas páginas do catálogo). |
+| Índice dos embutidos | Os decoradores `@register` são a fonte única de verdade. O `scripts/gen_cards.py` escreve `vektorran/core/_builtin_index.py` (`kind/name → module:Class`, aliases); os embutidos deixam de ser entry points `vektorran.<kind>` do próprio VektorRAN (pacotes externos não mudam). `BUILTIN_MODULES` é derivado do índice. Nomes e aliases embutidos ficam reservados mesmo antes de o módulo deles ser importado. |
+| Carregamento preguiçoso | `get` / `create` / `canonical_name` importam só o módulo do componente pedido; os entry points são lidos dos metadados e importados só para um nome que não é embutido (primeiro o grupo daquele kind), ou por `catalog` / `aliases` / `load_plugins`, que carregam tudo. `import vektorran` não importa mais o motor (`__getattr__` da PEP 562). |
+| `Registry` | `vektorran.core.registry.Registry(builtins=, builtin_aliases=, entry_points=)` guarda o estado; as funções do módulo usam a instância padrão (`default_registry()`). Um `Registry()` isolado resolve os embutidos e os entry points sem tocar no padrão. |

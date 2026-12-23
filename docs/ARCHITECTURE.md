@@ -102,8 +102,13 @@ environment and of the GUI.
 
 ## Catalog, inheritance and contribution
 - `ComponentCard`: `name, kind, summary, params` (pydantic model: type, default, range,
-  unit), `references`, `status` (`validated|tested|experimental`), `version`, `author`, `examples`.
-- `@register(kind, name, card=...)`; external plugins via `vektorran.<kind>` entry points.
+  unit), `references`, `status` (`validated|tested|experimental`), `version`, `author`, `examples`,
+  `aliases`, `requires_extra`, `interface_version` (minimum interface version) and `capabilities`
+  (optional keywords taken, `"method.keyword"`).
+- `@register(kind, name, card=...)` is the single declaration of a built-in (indexed lazily in
+  `core/_builtin_index.py` by `scripts/gen_cards.py`); external plugins via `vektorran.<kind>`
+  entry points. The registry (`core.registry.Registry`) imports a component's module only when it
+  is asked for.
 - YAML scenario with `extends: <name>`; the result records the inheritance chain.
 - `vektor new <kind> --from <name>` generates a folder with base code, card, tests and a
   comparison example.

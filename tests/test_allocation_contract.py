@@ -64,7 +64,7 @@ def _scheduled_alloc(sim):
 
 
 def test_interface_version_bumped():
-    assert INTERFACE_VERSION == "1.6"
+    assert INTERFACE_VERSION == "1.7"
 
 
 def test_allocation_error_is_value_error():

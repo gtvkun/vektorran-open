@@ -72,12 +72,19 @@ channel:
   pathloss: {name: log_distance, params: {exponent: 3.0}}
 ```
 
+Because `compute` takes `**kwargs`, the engine passes it every optional pathloss keyword
+(`ue_idx`, `cell_site`). To receive only some of them, or to have a typo caught at
+registration, declare them on the card: `capabilities=["compute.ue_idx"]`. Add
+`interface_version="1.7"` if the component relies on a feature of that version (see
+[plugins](plugins.md#interface-version-and-capabilities)).
+
 ## Inheritance rules for cards
 
 When a registered class inherits from another registered class, the card fields you do not
 give (`summary`, `references`, `author`, `description`) are copied from the parent. `status`
 restarts at `experimental`, `version` restarts at `0.1.0`, and the card records `parent`.
-`vektor show` displays the lineage.
+`vektor show` displays the lineage. `aliases` and `capabilities` are not inherited;
+`interface_version` is.
 
 ## Status levels
 
@@ -89,8 +96,9 @@ restarts at `experimental`, `version` restarts at `0.1.0`, and the card records 
 
 ## Contributing to the core
 
-Move the module into the right subpackage under `src/vektorran/`. Add it to
-`BUILTIN_MODULES` in `core/registry.py` and to the `vektorran.<kind>` entry points in
-`pyproject.toml`. Add unit tests with reference values from the cited source, and
-regenerate the catalog pages with `python scripts/gen_cards.py`. See `CONTRIBUTING.md` and
+Move the module into the right subpackage under `src/vektorran/`. The `@register` decorator
+is the only declaration you write: run `python scripts/gen_cards.py`, which updates the
+built-in index `src/vektorran/core/_builtin_index.py` (used by the lazy registry) and
+regenerates the catalog pages (`tests/test_registry.py::test_builtin_index_is_current` fails
+until you do). Add unit tests with reference values from the cited source. See `CONTRIBUTING.md` and
 its **clean-room rule**.
