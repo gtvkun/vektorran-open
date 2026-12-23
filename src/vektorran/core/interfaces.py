@@ -22,7 +22,8 @@ Conventions (binding for every component)
 
 Versioning: :data:`INTERFACE_VERSION` follows semantic versioning; additions bump the minor
 version, incompatible changes the major one. v1.5: :class:`Allocation` contract checked by the engine
-(``docs/INTERFACES.md``, "Changes in v1.5").
+(``docs/INTERFACES.md``, "Changes in v1.5"). v1.6: UL-only context fields grouped in :class:`UlInfo`
+(``SlotContext.ul``); MIMO/UL paths moved to ``phy.mimo_path`` / ``uplink.path`` ("Changes in v1.6").
 
 PT-BR: Interfaces v1 (``typing.Protocol``) de todo kind de componente, mais as classes de dados que fluem por um slot
 da simulação. A referência legível e oficial é ``docs/INTERFACES.md``; o comportamento detalhado dos modelos
@@ -48,7 +49,8 @@ Convenções (obrigatórias para todo componente):
 
 Versionamento: :data:`INTERFACE_VERSION` segue versionamento semântico; adições incrementam a versão minor,
 mudanças incompatíveis a major. v1.5: contrato de :class:`Allocation` verificado pelo motor
-(``docs/INTERFACES.md``, "Mudanças na v1.5").
+(``docs/INTERFACES.md``, "Mudanças na v1.5"). v1.6: campos de contexto só de UL agrupados em :class:`UlInfo`
+(``SlotContext.ul``); caminhos MIMO/UL movidos para ``phy.mimo_path`` / ``uplink.path`` ("Mudanças na v1.6").
 """
 
 from __future__ import annotations
@@ -65,7 +67,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 Array = np.ndarray
 
-INTERFACE_VERSION = "1.5"
+INTERFACE_VERSION = "1.6"
 
 
 # ============================================================================ static info / informação estática
@@ -694,6 +696,23 @@ class Allocation:
         return self.rb_owner >= 0
 
 
+@dataclass(frozen=True)
+class UlInfo:
+    """v1.6: uplink-only part of a :class:`SlotContext` (``ctx.ul``; ``None`` in a DL context).
+
+    ``phr_db`` [U] power headroom known at the gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8);
+    ``bsr_bits`` [U] buffer reported by the last usable BSR, before the PHR cap of ``buffer_bits``.
+
+    PT-BR: v1.6: parte só de uplink de um :class:`SlotContext` (``ctx.ul``; ``None`` num contexto de DL).
+
+    ``phr_db`` [U] headroom de potência conhecido no gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8); ``bsr_bits`` [U]
+    buffer informado pelo último BSR utilizável, antes do limite por PHR de ``buffer_bits``.
+    """
+
+    phr_db: Array | None = None
+    bsr_bits: Array | None = None
+
+
 @dataclass
 class SlotContext:
     """Everything a scheduler (or RL agent) may look at in slot ``slot`` (read-only).
@@ -756,6 +775,20 @@ class SlotContext:
     # PT: v1.4 (só UL): buffer [U] bits informado pelo último BSR utilizável, antes do limite por PHR de
     # ``buffer_bits``.
     bsr_bits: Array | None = None
+    #: v1.6: UL-only fields grouped (:class:`UlInfo`); ``None`` in DL. The flat ``phr_db`` / ``bsr_bits``
+    #: above stay as aliases: either form given at construction fills the other.
+    # PT: v1.6: campos só de UL agrupados (:class:`UlInfo`); ``None`` no DL. Os campos planos ``phr_db`` /
+    # ``bsr_bits`` acima continuam como aliases: qualquer das formas dada na construção preenche a outra.
+    ul: UlInfo | None = None
+
+    def __post_init__(self) -> None:
+        if self.ul is not None:
+            if self.phr_db is None:
+                self.phr_db = self.ul.phr_db
+            if self.bsr_bits is None:
+                self.bsr_bits = self.ul.bsr_bits
+        elif self.phr_db is not None or self.bsr_bits is not None:
+            self.ul = UlInfo(phr_db=self.phr_db, bsr_bits=self.bsr_bits)
 
     @property
     def n_ues(self) -> int:
@@ -987,7 +1020,7 @@ class FadingMatrix(Protocol):
     (sparse, like :class:`FadingOutput`), R = ``info.n_rx``, T = ``info.n_tx`` in the port order of
     :class:`PortLayout` (``info.ports``). Called once per slot *instead of* ``channel`` when the
     engine runs the MIMO path; same time/rng semantics as ``channel`` (the ``"fading"`` stream).
-    Components without it get the engine fallback (:class:`vektorran.core.mimo.SpatialFallback`):
+    Components without it get the engine fallback (:class:`vektorran.phy.mimo_path.SpatialFallback`):
     ``channel`` per-RB gains × a Kronecker-correlated spatial signature.
 
     PT-BR: Capacidade opcional v1.2 do kind ``fading`` (caminho MIMO do motor).
@@ -996,7 +1029,7 @@ class FadingMatrix(Protocol):
     :class:`FadingOutput`), R = ``info.n_rx``, T = ``info.n_tx`` na ordem de portas de :class:`PortLayout`
     (``info.ports``). Chamado uma vez por slot *em vez de* ``channel`` quando o motor roda o caminho MIMO; mesma
     semântica de tempo/rng que ``channel`` (o stream ``"fading"``). Componentes sem ele recebem o fallback do motor
-    (:class:`vektorran.core.mimo.SpatialFallback`): ganhos por RB de ``channel`` × uma assinatura espacial com
+    (:class:`vektorran.phy.mimo_path.SpatialFallback`): ganhos por RB de ``channel`` × uma assinatura espacial com
     correlação de Kronecker.
     """
 

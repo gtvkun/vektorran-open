@@ -18,11 +18,11 @@ from vektorran import Simulator
 from vektorran.core import registry
 from vektorran.core.config import load_scenario
 from vektorran.core.interfaces import INTERFACE_VERSION
-from vektorran.core.uplink import quantize_phr
 from vektorran.phy.tables import MCS_TABLES, MCS_TO_MODCOD, MCS_VALID_MAX, MODCODS, tbs
 from vektorran.testing import assert_contracts
 from vektorran.testing.fixtures import make_info
 from vektorran.uplink.bsr import SHORT_BSR_BYTES, short_bsr_bits, short_bsr_index
+from vektorran.uplink.path import quantize_phr
 from vektorran.uplink.power_control import TPC_ACCUMULATED_DB
 
 MU_DB = 10.0 * np.log10(2.0)  # 10·log10(2^mu), mu = 1
@@ -436,7 +436,7 @@ def test_fdd_ul_fading_independent_tdd_reciprocal(duplex):
     PT-BR: TDD: o ganho de pequena escala de UL é a realização de DL do slot (reciprocidade). FDD com link: both:
     uma realização independente (instância própria, stream ``ul_fading``) — descorrelacionada da de DL, mesma média.
     """
-    from vektorran.core.uplink import UlGain
+    from vektorran.uplink.path import UlGain
 
     spec = "fdd" if duplex == "fdd" else {"name": "tdd", "params": {"pattern": "DDDSU"}}
     sim = Simulator("drl_small", seed=4, overrides={"link": "both", "uplink.duplex": spec, "results.record": False})

@@ -121,7 +121,7 @@ All the changes below are **applied** in the code.
 | `catalog/bench/bench_mobility.yaml` | inherited defaults | pinned to 30/30 ms (benchmark v1 unchanged) | — |
 | `src/vektorran/deployment/tr38901.py` (`Imt2020DenseUrban`) | inherited `o2i_high_loss_ratio = 0.5` | 0.2 | M.2412-0 Tab. 5b |
 | `src/vektorran/deployment/tr38901.py` references | "Table 8-2/8-4 (CONFERIR)" | "Table 5b" / "Table 5c" | M.2412-0 §8.4 |
-| `src/vektorran/core/mimo.py` | exponential correlation, no source | described as the exponential (Loyka) model, not TS 36.101 Annex B | item 27 |
+| `src/vektorran/phy/mimo_path.py` | exponential correlation, no source | described as the exponential (Loyka) model, not TS 36.101 Annex B | item 27 |
 | `pyproject.toml` (`optim`) | `cvxpy>=1.4` | `cvxpy>=1.6` | CVXPY release notes |
 | `scripts/gen_curves_sionna.py` | "CONFERIR: the API names…" | marker removed | Sionna docs |
 | CONFERIR markers of confirmed items (items 2, 11, 25, 29, 41, 43, 46–48, 50, 53–62) in `channel/los/consistent.py`, `channel/shadowing/lsp_tables.py`, `antenna/codebook.py`, `mobility/models.py`, `rrm/handover.py`, `rrm/l3.py`, `mac/rules/qos.py`, `mac/rules/external.py`, `rl/actions.py`, `rl/onnx_scheduler.py`, `phy/mi.py`, `phy/numerology.py` | CONFERIR | replaced by the source citation | this page |

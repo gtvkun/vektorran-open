@@ -9,6 +9,18 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
+### Changed
+- Engine layering (interfaces v1.6): the DL and UL paths share one TB pipeline
+  (`vektorran.core.tb_pipeline.TbPipeline`: TB → HARQ → abstraction → ACK → traffic/OLLA); the
+  MIMO path moved to `vektorran.phy.mimo_path` and the uplink path to `vektorran.uplink.path`
+  (`vektorran.core.mimo` / `vektorran.core.uplink` remain as deprecated shims); `core/` no longer
+  imports leaf packages at module level. Results are bit-exact with the previous version.
+- `SlotContext.ul` (`UlInfo`) groups the UL-only fields; `phr_db` / `bsr_bits` stay as aliases.
+
+### Added
+- A one-time warning when mobility re-draws the LOS state independently (LOS model without
+  `sample`, or `draw: rng`).
+
 ## [0.1.0] — unreleased
 
 First public release, **pre-alpha / work in progress**. The APIs, defaults and results can still

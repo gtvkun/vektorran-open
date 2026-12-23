@@ -32,12 +32,13 @@ dependência, nunca copiado. Toda fórmula deve citar a norma/artigo (seção/eq
 ## Pacote (`src/vektorran/`)
 | Subpacote | Conteúdo |
 |---|---|
-| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registro + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `events.py`, `results.py` (xarray + procedência), `interfaces.py` (Protocols de todos os tipos) |
+| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registro + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstração → ACK, compartilhado pelo DL e pelo UL), `events.py`, `results.py` (xarray + procedência), `interfaces.py` (Protocols de todos os tipos), `scenarios.py` (nomes de cenários de propagação) |
 | `deployment/` | layouts (hexagonal com wrap-around, PPP, posições do usuário), alturas, indoor/outdoor |
 | `mobility/` | estático, random walk/direction, trajetórias |
 | `channel/` | `pathloss/` (TR 38.901 §7.4), `los/`, `shadowing/` (correlação espacial), `fading/` (TDL/CDL, modelo estocástico §7.5) |
 | `antenna/` | padrões e arrays (TR 38.901 §7.3), beamforming/codebooks (TS 38.214 Type I) |
-| `phy/` | tabelas CQI/MCS e TBS (TS 38.214), abstração de enlace (EESM/MIESM), curvas BLER, HARQ, OLLA, relatórios de CSI com atraso |
+| `phy/` | tabelas CQI/MCS e TBS (TS 38.214), abstração de enlace (EESM/MIESM), curvas BLER, HARQ, OLLA, relatórios de CSI com atraso; `mimo_path.py` (o caminho MIMO do motor: matrizes de canal, interferência precodificada, SINR do receptor) |
+| `uplink/` | controle de potência do PUSCH, duplexação FDD/TDD, BSR, métricas de UL; `path.py` (o caminho de uplink do motor, `UplinkPath`) |
 | `mac/` | framework de escalonamento (`MetricScheduler`), RR, PF, α-fair, BET, Max C/I, M-LWDF, EXP/PF, EXP-Rule, LOG-Rule, FLS; `optim/` (CVXPY, extra) |
 | `traffic/` | fila por pacote, 5QI (TS 23.501), full buffer, CBR, FTP model 3, VoIP, vídeo, mistura |
 | `rrm/` | associação de célula, handover A3 (TS 38.331) |
@@ -78,11 +79,23 @@ Definidos em `core/interfaces.py`. Formas de arrays: `C` células (setores), `U`
 `MetricScheduler`: base em que a subclasse só implementa `metric(ctx) -> [U, B]`; a base faz
 elegibilidade (fila, HARQ), alocação por RB, MCS por link adaptation e montagem da `Allocation`.
 
+## Camadas (interfaces v1.6)
+- As dependências apontam para dentro: os pacotes-folha (`channel/`, `antenna/`, `phy/`, `uplink/`, `mac/`, ...)
+  importam o `core/`; o `core/` não importa nenhum pacote-folha no nível do módulo. O motor importa os caminhos
+  de física de que precisa só quando uma execução os usa (`phy.mimo_path` no MIMO, `uplink.path` com
+  `link: ul | both`, `uplink.duplex` no reset), então uma execução SISO de downlink nunca os carrega.
+- O `core/` não contém física: a física de cada enlace (como a SINR por RB da alocação real é calculada,
+  controle de potência de UL, BSR, TPC) fica nos caminhos; os passos 8–9 abaixo são uma instância de
+  `core.tb_pipeline.TbPipeline` por enlace, com hooks para os passos só de UL (concessão de BSR antes de o
+  payload ser puxado, TPC entre a SINR efetiva e a combinação HARQ).
+- `vektorran.core.mimo` e `vektorran.core.uplink` são shims obsoletos (`DeprecationWarning`) que reexportam
+  `vektorran.phy.mimo_path` e `vektorran.uplink.path`.
+
 ## Ordem do slot (`Simulator.step`)
 1. mobilidade → 2. grande escala (por segmento/quando muda posição) → 3. fading →
 4. chegadas de tráfego e descarte por prazo → 5. CSI disponível (com atraso) →
 6. escalonamento → 7. SINR por RB com interferência real das alocações →
-8. abstração de enlace → BLER → ACK/NACK → 9. HARQ/OLLA → 10. métricas/observadores.
+8. abstração de enlace → BLER → ACK/NACK → 9. HARQ/OLLA (8–9: `TbPipeline`) → 10. métricas/observadores.
 `step()` retorna `SlotReport` (dict de arrays por UE/célula) — base do ambiente RL e da GUI.
 
 ## Catálogo, herança e contribuição

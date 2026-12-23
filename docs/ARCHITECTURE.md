@@ -32,12 +32,13 @@ dependency, never copied. Every formula must cite the standard/paper (section/eq
 ## Package (`src/vektorran/`)
 | Subpackage | Content |
 |---|---|
-| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registry + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `events.py`, `results.py` (xarray + provenance), `interfaces.py` (Protocols of every kind) |
+| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registry + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstraction → ACK, shared by DL and UL), `events.py`, `results.py` (xarray + provenance), `interfaces.py` (Protocols of every kind), `scenarios.py` (propagation-scenario names) |
 | `deployment/` | layouts (hexagonal with wrap-around, PPP, user-given positions), heights, indoor/outdoor |
 | `mobility/` | static, random walk/direction, trajectories |
 | `channel/` | `pathloss/` (TR 38.901 §7.4), `los/`, `shadowing/` (spatial correlation), `fading/` (TDL/CDL, §7.5 stochastic model) |
 | `antenna/` | patterns and arrays (TR 38.901 §7.3), beamforming/codebooks (TS 38.214 Type I) |
-| `phy/` | CQI/MCS and TBS tables (TS 38.214), link abstraction (EESM/MIESM), BLER curves, HARQ, OLLA, delayed CSI reports |
+| `phy/` | CQI/MCS and TBS tables (TS 38.214), link abstraction (EESM/MIESM), BLER curves, HARQ, OLLA, delayed CSI reports; `mimo_path.py` (the engine's MIMO path: channel matrices, precoded interference, receiver SINR) |
+| `uplink/` | PUSCH power control, FDD/TDD duplexing, BSR, UL metrics; `path.py` (the engine's uplink path, `UplinkPath`) |
 | `mac/` | scheduling framework (`MetricScheduler`), RR, PF, α-fair, BET, Max C/I, M-LWDF, EXP/PF, EXP-Rule, LOG-Rule, FLS; `optim/` (CVXPY, extra) |
 | `traffic/` | per-packet queue, 5QI (TS 23.501), full buffer, CBR, FTP model 3, VoIP, video, mixture |
 | `rrm/` | cell association, A3 handover (TS 38.331) |
@@ -79,11 +80,23 @@ Defined in `core/interfaces.py`. Array shapes: `C` cells (sectors), `U` UEs, `B`
 base does eligibility (queue, HARQ), per-RB allocation, MCS through link adaptation and
 assembly of the `Allocation`.
 
+## Layering (interfaces v1.6)
+- Dependencies point inwards: leaf packages (`channel/`, `antenna/`, `phy/`, `uplink/`, `mac/`, ...)
+  import `core/`; `core/` imports no leaf package at module level. The engine imports the physics
+  paths it needs only when a run uses them (`phy.mimo_path` for MIMO, `uplink.path` for
+  `link: ul | both`, `uplink.duplex` at reset), so a SISO downlink run never loads them.
+- `core/` holds no physics: the per-link physics (how the per-RB SINR of the actual allocation is
+  computed, UL power control, BSR, TPC) lives in the paths; steps 8–9 below are one
+  `core.tb_pipeline.TbPipeline` instance per link, with hooks for the UL-only steps (BSR grant
+  before the payload is pulled, TPC between the effective SINR and the HARQ combining).
+- `vektorran.core.mimo` and `vektorran.core.uplink` are deprecated shims (`DeprecationWarning`)
+  that re-export `vektorran.phy.mimo_path` and `vektorran.uplink.path`.
+
 ## Slot order (`Simulator.step`)
 1. mobility → 2. large scale (per segment / when the position changes) → 3. fading →
 4. traffic arrivals and deadline discard → 5. available CSI (with delay) →
 6. scheduling → 7. SINR per RB with the actual interference of the allocations →
-8. link abstraction → BLER → ACK/NACK → 9. HARQ/OLLA → 10. metrics/observers.
+8. link abstraction → BLER → ACK/NACK → 9. HARQ/OLLA (8–9: `TbPipeline`) → 10. metrics/observers.
 `step()` returns a `SlotReport` (dict of per-UE/per-cell arrays) — the basis of the RL
 environment and of the GUI.
 

@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.5)
+# Interfaces v1 (v1.6)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.5"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.6"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces.py` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -22,6 +22,10 @@ and the `csi/predictive` wrapper (spec [csi_prediction](specs/csi_prediction.md)
 v1.5 (see [Changes in v1.5](#changes-in-v15)) makes the engine **check the `Allocation` contract**
 (missing `modcod` derived from the MCS table, TBS/MCS/layers/retransmissions validated) and adds
 `FadingOutput.selection_version`.
+v1.6 (additive, see [Changes in v1.6](#changes-in-v16)) groups the UL-only context fields in
+`SlotContext.ul` (`UlInfo`), moves the engine's MIMO and uplink paths out of `core`
+(`vektorran.phy.mimo_path`, `vektorran.uplink.path`; the old modules are deprecated shims) and
+runs both links through one shared TB pipeline (`vektorran.core.tb_pipeline`).
 
 ## Conventions
 
@@ -84,6 +88,8 @@ gives `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` in the sp
 | `link_adaptation, link_abstraction` | components | |
 | `action` | any | v1.1: first-class external decision (RL agent / LLM) for this slot, `None` = none; `score` reads scores `[U]`/`[U,B]`, `weighted` reads weights `[F]`/`[U,F]` (both fall back to `extra` for compatibility). Set it between `begin_slot()` and `allocate`, or use `Simulator.step(action=...)` |
 | `extra` | dict | **reserved for plugins**; the framework never puts first-class data here |
+| `link` | str | v1.4: `"dl"` or `"ul"` |
+| `ul` | `UlInfo \| None` | v1.6: UL-only fields, `None` in DL: `phr_db [U]` (reported power headroom), `bsr_bits [U]` (last usable BSR). The flat `phr_db` / `bsr_bits` fields (v1.4) stay as aliases |
 
 Helpers: `eligible()` = `eligible_base & (buffer_bits > 0) & harq_free`, `cell_ues()`,
 `buffer_bytes`, `csi_sinr_lin`, `est_rate_rb_bps()` (alias of `rate_rb_bps`).
@@ -196,7 +202,7 @@ the SISO path (`phy.mimo.mode: auto` with `n_tx = n_rx = max_layers = 1`) is unc
 | Engine | Per-RB, per-layer post-receiver SINR `[U,B,L]` (MMSE/ZF/MRC) with inter-cell interference of the **actual** allocations through their precoders (`H_c,u W_c`) for the detailed links and white power for the others; intra-cell MU streams as interference. TBS uses `layers`; `link_abstraction.effective_sinr` receives `[K,B,L]` with the layer mask. RB power split equally over all layers of all co-scheduled UEs. |
 | MU-MIMO | `Allocation.rb_users [C,B,K]`; scheduler wrapper `mu_sus` (`mac/mumimo.py`, semi-orthogonal user selection on the reported PMI beams, Yoo & Goldsmith 2006); paired UEs are rank 1 and their TBS is recomputed with a power-split back-off. |
 | RRM hooks | Optional keywords passed when accepted: `los.sample(prob, rng, cell_site, ue_idx=, ue_pos_m=)`, `handover.start(..., rng=)` / `handover.step(..., rng=)` (`"handover"` stream). Optional `mobility.init_position(ue_pos_m [U,3], rng) -> [U,3]` (after `reset`, before `init_velocity`). On every serving-cell change the engine flushes HARQ (`harq.flush(ue) -> (ue, tb_id, payload_bits)`, then `traffic.requeue` for `rrm.harq_on_ho = "drop"` (default), `traffic.lost(..., "handover")` for `"lose"`, nothing for `"keep"`) and calls `csi.invalidate(ue)` (report invalid until a later measurement arrives). Retransmissions of interrupted UEs are removed from `ctx.retx`; `report.ue["interrupted"]` [U] bool. |
-| Performance (engine) | The MIMO path evaluates channel matrices **lazily per link** (`vektorran.core.mimo.LinkChannels`): only the serving links of the measuring/scheduled UEs and, for the interference, only the (link, RB) pairs of the allocated RBs. When the CSI component has `measuring(slot)` (all `csi/cqi`-based models), `h_white`/`sinr_rb_lin` are computed only for those UEs (other rows NaN, `measured` marks the valid rows) — a CSI model with a report schedule must read only the rows of `measuring(slot)`. Geometry-dependent state (link selection, sort order, DFT phases, sparse maps) is cached per `links.version`, so static UEs never recompute it. Results are bit-identical to the eager evaluation (`MimoPath.eager = True`, `tests/test_mimo_perf.py`). |
+| Performance (engine) | The MIMO path evaluates channel matrices **lazily per link** (`vektorran.phy.mimo_path.LinkChannels`, formerly `vektorran.core.mimo`): only the serving links of the measuring/scheduled UEs and, for the interference, only the (link, RB) pairs of the allocated RBs. When the CSI component has `measuring(slot)` (all `csi/cqi`-based models), `h_white`/`sinr_rb_lin` are computed only for those UEs (other rows NaN, `measured` marks the valid rows) — a CSI model with a report schedule must read only the rows of `measuring(slot)`. Geometry-dependent state (link selection, sort order, DFT phases, sparse maps) is cached per `links.version`, so static UEs never recompute it. Results are bit-identical to the eager evaluation (`MimoPath.eager = True`, `tests/test_mimo_perf.py`). |
 | `phy.mimo.matrix_top_k` | Optional: only the `k` strongest detailed links of each UE (+ serving) carry a channel matrix; the other detailed links of the fading output interfere as spatially white with their per-RB SISO gain (`LinkChannels.white`). `None` (default) = every detailed link. |
 | Mobility | `mobility/trajectory` implements `init_position` (UEs start on their trace at t = 0; `initial: deployment` restores the old behaviour). |
 | Traffic | `traffic/rlc_am` parameter `groups`: with a `mix` inner model only the named traffic groups use RLC AM, the others behave as UM (HARQ failures are lost). |
@@ -231,7 +237,7 @@ Uplink (PUSCH), spec [uplink](specs/uplink.md). All additions are optional: a sc
 | Config | `ScenarioConfig.link`: `dl` (default), `ul`, `both`. `ScenarioConfig.uplink` (`UplinkConfig`, filled with defaults when `link` is not `dl`): `duplex`, `power_control`, `bsr`, `csi` (default `ideal` with `delay_slots: 2`), optional `link_adaptation`, `link_abstraction`, `harq`, `scheduler`, `traffic` (`None` = the DL choice: the same instance with `link: ul`, a separate one with `link: both`), `gnb_noise_figure_db` (5), `ue_antenna_gain_db` (0), `bandwidth_mhz` (FDD UL carrier with `link: both`), `phr_aware`, `mcs_backoff`. `resolved()` omits `link`/`uplink` when unused. |
 | Kinds | `ul_power_control` (`fractional`), `duplex` (`fdd`, `tdd`), `bsr` (`ideal`, `periodic`); contracts `ul_power_capped_monotone`, `duplex_flags_consistent`, `bsr_known_buffer`. |
 | `SlotContext` | `link` (`"dl"`/`"ul"`), `phr_db [U]` (reported 1-PRB power headroom, UL only), `bsr_bits [U]` (last usable BSR, UL only). In a UL context `buffer_bits` is the BSR capped by the power headroom (`uplink.phr_aware`). |
-| Engine | `link: ul`: `begin_slot`/`end_slot` work on the UL (`vektorran.core.uplink.UplinkPath`); `Simulator.scheduler`, `traffic`, `harq`, `la`, `link`, `csi` point to the UL instances. `link: both`: `begin_slot` returns the DL context, `Simulator.ul_ctx` is the UL one; `end_slot(alloc, ul_allocation=None)`, `step(..., ul_allocation=, ul_action=)`; the UL report is `report.extra["ul_report"]`. A `uplink.duplex` TDD pattern blanks the link that does not own a slot (`Simulator.dl_active(slot)`). New RNG streams `ul_traffic`, `ul_csi`, `ul_link`, `ul_scheduler`. SISO path only. |
+| Engine | `link: ul`: `begin_slot`/`end_slot` work on the UL (`vektorran.uplink.path.UplinkPath`, formerly `vektorran.core.uplink`); `Simulator.scheduler`, `traffic`, `harq`, `la`, `link`, `csi` point to the UL instances. `link: both`: `begin_slot` returns the DL context, `Simulator.ul_ctx` is the UL one; `end_slot(alloc, ul_allocation=None)`, `step(..., ul_allocation=, ul_action=)`; the UL report is `report.extra["ul_report"]`. A `uplink.duplex` TDD pattern blanks the link that does not own a slot (`Simulator.dl_active(slot)`). New RNG streams `ul_traffic`, `ul_csi`, `ul_link`, `ul_scheduler`. SISO path only. |
 | UL report | `extra["link"] = "ul"`, `extra["ul_active"]`; `ue`: `tx_power_dbm`, `psd_dbm`, `phr_db` (type-1, virtual without PUSCH), `pathloss_db`, `bsr_bits`; `cell`: `iot_db`. |
 | Tables | MCS table 4 = TS 38.214 Table 6.1.4.1-1 (PUSCH with transform precoding, q = 2) in `vektorran.phy.tables`; `link_adaptation/olla` accepts `mcs_table: 4`. |
 | Metric / RL | metric `uplink` (UL throughput, spectral efficiency, PUSCH SINR, Tx power and PHR distributions, UL BLER); observation `ul_ue_features` (`ue_features` + `phr` + `bsr`). |
@@ -250,4 +256,18 @@ by an RL agent or by an external optimiser can behave differently.
 | Policy | `Simulator.allocation_check`: `"strict"` (default) raises `AllocationError` (a `ValueError`); `"clamp"` lowers an inflated TBS to the reference, replaces a wrong `modcod` and zeroes the TBS of unscheduled UEs, and reports the counts in `report.extra["allocation_fixes"]`; what cannot be fixed without guessing the intent (shapes, layers, MCS outside the table, retransmissions) still raises; `"off"` keeps only the structural checks and the `modcod` derivation (the v1.4 trust, for debugging). A future `simulation.validate_allocations` key is read when present. A rejected allocation leaves the slot open: `end_slot` can be called again with a corrected one. |
 | Why raise by default | A silent clamp hides scheduler bugs and biases results; an RL agent that should be forgiven sets `"clamp"` explicitly, and the action layers of `vektorran.rl` build allocations through the LA, so they never trip the checks. |
 | `FadingOutput` | Optional `selection_version: int`. The engine's sparse-link cache was keyed on `id(fo.cells)`, which the garbage collector may recycle; it now keys on `selection_version` when given, otherwise on the identity of `fo.cells` with a reference kept (so the id cannot be reused). A fading component that re-selects links **in place** must bump `selection_version`. |
-| Scope | Downlink `end_slot`. The uplink path (`vektorran.core.uplink`) has its own checks; it can call `validate_allocation` with the UL components. |
+| Scope | Downlink `end_slot`. The uplink path (`vektorran.uplink.path`) has its own checks; it can call `validate_allocation` with the UL components. |
+
+## Changes in v1.6
+
+Layering of the engine (review findings ARQ-01, ARQ-04, ARQ-05, QUA-04, COR-09). No component
+interface changes: every catalog scenario runs **bit-exact** with v1.5.
+
+| Area | Change |
+|---|---|
+| `SlotContext.ul` | New optional `UlInfo(phr_db, bsr_bits)` (`vektorran.core.interfaces.UlInfo`), `None` in a DL context. The flat `phr_db` / `bsr_bits` fields stay as aliases: either form given at construction fills the other. New code should read `ctx.ul`. |
+| Module paths | The MIMO path is `vektorran.phy.mimo_path` (`MimoPath`, `SpatialFallback`, `LinkChannels`, `is_mimo`, new `port_layout_for`); the uplink path is `vektorran.uplink.path` (`UplinkPath`, `UlGain`, `quantize_phr`, `PHR_RANGE_DB`). `vektorran.core.mimo` and `vektorran.core.uplink` re-export them and emit a `DeprecationWarning`; they will be removed in a later minor version. The propagation-scenario names are `vektorran.core.scenarios` (re-exported unchanged by `vektorran.channel.scenario`). `is_mimo` lives in `vektorran.core.config`. |
+| TB pipeline | `vektorran.core.tb_pipeline.TbPipeline(harq, link, la, traffic, n_re_per_rb).run(slot, alloc, mask, layer_sinr, rng, on_new=, on_effective=)` is steps 8–9 of a slot for one link: new TB ids → `traffic.pull` → `harq.register_tx` → `effective_sinr` → (`on_effective`, UL TPC) → `harq.combine` → `bler` → `decode` → `harq.feedback` → `traffic.delivered/lost/requeue` → `la.update`. The DL (`Simulator._tb`) and the UL (`UplinkPath.tb`) each own one; the paths only supply the per-RB SINR (`layer_sinr(k) -> (sinr [K,B,L], mask [K,B,L])`). Shared helpers: `ewma_throughput`, `qos_group`, `ue_report_fields`, `pending_retx`, `flush_on_handover`. |
+| Optional keywords | `vektorran.core.component.accepts(fn, name)` is the single signature check (also importable from `vektorran.core.engine`). |
+| Imports | `core/` imports no leaf package at module level; a SISO downlink run never loads the MIMO or uplink physics. |
+| LOS under mobility | When a partial (mobility) large-scale refresh re-draws a random LOS state independently (a LOS model without `sample`, or `draw: rng`), the engine warns once (`UserWarning`): no spatial consistency (TR 38.901 §7.6.3.3). The built-in `los/*` models default to `draw: hash`, which is consistent; the default is unchanged. |

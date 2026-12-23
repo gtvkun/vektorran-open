@@ -231,6 +231,22 @@ class ChannelConfig(_Section):
     fading: ComponentSpec = _spec("flat")
 
 
+def is_mimo(mode: str, n_tx: int, n_rx: int, max_layers: int) -> bool:
+    """Whether the engine runs the MIMO path (``phy.mimo.mode``: ``mimo``, ``siso`` or ``auto`` =
+    ``max_layers > 1`` or more than one antenna). Lives here so that a SISO run never imports the
+    MIMO physics (:mod:`vektorran.phy.mimo_path` re-exports it).
+
+    PT-BR: Se o motor roda o caminho MIMO (``phy.mimo.mode``: ``mimo``, ``siso`` ou ``auto`` = ``max_layers > 1`` ou
+    mais de uma antena). Fica aqui para que uma execução SISO nunca importe a física MIMO
+    (:mod:`vektorran.phy.mimo_path` o reexporta).
+    """
+    if mode == "mimo":
+        return True
+    if mode == "siso":
+        return False
+    return max_layers > 1 or n_tx > 1 or n_rx > 1
+
+
 class MimoConfig(_Section):
     """MIMO path of the engine (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2").
 
@@ -464,7 +480,7 @@ class ScenarioConfig(_Section):
         for i, spec in enumerate(self.metrics):
             _validate_spec(spec, "metric", f"metrics[{i}]")
         if self.channel.scenario is not None:
-            from vektorran.channel import scenario as scn
+            from vektorran.core import scenarios as scn
 
             if scn.canonical(self.channel.scenario) is None:
                 raise ValueError(f"channel.scenario {self.channel.scenario!r} unknown; known: {sorted(scn.ALIASES)}")
@@ -503,7 +519,7 @@ class ScenarioConfig(_Section):
 
         PT-BR: ``channel.scenario`` (canônico), senão inferido do nome da implantação, senão None.
         """
-        from vektorran.channel import scenario as scn
+        from vektorran.core import scenarios as scn
 
         if self.channel.scenario:
             return scn.canonical(self.channel.scenario) or self.channel.scenario

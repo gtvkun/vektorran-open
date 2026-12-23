@@ -122,7 +122,7 @@ Todas as mudanças abaixo estão **aplicadas** no código.
 | `catalog/bench/bench_mobility.yaml` | padrões herdados | fixado em 30/30 ms (benchmark v1 inalterado) | — |
 | `src/vektorran/deployment/tr38901.py` (`Imt2020DenseUrban`) | `o2i_high_loss_ratio = 0.5` herdado | 0,2 | M.2412-0 Tab. 5b |
 | referências de `src/vektorran/deployment/tr38901.py` | "Table 8-2/8-4 (CONFERIR)" | "Table 5b" / "Table 5c" | M.2412-0 §8.4 |
-| `src/vektorran/core/mimo.py` | correlação exponencial, sem fonte | descrita como o modelo exponencial (Loyka), não o Anexo B da TS 36.101 | item 27 |
+| `src/vektorran/phy/mimo_path.py` | correlação exponencial, sem fonte | descrita como o modelo exponencial (Loyka), não o Anexo B da TS 36.101 | item 27 |
 | `pyproject.toml` (`optim`) | `cvxpy>=1.4` | `cvxpy>=1.6` | notas de versão do CVXPY |
 | `scripts/gen_curves_sionna.py` | "CONFERIR: the API names…" | marcador removido | documentação do Sionna |
 | marcadores CONFERIR de itens confirmados (itens 2, 11, 25, 29, 41, 43, 46–48, 50, 53–62) em `channel/los/consistent.py`, `channel/shadowing/lsp_tables.py`, `antenna/codebook.py`, `mobility/models.py`, `rrm/handover.py`, `rrm/l3.py`, `mac/rules/qos.py`, `mac/rules/external.py`, `rl/actions.py`, `rl/onnx_scheduler.py`, `phy/mi.py`, `phy/numerology.py` | CONFERIR | substituído pela citação da fonte | esta página |

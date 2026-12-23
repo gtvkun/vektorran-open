@@ -16,12 +16,13 @@ Order of one slot (``Simulator.step``), as fixed by ``docs/ARCHITECTURE.md``:
 Steps 1–5 are :meth:`Simulator.begin_slot`, steps 7–10 :meth:`Simulator.end_slot`; an RL
 agent can decide in between (``ctx.action = ...``, or ``step(action=...)`` /
 ``step(allocation=...)``). Downlink by default; v1.4 ``link: ul | both`` runs the uplink
-(PUSCH) path :mod:`vektorran.core.uplink` on the same channel (``docs/specs/uplink.md``): with
+(PUSCH) path :mod:`vektorran.uplink.path` on the same channel (``docs/specs/uplink.md``): with
 ``ul`` the context/report of every slot are the UL ones, with ``both`` the UL context is
 ``Simulator.ul_ctx`` and the UL report ``report.extra["ul_report"]``. A ``uplink.duplex`` TDD
-pattern blanks the link that does not own a slot.
+pattern blanks the link that does not own a slot. Steps 8–9 of both links are the shared
+:class:`~vektorran.core.tb_pipeline.TbPipeline` (v1.6); each link only supplies its per-RB SINR.
 
-MIMO path (interfaces v1.2, :mod:`vektorran.core.mimo`): when ``phy.mimo.mode`` resolves to MIMO
+MIMO path (interfaces v1.2, :mod:`vektorran.phy.mimo_path`): when ``phy.mimo.mode`` resolves to MIMO
 (``phy.max_layers > 1`` or ``carrier.n_tx/n_rx > 1``) step 3 uses ``fading.matrix`` (or the spatial
 fallback), step 5 hands the whitened serving channel to the CSI model (RI/PMI/CQI) and step 7
 computes the per-RB, per-layer post-receiver SINR (MMSE/ZF/MRC) with the precoded interference
@@ -51,12 +52,13 @@ Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
 
 Os passos 1–5 são :meth:`Simulator.begin_slot`, os passos 7–10 :meth:`Simulator.end_slot`; um agente de RL pode
 decidir no meio (``ctx.action = ...``, ou ``step(action=...)`` / ``step(allocation=...)``). Downlink por default;
-v1.4 ``link: ul | both`` roda o caminho de uplink (PUSCH) :mod:`vektorran.core.uplink` sobre o mesmo canal
+v1.4 ``link: ul | both`` roda o caminho de uplink (PUSCH) :mod:`vektorran.uplink.path` sobre o mesmo canal
 (``docs/specs/uplink.md``): com ``ul`` o contexto/report de todo slot são os de UL, com ``both`` o contexto UL é
 ``Simulator.ul_ctx`` e o report UL ``report.extra["ul_report"]``. Um padrão TDD em ``uplink.duplex`` apaga o
-enlace que não é dono de um slot.
+enlace que não é dono de um slot. Os passos 8–9 dos dois enlaces são o
+:class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado (v1.6); cada enlace só fornece a sua SINR por RB.
 
-Caminho MIMO (interfaces v1.2, :mod:`vektorran.core.mimo`): quando ``phy.mimo.mode`` resolve para MIMO
+Caminho MIMO (interfaces v1.2, :mod:`vektorran.phy.mimo_path`): quando ``phy.mimo.mode`` resolve para MIMO
 (``phy.max_layers > 1`` ou ``carrier.n_tx/n_rx > 1``) o passo 3 usa ``fading.matrix`` (ou o fallback
 espacial), o passo 5 entrega o canal servidor branqueado ao modelo de CSI (RI/PMI/CQI) e o passo 7 calcula a
 SINR pós-receptor por RB e por camada (MMSE/ZF/MRC) com a interferência precodificada das alocações reais
@@ -71,17 +73,17 @@ célula servidora; um :class:`FadingOutput` esparso é consumido sem um array de
 from __future__ import annotations
 
 import dataclasses
-import inspect
+import warnings
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import scipy.sparse as sp
 
 from vektorran.core import registry
-from vektorran.core.component import Component
-from vektorran.core.config import ScenarioConfig, load_scenario
+from vektorran.core.component import Component, accepts
+from vektorran.core.config import ScenarioConfig, is_mimo, load_scenario
 from vektorran.core.events import EventQueue
 from vektorran.core.interfaces import (
     Allocation,
@@ -94,25 +96,24 @@ from vektorran.core.interfaces import (
     SlotReport,
     SystemInfo,
 )
-from vektorran.core.mimo import MimoPath, is_mimo
 from vektorran.core.results import Results, ResultsRecorder, build_provenance
 from vektorran.core.rng import RngStreams
 from vektorran.core.state import CellState, LinkState, UeState, gcs_angles, lin2db, link_geometry
-from vektorran.uplink.duplex import attach_duplex
+from vektorran.core.tb_pipeline import (
+    TbPipeline,
+    ewma_throughput,
+    flush_on_handover,
+    pending_retx,
+    qos_group,
+    ue_report_fields,
+)
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.phy.mimo_path import MimoPath
+
+__all__ = ["ALLOCATION_CHECKS", "LargeScalePolicy", "RxPower", "Simulator", "accepts", "validate_allocation"]
 
 Observer = Callable[[SlotReport], Any]
-
-
-def accepts(fn: Any, name: str) -> bool:
-    """True if callable ``fn`` takes a parameter ``name`` (or ``**kwargs``).
-
-    PT-BR: True se o callable ``fn`` recebe um parâmetro ``name`` (ou ``**kwargs``).
-    """
-    try:
-        params = inspect.signature(fn).parameters
-    except (TypeError, ValueError):
-        return False
-    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
 class RxPower:
@@ -331,12 +332,14 @@ class Simulator:
         self.layout = layout
         car, phy = cfg.carrier, cfg.phy
         mcfg = phy.mimo
+        # the MIMO path is physics (``vektorran.phy.mimo_path``), imported only when it runs
+        # PT: o caminho MIMO é física (``vektorran.phy.mimo_path``), importado só quando roda
         mimo_on = is_mimo(mcfg.mode, car.n_tx, car.n_rx, phy.max_layers)
         ports = None
         if mimo_on:
-            from vektorran.antenna.codebook import port_layout
+            from vektorran.phy.mimo_path import port_layout_for
 
-            ports = port_layout(car.n_tx, mcfg.n1, mcfg.n2, mcfg.o1, mcfg.o2)
+            ports = port_layout_for(car.n_tx, mcfg)
         self.info = SystemInfo(
             n_cells=layout.n_cells,
             n_ues=layout.n_ues,
@@ -381,6 +384,8 @@ class Simulator:
             c.reset(info)
         self._mimo: MimoPath | None = None
         if mimo_on:
+            from vektorran.phy.mimo_path import MimoPath
+
             self._mimo = MimoPath(info, mcfg, self.precoder, comps.get("phy.mimo.mu_precoder"), self.rng["mimo"])
         # v1.4 uplink: link ul/both (UL path) and the optional duplex pattern
         # PT: v1.4 uplink: link ul/both (caminho UL) e o padrão de duplexação opcional
@@ -388,11 +393,19 @@ class Simulator:
         self.duplex = comps.get("uplink.duplex")
         # TDD-aware DL HARQ/CSI timing (uplink.md §8.1); after reset, a no-op with FDD / no duplex
         # PT: temporização de HARQ/CSI de DL ciente do TDD (uplink.md §8.1); após o reset; nada muda com FDD
+        from vektorran.uplink.duplex import attach_duplex
+
         attach_duplex((self.harq, self.csi), self.duplex, "dl")
         self.ul: Any = None
         self.ul_ctx: SlotContext | None = None
+        #: v1.6: DL TB pipeline (steps 8–9) on the DL component instances; ``None`` with ``link: ul``
+        # PT: v1.6: pipeline de TB do DL (passos 8–9) sobre as instâncias dos componentes de DL; ``None`` com
+        # ``link: ul``
+        self._tb: TbPipeline | None = None
+        if self.link_mode != "ul":
+            self._tb = TbPipeline(self.harq, self.link, self.la, self.traffic, info.n_re_per_rb)
         if self.link_mode != "dl":
-            from vektorran.core.uplink import UplinkPath
+            from vektorran.uplink.path import UplinkPath
 
             self.ul = UplinkPath(self, self.link_mode)
             if self.link_mode == "ul":  # the simulated link is the UL: public handles point to it
@@ -421,8 +434,9 @@ class Simulator:
         # PT: palavras-chave opcionais da v1.1, passadas só aos componentes que as aceitam
         self._pl_kw = {k for k in ("ue_idx", "cell_site") if accepts(self.pathloss.compute, k)}  # type: ignore[attr-defined]
         self._csi_rng = accepts(self.csi.measure, "rng")  # type: ignore[attr-defined]
-        self._harq_modcod = accepts(self.harq.register_tx, "modcod")  # type: ignore[attr-defined]
-        self._traffic_tx_slot = accepts(self.traffic.delivered, "tx_slot")  # type: ignore[attr-defined]
+        tb = self.ul.tb if self.link_mode == "ul" else self._tb
+        self._harq_modcod = tb.harq_modcod
+        self._traffic_tx_slot = tb.traffic_tx_slot
         self._la_reset = getattr(self.la, "reset_offset", None)
         self._los_kw = (
             {k for k in ("ue_idx", "ue_pos_m") if accepts(self.los_model.sample, k)}  # type: ignore[attr-defined]
@@ -431,7 +445,6 @@ class Simulator:
         )
         self._ho_rng = self.handover is not None and accepts(self.handover.start, "rng")  # type: ignore[attr-defined]
         self._ho_step_rng = self.handover is not None and accepts(self.handover.step, "rng")  # type: ignore[attr-defined]
-        self._harq_flush = getattr(self.harq, "flush", None)
         self._csi_invalidate = getattr(self.csi, "invalidate", None)
         self._rx_cache: dict[str, Any] = {}
         self._rxp: RxPower | None = None
@@ -442,7 +455,7 @@ class Simulator:
         self.t_s = 0.0
         self._ctx: SlotContext | None = None
         self._links_version = 0
-        self._next_tb = 0
+        self._los_warned = False
         self.moved_m = np.zeros(info.n_ues)
         self.eligible_base = np.ones(info.n_ues, dtype=bool)
         self.prev_active = np.ones((info.n_cells, info.n_rb), dtype=bool)  # slot 0: full load / PT: slot 0: plena carga
@@ -541,6 +554,8 @@ class Simulator:
             u = rng_ch.random((info.n_sites, cols.size))
             _, site_idx = np.unique(cells.site, return_inverse=True)
             los = u[site_idx] < p_los
+        if ue_idx is not None:
+            self._warn_los_redraw(p_los)
         pl = np.asarray(
             self.pathloss.compute(  # type: ignore[attr-defined]
                 d2d,
@@ -590,6 +605,31 @@ class Simulator:
             getattr(L, name)[:, cols] = val
         self._links_version += 1
         L.version = self._links_version
+
+    def _warn_los_redraw(self, p_los: np.ndarray) -> None:
+        """COR-09: warn once when a partial (mobility) refresh re-draws a random LOS state independently
+        (LOS model without ``sample``, or ``draw: rng``) — no spatial consistency (TR 38.901 §7.6.3.3).
+
+        PT-BR: COR-09: avisa uma vez quando uma atualização parcial (mobilidade) sorteia de novo um estado LOS
+        aleatório de forma independente (modelo de LOS sem ``sample``, ou ``draw: rng``) — sem consistência espacial
+        (TR 38.901 §7.6.3.3).
+        """
+        if self._los_warned:
+            return
+        lm = self.los_model
+        params = getattr(lm, "params", None)
+        if hasattr(lm, "sample") and getattr(params, "draw", None) != "rng":
+            return
+        p = np.asarray(p_los, dtype=float)
+        if not np.any((p > 0.0) & (p < 1.0)):  # deterministic LOS: nothing to re-draw / PT: LOS determinístico
+            return
+        self._los_warned = True
+        warnings.warn(
+            f"los/{getattr(lm, 'name', type(lm).__name__)}: the LOS state of moving UEs is re-drawn independently at "
+            "every large-scale refresh (no spatial consistency, TR 38.901 §7.6.3.3); use a LOS model with "
+            "draw: hash or spatial (e.g. channel.los: {name: tr38901, params: {draw: spatial}})",
+            stacklevel=3,
+        )
 
     def rsrp_dbm(self) -> np.ndarray:
         """[C,U] RSRP per RE (TS 38.215 §5.1.1): received power per RB − 10log10(12).
@@ -641,14 +681,7 @@ class Simulator:
         (payload reenfileirado — à la PDCP — ou perdido) e CSI inválida até o próximo report. Hooks opcionais dos
         componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
         """
-        mode = self.config.rrm.harq_on_ho
-        if mode != "keep" and self._harq_flush is not None:
-            fu, ftb, fbits = self._harq_flush(ue)
-            if np.size(fu):
-                if mode == "drop":
-                    self.traffic.requeue(fu, ftb, fbits, self.slot)  # type: ignore[attr-defined]
-                else:
-                    self.traffic.lost(fu, ftb, fbits, self.slot, "handover")  # type: ignore[attr-defined]
+        flush_on_handover(self.harq, self.traffic, ue, self.config.rrm.harq_on_ho, self.slot)
         if self._csi_invalidate is not None:
             self._csi_invalidate(ue)
         if self.ul is not None:
@@ -770,7 +803,7 @@ class Simulator:
             deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(self.t_s)),  # type: ignore[attr-defined]
             qos=self.traffic.qos(),  # type: ignore[attr-defined]
             harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),  # type: ignore[attr-defined]
-            retx=self._retx_for(slot),
+            retx=pending_retx(self.harq, slot, self.eligible_base),
             rng=self.rng["scheduler"],
             link_adaptation=self.la,  # type: ignore[arg-type]
             link_abstraction=self.link,  # type: ignore[arg-type]
@@ -779,19 +812,6 @@ class Simulator:
             self.ul_ctx = self.ul.begin(slot, self.t_s, fo)
         self._ctx = ctx
         return ctx
-
-    def _retx_for(self, slot: int) -> Any:
-        """Pending retransmissions, without those of interrupted UEs (handover).
-
-        PT-BR: Retransmissões pendentes, sem as dos UEs interrompidos (handover).
-        """
-        r = self.harq.pending_retx(slot)  # type: ignore[attr-defined]
-        if r.size == 0 or self.eligible_base.all():
-            return r
-        keep = self.eligible_base[np.asarray(r.ue, dtype=np.int64)]
-        if keep.all():
-            return r
-        return type(r)(*(getattr(r, f.name)[keep] for f in dataclasses.fields(r)))
 
     def _sinr_rb(self, active: np.ndarray | None) -> np.ndarray:
         """[U,B] SINR on the serving link with interferers transmitting on ``active`` [C,B]
@@ -842,79 +862,25 @@ class Simulator:
         active = alloc.cell_active()
         if self._mimo is None:
             sinr_rb = self._sinr_rb(active)
-        else:
+
+            def layer_sinr(k: np.ndarray) -> tuple[Any, Any]:
+                return sinr_rb[k][..., None], mask[k][..., None]
+
+        else:  # [K,B,L] per-layer SINR (same UE order: k == m_sched)
+            # PT: [K,B,L] SINR por camada (mesma ordem de UEs: k == m_sched)
             _, m_sinr, m_mask, _ = self._mimo.slot_sinr(alloc, mask, serv, ctx.csi, self.noise_rb_mw)
-        n_rb = mask.sum(axis=1).astype(np.int32)
-        scheduled = n_rb > 0
-        k = np.flatnonzero(scheduled)
 
-        # 8. effective SINR -> HARQ combining -> BLER -> decode
-        # PT: 8. SINR efetiva -> combinação HARQ -> BLER -> decodificação
-        modcod = np.asarray(alloc.modcod)
-        eff_db = np.full(n_u, np.nan)
-        bler = np.zeros(n_u)
-        tb_id = np.asarray(alloc.tb_id).copy()
-        payload = np.zeros(n_u)
-        if k.size:
-            new = scheduled & ~alloc.is_retx
-            n_new = int(new.sum())
-            tb_id[new] = np.arange(self._next_tb, self._next_tb + n_new)
-            self._next_tb += n_new
-            payload_new = np.asarray(
-                self.traffic.pull(np.where(new, alloc.tbs_bits, 0).astype(float), slot, tb_id),  # type: ignore[attr-defined]
-                dtype=float,
-            )
-            payload = np.where(new, payload_new, 0.0)
-            harq_kw = {"modcod": modcod[k]} if self._harq_modcod else {}
-            procs = np.asarray(
-                self.harq.register_tx(  # type: ignore[attr-defined]
-                    slot,
-                    k,
-                    np.asarray(alloc.harq_proc)[k],
-                    tb_id[k],
-                    alloc.tbs_bits[k],
-                    payload[k],
-                    alloc.mcs[k],
-                    mask[k],
-                    alloc.layers[k],
-                    new[k],
-                    **harq_kw,
-                )
-            )
-            if self._mimo is None:
-                e = np.asarray(self.link.effective_sinr(sinr_rb[k][..., None], mask[k][..., None], modcod[k]))  # type: ignore[attr-defined]
-            else:  # [K,B,L] per-layer SINR (same UE order: k == m_sched)
-                # PT: [K,B,L] SINR por camada (mesma ordem de UEs: k == m_sched)
-                e = np.asarray(self.link.effective_sinr(m_sinr, m_mask, modcod[k]))  # type: ignore[attr-defined]
-            e = np.asarray(self.harq.combine(k, procs, e), dtype=float)  # type: ignore[attr-defined]
-            eff_db[k] = e
-            bler[k] = self.link.bler(  # type: ignore[attr-defined]
-                e, modcod[k], n_rb[k] * info.n_re_per_rb, tbs_bits=alloc.tbs_bits[k], layers=alloc.layers[k]
-            )
-        else:
-            procs = np.zeros(0, dtype=np.int32)
-        ack = np.asarray(self.link.decode(bler, self.rng["link"]), dtype=bool) & scheduled  # type: ignore[attr-defined]
+            def layer_sinr(k: np.ndarray) -> tuple[Any, Any]:
+                return m_sinr, m_mask
 
-        # 9. HARQ feedback -> traffic / OLLA / EWMA
-        # PT: 9. feedback HARQ -> tráfego / OLLA / EWMA
-        ev = self.harq.feedback(slot, k, procs, ack[k])  # type: ignore[attr-defined]
-        if ev.acked_ue.size:
-            tx_slot = getattr(ev, "acked_tx_slot", None)
-            if self._traffic_tx_slot and tx_slot is not None:
-                self.traffic.delivered(ev.acked_ue, ev.acked_tb, ev.acked_bits, slot, tx_slot=tx_slot)  # type: ignore[attr-defined]
-            else:
-                self.traffic.delivered(ev.acked_ue, ev.acked_tb, ev.acked_bits, slot)  # type: ignore[attr-defined]
-        if ev.failed_ue.size:
-            self.traffic.lost(ev.failed_ue, ev.failed_tb, ev.failed_bits, slot, "harq")  # type: ignore[attr-defined]
-        if ev.requeue_ue.size:
-            self.traffic.requeue(ev.requeue_ue, ev.requeue_tb, ev.requeue_bits, slot)  # type: ignore[attr-defined]
-        if ev.fb_ue.size:
-            self.la.update(ev.fb_ue, ev.fb_ack, ev.fb_first_tx)  # type: ignore[attr-defined]
-        served = np.bincount(ev.acked_ue, weights=ev.acked_bits, minlength=n_u) if ev.acked_ue.size else np.zeros(n_u)
-        if dl_on:
-            r = alloc.tbs_bits if self.config.mac.average_on == "scheduled" else served
-            a = 1.0 / self.config.mac.tc_slots
-            self.avg_tput_bps = (1.0 - a) * self.avg_tput_bps + a * (np.asarray(r, dtype=float) / T)
+        # 8.–9. TB pipeline: effective SINR -> HARQ combining -> BLER -> decode -> feedback -> traffic / OLLA
+        # PT: 8.–9. pipeline de TB: SINR efetiva -> combinação HARQ -> BLER -> decodificação -> feedback ->
+        # tráfego / OLLA
+        assert self._tb is not None
+        out = self._tb.run(slot, alloc, mask, layer_sinr, self.rng["link"])
+        served = out.served
+        if dl_on:  # EWMA throughput / PT: vazão EWMA
+            self.avg_tput_bps = ewma_throughput(self.avg_tput_bps, alloc.tbs_bits, served, self.config.mac, T)
             self.prev_active = active
 
         # 10. report, metrics, observers
@@ -922,30 +888,22 @@ class Simulator:
         report = SlotReport(
             slot=slot,
             t_s=self.t_s,
-            ue={
-                "serving_cell": serv,
-                "n_rb": n_rb,
-                "scheduled": scheduled,
-                "mcs": alloc.mcs,
-                "layers": alloc.layers,
-                "tbs_bits": alloc.tbs_bits,
-                "is_retx": alloc.is_retx,
-                "ack": ack,
-                "bler": bler,
-                "served_bits": served,
-                "buffer_bits": np.asarray(self.traffic.buffer_bits()),  # type: ignore[attr-defined]
-                "sinr_eff_db": eff_db,
-                "wideband_sinr_db": self.wideband_sinr_db,
-                "avg_tput_bps": self.avg_tput_bps,
-                "group": self._group(ctx),
-                "interrupted": ~self.eligible_base,
-            },
+            ue=ue_report_fields(
+                serv,
+                out,
+                alloc,
+                np.asarray(self.traffic.buffer_bits()),  # type: ignore[attr-defined]
+                self.wideband_sinr_db,
+                self.avg_tput_bps,
+                qos_group(ctx.qos, n_u),
+                ~self.eligible_base,
+            ),
             cell={
                 "rb_used": active.sum(axis=1).astype(np.int32),
                 "served_bits": np.bincount(serv, weights=served, minlength=info.n_cells),
             },
             allocation=alloc,
-            extra={"harq_events": ev, "ho_events": self._ho_events},
+            extra={"harq_events": out.events, "ho_events": self._ho_events},
         )
         if fixes:  # "clamp" policy: what was corrected
             # PT: política "clamp": o que foi corrigido
@@ -976,10 +934,7 @@ class Simulator:
         return report
 
     def _group(self, ctx: SlotContext) -> np.ndarray:
-        g = getattr(ctx.qos, "group", None)
-        if g is None:
-            return np.zeros(self.info.n_ues, dtype=np.int32)
-        return np.asarray(g, dtype=np.int32)
+        return qos_group(ctx.qos, self.info.n_ues)
 
     def step(
         self,

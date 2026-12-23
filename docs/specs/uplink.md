@@ -2,8 +2,8 @@
 
 > Kinds: `ul_power_control`, `duplex`, `bsr` (new in interfaces v1.4); the UL reuses the kinds
 > `csi`, `link_adaptation`, `link_abstraction`, `harq`, `scheduler`, `traffic`, `metric` and
-> `observation`. Modules: `core/uplink.py` (engine path), `uplink/power_control.py`,
-> `uplink/duplex.py`, `uplink/bsr.py`, `uplink/metrics.py`, `rl/ul_observations.py`.
+> `observation`. Modules: `uplink/path.py` (engine path; the TB part is the shared
+> `core/tb_pipeline.py`), `uplink/power_control.py`, `uplink/duplex.py`, `uplink/bsr.py`, `uplink/metrics.py`, `rl/ul_observations.py`.
 > Scenario keys: `link: dl | ul | both` and the `uplink:` section.
 
 ## 1. Purpose and scope

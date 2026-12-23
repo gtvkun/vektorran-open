@@ -2,8 +2,8 @@
 
 > Tipos: `ul_power_control`, `duplex`, `bsr` (novos nas interfaces v1.4); o UL reutiliza os
 > tipos `csi`, `link_adaptation`, `link_abstraction`, `harq`, `scheduler`, `traffic`, `metric`
-> e `observation`. Módulos: `core/uplink.py` (caminho no motor), `uplink/power_control.py`,
-> `uplink/duplex.py`, `uplink/bsr.py`, `uplink/metrics.py`, `rl/ul_observations.py`.
+> e `observation`. Módulos: `uplink/path.py` (caminho no motor; a parte de TB é o
+> `core/tb_pipeline.py` compartilhado), `uplink/power_control.py`, `uplink/duplex.py`, `uplink/bsr.py`, `uplink/metrics.py`, `rl/ul_observations.py`.
 > Chaves de cenário: `link: dl | ul | both` e a seção `uplink:`.
 
 ## 1. Propósito e escopo

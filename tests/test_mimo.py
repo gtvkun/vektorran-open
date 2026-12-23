@@ -301,7 +301,7 @@ def test_allocation_rb_users_mask():
 def test_fallback_matrix_statistics():
     from vektorran.core.config import MimoConfig
     from vektorran.core.interfaces import FadingOutput
-    from vektorran.core.mimo import SpatialFallback
+    from vektorran.phy.mimo_path import SpatialFallback
     from vektorran.testing.fixtures import make_links
 
     info = _mimo_info(n_rb=24, n_cells=3, n_ues=12)

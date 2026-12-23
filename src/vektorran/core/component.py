@@ -37,6 +37,7 @@ por finalidade, ver :mod:`vektorran.core.rng`) para todo método que precise de 
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -45,6 +46,20 @@ from pydantic import BaseModel, ConfigDict
 if TYPE_CHECKING:  # pragma: no cover
     from vektorran.core.interfaces import Layout, SlotReport, SystemInfo
     from vektorran.core.registry import ComponentCard
+
+
+def accepts(fn: Any, name: str) -> bool:
+    """True if callable ``fn`` takes a parameter ``name`` (or ``**kwargs``): how the engine decides
+    to pass an optional interface keyword (``docs/INTERFACES.md``, v1.1 hooks).
+
+    PT-BR: True se o callable ``fn`` recebe um parâmetro ``name`` (ou ``**kwargs``): é como o motor decide passar
+    uma palavra-chave opcional da interface (``docs/INTERFACES.md``, hooks da v1.1).
+    """
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
 class ParamsModel(BaseModel):
