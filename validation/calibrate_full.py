@@ -226,12 +226,12 @@ def prb_eigs(H: np.ndarray) -> np.ndarray:
 
 #: Model variants (docs/validation.md §2.1): ``v17`` (default: TR 38.901 V17 tables, SF of the
 #: coupling gain = SF of the correlated LSP vector), ``2016`` (TR 38.900 V14.0.0 tables of the 2016
-#: campaigns), ``*_sf_indep`` (coupling-gain SF drawn independently of DS/AS, as by a separate
-#: shadowing model).
+#: campaigns: UMa/UMi O2I column and the whole InH-Office column), ``*_sf_indep`` (coupling-gain SF
+#: drawn independently of DS/AS, as by a separate shadowing model).
 #: PT: Variantes do modelo (docs/validation.md §2.1): ``v17`` (padrão: tabelas da TR 38.901 V17, SF do
 #: ganho de acoplamento = SF do vetor de LSPs correlacionados), ``2016`` (tabelas da TR 38.900 V14.0.0
-#: das campanhas de 2016), ``*_sf_indep`` (SF do ganho de acoplamento sorteado independente de DS/AS,
-#: como num modelo de sombreamento separado).
+#: das campanhas de 2016: coluna O2I de UMa/UMi e toda a coluna InH-Office), ``*_sf_indep`` (SF do
+#: ganho de acoplamento sorteado independente de DS/AS, como num modelo de sombreamento separado).
 VARIANTS = ("v17", "v17_sf_indep", "2016", "2016_sf_indep")
 
 

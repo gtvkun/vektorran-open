@@ -145,15 +145,17 @@ LSP vector):
   used the TR 38.900 V14.0.0 O2I parameters and a coupling-gain SF independent of DS/AS. With
   that configuration (`--variant 2016_sf_indep`) DS, ASA, ZSA pass as well, except the UMi ZSA
   lower tail (KS 0.053–0.062, LOS links, §2.1 item 8; UMa 70 GHz SIR misses KS by 0.002).
-* **InH (open office), every frequency:** coupling gain passes (InH 30 GHz config 1 marginally
-  fails, worst |Δ|/tol 1.07), SIR fails narrowly at the upper tail, DS passes at 30/70 GHz and
-  fails at 6 GHz (1.06 tolerances) and 60 GHz (p5, 1.71 tolerances), and the four angle spreads
-  fail clearly (ASA by 3–5 tolerances); in config 2 σ1 (largest singular value) fails its lower
-  tail in all four campaigns (p5 and p10 at 1.03–1.74 tolerances, p50 at 6 GHz 1.01), σ2 and
-  σ1/σ2 have their percentiles within tolerance but fail KS (σ1/σ2 passes at 70 GHz). No implementation error was
-  found (§2.1 items 7, 9); the deviations are concentrated in LOS links (98 % of the InH serving
-  links) and point to the InH/LOS parameter set or procedure of TR 38.900 V14.0.0, which could
-  not be checked in this work.
+* **InH (open office), every frequency:** with the default V17 model the coupling gain passes
+  (InH 30 GHz config 1 marginally fails, worst |Δ|/tol 1.07), SIR fails narrowly at the upper
+  tail, DS fails at 6 and 60 GHz, the four angle spreads fail clearly (ASA by 3–5 tolerances) and
+  in config 2 σ1 fails its lower tail. The cause is the parameter set: the InH-Office column of
+  3GPP TR 38.900 V14.0.0 (2016-06), used by the 2016 campaigns, differs from V17 in most entries
+  (§2.1 item 7). With it and an independent coupling-gain SF (`--variant 2016_sf_indep`,
+  config 1, 20 drops) coupling gain, SIR, DS, ASD and ASA pass at 6/30/70 GHz and ZSD at
+  6/30 GHz (KS-only misses: DS 0.056 at 60 GHz, ZSD 0.081/0.059 at 60/70 GHz; 60 GHz has
+  5 companies); ZSA has its percentiles within tolerance but is 0.04–0.07 dex low and fails KS
+  (0.14–0.25). In config 2 (10 drops) coupling gain and SIR pass, σ1 passes at 30–70 GHz, σ2 and
+  σ1/σ2 fail KS (at 60 GHz also their percentiles, 1.02/1.01).
 
 The default model is unchanged (V17 is the current standard).
 
@@ -231,8 +233,8 @@ distance; "✗ ks" = only the KS criterion fails. σ1, σ2 = largest/smallest PR
 | inh:70:2 | ✓ | ✗ 1.10 / 0.069 |  |  |  |  |  | ✗ 1.25 / 0.106 | ✗ ks 0.073 | ✓ |
 
 Variant `2016_sf_indep` (TR 38.900 V14.0.0 O2I parameters, coupling-gain SF independent of
-DS/AS; config 1, 10 drops). For InH the 2016 and V17 tables are identical in VektorRAN (only the
-UMa/UMi O2I column was changed, §2.1 item 2), so this is the V17 InH model with an independent SF:
+DS/AS; UMa/UMi config 1, 10 drops). For InH the 2016 tables are the TR 38.900 V14.0.0
+InH-Office column (§2.1 item 7; config 1 20 drops, config 2 10 drops):
 
 | campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -244,10 +246,31 @@ UMa/UMi O2I column was changed, §2.1 item 2), so this is the V17 InH model with
 | umi:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.062 |  |  |  |
 | umi:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
 | umi:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
-| inh:6:1 | ✓ | ✗ 1.01 / 0.059 | ✗ ks 0.141 | ✗ 1.27 / 0.095 | ✗ 3.15 / 0.377 | ✗ 2.74 / 0.231 | ✗ 2.01 / 0.201 |  |  |  |
-| inh:30:1 | ✓ | ✗ 1.16 / 0.048 | ✗ ks 0.114 | ✗ 1.11 / 0.109 | ✗ 3.85 / 0.301 | ✗ 2.14 / 0.207 | ✗ 1.88 / 0.325 |  |  |  |
-| inh:60:1 | ✓ | ✓ | ✗ ks 0.089 | ✗ 1.11 / 0.086 | ✗ 2.57 / 0.231 | ✗ 1.45 / 0.195 | ✗ 1.02 / 0.325 |  |  |  |
-| inh:70:1 | ✓ | ✓ | ✗ ks 0.127 | ✗ 1.25 / 0.118 | ✗ 3.77 / 0.260 | ✗ 1.66 / 0.205 | ✗ 1.57 / 0.422 |  |  |  |
+| inh:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.139 |  |  |  |
+| inh:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.166 |  |  |  |
+| inh:60:1 | ✓ | ✓ | ✗ ks 0.056 | ✓ | ✓ | ✗ ks 0.081 | ✗ ks 0.252 |  |  |  |
+| inh:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.059 | ✗ ks 0.171 |  |  |  |
+| inh:6:2 | ✓ | ✓ |  |  |  |  |  | ✗ ks 0.077 | ✗ ks 0.173 | ✗ ks 0.121 |
+| inh:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.169 | ✗ ks 0.138 |
+| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ 1.02 / 0.186 | ✗ 1.01 / 0.163 |
+| inh:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.146 | ✗ ks 0.119 |
+
+Variant `2016` for InH (TR 38.900 V14.0.0 InH-Office column with the coupled SF of the LSP
+vector; same drops): DS fails KS (0.10–0.14; at 60 GHz also p5, 2.08), ASD/ASA fail KS
+(0.05–0.10), ZSA fails, SIR fails narrowly at 6/30 GHz; the SF–DS/AS anticorrelation of the
+LSP vector biases the selected serving links, as in UMa/UMi (§2.1 item 4). For InH, too, the
+reference matches an independent coupling-gain SF:
+
+| campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| inh:6:1 | ✓ | ✗ 1.13 / 0.038 | ✗ ks 0.133 | ✗ ks 0.063 | ✗ ks 0.099 | ✓ | ✗ 1.08 / 0.175 |  |  |  |
+| inh:30:1 | ✓ | ✗ 1.11 / 0.036 | ✗ ks 0.127 | ✗ ks 0.072 | ✗ ks 0.102 | ✓ | ✗ ks 0.203 |  |  |  |
+| inh:60:1 | ✓ | ✓ | ✗ 2.08 / 0.144 | ✗ ks 0.052 | ✗ ks 0.068 | ✗ ks 0.065 | ✗ 1.07 / 0.290 |  |  |  |
+| inh:70:1 | ✓ | ✓ | ✗ ks 0.097 | ✗ ks 0.072 | ✗ ks 0.094 | ✓ | ✗ ks 0.205 |  |  |  |
+| inh:6:2 | ✓ | ✗ 1.26 / 0.054 |  |  |  |  |  | ✗ ks 0.085 | ✗ ks 0.134 | ✗ ks 0.088 |
+| inh:30:2 | ✓ | ✗ 1.06 / 0.051 |  |  |  |  |  | ✗ ks 0.060 | ✗ ks 0.135 | ✗ ks 0.102 |
+| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✗ 1.18 / 0.049 | ✗ ks 0.151 | ✗ ks 0.126 |
+| inh:70:2 | ✓ | ✗ ks 0.051 |  |  |  |  |  | ✗ ks 0.061 | ✗ ks 0.117 | ✗ ks 0.088 |
 
 Per-campaign CSVs (all percentiles) and `summary.csv` (deltas, tolerances, KS, variant, UE
 downtilt) are in `validation/results/full_calibration/`. The singular-value metrics of the
@@ -271,7 +294,7 @@ V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 and TR 25.996 V19
    ASD–SF 0 (0.2), ASA–DS 0 (0.4), ZSA–SF 0.4 (0), ZSA–DS −0.53 (−0.2), ZSA–ASD 0.42 (0),
    ZSD–DS 0 (−0.6), ZSD–ASD 0 (−0.2), ZSA–ASA 0 (0.5), ZSD–ZSA 0 (0.5). The LSP means and
    standard deviations, the K-factor and the LOS/NLOS cluster parameters and cross-correlations
-   we checked are identical. The ZSA lower tail
+   of UMa/UMi we checked are identical (InH differs, item 7). The ZSA lower tail
    (p5 3.6° vs 6.3° in the reference) is the intra-cluster floor of the O2I links: 3° in V17,
    6° in 2016. Implemented as an optional `table_version: "2016"` of `shadowing/lsp_coupled`
    and `fading/stochastic_38901` (calibration only; default `"v17"`; tests in
@@ -311,30 +334,58 @@ V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 and TR 25.996 V19
    90; `--ue-beta 0` reproduces the earlier runs); all campaigns were re-run. Only the
    calibration script applies it: the engine's `fading/stochastic_38901` keeps its UE
    orientation β = γ = 0 (bearing only, `ray_base.py`), so simulations are unchanged.
-7. **InH angle spreads.** 98 % of the InH serving links are LOS (open office). Our tables match
-   TR 38.901 V16.0.0 Tab. 7.5-6 Part-2 and Tab. 7.5-10 (InH LSPs, cross-correlations, cluster
-   parameters, ZSD/ZOD offset) value by value. The realized spreads of LOS links are 0.12 dex
-   below the drawn LSPs (InH 6 GHz, serving links: ASD 1.49 vs 1.60, ASA 1.48 vs 1.60, ZSD 0.92
-   vs 1.04, ZSA 1.16 vs 1.29): the LOS ray (K ≈ 7 dB) dominates the power-weighted rms. An
-   independent re-implementation of steps 5–7 for LOS links (written for this check, not
-   using the package's cluster code) gives the same compression within 0.03 dex, so it is a
-   property of the procedure, not a bug. The reference, in contrast, is *above* the drawn ASA
-   (1.66 vs V17 LOS mean 1.62) and *below* the drawn ZSA (1.07 vs 1.22), i.e. the difference is
-   metric-specific and cannot come from one scaling error or from the spread definition
-   (excluding the LOS ray would raise ZSA further). Its frequency dependence is the V17 one
-   (median slope vs log10(1+fc): ASA −0.18 (V17 LOS −0.19), ZSA −0.27 (−0.26), ZSD −1.38
-   (−1.43), ASD ≈ 0 (0)), so the reference differs by frequency-independent offsets/widths. The
-   InH model changed after the 2016 campaigns: TR 38.901 was created from TR 38.900 V14.2.0 with
-   further changes (Feb. 2017), and its change history lists the CRs "Correction for scaling
-   factor for ZOD generation", "Correction for modelling of intra-cluster angular and delay
-   spreads", "Correction on the formula of Annex A" (V14.1.0/V14.2.0, 2017) and "Correction on
-   3D-InH channel model in TR 38.901" (V14.3.0, Dec. 2017). The InH column of TR 38.900
-   V14.0.0 could not be checked here, so no 2016 InH table is implemented; this is the main
-   open item of the full calibration.
+7. **InH angle spreads: the TR 38.900 V14.0.0 InH-Office column.** 98 % of the InH serving links
+   are LOS (open office). Our default tables match TR 38.901 V16.0.0/V17 Tab. 7.5-6 Part-2 and
+   Tab. 7.5-10 value by value, and the realized spreads of LOS links are 0.12 dex below the drawn
+   LSPs because the LOS ray (K ≈ 7 dB) dominates the power-weighted rms (an independent
+   re-implementation of steps 5–7 gives the same compression within 0.03 dex). The InH column of
+   3GPP TR 38.900 V14.0.0 (2016-06; archive `Specs/archive/38_series/38.900/38900-e00.zip`, read
+   as untrusted data), the version of the 2016 campaigns, differs from V17 in almost every entry
+   (V14.0.0 / V17, L = log10(1+fc), fc in GHz):
+   * LOS: µlgDS −0.01L−7.79 / −0.01L−7.692, σlgDS −0.16L+0.50 / 0.18; µlgASA −0.19L+1.86 /
+     −0.19L+1.781, σlgASA 0.12L / 0.12L+0.119; µlgZSA −0.26L+1.21 / −0.26L+1.44, σlgZSA
+     −0.04L+0.17 / −0.04L+0.264; µlgZSD −1.43L+2.25 / −1.43L+2.228, σlgZSD 0.13L+0.15 /
+     0.13L+0.30; K-factor µ 0.84L+2.12 / 7 dB, σ −0.58L+6.19 / 4 dB (2.8–3.7 dB instead of 7 dB
+     at 6–70 GHz); N = 8 / 15 clusters; r_τ 2.15 / 3.6; XPR 15±3 / 11±4 dB; cluster ASD 7° / 5°,
+     cluster ASA −6.2L+16.72 / 8°, cluster ZSA −3.85L+10.28 / 9°; ASD 1.60±0.18 and ζ = 6 dB
+     unchanged;
+   * NLOS: µlgDS −0.28L−7.29 / −0.28L−7.173, σlgDS 0.10L+0.11 / 0.10L+0.055; lgASD 1.49±0.17 /
+     1.62±0.25; µlgASA −0.11L+1.80 / −0.11L+1.863, σlgASA 0.12L / 0.12L+0.059; µlgZSA
+     −0.15L+1.04 / −0.15L+1.387, σlgZSA −0.09L+0.24 / −0.09L+0.746; lgZSD 1.37±0.38 /
+     1.08±0.36; N = 10 / 19; r_τ 1.84 / 3.0; XPR 12±7 / 10±4 dB; cluster ASD 3° / 5°, cluster ASA
+     −13.0L+30.53 / 11°, cluster ZSA −3.72L+10.25 / 9°;
+   * cross-correlations (DS/ASD/ASA vs SF and the K pairs are identical to V17), LOS: ZSA–SF
+     −0.1 (V17 0.3), ZSD–ASD 0.2 (0.5), ZSA–ASD 0.2 (0), ZSD–ASA 0.1 (0), ZSA–ASA 0.3 (0.5),
+     ZSD–ZSA 0.2 (0); NLOS: ZSA–SF −0.1 (0), ZSD–DS −0.1 (−0.27), ZSA–DS −0.1 (−0.06), ZSD–ASD
+     0.3 (0.35), ZSA–ASD 0.2 (0.23), ZSD–ASA 0.1 (−0.08), ZSA–ASA 0 (0.43), ZSD–ZSA 0.4 (0.42).
+     Both matrices are positive definite (smallest eigenvalues 3·10⁻⁴ LOS, 0.22 NLOS). An
+     earlier transcription of this work had lost the en-dash minus signs of five cells (LOS
+     ASA–SF −0.5, ASD–SF −0.4, DS–SF −0.8; NLOS ASA–SF −0.4, DS–SF −0.5), which made the LOS
+     matrix look non-positive-definite; the values were re-read from the document's text pieces
+     and all results below were re-run;
+   * correlation distances of ZSA/ZSD 3 m (V17: 4 m). V14.0.0 defines the InH column for
+     fc > 6 GHz; the fc < 6 GHz → 6 GHz floor is the V17 convention, reused. Identical: pathloss and σ_SF
+     (Tab. 7.4.1-1), LOS probability (Tab. 7.4.2-1), ZOD offset 0, the C_φ/C_θ tables, the
+     Tab. 7.2-2 layout and the Tab. 7.8-1/7.8-2 InH settings.
+
+   Implemented as part of `table_version: "2016"` (calibration only; default `"v17"` and the
+   goldens unchanged; tests in `tests/validation/test_table_versions.py`). **Result: the
+   hypothesis is confirmed for DS, ASD, ASA and ZSD, not for ZSA.** With the V14.0.0 InH column
+   and an independent coupling-gain SF, DS, ASD and ASA pass C-3 at 6/30/70 GHz (median deltas
+   ≤ 0.017 dex), where ASA failed by 3–5 tolerances with V17, and ZSD passes at 6/30 GHz; the
+   lower K-factor removes most of the LOS-ray compression. KS-only misses: DS at 60 GHz (0.056),
+   ZSD at 60/70 GHz (0.081/0.059; median −0.075/−0.039 dex). **ZSA** remains 0.04–0.07 dex
+   below the reference at the median at every frequency: percentiles within tolerance (worst
+   0.94), KS 0.14–0.25. Its cause was not identified: the ZOA steps of V14.0.0 (V14.0.0
+   numbering: eqs. 7.13–7.17, C_θ^LOS = C_θ·(1.3086 + 0.0339K − 0.0077K² + 0.0002K³), checked
+   in the document's equation objects) are the ones implemented. Open InH items: this ZSA
+   offset, the ZSD KS at 60/70 GHz and the KS of σ2 and σ1/σ2 in config 2.
 8. **UMi ZSA (2016 variant).** The remaining miss is the lower tail (p5 0.63 vs 0.74). 69 % of
    the UEs in the lowest ZSA decile are outdoor LOS links (11 % of all UEs; median ZSA 0.67,
    V17 UMi LOS µlgZSA = 0.645 at 6 GHz), i.e. the same LOS-link population as in InH.
-9. **InH coupling gain and SIR.** With the default coupled SF the coupling gain passes except
+9. **InH coupling gain and SIR.** With the 2016 InH column and an independent SF both pass in every
+   campaign; with the coupled SF the coupling gain passes everywhere and the SIR misses narrowly
+   at 6/30 GHz (config 2: also KS 0.051 at 70 GHz). With the V17 tables and the default coupled SF the coupling gain passes except
    InH 30 GHz (worst 1.07); with an independent SF it passes at every frequency (KS ≤ 0.033) and
    the SIR passes at 60/70 GHz (6/30 GHz: worst 1.0–1.2 at the upper tail). A probe that widens
    ZSD by +0.2 dex does not change the coupling gain, so it is not a consequence of the ZSD
@@ -421,10 +472,10 @@ be settled with per-company curves of companies that document their wrap-around 
 
 1. **§7.8.2** (§2.1): UMa/UMi DS/ASA/ZSA explained by the 2016 parameter set (O2I) and the SF
    coupling; with `--variant 2016_sf_indep` only the UMi ZSA (LOS lower tail) misses KS by
-   ≤ 0.012. **InH angle spreads do not pass** (and InH SIR/σ1 narrowly): needs the InH column of
-   TR 38.900 V14.0.0 (archive `38900-e00.zip`), not available in this work, to test the 2016
-   parameter set. `docs/specs/calibration.md` C-4 should name TR 25.996 Annex A for the
-   §7.8.2 AS.
+   ≤ 0.012. InH: DS/ASD/ASA/ZSD explained by the TR 38.900 V14.0.0 InH-Office column (§2.1 item
+   7); with `--variant 2016_sf_indep` open are the InH ZSA (0.04–0.07 dex low, KS 0.14–0.25),
+   the KS of DS at 60 GHz and of ZSD at 60/70 GHz, and the KS of σ2 and σ1/σ2 in config 2.
+   `docs/specs/calibration.md` C-4 should name TR 25.996 Annex A for the §7.8.2 AS.
 2. **Aged-CSI BLER without OLLA** (§1.3): VektorRAN's opportunistic schedulers are much more
    sensitive to a 1-slot CQI delay at 30 km/h than the reference. Physically consistent, but
    worth a closer look at how the CQI is quantized per sub-band (2-bit differential) and

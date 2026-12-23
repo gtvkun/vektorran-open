@@ -56,7 +56,13 @@ def _uma_cds(fc_ghz: float) -> float:
 def cluster_params(scenario: str, state: str, fc_ghz: float, version: str = "v17") -> ClusterParams:
     """Tab. 7.5-6 cluster parameters (InH has no O2I column: falls back to NLOS).
 
+    ``version="2016"`` (TR 38.900 V14.0.0) changes the UMa/UMi O2I cluster ASA/ZSA and the whole
+    InH-Office column (r_τ, XPR, N, cluster ASD/ASA/ZSA).
+
     PT-BR: Parâmetros de cluster da Tab. 7.5-6 (InH não tem coluna O2I: recai em NLOS).
+
+    ``version="2016"`` (TR 38.900 V14.0.0) muda ASA/ZSA de cluster do O2I de UMa/UMi e toda a coluna InH-Office
+    (r_τ, XPR, N, ASD/ASA/ZSA de cluster).
     """
     if scenario == "umi":
         tab = {
@@ -89,6 +95,17 @@ def cluster_params(scenario: str, state: str, fc_ghz: float, version: str = "v17
         # TR 38.900 V14.0.0 (June 2016) O2I: cluster ASA 20°, cluster ZSA 6° (V17: 8°, 3°)
         # PT: TR 38.900 V14.0.0 (junho de 2016) O2I: ASA de cluster 20°, ZSA de cluster 6° (V17: 8°, 3°)
         tab["O2I"] = dataclasses.replace(tab["O2I"], c_asa_deg=20.0, c_zsa_deg=6.0)
+    elif version == "2016" and scenario == "inh_office":
+        # TR 38.900 V14.0.0 Tab. 7.5-6 Part-2 InH-Office: frequency-dependent cluster ASA/ZSA
+        # PT: TR 38.900 V14.0.0 Tab. 7.5-6 Parte 2 InH-Office: ASA/ZSA de cluster dependentes da frequência
+        L = math.log10(1.0 + max(fc_ghz, 6.0))
+        tab = {
+            "LOS": ClusterParams(2.15, 15.0, 3.0, 8, 20, CDS_DEFAULT_NS, 7.0, -6.2 * L + 16.72, -3.85 * L + 10.28, 6.0),
+            "NLOS": ClusterParams(
+                1.84, 12.0, 7.0, 10, 20, CDS_DEFAULT_NS, 3.0, -13.0 * L + 30.53, -3.72 * L + 10.25, 3.0
+            ),
+        }
+        tab["O2I"] = tab["NLOS"]
     elif version not in ("v17", "2016"):
         raise ValueError(f"unknown table version {version!r}")
     return tab[state]

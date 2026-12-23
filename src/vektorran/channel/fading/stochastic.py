@@ -102,7 +102,7 @@ from vektorran.channel.fading.ray_base import LinkGeometry, RayFadingBase, RayFa
 from vektorran.channel.fading.rays import SPEED_OF_LIGHT, RaySet
 from vektorran.channel.shadowing.fields import CorrelatedFieldBank, hash_normal, hash_uniform
 from vektorran.channel.shadowing.lsp import LspGenerator, find_generator
-from vektorran.channel.shadowing.lsp_tables import K_FACTOR_DB, lognormal_params, zsd_params
+from vektorran.channel.shadowing.lsp_tables import k_factor_db, lognormal_params, zsd_params
 from vektorran.core.registry import register
 
 M_RAYS = 20
@@ -206,7 +206,8 @@ class Stochastic38901Fading(RayFadingBase):
         table_version: Literal["v17", "2016"] = Field(
             "v17",
             description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
-            "of the 2016 calibration campaigns; UMa/UMi O2I only). Must match shadowing/lsp_coupled. Calibration only.",
+            "of the 2016 calibration campaigns; UMa/UMi O2I and InH-Office). Must match shadowing/lsp_coupled. "
+            "Calibration only.",
         )
 
     params: Params
@@ -333,7 +334,7 @@ class Stochastic38901Fading(RayFadingBase):
                                         "zeta")}  # fmt: skip
         for e in np.unique(state):
             m = state == e
-            ln = lognormal_params(sc, STATES[int(e)], fc)
+            ln = lognormal_params(sc, STATES[int(e)], fc, self.params.table_version)
             for j, n in zip((2, 3, 4, 6), ("DS", "ASD", "ASA", "ZSA"), strict=True):
                 mu, sg = ln[n]
                 lsp[n][m] = 10.0 ** (mu + sg * s_lsp[j, m])
@@ -342,10 +343,12 @@ class Stochastic38901Fading(RayFadingBase):
                          ("n_tab", p.n_clusters), ("c_ds", p.c_ds_ns * 1e-9), ("c_asd", p.c_asd_deg),
                          ("c_asa", p.c_asa_deg), ("c_zsa", p.c_zsa_deg), ("zeta", p.zeta_db)):  # fmt: skip
                 cp[n][m] = v
-        mu_z, sg_z, off_zod = zsd_params(sc, geo.los, geo.d2d, geo.h_ut, geo.h_bs, fc, state == 2)
+        mu_z, sg_z, off_zod = zsd_params(
+            sc, geo.los, geo.d2d, geo.h_ut, geo.h_bs, fc, state == 2, version=self.params.table_version
+        )
         zsd = 10.0 ** (mu_z + sg_z * s_lsp[5])
         is_los = state == 0
-        mk, sk = K_FACTOR_DB[sc]
+        mk, sk = k_factor_db(sc, fc, self.params.table_version)
         k_db = np.where(is_los, mk + sk * s_lsp[1], -np.inf)
         asd, asa = np.minimum(lsp["ASD"], 104.0), np.minimum(lsp["ASA"], 104.0)
         zsa, zsd = np.minimum(lsp["ZSA"], 52.0), np.minimum(zsd, 52.0)

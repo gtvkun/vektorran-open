@@ -49,13 +49,17 @@ _SALT_LSP = 301
 __all__ = ["LspCoupledShadowing", "LspGenerator", "find_generator", "publish_generator"]
 
 
-def lsp_dcor_m(scenario: str, state: str, lsp: str) -> float:
+def lsp_dcor_m(scenario: str, state: str, lsp: str, version: str = "v17") -> float:
     """Correlation distance [m] of ``lsp`` (Tab. 7.5-6); K of NLOS/O2I (unused) -> 10 m.
+    ``version="2016"``: InH-Office ZSA/ZSD 3 m (TR 38.900 V14.0.0; V17: 4 m).
 
     PT-BR: Distância de correlação [m] de ``lsp`` (Tab. 7.5-6); K de NLOS/O2I (não usado) -> 10 m.
+    ``version="2016"``: ZSA/ZSD de InH-Office 3 m (TR 38.900 V14.0.0; V17: 4 m).
     """
     tab = DCOR_M[scenario]
     st = state if state in tab else "NLOS"
+    if version == "2016" and scenario == "inh_office" and lsp in ("ZSA", "ZSD"):
+        return 3.0
     v = tab[st].get(lsp)
     return float(v) if v is not None else 10.0
 
@@ -116,7 +120,7 @@ class LspGenerator:
         for k, name in enumerate(LSP_ORDER):
             if self.bank is not None:
                 key = ("LSP", name, int(site), int(state), int(floor))
-                xi[k] = self.bank.normal(key, lsp_dcor_m(self.scenario, st, name), xy[:, :2])
+                xi[k] = self.bank.normal(key, lsp_dcor_m(self.scenario, st, name, self.table_version), xy[:, :2])
             else:
                 idx = np.arange(n) if ue_idx is None else np.asarray(ue_idx, dtype=np.int64)
                 xi[k] = hash_normal(self.seed, _SALT_LSP, k, int(site) + 1, int(state), int(floor) + 1024, idx)
@@ -204,7 +208,8 @@ class LspCoupledShadowing(_LogNormalBase):
         table_version: Literal["v17", "2016"] = Field(
             "v17",
             description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
-            "of the 2016 calibration campaigns; differs only in the UMa/UMi O2I column). Calibration only.",
+            "of the 2016 calibration campaigns; differs in the UMa/UMi O2I and the InH-Office columns). "
+            "Calibration only.",
         )
 
     params: Params

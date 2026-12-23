@@ -106,8 +106,10 @@ std (ddof 1), min, max, n. DS/AS are converted to log10(s)/log10(deg) per compan
 averaging. Results and pass/fail: [Validation §2](validation.md#2-full-calibration-tr-38901-782).
 
 **Parameter version.** The 2016 campaigns used TR 38.900 V14.0.0 (3GPP archive
-`Specs/archive/38_series/38.900/38900-e00.zip`), whose UMa/UMi O2I column differs from the
-TR 38.901 V17 tables (cluster ASA/ZSA and cross-correlations); VektorRAN offers it as
+`Specs/archive/38_series/38.900/38900-e00.zip`, dated 2016-06), whose UMa/UMi O2I column
+(cluster ASA/ZSA and cross-correlations) and whole InH-Office column (LSP statistics, K-factor,
+ZSD, cross-correlations, cluster parameters; pathloss and LOS probability are identical) differ
+from the TR 38.901 V17 tables; VektorRAN offers it as
 `table_version: "2016"` for calibration only, see
 [Validation §2.1](validation.md#21-investigation-of-the-dsasazsa-failures). The §7.8.2 angle
 spreads use the TR 25.996 Annex A definition (3GPP archive `Specs/archive/25_series/25.996/`).
@@ -122,7 +124,11 @@ campaigns were run (10–20 drops). Default model: UMa/UMi pass coupling gain, S
 UMi 6 GHz (0.057) and UMi 70 GHz (0.055) with the percentiles within tolerance; DS/ASA/ZSA need
 the 2016 parameter set with an independent coupling-gain SF (then UMi ZSA misses KS, 0.053–0.062,
 and UMa 70 GHz SIR misses KS, 0.052); InH passes the coupling gain except InH 30 GHz config 1
-(worst |Δ|/tol 1.07), but not the angle spreads (InH parameter set of 2016 not available here).
+(worst |Δ|/tol 1.07), but not the angle spreads; with the TR 38.900 V14.0.0 InH column and an
+independent coupling-gain SF the InH coupling gain, SIR, DS, ASD, ASA and ZSD pass (KS-only
+misses: DS at 60 GHz, ZSD at 60/70 GHz), ZSA stays 0.04–0.07 dex low (percentiles within
+tolerance, KS 0.14–0.25)
+and σ2, σ1/σ2 miss KS in config 2.
 Full tables: [Validation §2](validation.md#2-full-calibration-tr-38901-782).
 
 ## 2. ITU-R M.2410-0 minimum requirements (eMBB)

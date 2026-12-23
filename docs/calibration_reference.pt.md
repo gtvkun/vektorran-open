@@ -106,8 +106,10 @@ std (ddof 1), min, max, n. DS/AS são convertidos para log10(s)/log10(graus) por
 média. Resultados e aprovação/reprovação: [Validação](validation.md), §2.
 
 **Versão dos parâmetros.** As campanhas de 2016 usaram a TR 38.900 V14.0.0 (arquivo do 3GPP
-`Specs/archive/38_series/38.900/38900-e00.zip`), cuja coluna O2I de UMa/UMi difere das tabelas da
-TR 38.901 V17 (ASA/ZSA de cluster e correlações cruzadas); o VektorRAN a oferece como
+`Specs/archive/38_series/38.900/38900-e00.zip`, de 2016-06), cuja coluna O2I de UMa/UMi (ASA/ZSA de
+cluster e correlações cruzadas) e toda a coluna InH-Office (estatísticas dos LSPs, fator K, ZSD,
+correlações cruzadas, parâmetros de cluster; perda de percurso e probabilidade de LOS são iguais)
+diferem das tabelas da TR 38.901 V17; o VektorRAN a oferece como
 `table_version: "2016"`, só para calibração (ver [Validação](validation.md), §2.1). Os
 espalhamentos angulares da §7.8.2 usam a definição do Anexo A da TR 25.996 (arquivo do 3GPP
 `Specs/archive/25_series/25.996/`).
@@ -123,7 +125,11 @@ pouco em UMa 6 GHz (0,060), UMi 6 GHz (0,057) e UMi 70 GHz (0,055) com os percen
 tolerância; DS/ASA/ZSA precisam do conjunto de parâmetros de 2016 com SF do ganho de acoplamento
 independente (aí o ZSA em UMi erra o KS, 0,053–0,062, e a SIR de UMa 70 GHz erra o KS, 0,052);
 InH passa o ganho de acoplamento, exceto InH 30 GHz configuração 1 (pior |Δ|/tol 1,07), mas não os
-espalhamentos angulares (o conjunto de parâmetros InH de 2016 não está disponível aqui). Tabelas
+espalhamentos angulares; com a coluna InH da TR 38.900 V14.0.0 e SF do ganho de acoplamento
+independente passam ganho de acoplamento, SIR, DS, ASD, ASA e ZSD de InH (falhas só de KS: DS a
+60 GHz, ZSD a 60/70 GHz), o ZSA fica 0,04–0,07 dex abaixo (percentis dentro da tolerância, KS
+0,14–0,25) e σ2, σ1/σ2
+erram o KS na configuração 2. Tabelas
 completas: [Validação](validation.md), §2.
 
 ## 2. Requisitos mínimos ITU-R M.2410-0 (eMBB)
