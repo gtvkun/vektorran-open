@@ -257,7 +257,15 @@ feixe; SSB a cada 20 ms, P2/P3 a cada 5 ms, reports dos 2 melhores feixes a cada
 
 Estudo sistêmico no `3gpp_umi_fr2` (semente 1, 2000 slots = 250 ms):
 
-STUDY_TABLE
+| caso | vazão média (Mbit/s) | vazão p5 | SINR efetiva média (dB) | trocas (Hz) | falhas (Hz) | indisponibilidade | bloqueado | desalinhamento (dB) |
+|---|---|---|---|---|---|---|---|---|
+| round_robin (catalog) | 24.33 | 1.43 | 19.11 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+| max_weight (pf) | 19.52 | 2.62 | 15.31 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+| no blockage | 25.24 | 1.43 | 19.71 | 1.41 | 0.19 | 0.032 | 0 | 0.039 |
+| no P2/P3 | 24.35 | 1.46 | 19.04 | 1.35 | 0.21 | 0.034 | 0.056 | 0.149 |
+| 2 RF chains | 25.39 | 1.62 | 18.68 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+
+O bloqueio custa ~4 % da vazão média; sem P2/P3 o desalinhamento triplica (0,05 → 0,15 dB) mas a vazão quase não muda, porque o codebook 8 × 4 é largo; o `max_weight` (PF) troca vazão média por cauda (p5 +80 %); 2 cadeias de RF ganham ~4 % de vazão média e ~20 % na mediana. A indisponibilidade (~3,4 % dos UE-slots) vem de UEs sem candidato acima de −110 dBm (principalmente indoor): eles ficam em recuperação até o fim, já que falha de enlace de rádio não é modelada (§11). Esses números servem para verificar plausibilidade e sensibilidade, não são uma calibração.
 
 ## 11. Limitações
 

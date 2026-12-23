@@ -252,7 +252,15 @@ every 2 s on average).
 
 System-level study on `3gpp_umi_fr2` (seed 1, 2000 slots = 250 ms):
 
-STUDY_TABLE
+| case | mean tput (Mbit/s) | p5 tput | mean effective SINR (dB) | switches (Hz) | failures (Hz) | outage | blocked | misalignment (dB) |
+|---|---|---|---|---|---|---|---|---|
+| round_robin (catalog) | 24.33 | 1.43 | 19.11 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+| max_weight (pf) | 19.52 | 2.62 | 15.31 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+| no blockage | 25.24 | 1.43 | 19.71 | 1.41 | 0.19 | 0.032 | 0 | 0.039 |
+| no P2/P3 | 24.35 | 1.46 | 19.04 | 1.35 | 0.21 | 0.034 | 0.056 | 0.149 |
+| 2 RF chains | 25.39 | 1.62 | 18.68 | 1.96 | 0.23 | 0.034 | 0.056 | 0.054 |
+
+Blockage costs ~4 % of the mean throughput; without P2/P3 the misalignment triples (0.05 → 0.15 dB) but the throughput hardly changes, because the 8 × 4 codebook is wide; `max_weight` (PF) trades mean throughput for tail (p5 +80 %); 2 RF chains gain ~4 % mean and ~20 % median throughput. The outage (~3.4 % of the UE-slots) comes from UEs without a candidate above −110 dBm (mostly indoor): they stay in recovery until the end, since radio link failure is not modelled (§11). These numbers are a plausibility and sensitivity check, not a calibration.
 
 ## 11. Limitations
 

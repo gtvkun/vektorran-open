@@ -122,6 +122,10 @@ class BeamSchedulerBase(Component):
     PT-BR: Base comum: ``Params.retx_first`` e o auxiliar :meth:`take` (``K`` feixes distintos de uma ordenação).
     """
 
+    # False for greedy policies: the ``beam_scheduler_no_starvation`` contract does not apply
+    # PT: False para políticas gulosas: o contrato ``beam_scheduler_no_starvation`` não se aplica
+    starvation_free: bool = True
+
     class Params(ParamsModel):
         retx_first: bool = Field(True, description="Beams with a pending retransmission are pointed first.")
 
@@ -187,7 +191,7 @@ class RoundRobinBeams(BeamSchedulerBase):
             # the pointer moves past the last beam of the plain round-robin order that was served
             # PT: o ponteiro avança além do último feixe da ordem round-robin simples que foi servido
             pos = np.flatnonzero(np.isin(order, beams[beams >= 0]))
-            self._ptr[c] = (self._ptr[c] + int(pos.max()) + 1) % view.n_beams
+            self._ptr[c] = (self._ptr[c] + int(pos[-1]) + 1) % view.n_beams
         return out
 
 
@@ -205,6 +209,8 @@ class MaxWeightBeams(BeamSchedulerBase):
 
     PT-BR: Seleção gulosa de feixes por peso agregado (``beam_management.md`` §6); empates → menor índice de feixe.
     """
+
+    starvation_free = False  # greedy: may starve beams / PT: guloso: pode deixar feixes sem serviço
 
     class Params(BeamSchedulerBase.Params):
         metric: Literal["count", "pf", "queue"] = Field(

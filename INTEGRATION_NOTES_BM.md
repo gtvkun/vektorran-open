@@ -87,8 +87,20 @@ A bump is needed: **minor** (e.g. 1.8 → 1.9), additive only.
   a handover.
 - SISO path only (an error is raised with the MIMO path), downlink only (error with `link: ul/both`), not combined
   with `ris:` (error).
-- After a failed recovery the UE keeps searching; radio link failure and re-establishment are not modelled.
+- After a failed recovery the UE keeps searching; radio link failure and re-establishment are not modelled. On
+  `3gpp_umi_fr2` about 3.4 % of the UE-slots are in outage (UEs, mostly indoor, without a candidate above
+  −110 dBm stay in recovery); an RLF/re-establishment model would bound this.
 - "To be confirmed" values (listed in the spec §11): Q_out as −8 dB SINR, 10 ms recovery delay, −110 dBm candidate
   threshold, the L1-RSRP rounding and the TS 38.133 §10.1.6 table edges, and the TR 38.901 30 GHz calibration values
   of the catalog scenario (35 dBm, 13 dB noise figure, 4×8×2 panel).
-- `max_weight` is greedy and can starve beams (its recommended `no_starvation` contract warns).
+- `max_weight` is greedy and can starve beams (it declares `starvation_free = False`, so the
+  recommended `beam_scheduler_no_starvation` contract is skipped for it).
+
+## Test-suite note (worktree environment)
+
+In this worktree `PYTHONPATH=src` is needed (the editable install points to the main checkout). The subprocess
+sandbox drops `PYTHONPATH`, so its child imports the main checkout: `tests/test_llm.py::test_one_iteration_end_to_end_and_export`
+and `::test_cli_evolve_show_export` fail here (the old child config rejects the new `beam_management` key), and
+`tests/test_mcp.py::test_workspace_components_never_run_in_the_server` fails here and on the base commit too
+(sandbox read access to the worktree path). All three should pass once the branch is installed/merged; re-run them
+after integration.

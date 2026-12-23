@@ -97,12 +97,14 @@ def beam_scheduler_idle_without_demand(env: ContractEnv) -> None:
 
 @contract("beam_scheduler", severity="recommended")
 def beam_scheduler_no_starvation(env: ContractEnv) -> None:
-    """With a static view (no retransmission) every beam with demand is pointed within ``n_beams`` slots (greedy
-    policies such as ``max_weight`` may warn here).
+    """With a static view (no retransmission) every beam with demand is pointed within ``n_beams`` slots. Skipped
+    for classes that declare ``starvation_free = False`` (greedy policies such as ``max_weight``).
 
-    PT-BR: Com uma visão estática (sem retransmissão) todo feixe com demanda é apontado em até ``n_beams`` slots
-    (políticas gulosas como ``max_weight`` podem avisar aqui).
+    PT-BR: Com uma visão estática (sem retransmissão) todo feixe com demanda é apontado em até ``n_beams`` slots.
+    Ignorado para classes que declaram ``starvation_free = False`` (políticas gulosas como ``max_weight``).
     """
+    if not getattr(env.cls, "starvation_free", True):
+        return
     c, rng = env.make(), env.rng(0)
     view = _view(env)
     view.retx = np.zeros(view.n_ues, dtype=bool)
