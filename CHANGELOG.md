@@ -22,6 +22,18 @@ release is in the release notes page of the documentation.
   instead of ~1.2 s; a `Registry` class backs the module-level functions.
 
 ### Added
+- LLM-assisted design loops (`vektorran.llm`, CLI `vektor llm`, docs/specs/llm_design.md, tutorial 15):
+  `evolve-scheduler` evolves a scheduling metric `metric(v)` in the spirit of FunSearch (Romera-Paredes et al.,
+  Nature 2024) — top-k "best-shot" prompts, mutation/crossover, static check + contract tests + paired short runs
+  vs PF in the subprocess sandbox, SQLite program database with lineage and resume, export of the best program
+  as a `vektor new`-style component (`--export`, `vektor llm export`); `design-reward` designs `CellRewardTerm`
+  rewards in the spirit of Eureka (Ma et al., ICLR 2024) — short sandboxed trainings with the scaffold's
+  TorchDDPG or SB3, fitness on human-chosen KPIs vs PF, text reward reflection fed back to the LLM. Providers:
+  `LLMClient` protocol with `anthropic` (new extra `[llm]`, default `claude-opus-5-6`), OpenAI-compatible
+  (OpenAI, Ollama, vLLM via `--base-url`) and a deterministic offline `mock`; budgets (`--max-calls`,
+  `--max-tokens`, `--max-wall-s`); keys from environment variables only. Generated code runs only through
+  `mcp/sandbox.py` (new sandbox operation `llm_reward`; `vektorran.llm.*` except `vektorran.llm.program` is denied
+  to generated code).
 - Reconfigurable intelligent surfaces (interfaces v1.8, docs/specs/ris.md): optional scenario section `ris:`
   (explicit or per-cell panels), new kind `ris_control` (`random`, `aligned`, `codebook`, `external`), far-field
   cascaded BS→RIS→UE path (Tang et al. 2021) added in power to the TR 38.901 link plus Rician small-scale mixing;

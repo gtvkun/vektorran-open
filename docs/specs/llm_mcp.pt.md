@@ -85,12 +85,19 @@ Restrições do código gerado (verificadas por AST antes de importar): sem `imp
 
 ## 4. Busca automatizada guiada por LLM
 
+> **Estado.** §4.1 e §4.2 estão implementadas como `vektor llm design-reward` e `vektor llm evolve-scheduler`;
+> o projeto implementado está especificado em [`llm_design.md`](llm_design.md) (tutorial 15). Diferenças em
+> relação ao plano abaixo: a recompensa é um `CellRewardTerm` (`rl/extend.py`) em vez de uma função livre, a
+> aptidão é o ganho relativo pareado sobre o PF em KPIs escolhidos pelo humano, o banco de programas é uma
+> população única (ainda sem ilhas) e os padrões são menores (execuções curtas e com orçamento). §4.3 não
+> está implementada.
+
 ### 4.1 Projeto de recompensa estilo Eureka
 Referência: Y. J. Ma et al., "Eureka: Human-level reward design via coding large language models",
 arXiv:2310.12931, 2023 (ICLR 2024).
 - Entrada: descrição da tarefa (ex. "maximizar vazão com p95 de atraso de VoIP < 50 ms"), código-fonte
   das observações/estado disponíveis (`rl.md` §5–6: termos de recompensa e `SlotReport`).
-- Loop (`vektor llm eureka`): para iteração i = 1..N_iter (default 5):
+- Loop (`vektor llm design-reward`): para iteração i = 1..N_iter (default 5):
   1. LLM gera K candidatos (default 8) de função de recompensa em Python (assinatura
      `reward(report: SlotReport, prev: SlotReport, params) -> float`, mesmas restrições de §3).
   2. Cada candidato treina uma política curta (ex. PPO, `train_steps`=2·10⁵, seeds 2) no benchmark.

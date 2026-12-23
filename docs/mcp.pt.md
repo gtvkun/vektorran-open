@@ -106,6 +106,10 @@ e todo arquivo do workspace como hostil:
    citar componentes do workspace; `extends` de um cenário do workspace que usa plugins é recusado;
    textos de plugins e do workspace são marcados com `"untrusted": true`.
 
+**Laços de projeto com LLM.** `vektor llm evolve-scheduler` / `design-reward` ([spec](specs/llm_design.md))
+geram código sem cliente MCP; os candidatos passam pela mesma verificação estática e pelo mesmo sandbox em
+subprocesso, e nunca são importados pelo processo que roda o laço.
+
 **Risco residual.** O filho roda como o mesmo usuário do SO que o servidor. Um audit hook não é
 um sandbox de kernel: um bug numa extensão C (numpy, scipy) pode contorná-lo, e o código dentro
 do sandbox ainda pode ler a instalação do Python e o workspace e gastar o seu orçamento de

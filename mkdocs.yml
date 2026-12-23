@@ -49,6 +49,7 @@ plugins:
             12. CSI prediction: 12. Predição de CSI
             13. RIS: 13. RIS
             14. Non-terrestrial networks (NTN): 14. Redes não terrestres (NTN)
+            15. LLM-assisted design: 15. Projeto assistido por LLM
             How-to guides: Guias práticos
             Add a component: Adicionar um componente
             Plugin packages: Pacotes de plugin
@@ -99,6 +100,7 @@ nav:
       - 12. CSI prediction: tutorials/12-csi-prediction.md
       - 13. RIS: tutorials/13-ris.md
       - 14. Non-terrestrial networks (NTN): tutorials/14-ntn.md
+      - 15. LLM-assisted design: tutorials/15-llm-design.md
   - How-to guides:
       - Overview: howto/index.md
       - Add a component: howto/add-component.md
@@ -316,6 +318,7 @@ nav:
       - deployment: specs/deployment.md
       - fading: specs/fading.md
       - link_abstraction: specs/link_abstraction.md
+      - llm_design: specs/llm_design.md
       - llm_mcp: specs/llm_mcp.md
       - mobility: specs/mobility.md
       - ntn: specs/ntn.md

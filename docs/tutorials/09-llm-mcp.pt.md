@@ -113,3 +113,7 @@ LLM sempre pode ser reproduzido pela CLI:
 
 `docs/specs/llm_mcp.md`: o projeto das ferramentas, o fluxo de cenário a partir de texto, os
 ciclos de busca guiada por LLM e as salvaguardas.
+
+[Tutorial 15](15-llm-design.md): o LLM escreve o próprio código — métricas de escalonamento evoluídas
+(`vektor llm evolve-scheduler`) e termos de recompensa DRL (`vektor llm design-reward`), executados no mesmo
+sandbox ([spec](../specs/llm_design.md)).

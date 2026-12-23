@@ -102,6 +102,10 @@ file as hostile:
    workspace components; `extends` of a workspace scenario that itself uses plugins is refused;
    texts from plugins and the workspace are marked `"untrusted": true`.
 
+**LLM design loops.** `vektor llm evolve-scheduler` / `design-reward` ([spec](specs/llm_design.md)) generate
+code without an MCP client; their candidates go through the same static check and the same subprocess
+sandbox, and are never imported by the process that runs the loop.
+
 **Residual risk.** The child runs as the same OS user as the server. An audit hook is not a
 kernel sandbox: a bug in a C extension (numpy, scipy) could bypass it, and code inside the
 sandbox can still read the Python installation and the workspace and burn its CPU/time budget.

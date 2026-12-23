@@ -111,6 +111,16 @@ DENIED_MODULES = (
     "vektorran.phy.prediction.dataset",
     "vektorran.phy.prediction.evaluation",
     "vektorran.phy.prediction.training",
+    # LLM design loops: only ``vektorran.llm.program`` (the public API of evolved programs) is importable
+    # PT: laços de projeto com LLM: só ``vektorran.llm.program`` (a API pública dos programas evoluídos) é importável
+    "vektorran.llm.client",
+    "vektorran.llm.codegen",
+    "vektorran.llm.db",
+    "vektorran.llm.evolve",
+    "vektorran.llm.mock",
+    "vektorran.llm.prompts",
+    "vektorran.llm.reward",
+    "vektorran.llm.sandbox_ops",
 )
 #: Names importable from ``vektorran.core.registry`` (``import_path``/``load_plugins`` run code).
 # PT: nomes importáveis de ``vektorran.core.registry`` (``import_path``/``load_plugins`` executam código).
@@ -840,6 +850,21 @@ def _preimport(op: str) -> None:  # pragma: no cover - runs in the subprocess
     mods = {
         "contracts": ("vektorran.testing.contracts",),
         "job": ("vektorran.core.engine", "vektorran.studies.runner", "xarray", "pandas"),
+        "llm_reward": (
+            "torch",
+            "torch.optim",
+            "torch._dynamo",  # lazily imported by the optimizers; it writes os.environ (blocked by the guard)
+            # PT: importado sob demanda pelos otimizadores; escreve em os.environ (bloqueado pela guarda)
+            "torch._inductor.utils",
+            "gymnasium",
+            "stable_baselines3",
+            "vektorran.core.engine",
+            "vektorran.rl.env",
+            "vektorran.rl.evaluation",
+            "vektorran.rl.wrappers",
+            "vektorran.rl.sb3",
+            "vektorran.llm.sandbox_ops",
+        ),
     }.get(op, ("vektorran.core.engine", "vektorran.studies.runner", "vektorran.mcp.tools"))
     for mod in ("numpy", *mods):
         try:
@@ -906,12 +931,19 @@ def _op_plan(payload: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - r
     return _tools(payload)._plan_local(payload)
 
 
+def _op_llm_reward(payload: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - runs in the subprocess
+    from vektorran.llm.sandbox_ops import train_reward
+
+    return train_reward(payload)
+
+
 _OPS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "contracts": _op_contracts,
     "job": _op_job,
     "validate": _op_validate,
     "resolve": _op_resolve,
     "plan": _op_plan,
+    "llm_reward": _op_llm_reward,
 }
 
 

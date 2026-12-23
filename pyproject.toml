@@ -45,11 +45,15 @@ rl = ["gymnasium>=0.29", "pettingzoo>=1.24", "stable-baselines3>=2.2", "torch>=2
 optim = ["cvxpy>=1.6", "highspy>=1.7"]
 bler = ["sionna>=0.18"]
 mcp = ["mcp>=1.0"]
+# LLM design loops (`vektor llm`): the official Anthropic SDK; the OpenAI-compatible and mock backends need nothing
+# PT: laços de projeto com LLM (`vektor llm`): o SDK oficial da Anthropic; os backends compatível com OpenAI e mock não
+# PT: precisam de nada
+llm = ["anthropic>=1.0"]
 onnx = ["onnx>=1.15", "onnxruntime>=1.17"]
 ml = ["torch>=2.1", "onnx>=1.15", "onnxruntime>=1.17"]
 io = ["pandas>=2.0", "pyarrow>=14", "h5netcdf>=1.2"]
 # every runtime extra except `bler` (Sionna pulls TensorFlow) / PT: todas as extras de execução, exceto `bler`
-all = ["vektorran[rl,onnx,gui,optim,mcp,io]"]
+all = ["vektorran[rl,onnx,gui,optim,mcp,io,llm]"]
 dev = [
   "pytest>=8",
   "pytest-xdist>=3.5",
@@ -147,6 +151,7 @@ warn_redundant_casts = true
 # PT: bibliotecas de terceiros sem informação de tipos (ou extras opcionais ausentes da instalação núcleo)
 [[tool.mypy.overrides]]
 module = [
+  "anthropic.*",
   "bokeh.*",
   "cvxpy.*",
   "gymnasium.*",

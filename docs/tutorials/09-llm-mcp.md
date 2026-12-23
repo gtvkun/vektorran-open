@@ -109,3 +109,7 @@ reproduced from the CLI:
 
 `docs/specs/llm_mcp.md`: the design of the tools, the scenario-from-text flow, the
 LLM-guided search loops and the safeguards.
+
+[Tutorial 15](15-llm-design.md): the LLM writes the code itself — evolved scheduling metrics
+(`vektor llm evolve-scheduler`) and DRL reward terms (`vektor llm design-reward`), run in the same
+sandbox ([spec](../specs/llm_design.md)).

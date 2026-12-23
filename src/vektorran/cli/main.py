@@ -1,22 +1,22 @@
 """``vektor`` command line interface (typer + rich).
 
 Commands: ``catalog``, ``show``, ``scenarios``, ``new``, ``test``, ``run``, ``compare``,
-``sweep``, ``rl``, ``gui``, ``mcp``. The heavy lifting lives in :mod:`vektorran.studies` (shared with
-the MCP server); this module only parses arguments and renders output.
+``sweep``, ``rl``, ``csi``, ``llm``, ``gui``, ``mcp``. The heavy lifting lives in :mod:`vektorran.studies`
+(shared with the MCP server); this module only parses arguments and renders output.
 
 Each command group lives in its own module (``inspect_cmds``, ``study_cmds``, ``dev_cmds``, ``rl_cmds``,
-``csi_tools``, ``service_cmds``); heavy modules are imported only when a command runs, so ``vektor --help`` is
-fast.
+``csi_tools``, ``llm_cmds``, ``service_cmds``); heavy modules are imported only when a command runs, so
+``vektor --help`` is fast.
 
 PT-BR: Interface de linha de comando ``vektor`` (typer + rich).
 
 Comandos: ``catalog``, ``show``, ``scenarios``, ``new``, ``test``, ``run``, ``compare``, ``sweep``, ``rl``,
-``gui``, ``mcp``. O trabalho pesado fica em :mod:`vektorran.studies` (compartilhado com o servidor MCP); este
-módulo só interpreta argumentos e renderiza a saída. A ajuda dos comandos segue ``VEKTORRAN_LANG`` (``pt`` mostra
-a parte PT-BR das docstrings).
+``csi``, ``llm``, ``gui``, ``mcp``. O trabalho pesado fica em :mod:`vektorran.studies` (compartilhado com o
+servidor MCP); este módulo só interpreta argumentos e renderiza a saída. A ajuda dos comandos segue
+``VEKTORRAN_LANG`` (``pt`` mostra a parte PT-BR das docstrings).
 
 Cada grupo de comandos fica no seu módulo (``inspect_cmds``, ``study_cmds``, ``dev_cmds``, ``rl_cmds``,
-``csi_tools``, ``service_cmds``); os módulos pesados só são importados quando um comando roda, então o
+``csi_tools``, ``llm_cmds``, ``service_cmds``); os módulos pesados só são importados quando um comando roda, então o
 ``vektor --help`` é rápido.
 """
 
@@ -28,7 +28,7 @@ import sys
 
 import typer
 
-from vektorran.cli import csi_tools, dev_cmds, inspect_cmds, rl_cmds, service_cmds, study_cmds
+from vektorran.cli import csi_tools, dev_cmds, inspect_cmds, llm_cmds, rl_cmds, service_cmds, study_cmds
 
 # EN: Names that lived in this module before the split (kept importable from ``vektorran.cli.main``).
 # PT: Nomes que ficavam neste módulo antes da divisão (continuam importáveis de ``vektorran.cli.main``).
@@ -88,6 +88,7 @@ study_cmds.register(app)  # run, compare, sweep
 dev_cmds.register(app)  # test, new
 rl_cmds.register(app)  # rl ...
 csi_tools.register(app)  # csi ...
+llm_cmds.register(app)  # llm ...
 service_cmds.register(app)  # gui, mcp ...
 
 
@@ -99,6 +100,7 @@ service_cmds.register(app)  # gui, mcp ...
 _GROUP_HELP_PT = {
     "rl": "Aprendizado por reforço: treinar / avaliar agentes SB3, gravar datasets (precisa de `rl`).",
     "mcp": "Servidor Model Context Protocol para clientes LLM (precisa do extra `mcp`).",
+    "llm": "Projeto assistido por LLM: evoluir métricas de escalonamento, projetar recompensas DRL (mock offline).",
 }
 
 

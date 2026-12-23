@@ -22,6 +22,7 @@ exactly with the same version and seed.
 | 12 | [CSI prediction (AR, Kalman, GRU)](12-csi-prediction.md) | `examples/12_csi_prediction.py`, `vektor csi` | ~40 min (dataset + evaluation grid, 2 processes) |
 | 13 | [Reconfigurable intelligent surfaces (RIS)](13-ris.md) | `6g_ris_uma`, `6g_ris_drl` | ~1 min (6 runs of 300 slots) |
 | 14 | [Non-terrestrial networks (NTN)](14-ntn.md) | `ntn_leo600`, `ntn_geo` | ~2 min |
+| 15 | [LLM-assisted design: evolved schedulers and rewards](15-llm-design.md) | `vektor llm` (offline mock) | ~1.5 min (evolve) + ~2 min (reward design) |
 
 Run every script from the repository root (`python examples/...`) after
 `pip install -e ".[dev]"`. Plots need matplotlib (`pip install matplotlib`).
