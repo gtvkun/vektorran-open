@@ -9,6 +9,12 @@ chosen before its scheduling, ``beam_management.md`` §7). ``neutral()`` is the 
 left to the fallback (round robin). Without an attached simulator (contract tests) the beam part is sized by
 ``n_beams`` × ``n_rf``.
 
+With ``beam_space: box`` the beam part is a continuous ``Box(-1, 1, (K, n_beams + 1))`` of per-beam scores (column
+``n_beams`` = fallback) for DDPG/TD3/SAC: chain ``k`` takes the best-scored beam not taken by an earlier chain
+(argmax). Discrete actions are rounded to the nearest integer; values outside ``[0, n_beams]`` raise
+``ValueError``; a chain repeating an earlier chain's beam is left to the fallback. ``from_allocation`` fills the
+beam part with the beams the cell actually pointed in the slot (imitation of the beam scheduler).
+
 PT-BR: Ação de RL ``beam_select``: uma ação de escalonamento mais os feixes analógicos da célula agente
 (``docs/specs/beam_management.md`` §8).
 
@@ -19,11 +25,17 @@ agente pela política ``beam_scheduler/external`` do cenário e vale a partir do
 escolhidos antes do seu escalonamento, ``beam_management.md`` §7). ``neutral()`` é a ação neutra interna com toda
 cadeia deixada à reserva (round robin). Sem um simulador anexado (testes de contrato) a parte de feixe é
 dimensionada por ``n_beams`` × ``n_rf``.
+
+Com ``beam_space: box`` a parte de feixe é um ``Box(-1, 1, (K, n_beams + 1))`` contínuo de notas por feixe (coluna
+``n_beams`` = reserva) para DDPG/TD3/SAC: a cadeia ``k`` pega o feixe de maior nota não pego por uma cadeia anterior
+(argmax). Ações discretas são arredondadas para o inteiro mais próximo; valores fora de ``[0, n_beams]`` levantam
+``ValueError``; uma cadeia que repete o feixe de uma cadeia anterior é deixada à reserva. ``from_allocation``
+preenche a parte de feixe com os feixes que a célula de fato apontou no slot (imitação do escalonador de feixes).
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import Field
@@ -54,7 +66,7 @@ from vektorran.rl.view import CellView
     status="tested",
     author="VektorRAN contributors",
     requires_extra="rl",
-    examples=[{"inner": {"name": "rb_discrete"}}, {"n_rf": 2}],
+    examples=[{"inner": {"name": "rb_discrete"}}, {"n_rf": 2}, {"beam_space": "box", "n_rf": 2}],
 )
 class BeamSelectAction(ActionBase):
     """Scheduling action + analog beams of the agent cell (module docstring).
@@ -66,6 +78,10 @@ class BeamSelectAction(ActionBase):
         inner: Any = Field("scores", description="Inner scheduling action (name or {name, params}).")
         n_beams: int = Field(32, ge=1, description="Beams of the codebook when no simulator is attached.")
         n_rf: int = Field(1, ge=1, description="RF chains when no simulator is attached.")
+        beam_space: Literal["discrete", "box"] = Field(
+            "discrete",
+            description="Beam part: MultiDiscrete beam per chain, or Box per-beam scores per chain (argmax).",
+        )
 
     params: Params
 
@@ -104,14 +120,59 @@ class BeamSelectAction(ActionBase):
 
     def _beam_space(self) -> Any:
         n_b, n_rf = self._sizes()
+        if self.params.beam_space == "box":
+            return gym_spaces().Box(-1.0, 1.0, (n_rf, n_b + 1), dtype=np.float32)
         return gym_spaces().MultiDiscrete(np.full(n_rf, n_b + 1, dtype=np.int64))
+
+    def _encode(self, beams: np.ndarray) -> Any:
+        """Beam part of an action for ``beams`` [K] (``-1`` / ``≥ n_beams`` = fallback).
+
+        PT-BR: Parte de feixe de uma ação para ``beams`` [K] (``-1`` / ``≥ n_beams`` = reserva).
+        """
+        n_b, n_rf = self._sizes()
+        b = np.asarray(beams, dtype=np.int64).reshape(-1)[:n_rf]
+        idx = np.full(n_rf, n_b, dtype=np.int64)
+        idx[: b.size] = np.where((b >= 0) & (b < n_b), b, n_b)
+        if self.params.beam_space == "box":
+            x = np.full((n_rf, n_b + 1), -1.0, dtype=np.float32)
+            x[np.arange(n_rf), idx] = 1.0
+            return x
+        return idx
+
+    def _decode(self, action: Any) -> np.ndarray:
+        """[K] beam per chain of the beam part (``n_beams`` = fallback; a repeated beam falls back).
+
+        PT-BR: [K] feixe por cadeia da parte de feixe (``n_beams`` = reserva; um feixe repetido vai à reserva).
+        """
+        n_b, n_rf = self._sizes()
+        if self.params.beam_space == "box":
+            x = np.asarray(action, dtype=float).reshape(n_rf, n_b + 1)
+            out = np.full(n_rf, n_b, dtype=np.int64)
+            taken = np.zeros(n_b + 1, dtype=bool)
+            for k in range(n_rf):
+                sc = np.where(taken, -np.inf, np.nan_to_num(x[k], nan=-np.inf))
+                sc[n_b] = np.nan_to_num(x[k, n_b], nan=-np.inf)  # fallback always allowed / PT: reserva sempre
+                b = int(np.argmax(sc))
+                out[k] = b
+                if b < n_b:
+                    taken[b] = True
+            return out
+        raw = np.asarray(action).reshape(-1)[:n_rf]
+        idx = np.rint(raw).astype(np.int64) if raw.dtype.kind == "f" else raw.astype(np.int64)
+        if np.any((idx < 0) | (idx > n_b)):
+            raise ValueError(f"action beam_select: beam indices must be in [0, {n_b}] ({n_b} = fallback)")
+        seen: set[int] = set()
+        for k, b in enumerate(idx):
+            if b < n_b and int(b) in seen:
+                idx[k] = n_b
+            seen.add(int(b))
+        return idx
 
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().Dict({"sched": self.inner.space(info), "beam": self._beam_space()})
 
     def neutral(self) -> Any:
-        n_b, n_rf = self._sizes()
-        return {"sched": self.inner.neutral(), "beam": np.full(n_rf, n_b, dtype=np.int64)}
+        return {"sched": self.inner.neutral(), "beam": self._encode(np.full(self._sizes()[1], -1))}
 
     def mask(self, ctx: SlotContext, *, view: CellView | None = None) -> np.ndarray | None:
         return self.inner.mask(ctx, view=view)
@@ -119,6 +180,9 @@ class BeamSelectAction(ActionBase):
     def from_allocation(self, alloc: Allocation, ctx: SlotContext, view: CellView, scheduler: str = "") -> Any:
         out = self.neutral()
         out["sched"] = self.inner.from_allocation(alloc, ctx, view, scheduler)
+        bm = getattr(self.sim, "bm", None) if self._ctl is not None else None
+        if bm is not None:  # beams the cell pointed in the slot / PT: feixes que a célula apontou no slot
+            out["beam"] = self._encode(bm.active[int(view.cell)])
         return out
 
     def apply_beams(self, action: Any, cell: int) -> None:
@@ -130,12 +194,12 @@ class BeamSelectAction(ActionBase):
         """
         if self._ctl is None:
             return
-        n_b, n_rf = self._sizes()
-        idx = np.asarray(action, dtype=np.int64).reshape(-1)[:n_rf]
-        if idx.size == 0 or np.all((idx < 0) | (idx >= n_b)):
+        n_b = self._sizes()[0]
+        idx = self._decode(action)
+        if idx.size == 0 or np.all(idx >= n_b):
             self._ctl.clear(int(cell))
             return
-        self._ctl.set_beams(int(cell), np.where((idx >= 0) & (idx < n_b), idx, -1))
+        self._ctl.set_beams(int(cell), np.where(idx < n_b, idx, -1))
 
     def to_scheduler(self, action: Any, ctx: SlotContext, *, view: CellView | None = None) -> Decision:
         v = self.view_of(ctx, view)

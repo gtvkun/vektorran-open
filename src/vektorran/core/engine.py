@@ -709,7 +709,8 @@ class Simulator:
         PT-BR: [C,U] SINR wideband a plena carga se cada célula fosse a servidora.
         """
         rx = self.links.rx_rb_mw
-        return lin2db(rx / (rx.sum(axis=0) - rx + self.noise_rb_mw))
+        ri = rx if self.bm is None else self.bm.interference_rx(rx)  # BM: expected beams / PT: GF: feixes esperados
+        return lin2db(rx / (ri.sum(axis=0) - ri + self.noise_rb_mw))
 
     def _set_serving(self, new_serving: np.ndarray) -> None:
         """Change the serving cells (v1.1): updates ``links.serving_cell``, bumps
@@ -756,6 +757,10 @@ class Simulator:
         rx = self.links.rx_rb_mw
         u = np.arange(self.info.n_ues)
         s = rx[self.ues.serving_cell, u]
+        if self.bm is not None:  # BM: interferers on their expected beams / PT: GF: interferentes nos feixes esperados
+            ri = self.bm.interference_rx(rx, self.ues.serving_cell)
+            self.wideband_sinr_db = lin2db(s / (ri.sum(axis=0) - ri[self.ues.serving_cell, u] + self.noise_rb_mw))
+            return
         self.wideband_sinr_db = lin2db(s / (rx.sum(axis=0) - s + self.noise_rb_mw))
 
     # ================================================================== slot
@@ -826,7 +831,7 @@ class Simulator:
         self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])
         elig = self.eligible_base
         if self.bm is not None:  # beam management: beams of the slot / PT: gestão de feixes: feixes do slot
-            self._rxp = self.bm.begin_slot(slot, self._rxp, fo)
+            self._rxp = self.bm.begin_slot(slot, self._rxp, fo, elig)
             elig = self.bm.eligible(elig)
 
         # 5. CSI (measurement with the previous slot's load or full load) -> LA estimates

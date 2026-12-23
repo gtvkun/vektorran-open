@@ -1,14 +1,15 @@
 # TR 38.901 UMi-Street Canyon at FR2 (28 GHz, 100 MHz, mu = 3 / 120 kHz, 66 PRB) with analog
 # beamforming and beam management (docs/specs/beam_management.md).
 # 7 sites x 3 sectors with wrap-around (ISD 200 m, h_BS 10 m), 10 UEs per sector, 20 % indoor,
-# 3 km/h of the UEs moving in straight lines at 30 km/h (outdoor vehicular-like users).
+# every UE moving in a straight line at 30 km/h.
 # BS: one 4x8 dual-polarized panel (TR 38.901 Tab. 7.8-2 style, 0.5 lambda) per sector, 35 dBm,
 # a 8 x 4 grid of fixed analog beams (azimuth -52.5..52.5 deg, LCS zenith 95..125 deg), one RF
 # chain (one beam per cell and slot), round-robin beam scheduling then PF inside the beam.
 # UE: a 1x4 panel of isotropic elements with 4 receive beams, random bearing; noise figure 13 dB.
 # Beam management: SSB burst every 20 ms (P1), CSI-RS refinement around the serving beam every 5 ms
 # (P2/P3), periodic L1-RSRP reports (2 best beams, 7+4 bit quantization) every 5 ms with 1 ms delay,
-# beam failure detection (Qout -8 dB, 3 instances, timer 4 periods) and recovery (10 ms), and a
+# beam failure detection (Qout -8 dB, 3 instances, timer 4 periods), recovery (10 ms; radio link
+# failure and re-establishment on the best SSB after beamFailureRecoveryTimer = 100 ms), and a
 # two-state Markov human blockage of the LOS links (20 dB, 200 ms mean, every 2 s on average).
 # The 35 dBm / 13 dB / 4x8x2 values follow the 30 GHz column of TR 38.901 Tab. 7.8-1/7.8-2 (to be
 # confirmed, see docs/specs/beam_management.md §9); the blockage and BFR timers are assumptions.

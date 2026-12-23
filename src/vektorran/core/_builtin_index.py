@@ -156,6 +156,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "uplink": "vektorran.uplink.metrics:UplinkMetric",
     },
     "observation": {
+        "beam_features": "vektorran.beam.rl_observation:BeamFeatures",
         "graph": "vektorran.rl.observations:GraphObservation",
         "ue_features": "vektorran.rl.observations:UeFeatures",
         "ue_features_csi": "vektorran.rl.csi_pred_obs:UeFeaturesCsi",

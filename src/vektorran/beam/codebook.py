@@ -44,6 +44,10 @@ L1_RSRP_DIFF_LEVELS = 16
 
 
 def _axis(n: int, lo: float, hi: float) -> Array:
+    """[n] uniform angles from ``lo`` to ``hi`` (deg); a single angle is the middle of the range.
+
+    PT-BR: [n] ângulos uniformes de ``lo`` a ``hi`` (graus); um único ângulo é o meio da faixa.
+    """
     return np.array([0.5 * (lo + hi)]) if n == 1 else np.linspace(lo, hi, n)
 
 
@@ -79,8 +83,8 @@ def _gains_db(panel: Any, th_p: Array, ph_p: Array, w: Array, sel: Array) -> Arr
 
     PT-BR: [..., NB] ganho do elemento + fator de arranjo (dB) para as direções no LCS ``(th_p, ph_p)``.
     """
-    a = steering_lcs(th_p, ph_p, panel.element_pos[sel])  # [..., E']
-    af = np.abs(a @ w) ** 2  # [..., NB]
+    a = steering_lcs(th_p, ph_p, panel.element_pos[sel])  # [..., E'] / PT: [..., E']
+    af = np.abs(a @ w) ** 2  # [..., NB] / PT: [..., NB]
     return np.asarray(panel.element_gain_db(th_p, ph_p))[..., None] + 10.0 * np.log10(np.maximum(af, 1e-30))
 
 
@@ -106,26 +110,33 @@ def ue_beam_gains_db(
     PT-BR: [C, n, NB_ue] ganho (dBi) de todo feixe do UE na direção das BSs: a direção de chegada do enlace (c, u) é o
     inverso da sua direção de partida ``(180° − θ, φ + 180°)``; orientação do UE [n, 3].
     """
-    th_a = (180.0 - np.asarray(theta_deg, dtype=float)).T  # [n, C]
+    th_a = (180.0 - np.asarray(theta_deg, dtype=float)).T  # [n, C] / PT: [n, C]
     ph_a = (np.asarray(phi_deg, dtype=float) + 180.0).T
     th_p, ph_p, _ = panel._lcs(th_a, ph_a, ue_orientation_deg)
     return np.transpose(_gains_db(panel, th_p, ph_p, w, sel), (1, 0, 2))
 
 
 def quantize_l1_rsrp(rsrp_dbm: Array) -> Array:
-    """Reported L1-RSRP values [..., N] of beams sorted by decreasing RSRP (TS 38.214 §5.2.1.4.3): the strongest
-    is clipped to [−140, −44] dBm with a 1 dB step (7 bits), the others are reported as a 4-bit differential with a
-    2 dB step below it. Rounding towards the lower interval edge (to be confirmed against the tables of
-    TS 38.133 §10.1.6, ``beam_management.md`` §3.2).
+    """Reported L1-RSRP values [..., N] of beams sorted by decreasing RSRP (TS 38.214 §5.2.1.4.3, mapping of
+    TS 38.133 §10.1.6.1). The strongest is reported with 7 bits and a 1 dB step: the value is the lower edge of its
+    1 dB interval ``[k, k+1)``, saturated to −140 dBm (``< −140``) and −44 dBm (``≥ −44``). The others are a 4-bit
+    differential with a 2 dB step relative to the **largest measured** value: ``Δ = r_max − r`` in ``[2d, 2d+2)``
+    → level ``d`` (0…15, level 15 = ``Δ ≥ 30 dB``), reported as ``top − 2d``. The exact edge intervals of the
+    tables are to be confirmed (``beam_management.md`` §3.2).
 
-    PT-BR: Valores de L1-RSRP reportados [..., N] de feixes ordenados por RSRP decrescente (TS 38.214 §5.2.1.4.3): o
-    mais forte é limitado a [−140, −44] dBm com passo de 1 dB (7 bits), os demais são reportados como diferencial de
-    4 bits com passo de 2 dB abaixo dele. Arredondamento para a borda inferior do intervalo (a confirmar com as
-    tabelas da TS 38.133 §10.1.6, ``beam_management.md`` §3.2).
+    PT-BR: Valores de L1-RSRP reportados [..., N] de feixes ordenados por RSRP decrescente (TS 38.214 §5.2.1.4.3,
+    mapeamento da TS 38.133 §10.1.6.1). O mais forte é reportado com 7 bits e passo de 1 dB: o valor é a borda
+    inferior do seu intervalo de 1 dB ``[k, k+1)``, saturado em −140 dBm (``< −140``) e −44 dBm (``≥ −44``). Os
+    demais são um diferencial de 4 bits com passo de 2 dB em relação ao **maior valor medido**:
+    ``Δ = r_max − r`` em ``[2d, 2d+2)`` → nível ``d`` (0…15, nível 15 = ``Δ ≥ 30 dB``), reportado como
+    ``top − 2d``. Os intervalos exatos das bordas das tabelas estão a confirmar (``beam_management.md`` §3.2).
     """
     r = np.asarray(rsrp_dbm, dtype=float)
-    top = np.clip(np.floor(r[..., :1]), L1_RSRP_MIN_DBM, L1_RSRP_MAX_DBM)
-    d = np.clip(np.floor((top - r[..., 1:]) / L1_RSRP_DIFF_STEP_DB), 0, L1_RSRP_DIFF_LEVELS - 1)
+    r_max = r[..., :1]
+    top = np.clip(np.floor(r_max), L1_RSRP_MIN_DBM, L1_RSRP_MAX_DBM)
+    with np.errstate(invalid="ignore"):
+        delta = np.where(np.isfinite(r_max), r_max - r[..., 1:], np.inf)
+    d = np.clip(np.floor(delta / L1_RSRP_DIFF_STEP_DB), 0, L1_RSRP_DIFF_LEVELS - 1)
     return np.concatenate([top, top - L1_RSRP_DIFF_STEP_DB * d], axis=-1)
 
 

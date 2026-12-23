@@ -480,6 +480,9 @@ class RisConfig(_Section):
 #: Maximum number of candidate SS/PBCH blocks in a half frame above 6 GHz (TS 38.213 V17 §4.1: L_max = 64).
 # PT: Número máximo de blocos SS/PBCH candidatos num meio quadro acima de 6 GHz (TS 38.213 V17 §4.1: L_max = 64).
 SSB_L_MAX_FR2 = 64
+#: beamFailureRecoveryTimer values (TS 38.331 BeamFailureRecoveryConfig, ms).
+# PT: Valores do beamFailureRecoveryTimer (TS 38.331 BeamFailureRecoveryConfig, ms).
+BFR_TIMER_MS = (10.0, 20.0, 40.0, 60.0, 80.0, 100.0, 150.0, 200.0)
 
 
 class BeamCodebookConfig(_Section):
@@ -523,8 +526,19 @@ class UeBeamConfig(_Section):
     az_max_deg: float = Field(60.0, ge=-180, le=180, description="Last LCS azimuth of the UE grid (deg).")
     zen_min_deg: float = Field(90.0, ge=0, le=180, description="First LCS zenith of the UE grid (deg).")
     zen_max_deg: float = Field(90.0, ge=0, le=180, description="Last LCS zenith of the UE grid (deg).")
-    orientation: Literal["random", "fixed"] = Field(
-        "random", description="UE bearing: uniform in [0, 360) (TR 38.901 Tab. 7.8-1) or 0 deg for every UE."
+    element: Literal["isotropic", "tr38901"] = Field(
+        "isotropic",
+        description=(
+            "UE element pattern: isotropic (a planar array then has a mirror back lobe) or the TR 38.901 "
+            "Tab. 7.3-1 pattern (30 dB front-to-back)."
+        ),
+    )
+    orientation: Literal["random", "fixed", "motion"] = Field(
+        "random",
+        description=(
+            "UE bearing: uniform in [0, 360) (TR 38.901 Tab. 7.8-1), 0 deg for every UE, or the direction of "
+            "motion (updated at every large-scale refresh; random while static)."
+        ),
     )
 
 
@@ -565,8 +579,21 @@ class BeamFailureConfig(_Section):
         10.0, ge=0, description="Candidate beam → recovered link (RACH + gNB response) delay (ms)."
     )
     recovery_timer_ms: float = Field(
-        100.0, gt=0, description="beamFailureRecoveryTimer: give up after this long without a candidate (ms)."
+        100.0,
+        description=(
+            "beamFailureRecoveryTimer (TS 38.331: 10, 20, 40, 60, 80, 100, 150, 200 ms): at expiry without a "
+            "candidate the UE declares radio link failure and re-establishes on the best SSB."
+        ),
     )
+
+    @model_validator(mode="after")
+    def _timer(self) -> BeamFailureConfig:
+        if self.recovery_timer_ms not in BFR_TIMER_MS:
+            raise ValueError(
+                "beam_management.failure.recovery_timer_ms must be one of 10, 20, 40, 60, 80, 100, 150, 200 "
+                "(TS 38.331 beamFailureRecoveryTimer)"
+            )
+        return self
 
 
 class BeamBlockageConfig(_Section):
@@ -597,8 +624,18 @@ class BeamManagementConfig(_Section):
     ssb_period_ms: float = Field(
         20.0, description="SSB burst periodicity (TS 38.331 ssb-periodicityServingCell: 5, 10, 20, 40, 80, 160 ms)."
     )
+    ssb_scs_khz: Literal[15, 30, 120, 240] | None = Field(
+        None,
+        description=(
+            "SSB subcarrier spacing (TS 38.213 §4.1: 15/30 kHz in FR1, 120/240 kHz in FR2; None = 30 / 120). "
+            "Checked against the carrier; the SSB burst itself is instantaneous."
+        ),
+    )
     p2_period_slots: int | None = Field(
         None, ge=1, description="CSI-RS beam refinement (P2/P3) around the serving beam every n slots (None = off)."
+    )
+    p3: bool = Field(
+        True, description="UE receive-beam refinement (P3) at the P2/P3 occasions (P1 always selects the UE beam)."
     )
     report: BeamReportConfig = Field(default_factory=BeamReportConfig)
     failure: BeamFailureConfig = Field(default_factory=BeamFailureConfig)

@@ -180,18 +180,22 @@ class RoundRobinBeams(BeamSchedulerBase):
             self._ptr = np.zeros(view.n_cells, dtype=np.int64)
         has = view.beam_weight(np.ones(view.n_ues)) > 0
         rx = view.beam_weight(np.ones(view.n_ues), view.retx) > 0 if self.params.retx_first else None
-        out = np.full((view.n_cells, view.n_rf), -1, dtype=np.int64)
-        base = np.arange(view.n_beams)
-        for c in range(view.n_cells):
-            if not has[c].any():
-                continue
-            order = (base + self._ptr[c]) % view.n_beams
-            beams = self.take(order, has[c], view.n_rf, None if rx is None else rx[c])
-            out[c] = beams
-            # the pointer moves past the last beam of the plain round-robin order that was served
-            # PT: o ponteiro avança além do último feixe da ordem round-robin simples que foi servido
-            pos = np.flatnonzero(np.isin(order, beams[beams >= 0]))
-            self._ptr[c] = (self._ptr[c] + int(pos[-1]) + 1) % view.n_beams
+        # vectorized over the cells: rank the beams with demand by (retransmission first, round-robin position)
+        # PT: vetorizado nas células: ordena os feixes com demanda por (retransmissão primeiro, posição round-robin)
+        nb = view.n_beams
+        pos = np.arange(nb)
+        order = (pos[None, :] + self._ptr[:, None]) % nb  # [C,NB] / PT: [C,NB]
+        ok = np.take_along_axis(has, order, 1)
+        late = np.zeros_like(ok) if rx is None else ~np.take_along_axis(rx, order, 1)
+        key = np.where(ok, late * nb + pos[None, :], 2 * nb)
+        idx = np.argsort(key, axis=1, kind="stable")[:, : view.n_rf]
+        sel = np.take_along_axis(key, idx, 1) < 2 * nb
+        out = np.where(sel, np.take_along_axis(order, idx, 1), -1).astype(np.int64)
+        # the pointer moves past the last beam of the plain round-robin order that was served
+        # PT: o ponteiro avança além do último feixe da ordem round-robin simples que foi servido
+        last = np.where(sel, idx, -1).max(axis=1)
+        upd = last >= 0
+        self._ptr[upd] = (self._ptr[upd] + last[upd] + 1) % nb
         return out
 
 
@@ -246,7 +250,8 @@ class MaxWeightBeams(BeamSchedulerBase):
     summary="Beams commanded from outside (set_beams, RL action beam_select), applied at the next slot.",
     description=(
         "Cells without a command (or after clear()) use round robin over the beams with demand; chains a command "
-        "leaves at -1 (or outside [0, n_beams)) are filled by that round robin. A command is kept until replaced."
+        "leaves at -1 are filled by that round robin. A command is kept until replaced; invalid commands (cell, "
+        "non-integer, duplicate or out-of-range beams) raise ValueError."
     ),
     references=["docs/specs/beam_management.md §6, §8", _REF_BM],
     status="tested",
@@ -266,14 +271,30 @@ class ExternalBeams(RoundRobinBeams):
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self._cmd: dict[int, Array] = {}
+        self._n_cells = int(info.n_cells)
 
     def set_beams(self, cell: int, beams: Array | list[int]) -> None:
         """Command the beams of ``cell`` from the next slot on (``-1`` = chain left to the round-robin fallback).
+        Raises ``ValueError`` for a cell outside ``[0, n_cells)``, non-integer values, values below ``-1`` or the
+        same beam twice; beams ``≥ n_beams`` are rejected at the next :meth:`select`.
 
         PT-BR: Comanda os feixes da ``cell`` a partir do próximo slot (``-1`` = cadeia deixada ao round robin de
-        reserva).
+        reserva). Levanta ``ValueError`` para uma célula fora de ``[0, n_cells)``, valores não inteiros, valores
+        abaixo de ``-1`` ou o mesmo feixe duas vezes; feixes ``≥ n_beams`` são rejeitados no próximo :meth:`select`.
         """
-        self._cmd[int(cell)] = np.asarray(beams, dtype=np.int64).reshape(-1).copy()
+        c = int(cell)
+        if not 0 <= c < self._n_cells:
+            raise ValueError(f"beam_scheduler/external: cell {c} outside [0, {self._n_cells})")
+        raw = np.asarray(beams).reshape(-1)
+        if raw.dtype.kind == "f" and not np.all(np.isfinite(raw) & (raw == np.round(raw))):
+            raise ValueError("beam_scheduler/external: beam indices must be integers")
+        b = raw.astype(np.int64)
+        if np.any(b < -1):
+            raise ValueError("beam_scheduler/external: beam indices must be >= -1 (-1 = fallback)")
+        on = b[b >= 0]
+        if np.unique(on).size != on.size:
+            raise ValueError(f"beam_scheduler/external: cell {c} commands the same beam twice")
+        self._cmd[c] = b.copy()
 
     def clear(self, cell: int | None = None) -> None:
         """Drop the command of ``cell`` (``None`` = every cell).
@@ -288,10 +309,9 @@ class ExternalBeams(RoundRobinBeams):
     def select(self, slot: int, view: BeamView, rng: np.random.Generator) -> Array:
         out = super().select(slot, view, rng)
         for c, cmd in self._cmd.items():
-            if not 0 <= c < view.n_cells:
-                continue
-            ok = cmd[(cmd >= 0) & (cmd < view.n_beams)]
-            ok = ok[np.sort(np.unique(ok, return_index=True)[1])][: view.n_rf]
+            if np.any(cmd >= view.n_beams):
+                raise ValueError(f"beam_scheduler/external: cell {c} commands a beam >= n_beams = {view.n_beams}")
+            ok = cmd[cmd >= 0][: view.n_rf]
             fill = out[c][(out[c] >= 0) & ~np.isin(out[c], ok)]
             row = np.full(view.n_rf, -1, dtype=np.int64)
             both = np.concatenate([ok, fill])[: view.n_rf]

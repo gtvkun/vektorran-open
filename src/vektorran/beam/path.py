@@ -50,6 +50,7 @@ bloqueio.
 from __future__ import annotations
 
 import math
+import warnings
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -77,7 +78,81 @@ Array = np.ndarray
 # PT: Período mínimo da indicação de instância de falha de feixe (TS 38.213 V17 §6: max(menor período do BFD-RS,
 # PT: 2 ms)).
 BFD_MIN_PERIOD_S = 2e-3
+#: Upper edge of FR1 and lower edge of FR2 (TS 38.104 V17 §5.1, GHz).
+# PT: Borda superior da FR1 e borda inferior da FR2 (TS 38.104 V17 §5.1, GHz).
+FR1_MAX_GHZ = 7.125
+FR2_MIN_GHZ = 24.25
 _TINY = 1e-12
+
+
+def ssb_limits(fc_ghz: float, scs_khz: int | None) -> tuple[int, int]:
+    """``(L_max, SSB SCS kHz)`` of a carrier (TS 38.213 V17 §4.1): ``L_max`` = 4 up to 3 GHz, 8 in the rest of FR1,
+    64 in FR2; SSB SCS 15/30 kHz in FR1 and 120/240 kHz in FR2 (``None`` = 30 / 120). Between FR1 and FR2 the FR2
+    limits are assumed with a warning (no NR band; to be confirmed). The 1.88 GHz threshold of case C in unpaired
+    spectrum is not applied (``beam_management.md`` §2.1).
+
+    PT-BR: ``(L_max, SCS do SSB em kHz)`` de uma portadora (TS 38.213 V17 §4.1): ``L_max`` = 4 até 3 GHz, 8 no resto
+    da FR1, 64 na FR2; SCS do SSB 15/30 kHz na FR1 e 120/240 kHz na FR2 (``None`` = 30 / 120). Entre a FR1 e a FR2
+    os limites da FR2 são supostos com um aviso (sem banda NR; a confirmar). O limiar de 1,88 GHz do caso C em
+    espectro não pareado não é aplicado (``beam_management.md`` §2.1).
+    """
+    if fc_ghz <= 3.0:
+        l_max, allowed = 4, (15, 30)
+    elif fc_ghz <= FR1_MAX_GHZ:
+        l_max, allowed = 8, (15, 30)
+    else:
+        if fc_ghz < FR2_MIN_GHZ:
+            warnings.warn(
+                f"beam_management: fc = {fc_ghz} GHz is neither FR1 nor FR2; the FR2 SSB limits (L_max = 64, "
+                "120/240 kHz) are assumed",
+                stacklevel=3,
+            )
+        l_max, allowed = 64, (120, 240)
+    scs = (30 if l_max < 64 else 120) if scs_khz is None else scs_khz
+    if scs not in allowed:
+        raise ValueError(
+            f"beam_management.ssb_scs_khz = {scs} kHz is not allowed at {fc_ghz} GHz (TS 38.213 §4.1: {allowed})"
+        )
+    return l_max, int(scs)
+
+
+def _signal(p: RxPower, serv: Array) -> Array:
+    """[U,B'] received power of the serving links only (no interference sum).
+
+    PT-BR: [U,B'] potência recebida só dos enlaces servidores (sem a soma de interferência).
+    """
+    u = np.arange(serv.shape[0])
+    if p.mode == "sparse":
+        return np.asarray(p.rx[serv, u][:, None] * p._serving_gain(serv))
+    if p.mode == "full":
+        assert p.p3 is not None
+        return np.asarray(p.p3[serv, u, :])
+    assert p.p2 is not None
+    return np.asarray(p.p2[serv, u])[:, None]
+
+
+def _scaled(base: RxPower, f: Array) -> RxPower:
+    """Copy of ``base`` with the large-scale power of every link multiplied by ``f`` [C,U]: the link selection
+    (sparse ``S``, ``order``, ``link_key``) and the fading gains are shared, only ``rx``/``delta`` (sparse), ``p3``
+    (full) or ``p2`` (flat) are scaled, so no cache is rebuilt when the beams change.
+
+    PT-BR: Cópia de ``base`` com a potência de grande escala de todo enlace multiplicada por ``f`` [C,U]: a seleção
+    de enlaces (``S``, ``order``, ``link_key`` esparsos) e os ganhos de desvanecimento são compartilhados, só
+    ``rx``/``delta`` (esparso), ``p3`` (denso) ou ``p2`` (plano) são escalados, então nenhum cache é reconstruído
+    quando os feixes mudam.
+    """
+    out = object.__new__(RxPower)
+    out.__dict__.update(base.__dict__)
+    if base.mode == "sparse":
+        out.rx = base.rx * f
+        out.delta = base.delta * f[base.cells, base.ues][:, None]
+    elif base.mode == "full":
+        assert base.p3 is not None
+        out.p3 = base.p3 * f[:, :, None]
+    else:
+        assert base.p2 is not None
+        out.p2 = base.p2 * f
+    return out
 
 
 def _slots(t_s: float, slot_s: float) -> int:
@@ -140,8 +215,7 @@ class BeamRxPower(RxPower):
                 s += np.where(own == k, s_k, 0.0)
         if s is None:
             if self._s0 is None or self._s0[0] is not serv:
-                s0 = self.base.signal_interference(serv, np.zeros_like(act))[0]
-                self._s0 = (serv, np.asarray(s0) * self.rel_serving[:, None])
+                self._s0 = (serv, _signal(self.base, serv) * self.rel_serving[:, None])
             s = np.broadcast_to(self._s0[1], (n_u, n_b))
         return s, interf
 
@@ -185,10 +259,17 @@ class BeamPath:
         )
         self.n_beams = int(self.theta_lcs.size)
         self.n_rf = int(cfg.n_rf_chains)
+        self.l_max, self.ssb_scs_khz = ssb_limits(float(sim.config.carrier.fc_ghz), cfg.ssb_scs_khz)
+        if self.n_beams > self.l_max:
+            raise ValueError(
+                f"beam_management.codebook: {self.n_beams} beams > L_max = {self.l_max} SSBs at "
+                f"{sim.config.carrier.fc_ghz} GHz (TS 38.213 §4.1)"
+            )
         self.w, self.sel = beam_weights(self.panel, self.theta_lcs, self.phi_lcs)
         self.rng: np.random.Generator = sim.rng["beam"]
         self.scheduler: Any = sim.components["beam_management.scheduler"]
-        # UE side (optional) / PT: lado do UE (opcional)
+        # UE side (optional)
+        # PT: lado do UE (opcional)
         self.ue_panel: Any = None
         self.n_ue_beams = 1
         ub = cfg.ue_beams
@@ -197,7 +278,7 @@ class BeamPath:
                 "antenna",
                 "tr38901_panel",
                 {
-                    "element": "isotropic",
+                    "element": ub.element,
                     "m": ub.m,
                     "n": ub.n,
                     "p": 1,
@@ -209,9 +290,10 @@ class BeamPath:
             th, ph = beam_grid(ub.n_az, ub.n_zen, ub.az_min_deg, ub.az_max_deg, ub.zen_min_deg, ub.zen_max_deg)
             self.ue_w, self.ue_sel = beam_weights(self.ue_panel, th, ph)
             self.n_ue_beams = int(th.size)
-            az = self.rng.uniform(0.0, 360.0, self.n_ues) if ub.orientation == "random" else np.zeros(self.n_ues)
+            az = self.rng.uniform(0.0, 360.0, self.n_ues) if ub.orientation != "fixed" else np.zeros(self.n_ues)
             self.ue_orientation = np.column_stack([az, np.zeros(self.n_ues), np.zeros(self.n_ues)])
-        # timing (slots) / PT: temporização (slots)
+        # timing (slots)
+        # PT: temporização (slots)
         f = cfg.failure
         self.ssb_period = _slots(cfg.ssb_period_ms * 1e-3, self.slot_s)
         rs_ms = f.rs_period_ms if f.rs_period_ms is not None else cfg.ssb_period_ms
@@ -219,10 +301,12 @@ class BeamPath:
         self.bfd_timer = f.detection_timer * self.bfd_period
         self.recovery_delay = _slots(f.recovery_delay_ms * 1e-3, self.slot_s) if f.recovery_delay_ms > 0 else 0
         self.recovery_timer = _slots(f.recovery_timer_ms * 1e-3, self.slot_s)
-        # gains (filled by large_scale) / PT: ganhos (preenchidos por large_scale)
+        # gains (filled by large_scale)
+        # PT: ganhos (preenchidos por large_scale)
         c, u = self.n_cells, self.n_ues
         self.gain_db = np.zeros((c, u, self.n_beams))
         self.rel_lin = np.ones((c, u, self.n_beams))
+        self.mean_rel = np.ones((c, u))
         self.best_db = np.zeros((c, u))
         self.best_beam = np.zeros((c, u), dtype=np.int64)
         self.ue_gain_db = np.zeros((c, u, self.n_ue_beams))
@@ -233,7 +317,8 @@ class BeamPath:
         if cfg.blockage is not None:
             b = cfg.blockage
             self.blockage = MarkovBlockage((c, u), b.mean_blocked_ms * 1e-3, b.mean_unblocked_ms * 1e-3, b.loss_db)
-        # procedures / PT: procedimentos
+        # procedures
+        # PT: procedimentos
         self.serving_beam = np.full(u, -1, dtype=np.int64)
         self.ue_beam = np.zeros(u, dtype=np.int64)
         self._serving_seen = np.full(u, -1, dtype=np.int64)
@@ -248,23 +333,25 @@ class BeamPath:
         self.report_beams = np.full((u, self.n_report), -1, dtype=np.int64)
         self.report_rsrp_dbm = np.full((u, self.n_report), np.nan)
         self._reports: list[tuple[int, Array, Array, Array]] = []
+        self._rlf = np.zeros(u, dtype=bool)
         self.active = np.full((c, self.n_rf), -1, dtype=np.int64)
         self.ok = np.ones(u, dtype=bool)
         self.link_quality_db = np.full(u, np.nan)
         self._fver = 0
         self._fkey: tuple[int, ...] | None = None
         self._factors: list[Array | None] = []
-        self._caches: list[dict[str, Any]] = [{} for _ in range(self.n_rf)]
         self._rxp: BeamRxPower | None = None
         self._last_fo: FadingOutput | None = None
         self.violations = 0
-        # KPI accumulators / PT: acumuladores de KPI
+        # KPI accumulators
+        # PT: acumuladores de KPI
         self.kpi = {
             "slots": 0,
             "switches": 0,
             "failures": 0,
             "recoveries": 0,
             "recovery_failures": 0,
+            "coverage_failures": 0,
             "ue_slots": 0,
             "outage_ue_slots": 0,
             "blocked_ue_slots": 0,
@@ -288,9 +375,15 @@ class BeamPath:
         self.gain_db[:, cols] = g
         self.best_db[:, cols] = best
         self.best_beam[:, cols] = np.argmax(g, axis=2)
-        self.rel_lin[:, cols] = 10.0 ** ((g - best[..., None]) / 10.0)
+        rel = 10.0 ** ((g - best[..., None]) / 10.0)
+        self.rel_lin[:, cols] = rel
+        self.mean_rel[:, cols] = rel.mean(axis=2)
         out = best
         if self.ue_panel is not None:
+            if self.cfg.ue_beams is not None and self.cfg.ue_beams.orientation == "motion":
+                v = np.asarray(self.sim.ues.vel_mps, dtype=float)[cols]
+                mv = np.hypot(v[:, 0], v[:, 1]) > 1e-9
+                self.ue_orientation[cols[mv], 0] = np.degrees(np.arctan2(v[mv, 1], v[mv, 0]))
             gu = ue_beam_gains_db(self.ue_panel, theta_deg, phi_deg, self.ue_orientation[cols], self.ue_w, self.ue_sel)
             bu = gu.max(axis=2)
             self.ue_gain_db[:, cols] = gu
@@ -299,6 +392,27 @@ class BeamPath:
             self.ue_rel_lin[:, cols] = 10.0 ** ((gu - bu[..., None]) / 10.0)
             out = best + bu
         self._fver += 1
+        return out
+
+    def interference_rx(self, rx: Array, serv: Array | None = None) -> Array:
+        """[C,U] expected interfering power per RB for the geometry (wideband) SINR and the association: ``rx``
+        (best beam pair) times the mean relative gain of the codebook beams of the cell (every beam used equally
+        often) and, with UE beams and ``serv`` given, the gain of the UE beam pointed at the serving cell.
+
+        PT-BR: [C,U] potência interferente esperada por RB para a SINR de geometria (wideband) e a associação: ``rx``
+        (melhor par de feixes) vezes o ganho relativo médio dos feixes do codebook da célula (todo feixe usado com
+        a mesma frequência) e, com feixes no UE e ``serv`` dado, o ganho do feixe do UE apontado para a servidora.
+        """
+        out = rx * self.mean_rel
+        if self.ue_panel is not None and serv is not None:
+            u = np.arange(self.n_ues)
+            w = self.ue_best_beam[np.asarray(serv, dtype=np.int64), u]
+            out = (
+                out
+                * np.take_along_axis(
+                    self.ue_rel_lin, np.broadcast_to(w[None, :, None], (self.n_cells, self.n_ues, 1)), 2
+                )[..., 0]
+            )
         return out
 
     # ------------------------------------------------------------------ per-slot factors / fatores por slot
@@ -333,7 +447,7 @@ class BeamPath:
             if not (b >= 0).any():
                 out.append(None)
                 continue
-            g = self.rel_lin[cells, :, np.maximum(b, 0)]  # [C,U]
+            g = self.rel_lin[cells, :, np.maximum(b, 0)]  # [C,U] / PT: [C,U]
             out.append(np.where((b >= 0)[:, None], g * common, 0.0))
         self._fkey, self._factors = key, out
         return out
@@ -355,35 +469,32 @@ class BeamPath:
         PT-BR: [C,B] posição de feixe de todo RB antes da alocação: RBs divididos em blocos contíguos entre as
         cadeias ativas.
         """
-        out = np.zeros((self.n_cells, self.n_rb), dtype=np.int64)
-        rb = np.arange(self.n_rb)
-        for c in range(self.n_cells):
-            ks = np.flatnonzero(self.active[c] >= 0)
-            if ks.size > 1:
-                out[c] = ks[(rb * ks.size) // self.n_rb]
-            elif ks.size == 1:
-                out[c] = ks[0]
-        return out
+        act = self.active >= 0
+        n_on = act.sum(axis=1)  # [C] / PT: [C]
+        ks = np.argsort(~act, axis=1, kind="stable")  # active chains first / PT: cadeias ativas primeiro
+        idx = (np.arange(self.n_rb)[None, :] * n_on[:, None]) // self.n_rb  # [C,B] / PT: [C,B]
+        out = np.take_along_axis(ks, np.minimum(idx, self.n_rf - 1), axis=1)
+        return np.where(n_on[:, None] > 0, out, 0).astype(np.int64)
 
     def _build(self, fo: FadingOutput, base: RxPower) -> BeamRxPower:
-        sim = self.sim
-        factors = self._factors_now()
-        parts: list[RxPower | None] = []
-        for k, fk in enumerate(factors):
-            if fk is None:
-                parts.append(None)
-                continue
-            cache = self._caches[k]
-            cache["version_now"] = (int(sim.links.version), self._fver, k)
-            parts.append(RxPower(sim.links.rx_rb_mw * fk, fo, sim.info, cache))
+        parts: list[RxPower | None] = [None if fk is None else _scaled(base, fk) for fk in self._factors_now()]
         return BeamRxPower(base, parts, self._default_slots(), self._serving_factor())
 
     # ------------------------------------------------------------------ procedures / procedimentos
-    def _measure(self, slot: int, beams: Array | None = None) -> None:
-        """L1-RSRP of the serving cell's beams (all, or the [U, n] subset ``beams``) with the best UE beam (P1/P3).
+    def _measure(
+        self, slot: int, beams: Array | None = None, ues: Array | None = None, p3: bool = True
+    ) -> Array | None:
+        """L1-RSRP of the serving cell's beams of ``ues`` (None = every UE). A full SSB sweep (P1, ``beams=None``) is
+        stored in ``meas_dbm`` (used by the periodic reports and the candidate search) and is joint with the UE
+        beams: the UE measures with, and points, its best receive beam. A CSI-RS refinement (P2, the [U, n] subset
+        ``beams``) is returned [U, n] and not stored (it is reported at once); it measures with the current UE beam
+        and re-points it only with ``p3``.
 
-        PT-BR: L1-RSRP dos feixes da célula servidora (todos, ou o subconjunto [U, n] ``beams``) com o melhor feixe do
-        UE (P1/P3).
+        PT-BR: L1-RSRP dos feixes da célula servidora dos ``ues`` (None = todo UE). Uma varredura completa de SSB (P1,
+        ``beams=None``) é guardada em ``meas_dbm`` (usada pelos reports periódicos e pela busca de candidato) e é
+        conjunta com os feixes do UE: o UE mede com o seu melhor feixe de recepção e o aponta. Um refinamento por
+        CSI-RS (P2, o subconjunto [U, n] ``beams``) é devolvido [U, n] e não guardado (é reportado na hora); ele mede
+        com o feixe atual do UE e só o reaponta com ``p3``.
         """
         sim = self.sim
         serv = np.asarray(sim.ues.serving_cell, dtype=np.int64)
@@ -392,21 +503,28 @@ class BeamPath:
         blk_db = np.zeros(self.n_ues)
         if self.blockage is not None:
             blk_db = np.where(self.blockage.state[serv, u], -self.blockage.loss_db, 0.0)
-        rel = self.gain_db[serv, u, :] - self.best_db[serv, u][:, None]  # [U,NB]
-        m = (rsrp + blk_db)[:, None] + rel
+        joint = beams is None or p3
+        ue_db = np.zeros(self.n_ues)
+        if self.ue_panel is not None and not joint:  # current UE beam / PT: feixe atual do UE
+            ue_db = 10.0 * np.log10(np.maximum(self.ue_rel_lin[serv, u, self.ue_beam], 1e-30))
+        rel = self.gain_db[serv, u, :] - self.best_db[serv, u][:, None]  # [U,NB] / PT: [U,NB]
+        m = (rsrp + blk_db + ue_db)[:, None] + rel
         sig = self.cfg.report.meas_error_db
         if sig > 0:
             m = m + self.rng.normal(0.0, sig, m.shape)
+        rows = u if ues is None else np.asarray(ues, dtype=np.int64)
+        out: Array | None = None
         if beams is None:
-            self.meas_dbm = m
+            self.meas_dbm[rows] = m[rows]
         else:
-            rows = np.arange(self.n_ues)[:, None]
-            self.meas_dbm[rows, beams] = m[rows, beams]
-        if self.ue_panel is not None:  # P3: the UE points its best receive beam / PT: P3: o UE aponta o melhor feixe
-            new = self.ue_best_beam[serv, u]
+            out = np.take_along_axis(m, np.asarray(beams, dtype=np.int64), 1)
+        if self.ue_panel is not None and joint:  # the UE points its best beam / PT: o UE aponta o melhor feixe
+            new = self.ue_beam.copy()
+            new[rows] = self.ue_best_beam[serv[rows], rows]
             if not np.array_equal(new, self.ue_beam):
                 self.ue_beam = new
                 self._fver += 1
+        return out
 
     def _neighbours(self) -> Array:
         """[U, 9] codebook neighbours (±1 azimuth/zenith, clipped) of the serving beam, for P2.
@@ -422,19 +540,21 @@ class BeamPath:
                 out.append(np.clip(iz + dz, 0, n_zen - 1) * n_az + np.clip(ia + da, 0, n_az - 1))
         return np.stack(out, axis=1)
 
-    def _report(self, slot: int, ues: Array, candidates: Array | None = None) -> None:
-        """Periodic (or P2) L1-RSRP report of ``ues``: the ``n_reported`` best measured beams (among ``candidates``
-        [U, n] if given), quantized; the gNB applies the best one ``delay_slots`` later.
+    def _report(self, slot: int, ues: Array, candidates: Array | None = None, values: Array | None = None) -> None:
+        """L1-RSRP report of ``ues``: the ``n_reported`` best beams of the last SSB measurement (periodic report), or
+        of the P2 measurement ``values`` [U, n] of the ``candidates`` [U, n]; quantized; the gNB applies the best one
+        ``delay_slots`` later.
 
-        PT-BR: Report de L1-RSRP periódico (ou P2) dos ``ues``: os ``n_reported`` melhores feixes medidos (entre os
-        ``candidates`` [U, n] se dados), quantizados; o gNB aplica o melhor ``delay_slots`` depois.
+        PT-BR: Report de L1-RSRP dos ``ues``: os ``n_reported`` melhores feixes da última medição de SSB (report
+        periódico), ou da medição do P2 ``values`` [U, n] dos ``candidates`` [U, n]; quantizado; o gNB aplica o
+        melhor ``delay_slots`` depois.
         """
         if ues.size == 0:
             return
         meas = self.meas_dbm[ues]
-        if candidates is not None:
+        if candidates is not None and values is not None:
             cand = candidates[ues]
-            vals = np.take_along_axis(meas, cand, 1)
+            vals = values[ues]
         else:
             cand = np.broadcast_to(np.arange(self.n_beams), meas.shape)
             vals = meas
@@ -463,6 +583,18 @@ class BeamPath:
             self.serving_beam[u] = b
         self._reports = keep
 
+    def _drop_reports(self, ues: Array) -> None:
+        """Discard the pending reports of ``ues`` (serving-cell change: they describe the old cell's beams).
+
+        PT-BR: Descarta os reports pendentes dos ``ues`` (mudança de servidora: descrevem os feixes da célula antiga).
+        """
+        keep = []
+        for due, u, b, c in self._reports:
+            k = ~np.isin(u, ues)
+            if k.any():
+                keep.append((due, u[k], b[k], c[k]))
+        self._reports = keep
+
     def _candidate(self, ues: Array) -> Array:
         """[n] best measured beam of ``ues`` above ``candidate_rsrp_dbm`` (``-1`` = none).
 
@@ -489,7 +621,7 @@ class BeamPath:
         rx = sim.links.rx_rb_mw
         serv = np.asarray(sim.ues.serving_cell, dtype=np.int64)
         u = np.arange(self.n_ues)
-        n_act = np.maximum((self.active >= 0).sum(axis=1), 1).astype(float)  # [C]
+        n_act = np.maximum((self.active >= 0).sum(axis=1), 1).astype(float)  # [C] / PT: [C]
         tot = np.zeros((self.n_cells, self.n_ues))
         for fk in self._factors_now():
             if fk is not None:
@@ -518,6 +650,18 @@ class BeamPath:
         self.bfd_timer_end[bfi] = slot + self.bfd_timer
         fail = np.flatnonzero(bfi & (self.bfi_count >= f.max_count))
         if fail.size:
+            # no beam of the cell is better than the serving one: a coverage (radio-link) problem, not a beam
+            # failure; left to radio link monitoring / handover (beam_management.md §5)
+            # PT: nenhum feixe da célula é melhor que o servidor: problema de cobertura (enlace de rádio), não falha
+            # PT: de feixe; deixado ao monitoramento do enlace de rádio / handover (beam_management.md §5)
+            m = self.meas_dbm[fail]
+            same = np.isfinite(m).any(axis=1) & (np.argmax(m, axis=1) == self.serving_beam[fail])
+            cov = fail[same]
+            self.kpi["coverage_failures"] += int(cov.size)
+            self.bfi_count[cov] = 0
+            self.bfd_timer_end[cov] = -1
+            fail = fail[~same]
+        if fail.size:
             self.kpi["failures"] += int(fail.size)
             self.in_recovery[fail] = True
             self.bfi_count[fail] = 0
@@ -534,59 +678,117 @@ class BeamPath:
             self.recovery_end[done] = -1
             self.recovery_deadline[done] = -1
             self.kpi["recoveries"] += int(done.size)
-        # no candidate before beamFailureRecoveryTimer: the recovery failed (the UE keeps searching)
-        # PT: sem candidato antes do beamFailureRecoveryTimer: a recuperação falhou (o UE continua procurando)
-        late = np.flatnonzero(self.in_recovery & (self.recovery_end < 0) & (slot >= self.recovery_deadline))
+        # no candidate before beamFailureRecoveryTimer: radio link failure, re-establishment at the end of the slot
+        # PT: sem candidato antes do beamFailureRecoveryTimer: falha de enlace de rádio, restabelecimento no fim do
+        # PT: slot
+        late = np.flatnonzero(
+            self.in_recovery & (self.recovery_end < 0) & (slot >= self.recovery_deadline) & ~self._rlf
+        )
         if late.size:
             self.kpi["recovery_failures"] += int(late.size)
-            self.recovery_deadline[late] = slot + self.recovery_timer
+            self._rlf[late] = True
+
+    def _on_new_serving(self, slot: int, new: Array, serv: Array) -> None:
+        """New serving cell (association, handover, re-establishment): the UE measures the SSBs of the target and
+        accesses on the best one (its beam = serving beam, UE beam = best), BFD/BFR state reset, pending reports of
+        the old cell dropped.
+
+        PT-BR: Nova célula servidora (associação, handover, restabelecimento): o UE mede os SSBs do alvo e acessa no
+        melhor (o seu feixe = feixe servidor, feixe do UE = o melhor), estado de BFD/BFR zerado, reports pendentes
+        da célula antiga descartados.
+        """
+        self._measure(slot, ues=new)
+        self.serving_beam[new] = np.argmax(self.meas_dbm[new], axis=1)
+        for arr, val in (
+            (self.bfi_count, 0),
+            (self.bfd_timer_end, -1),
+            (self.recovery_end, -1),
+            (self.recovery_deadline, -1),
+            (self.candidate, -1),
+            (self.report_beams, -1),
+        ):
+            arr[new] = val
+        self.report_rsrp_dbm[new] = np.nan
+        self.in_recovery[new] = False
+        self._rlf[new] = False
+        self._drop_reports(new)
+        self._serving_seen[new] = serv[new]
+        self._fver += 1
+
+    def _reestablish(self) -> None:
+        """Radio link failure after ``beamFailureRecoveryTimer``: re-establishment on the strongest cell (blockage
+        included; the serving cell when a handover component owns the cell choice), applied at the next slot.
+
+        PT-BR: Falha de enlace de rádio após o ``beamFailureRecoveryTimer``: restabelecimento na célula mais forte
+        (bloqueio incluído; a servidora quando um componente de handover é dono da escolha da célula), aplicado no
+        próximo slot.
+        """
+        ues = np.flatnonzero(self._rlf)
+        if ues.size == 0:
+            return
+        sim = self.sim
+        if getattr(sim, "handover", None) is None:
+            r = np.asarray(sim.rsrp_dbm(), dtype=float)[:, ues]
+            if self.blockage is not None:
+                r = r - np.where(self.blockage.state[:, ues], self.blockage.loss_db, 0.0)
+            new = np.asarray(sim.ues.serving_cell).copy()
+            new[ues] = np.argmax(r, axis=0)
+            sim._set_serving(new)
+        self._serving_seen[ues] = -1
 
     # ------------------------------------------------------------------ engine hooks / ganchos do motor
-    def begin_slot(self, slot: int, base: RxPower, fo: FadingOutput) -> BeamRxPower:
+    def begin_slot(self, slot: int, base: RxPower, fo: FadingOutput, eligible: Array | None = None) -> BeamRxPower:
         """Start-of-slot hook (module docstring, item 2); returns the beam-aware received power of the slot.
+        Order: serving-cell changes, blockage, recovery, P1 / P2-P3 measurements, reports (a report of this slot
+        with ``delay_slots = 0`` is used in this slot), beam failure detection, beam scheduling (demand of the
+        ``eligible`` UEs that are not recovering).
 
         PT-BR: Gancho do início do slot (docstring do módulo, item 2); devolve a potência recebida do slot com feixes.
+        Ordem: mudanças de célula servidora, bloqueio, recuperação, medições P1 / P2-P3, reports (um report deste
+        slot com ``delay_slots = 0`` é usado neste slot), detecção de falha de feixe, escalonamento de feixes
+        (demanda dos UEs ``eligible`` que não estão em recuperação).
         """
         sim = self.sim
         serv = np.asarray(sim.ues.serving_cell, dtype=np.int64)
         u_all = np.arange(self.n_ues)
-        # new serving cell (association, handover): beam of the RACH = best SSB of the target, BFD state reset
-        # PT: nova célula servidora (associação, handover): feixe do RACH = melhor SSB do alvo, estado de BFD zerado
         new = np.flatnonzero(serv != self._serving_seen)
         if new.size:
-            self.serving_beam[new] = self.best_beam[serv[new], new]
-            self.ue_beam[new] = self.ue_best_beam[serv[new], new]
-            for arr, val in ((self.bfi_count, 0), (self.bfd_timer_end, -1), (self.recovery_end, -1)):
-                arr[new] = val
-            self.in_recovery[new] = False
-            self._serving_seen = serv.copy()
-            self._fver += 1
+            self._on_new_serving(slot, new, serv)
         if self.blockage is not None:
             mask = np.ones((self.n_cells, self.n_ues), dtype=bool)
             if self.cfg.blockage is not None and self.cfg.blockage.links == "los":
                 mask = np.asarray(sim.links.los, dtype=bool)
             if self.blockage.step(self.slot_s, sim.rng["blockage"], mask):
                 self._fver += 1
-        self._apply_reports(slot)
         self._recovery(slot)
         if slot % self.ssb_period == 0:  # P1: SSB burst / PT: P1: rajada de SSB
             self._measure(slot)
-            waiting = np.flatnonzero(self.in_recovery & (self.recovery_end < 0))
+            waiting = np.flatnonzero(self.in_recovery & (self.recovery_end < 0) & ~self._rlf)
             if waiting.size:
                 self._start_search(slot, waiting)
-        elif self.cfg.p2_period_slots is not None and slot % self.cfg.p2_period_slots == 0:
-            nb = self._neighbours()
-            self._measure(slot, nb)
-            self._report(slot, u_all[~self.in_recovery], nb)
+        # periodic SSB-based report, then the fresher P2 report of the same slot (applied last)
+        # PT: report periódico baseado no SSB, depois o report do P2 do mesmo slot, mais recente (aplicado por último)
         if slot % self.cfg.report.period_slots == 0:
             self._report(slot, u_all[~self.in_recovery & np.isfinite(self.meas_dbm).any(axis=1)])
-        # beam scheduling / PT: escalonamento de feixes
+        if (
+            slot % self.ssb_period != 0
+            and self.cfg.p2_period_slots is not None
+            and slot % self.cfg.p2_period_slots == 0
+        ):
+            nb = self._neighbours()
+            self._report(slot, u_all[~self.in_recovery], nb, self._measure(slot, nb, p3=self.cfg.p3))
+        self._apply_reports(slot)
+        if slot % self.bfd_period == 0 and self.cfg.failure.enabled:
+            self._bfd(slot)
+        # beam scheduling
+        # PT: escalonamento de feixes
         harq = sim.harq
         retx = np.zeros(self.n_ues, dtype=bool)
         r = harq.pending_retx(slot)
         if r.size:
             retx[np.asarray(r.ue, dtype=np.int64)] = True
         buf = np.asarray(sim.traffic.buffer_bits(), dtype=float)
+        elig = np.ones(self.n_ues, dtype=bool) if eligible is None else np.asarray(eligible, dtype=bool)
         view = BeamView(
             slot=slot,
             n_cells=self.n_cells,
@@ -594,15 +796,13 @@ class BeamPath:
             n_rf=self.n_rf,
             serving_cell=serv,
             serving_beam=np.where(self.in_recovery, -1, self.serving_beam),
-            demand=(buf > 0) | retx,
-            retx=retx,
+            demand=((buf > 0) | retx) & elig & ~self.in_recovery,
+            retx=retx & elig,
             buffer_bits=buf,
             avg_tput_bps=np.asarray(sim.avg_tput_bps, dtype=float),
         )
         act = np.asarray(self.scheduler.select(slot, view, sim.rng["beam_scheduler"]), dtype=np.int64)
         self._set_active(act)
-        if slot % self.bfd_period == 0 and self.cfg.failure.enabled:
-            self._bfd(slot)
         in_beam = (self.active[serv] == self.serving_beam[:, None]).any(axis=1) & (self.serving_beam >= 0)
         self.ok = in_beam & ~self.in_recovery
         self._last_fo = fo
@@ -704,10 +904,13 @@ class BeamPath:
         report.ue["beam_recovery"] = self.in_recovery.copy()
         report.extra["beam"] = {
             "active": self.active.copy(),
+            "report_beams": self.report_beams.copy(),
+            "report_rsrp_dbm": self.report_rsrp_dbm.copy(),
             "best_beam": self.best_beam[serv, u].copy(),
             "link_quality_db": self.link_quality_db.copy(),
             "violations": self.violations,
         }
+        self._reestablish()
 
     def summary(self) -> dict[str, float]:
         """Beam KPIs of the run so far (``beam_management.md`` §7.2).
@@ -721,6 +924,7 @@ class BeamPath:
             "beam_failure_rate_hz": k["failures"] / t_ue,
             "beam_recoveries": float(k["recoveries"]),
             "beam_recovery_failures": float(k["recovery_failures"]),
+            "beam_coverage_failure_rate_hz": k["coverage_failures"] / t_ue,
             "beam_outage_frac": k["outage_ue_slots"] / max(k["ue_slots"], 1),
             "beam_blocked_frac": k["blocked_ue_slots"] / max(k["ue_slots"], 1),
             "beam_misalignment_db": k["mis_sum_db"] / max(k["mis_n"], 1),
