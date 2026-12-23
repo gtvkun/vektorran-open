@@ -18,8 +18,10 @@ gym = pytest.importorskip("gymnasium")
 
 import cloudpickle  # noqa: E402
 
+from vektorran.rl import vec as vec_mod  # noqa: E402
 from vektorran.rl.vec import (  # noqa: E402
     EnvFactory,
+    VecEnvAttributeError,
     VecEnvWorkerError,
     make_env_fns,
     make_vec_env,
@@ -102,7 +104,44 @@ def test_factories_picklable_and_space_seed_independent_of_n():
         make_env_fns("drl_small", 2, start=[0, 1, 2])
 
 
+def test_seed_validation():
+    with pytest.raises(ValueError, match="repeat"):
+        make_env_fns("drl_small", 2, seeds=[1, 2, 2, 3])
+    with pytest.warns(UserWarning, match="evaluation seeds"):
+        make_env_fns("drl_small", 2, seeds=range(990, 1010))
+
+
+def test_worker_thread_limits(monkeypatch):
+    import os
+    import types
+
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    monkeypatch.setenv("MKL_NUM_THREADS", "3")
+    with vec_mod._worker_threads(1):
+        assert os.environ["OMP_NUM_THREADS"] == "1" and os.environ["MKL_NUM_THREADS"] == "3"
+    assert "OMP_NUM_THREADS" not in os.environ and os.environ["MKL_NUM_THREADS"] == "3"
+    # threadpoolctl only in a worker, never in the process that made the factories
+    # PT: threadpoolctl só num worker, nunca no processo que fez as fábricas
+    calls = []
+    fake = types.SimpleNamespace(threadpool_limits=lambda limits: calls.append(limits) or "limit")
+    monkeypatch.setitem(sys.modules, "threadpoolctl", fake)
+    f = make_env_fns("drl_small", 1, threads=1, **SHORT)[0]
+    assert f.creator_pid == os.getpid()
+    f().close()
+    assert calls == []
+    monkeypatch.setattr(vec_mod, "_THREAD_LIMIT", None)  # restored after the test / PT: restaurado após o teste
+    vec_mod._limit_threads(1)
+    assert calls == [1]
+
+
+def test_monitor_file_like_sb3(tmp_path):
+    assert vec_mod._monitor_file("a/monitor.csv") == "a/monitor.csv"
+    assert vec_mod._monitor_file("a/run") == "a/run.monitor.csv"
+    assert vec_mod._monitor_file(str(tmp_path)).endswith("monitor.csv")
+
+
 # ============================================================================ sync / síncrono
+@pytest.mark.slow
 def test_sync_reproducible_envs_differ_and_env0_matches_single():
     v1 = make_vec_env("drl_small", 2, seed=0, vectorization="sync", **SHORT)
     v2 = make_vec_env("drl_small", 2, seed=0, vectorization="sync", **SHORT)
@@ -131,9 +170,11 @@ def test_sync_reproducible_envs_differ_and_env0_matches_single():
     v3.close()
 
 
-def test_reset_seed_ignored_unless_honored():
+def test_reset_seed_ignored_unless_honored(monkeypatch):
+    monkeypatch.setattr(vec_mod, "_SEED_WARNED", False)
     v = make_vec_env("drl_small", 2, seed=0, vectorization="sync", **SHORT)
-    v.reset(seed=1234)
+    with pytest.warns(UserWarning, match="ignored"):
+        v.reset(seed=1234)
     shard = seed_shards(2, seed=0)
     assert list(v.get_attr("episode_seed")) == [shard[0][0], shard[1][0]]
     v.close()
@@ -141,6 +182,20 @@ def test_reset_seed_ignored_unless_honored():
     v.reset(seed=1234)
     assert list(v.get_attr("episode_seed")) == [1234, 1235]
     v.close()
+
+
+def test_gymnasium_monitor_records_episodes():
+    if getattr(getattr(gym.wrappers, "vector", None), "RecordEpisodeStatistics", None) is None:
+        pytest.skip("needs gymnasium >= 1.0")
+    v = make_vec_env("drl_small", 1, seed=0, monitor=True, **SHORT)
+    v.reset()
+    info = {}
+    for a in _actions(v.single_action_space, 1, SHORT["episode_slots"]):
+        _, _, _, _, info = v.step(a)
+    assert "episode" in info and int(info["episode"]["l"][0]) == SHORT["episode_slots"]
+    v.close()
+    with pytest.raises(ValueError):
+        make_vec_env("drl_small", 1, monitor="x.csv", **SHORT)
 
 
 def test_seed_pool_restores_from_snapshots():
@@ -238,6 +293,32 @@ def test_sb3_subproc_equals_dummy_errors_and_close(tmp_path):
     assert not any(p.is_alive() for p in procs)
     with pytest.raises(VecEnvWorkerError, match="construction"):
         make_vec_env("drl_small", 2, backend="sb3", start_method="spawn", observation="nope")
+
+
+def test_sb3_dummy_honor_reset_seed():
+    pytest.importorskip("stable_baselines3")
+    d = make_vec_env("drl_small", 2, seed=0, backend="sb3", vectorization="sync", honor_reset_seed=True, **SHORT)
+    d.seed(50)
+    d.reset()
+    assert d.get_attr("episode_seed") == [50, 51]
+    d.close()
+
+
+@pytest.mark.slow
+def test_sb3_pipes_stay_in_sync_after_worker_errors():
+    pytest.importorskip("stable_baselines3")
+    s = make_vec_env("drl_small", 3, seed=0, backend="sb3", start_method="spawn", **SHORT)
+    procs = list(s.processes)
+    with pytest.raises(AttributeError, match="missing"):
+        s.get_attr("missing")
+    with pytest.raises(VecEnvAttributeError):
+        s.env_method("missing")
+    assert s.has_attr("missing") is False and s.has_attr("episode_seed") is True
+    assert s.get_attr("k") == [0, 0, 0]  # fresh replies, not stale errors / PT: respostas novas, não erros velhos
+    assert s.reset().shape[0] == 3
+    assert s.get_attr("k") == [1, 1, 1]
+    s.close()
+    assert not any(p.is_alive() for p in procs)
 
 
 @pytest.mark.slow

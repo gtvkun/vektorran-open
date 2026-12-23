@@ -230,8 +230,10 @@ python train.py --algo ddpg --steps 100000 --n-envs 4
   ratio is the same as with one environment, so `--n-envs` speeds up the data collection, not
   the learning updates. With PPO, a rollout has `n_steps × N` transitions.
 * `monitor.csv` gathers the episodes of all environments, so the **Training monitor** tab works
-  as before. A resumed run restores the episode counter of each environment. `--algo custom`
-  steps one environment (`--n-envs 1`).
+  as before. Resume with the same `--n-envs` (`train.py` refuses another value, because the
+  replay buffer and the per-env episode counters depend on it; `--fresh` starts over). A resumed
+  run restores the episode counter of each environment. `--algo custom` steps one environment
+  (`--n-envs 1`).
 * With `--seed-pool P`, the `P` seeds are split between the environments, and each environment
   keeps snapshots of its share.
 
@@ -284,11 +286,15 @@ What the table tells you:
 * Large scenarios are limited by memory bandwidth (large per-slot arrays), not by the cores.
   Beyond 2–4 envs they gain little, and every env costs memory. Use more envs only if
   `vektor rl bench` shows a gain.
-* The SB3 backend (`SubprocVecEnv`) gave 72 / 122 / 226 / 267 steps/s on `drl_small`, the same
-  within noise. Its workers do not import PyTorch. Observations are a few kB, so the transport
-  does not matter: gymnasium's shared memory and SB3's pickling measured the same.
-* Each worker sets the BLAS threads to 1 (`worker_threads=1`): on `3gpp_uma` with 4 envs this
-  was 10 % faster than the default BLAS threading.
+* The SB3 backend (`SubprocVecEnv`) gave 72 / 122 / 226 / 267 steps/s on `drl_small` with
+  1 / 2 / 4 / 8 envs: the same at 1 and 4 envs, 12 % and 16 % below gymnasium at 2 and 8. Its
+  workers do not import PyTorch. Observations are a few kB, so the transport is not the
+  bottleneck: with 8 envs on `drl_small`, gymnasium measured 259 steps/s with shared memory and
+  294 without, a difference inside the run-to-run spread.
+* `worker_threads=1` (default) asks each worker for one BLAS thread: on `3gpp_uma` with 4 envs
+  this was 10 % faster (49.5 vs 44.8 steps/s) than the default BLAS threading. It is reliable
+  with `spawn` (Windows, macOS). With Linux `fork` it needs `threadpoolctl` (part of the `[rl]`
+  extra); otherwise set `OMP_NUM_THREADS=1` before starting Python.
 * Startup: each worker imports VektorRAN and builds its simulator, and gymnasium builds one more
   environment to read the spaces. This costs seconds once per run.
 

@@ -135,6 +135,11 @@ def main(argv=None):
     val_seeds = list(spec.val_seeds[: a.n_val])
     state = json.loads((out / "ckpt.json").read_text()) if (out / "ckpt.json").is_file() else None
     resume = state is not None and state.get("algo") == a.algo
+    if resume and int(state.get("n_envs", 1)) != a.n_envs:
+        # the replay buffer, the episode counters and gradient_steps depend on the number of envs
+        # PT-BR: o buffer de replay, os contadores de episódios e gradient_steps dependem do número de ambientes
+        ap.error(f"{out} was trained with --n-envs {state.get('n_envs', 1)}: resume with "
+                 f"--n-envs {state.get('n_envs', 1)} or use --fresh")  # fmt: skip
     if resume and state["step"] >= a.steps:
         print(f"{out}: already trained for {state['step']} steps (use a larger --steps or --fresh)")
         return out
@@ -145,8 +150,7 @@ def main(argv=None):
         # PT-BR: N ambientes em subprocessos, cada um percorrendo uma parte disjunta de `seeds`
         from vektorran.rl.vec import make_vec_env
 
-        ep = state.get("episodes") if resume else None
-        start = ep if isinstance(ep, list) and len(ep) == a.n_envs else 0
+        start = state["episodes"] if resume else 0
         env = make_vec_env(str(ENV_YAML), a.n_envs, a.seed, backend="sb3", seeds=seeds, shuffle=False,
                            seed_pool=a.seed_pool or None, start=start, monitor=str(out / "monitor.csv"),
                            monitor_append=resume, **short)  # fmt: skip
@@ -246,7 +250,7 @@ def main(argv=None):
             if hasattr(model, "save_replay_buffer"):
                 model.save_replay_buffer(str(out / "ckpt_replay.pkl"))
         episodes = [int(k) for k in env.get_attr("k")] if vec else (env.env.k if hasattr(env, "env") else 0)
-        ck = {"algo": a.algo, "step": done, "episodes": episodes, "best": best, "wall_s": wall}
+        ck = {"algo": a.algo, "step": done, "episodes": episodes, "best": best, "wall_s": wall, "n_envs": a.n_envs}
         (out / "ckpt.json").write_text(json.dumps(ck), encoding="utf-8")
     model.save(str(out / f"final_model{ext}"))
     if vec:

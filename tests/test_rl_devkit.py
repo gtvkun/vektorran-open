@@ -393,6 +393,10 @@ def test_scaffold_end_to_end(tmp_path):
     assert len((vec / "val_curve.csv").read_text().splitlines()) == 3
     assert len(json.loads((vec / "ckpt.json").read_text())["episodes"]) == 2
     assert (vec / "monitor.csv").read_text().count("\n") > 2
+    # resuming with another number of envs is refused / PT: retomar com outro número de ambientes é recusado
+    r = subprocess.run([sys.executable, "train.py", "--quick", "--out", str(vec)], cwd=root, env=env,
+                       capture_output=True, text=True, timeout=600)  # fmt: skip
+    assert r.returncode != 0 and "resume with --n-envs 2" in r.stderr
     model = root / "runs" / "ddpg_s0_quick" / "best_model.zip"
     run("evaluate.py", str(model), "--quick")
     assert (root / "eval" / "ddpg_s0_quick" / "paired.csv").is_file()

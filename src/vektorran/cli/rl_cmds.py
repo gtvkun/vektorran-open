@@ -117,7 +117,10 @@ def rl_train(
         info = train(kw, algo, steps, out, seed=seed, gamma=gamma, noise=noise, onnx=onnx, n_envs=n_envs)
     except (ValueError, TypeError) as exc:
         raise _fail(str(exc))
-    typer.echo(f"trained in {info['seconds']:.0f} s ({steps / max(info['seconds'], 1e-9):.1f} steps/s)", err=True)
+    done = int(getattr(info["model"], "num_timesteps", steps) or steps)  # vector rollouts can overshoot
+    # PT: rollouts vetoriais podem passar do pedido
+    typer.echo(f"trained {done} steps in {info['seconds']:.0f} s ({done / max(info['seconds'], 1e-9):.1f} steps/s)",
+               err=True)  # fmt: skip
     typer.echo(f"model: {info['path']}", err=True)
     if info.get("onnx"):
         typer.echo(
@@ -273,6 +276,12 @@ def rl_bench(
     _allow_plugins(allow_plugins)
     kw = _rl_env_kwargs(scenario, env, sets)
     from vektorran.rl.vec import bench_markdown, bench_vec_env
+
+    if backend == "sb3":
+        import importlib.util
+
+        if importlib.util.find_spec("stable_baselines3") is None:
+            raise _fail("--backend sb3 needs stable-baselines3: pip install 'vektorran[rl]'")
 
     try:
         ns = [int(x) for x in _split(n_envs)]

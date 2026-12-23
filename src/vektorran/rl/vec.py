@@ -19,18 +19,30 @@ evaluation seeds ``1000+``) is shuffled by a generator from ``SeedSequence(seed)
 a cycle. Its action/observation spaces are seeded from child ``i + 1``, which does not depend
 on ``n_envs``. The whole run is a deterministic function of ``seed``; seeds passed to
 ``reset`` (e.g. by SB3's ``VecEnv.seed`` or gymnasium's ``reset(seed=s)`` → ``s + i``) are
-ignored unless ``honor_reset_seed=True``. ``seed_pool=P`` keeps only ``P`` seeds and restores
+ignored (with one warning per process) unless ``honor_reset_seed=True``. Seeds must not repeat;
+seeds >= 1000 (the evaluation seeds) raise a warning. ``seed_pool=P`` keeps only ``P`` seeds and restores
 every reset after the first cycle from a post-warm-up snapshot (``reset_cache``: the opt-in way
 to skip the simulator rebuild and the warm-up of a static scenario).
 
-Workers: with ``worker_threads=1`` (default) the BLAS/OpenMP thread variables are 1 while the
-worker processes start (each env is a single-threaded NumPy simulation; ``N`` workers × ``M``
-BLAS threads oversubscribe the CPU). The SB3 backend runs its own torch-free worker loop (same
+Workers: with ``worker_threads=1`` (default) each env is meant to use one BLAS thread (it is a
+single-threaded NumPy simulation; ``N`` workers × ``M`` BLAS threads oversubscribe the CPU).
+Two mechanisms, best effort: the BLAS/OpenMP thread variables are set (only where not already
+set) while the workers start, which is reliable with ``spawn`` (Windows, macOS default); with
+``fork`` the BLAS library of the parent is already initialized and ignores them, and a
+``forkserver`` keeps the values it was started with. In every worker (never in the calling
+process) ``threadpoolctl`` (``[rl]`` extra) also caps the threads when it is installed, which
+covers ``fork``. The SB3 backend runs its own torch-free worker loop (same
 protocol as SB3's ``SubprocVecEnv``, of which it is a subclass), so workers do not import
 PyTorch (seconds of start-up and hundreds of MB per worker). An exception in a worker is
 re-raised in the main process as :class:`VecEnvWorkerError` with the env index, scenario,
-episode seed and worker traceback (SB3's own workers die with an ``EOFError`` in the parent).
+episode seed and worker traceback (SB3's own workers die with an ``EOFError`` in the parent);
+an ``AttributeError`` stays one (:class:`VecEnvAttributeError`), and every worker's reply is read
+before the error is raised, so the pipes stay in sync.
 ``close()`` joins and, if needed, terminates every worker.
+
+Gymnasium versions: ``monitor=True`` (``RecordEpisodeStatistics`` for vector envs) needs
+gymnasium >= 1.0, and autoreset differs: gymnasium 1.x resets a finished env on its *next* step
+(that step returns the reset observation and reward 0), 0.29 resets in the same step.
 
 IPC: gymnasium's ``AsyncVectorEnv`` passes ``Box``/``Dict`` observations through shared memory
 (``shared_memory=True``); the SB3 backend pickles them. Observations of the scheduling
@@ -49,18 +61,29 @@ rodízio em ``n_envs`` fatias disjuntas; o ambiente ``i`` percorre a sua própri
 por episódio), de modo que dois ambientes nunca simulam a mesma realização de canal num ciclo. Seus espaços de
 ação/observação são semeados pelo filho ``i + 1``, que não depende de ``n_envs``. A execução inteira é função
 determinística de ``seed``; sementes passadas a ``reset`` (p.ex. pelo ``VecEnv.seed`` do SB3 ou pelo
-``reset(seed=s)`` do gymnasium → ``s + i``) são ignoradas, salvo com ``honor_reset_seed=True``. ``seed_pool=P``
-mantém só ``P`` sementes e restaura todo reset após o primeiro ciclo de um snapshot pós-aquecimento
+``reset(seed=s)`` do gymnasium → ``s + i``) são ignoradas (com um aviso por processo), salvo com
+``honor_reset_seed=True``. As sementes não podem se repetir; sementes >= 1000 (as de avaliação) geram um aviso.
+``seed_pool=P`` mantém só ``P`` sementes e restaura todo reset após o primeiro ciclo de um snapshot pós-aquecimento
 (``reset_cache``: o modo opcional de pular a reconstrução do simulador e o aquecimento de um cenário estático).
 
-Workers: com ``worker_threads=1`` (padrão) as variáveis de threads de BLAS/OpenMP valem 1 enquanto os processos
-worker iniciam (cada ambiente é uma simulação NumPy de thread única; ``N`` workers × ``M`` threads de BLAS
-sobrecarregam a CPU). O backend SB3 roda o seu próprio laço de worker sem torch (mesmo protocolo do
+Workers: com ``worker_threads=1`` (padrão) cada ambiente deve usar uma thread de BLAS (é uma simulação NumPy de
+thread única; ``N`` workers × ``M`` threads de BLAS sobrecarregam a CPU). Dois mecanismos, por melhor esforço: as
+variáveis de threads de BLAS/OpenMP são definidas (só onde ainda não estão) enquanto os workers iniciam, o que é
+confiável com ``spawn`` (padrão no Windows e no macOS); com ``fork`` a biblioteca BLAS do pai já está inicializada
+e as ignora, e um ``forkserver`` mantém os valores com que foi iniciado. Em cada worker (nunca no processo que
+chama) o ``threadpoolctl`` (extra ``[rl]``) também limita as threads quando instalado, o que cobre o ``fork``. O
+backend SB3 roda o seu próprio laço de worker sem torch (mesmo protocolo do
 ``SubprocVecEnv`` do SB3, do qual é subclasse), então os workers não importam o PyTorch (segundos de partida e
 centenas de MB por worker). Uma exceção num worker é relançada no processo principal como
 :class:`VecEnvWorkerError` com o índice do ambiente, o cenário, a semente do episódio e o traceback do worker (os
-workers do próprio SB3 morrem com um ``EOFError`` no processo pai). ``close()`` aguarda e, se preciso, termina
+workers do próprio SB3 morrem com um ``EOFError`` no processo pai); um ``AttributeError`` continua sendo um
+(:class:`VecEnvAttributeError`), e a resposta de cada worker é lida antes de levantar o erro, então os pipes ficam
+sincronizados. ``close()`` aguarda e, se preciso, termina
 todo worker.
+
+Versões do gymnasium: ``monitor=True`` (``RecordEpisodeStatistics`` para ambientes vetoriais) precisa do
+gymnasium >= 1.0, e o autoreset difere: o gymnasium 1.x reinicia um ambiente terminado no seu *próximo* passo (esse
+passo devolve a observação do reset e recompensa 0), o 0.29 reinicia no mesmo passo.
 
 IPC: o ``AsyncVectorEnv`` do gymnasium passa observações ``Box``/``Dict`` por memória compartilhada
 (``shared_memory=True``); o backend SB3 as serializa com pickle. As observações do ambiente de escalonamento têm
@@ -75,6 +98,7 @@ import multiprocessing as mp
 import os
 import time
 import traceback
+import warnings
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,6 +114,7 @@ __all__ = [
     "EnvFactory",
     "EpisodeSeeds",
     "GuardEnv",
+    "VecEnvAttributeError",
     "VecEnvWorkerError",
     "bench_markdown",
     "bench_vec_env",
@@ -100,6 +125,8 @@ __all__ = [
 
 #: default training seed pool (evaluation uses 1000+) / PT: conjunto padrão de sementes de treino
 TRAIN_SEEDS = range(0, 1000)
+#: first evaluation seed of the project's convention / PT: primeira semente de avaliação da convenção do projeto
+EVAL_SEED_START = 1000
 _THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS",
                 "VECLIB_MAXIMUM_THREADS")  # fmt: skip
 _PIPE_ERRORS = (EOFError, BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
@@ -111,6 +138,15 @@ class VecEnvWorkerError(RuntimeError):
 
     PT-BR: Exceção levantada dentro de um subambiente (mensagem: índice do ambiente, cenário, semente do episódio e
     traceback do worker), ou um processo worker que morreu.
+    """
+
+
+class VecEnvAttributeError(VecEnvWorkerError, AttributeError):
+    """A worker's ``AttributeError`` (``get_attr`` / ``env_method``): still an ``AttributeError``,
+    as SB3 and gymnasium expect.
+
+    PT-BR: Um ``AttributeError`` de um worker (``get_attr`` / ``env_method``): continua sendo um ``AttributeError``,
+    como o SB3 e o gymnasium esperam.
     """
 
 
@@ -133,8 +169,18 @@ def seed_shards(
     return [pool[i::n] for i in range(n)]
 
 
-def _pool(seed: int, seeds: Iterable[int] | None, shuffle: bool) -> list[int]:
+def _pool(seed: int, seeds: Iterable[int] | None, shuffle: bool, check: bool = False) -> list[int]:
     pool = np.asarray(list(TRAIN_SEEDS if seeds is None else seeds), dtype=np.int64)
+    if check:
+        if np.unique(pool).size != pool.size:
+            raise ValueError("training seeds must not repeat (each env would replay the same episodes)")
+        top = int(np.max(pool)) if pool.size else -1
+        if top >= EVAL_SEED_START:
+            warnings.warn(
+                f"training seeds reach {top}: seeds >= {EVAL_SEED_START} are the evaluation seeds of "
+                "the benchmarks and of `vektor rl evaluate`; train on disjoint seeds",
+                stacklevel=3,
+            )
     if shuffle:
         pool = pool[np.random.default_rng(_child(seed, 0)).permutation(pool.size)]
     return [int(s) for s in pool]
@@ -167,11 +213,28 @@ class EpisodeSeeds(SeedCycle):
         self.episode_seed: int | None = None
 
     def reset(self, **kwargs: Any) -> tuple[Any, dict]:
-        if self.honor_reset_seed and kwargs.get("seed") is not None:
-            self.episode_seed = int(kwargs["seed"])
-            return self.env.reset(**kwargs)
+        if kwargs.get("seed") is not None:
+            if self.honor_reset_seed:
+                self.episode_seed = int(kwargs["seed"])
+                return self.env.reset(**kwargs)
+            _warn_seed_dropped()
         self.episode_seed = self.seeds[self.k % len(self.seeds)]
         return super().reset(**kwargs)
+
+
+_SEED_WARNED = False
+
+
+def _warn_seed_dropped() -> None:
+    """Warn once per process that ``reset(seed=...)`` is ignored. PT-BR: Avisa uma vez por processo."""
+    global _SEED_WARNED
+    if not _SEED_WARNED:
+        _SEED_WARNED = True
+        warnings.warn(
+            "reset(seed=...) is ignored: episodes use this env's seed shard (deterministic in the base seed of "
+            "make_vec_env); pass honor_reset_seed=True to use explicit seeds",
+            stacklevel=4,
+        )
 
 
 class GuardEnv(gym.Wrapper):
@@ -234,12 +297,14 @@ class EnvFactory:
     honor_reset_seed: bool = False
     wrappers: tuple[Callable[[gym.Env], gym.Env], ...] = ()
     threads: int | None = None
+    creator_pid: int | None = None
 
     def __call__(self) -> gym.Env:
         from vektorran.rl.env import VektorRanEnv
 
-        if self.threads and mp.parent_process() is not None:  # workers only, never the main process
-            # PT: só nos workers, nunca no processo principal
+        if self.threads and self.creator_pid is not None and os.getpid() != self.creator_pid:
+            # only in a worker, never in the process that made the factories (gymnasium builds env 0 there)
+            # PT: só num worker, nunca no processo que fez as fábricas (o gymnasium constrói o ambiente 0 nele)
             _limit_threads(self.threads)
         try:
             env: gym.Env = VektorRanEnv(self.scenario, **self.env_kwargs)
@@ -270,13 +335,15 @@ def make_env_fns(
 ) -> list[EnvFactory]:
     """The ``n_envs`` picklable factories behind :func:`make_vec_env` (arguments as there), for
     any other vectorization library (``gymnasium.vector``, SB3, RLlib, your own loop).
-    ``threads`` caps the BLAS threads of the process that builds the env (``threadpoolctl``).
+    ``threads`` caps the BLAS threads of a worker process that builds the env (with
+    ``threadpoolctl``, part of the ``[rl]`` extra; never in the calling process).
 
     PT-BR: As ``n_envs`` fábricas serializáveis por trás de :func:`make_vec_env` (argumentos como lá), para
     qualquer outra biblioteca de vetorização (``gymnasium.vector``, SB3, RLlib, o seu próprio laço). ``threads``
-    limita as threads de BLAS do processo que constrói o ambiente (``threadpoolctl``).
+    limita as threads de BLAS de um processo worker que constrói o ambiente (com o ``threadpoolctl``, parte do
+    extra ``[rl]``; nunca no processo que chama).
     """
-    pool = _pool(seed, seeds, shuffle)
+    pool = _pool(seed, seeds, shuffle, check=True)
     if seed_pool is not None:
         if int(seed_pool) < int(n_envs):
             raise ValueError(f"seed_pool={seed_pool} must be >= n_envs={n_envs}")
@@ -304,6 +371,7 @@ def make_env_fns(
                 honor_reset_seed=honor_reset_seed,
                 wrappers=tuple(wrappers),
                 threads=threads,
+                creator_pid=os.getpid(),
             )
         )
     return fns
@@ -427,8 +495,14 @@ def make_vec_env(
         else:
             with _worker_threads(worker_threads):
                 venv = gym.vector.AsyncVectorEnv(fns, shared_memory=shared_memory, context=start_method, daemon=True)
+        if info_keywords:
+            warnings.warn("info_keywords is only used by the SB3 backend (VecMonitor)", stacklevel=2)
         if monitor:
-            venv = gym.wrappers.vector.RecordEpisodeStatistics(venv)
+            rec = getattr(getattr(gym.wrappers, "vector", None), "RecordEpisodeStatistics", None)
+            if rec is None:
+                venv.close()
+                raise ImportError("monitor=True with the gymnasium backend needs gymnasium >= 1.0")
+            venv = rec(venv)
         return venv
     if mode == "sync":
         from stable_baselines3.common.vec_env import DummyVecEnv
@@ -440,7 +514,7 @@ def make_vec_env(
     if monitor:
         from stable_baselines3.common.vec_env import VecMonitor
 
-        fname = None if monitor is True else str(monitor)
+        fname = None if monitor is True else _monitor_file(str(monitor))
         if fname is not None and monitor_append and Path(fname).is_file():
             # VecMonitor would truncate the file: attach an appending writer instead
             # PT: o VecMonitor truncaria o arquivo: anexa um escritor que acrescenta
@@ -455,14 +529,32 @@ def make_vec_env(
     return venv
 
 
+def _monitor_file(name: str) -> str:
+    """The file SB3's ``ResultsWriter`` writes for ``name`` (it appends ``.monitor.csv``, or uses
+    ``<dir>/monitor.csv`` for a folder).
+
+    PT-BR: O arquivo que o ``ResultsWriter`` do SB3 grava para ``name`` (acrescenta ``.monitor.csv``, ou usa
+    ``<pasta>/monitor.csv`` para uma pasta).
+    """
+    ext = "monitor.csv"
+    if name.endswith(ext):
+        return name
+    if os.path.isdir(name):
+        return os.path.join(name, ext)
+    return f"{name}.{ext}"
+
+
 # ============================================================================ SB3 workers / workers do SB3
 class _RemoteError:
-    """Error message sent by a worker in place of a result. PT-BR: Mensagem de erro enviada no lugar de um resultado."""
+    """Error message sent by a worker in place of a result (``attr``: it was an ``AttributeError``).
 
-    __slots__ = ("msg",)
+    PT-BR: Mensagem de erro enviada no lugar de um resultado (``attr``: era um ``AttributeError``).
+    """
 
-    def __init__(self, msg: str):
-        self.msg = msg
+    __slots__ = ("attr", "msg")
+
+    def __init__(self, msg: str, attr: bool = False):
+        self.msg, self.attr = msg, attr
 
 
 class _Pickled:
@@ -564,7 +656,9 @@ def _sb3_worker(remote: Any, parent_remote: Any, env_fn: _Pickled, rank: int = 0
                 raise VecEnvWorkerError(failure or "construction failed")
             out: Any = _command(env, cmd, data)
         except Exception as exc:
-            out = _RemoteError(str(_worker_error(rank, scenario, repr(cmd), exc, None)))
+            out = _RemoteError(
+                str(_worker_error(rank, scenario, repr(cmd), exc, None)), isinstance(exc, AttributeError)
+            )
         try:
             remote.send(out)
         except _PIPE_ERRORS:
@@ -600,7 +694,7 @@ class _Conn:
             raise self._died() from exc
         self.pending -= 1
         if isinstance(out, _RemoteError):
-            raise VecEnvWorkerError(out.msg)
+            raise (VecEnvAttributeError if out.attr else VecEnvWorkerError)(out.msg)
         return out
 
     def poll(self, timeout: float = 0.0) -> bool:
@@ -630,6 +724,26 @@ def _guarded_subproc_class() -> Any:
         return _GUARDED
     from stable_baselines3.common.vec_env import SubprocVecEnv
     from stable_baselines3.common.vec_env.base_vec_env import VecEnv
+    from stable_baselines3.common.vec_env.subproc_vec_env import _stack_obs
+
+    def _recv_all(remotes: Sequence[_Conn]) -> list[Any]:
+        """Receive one reply from every remote, then raise the first error: a failing worker never
+        leaves the replies of the others unread in their pipes.
+
+        PT-BR: Recebe uma resposta de cada remoto e só então levanta o primeiro erro: um worker com falha nunca deixa
+        as respostas dos outros sem ler nos seus pipes.
+        """
+        out: list[Any] = []
+        first: VecEnvWorkerError | None = None
+        for r in remotes:
+            try:
+                out.append(r.recv())
+            except VecEnvWorkerError as exc:
+                first = first or exc
+                out.append(None)
+        if first is not None:
+            raise first
+        return out
 
     class GuardedSubprocVecEnv(SubprocVecEnv):
         """SB3 ``SubprocVecEnv`` with torch-free workers that report their exceptions.
@@ -664,17 +778,73 @@ def _guarded_subproc_class() -> Any:
                 raise
             VecEnv.__init__(self, len(env_fns), observation_space, action_space)
 
-        def close(self, timeout: float = 30.0) -> None:
-            """Drain pending replies, stop the workers (terminate after ``timeout``), close pipes.
+        # every reply is read before an error is raised / PT: toda resposta é lida antes de levantar um erro
+        def step_wait(self) -> Any:
+            try:
+                results = _recv_all(self.remotes)
+            finally:
+                self.waiting = False
+            obs, rews, dones, infos, resets = zip(*results, strict=True)
+            self.reset_infos = list(resets)
+            return _stack_obs(obs, self.observation_space), np.stack(rews), np.stack(dones), infos
 
-            PT-BR: Drena respostas pendentes, para os workers (termina após ``timeout``) e fecha os pipes.
+        def reset(self) -> Any:
+            for i, remote in enumerate(self.remotes):
+                remote.send(("reset", (self._seeds[i], self._options[i])))
+            results = _recv_all(self.remotes)
+            obs, resets = zip(*results, strict=True)
+            self.reset_infos = list(resets)
+            self._reset_seeds()
+            self._reset_options()
+            return _stack_obs(obs, self.observation_space)
+
+        def _ask(self, cmd: str, data: Any, indices: Any = None) -> list[Any]:
+            remotes = self._get_target_remotes(indices)
+            for remote in remotes:
+                remote.send((cmd, data))
+            return _recv_all(remotes)
+
+        def get_images(self) -> Sequence[np.ndarray | None]:
+            if self.render_mode != "rgb_array":
+                warnings.warn(f"render mode {self.render_mode}: get_images needs `rgb_array`", stacklevel=2)
+                return [None for _ in self.remotes]
+            return self._ask("render", None)
+
+        def has_attr(self, attr_name: str) -> bool:
+            return all(self._ask("has_attr", attr_name))
+
+        def get_attr(self, attr_name: str, indices: Any = None) -> list[Any]:
+            return self._ask("get_attr", attr_name, indices)
+
+        def set_attr(self, attr_name: str, value: Any, indices: Any = None) -> None:
+            self._ask("set_attr", (attr_name, value), indices)
+
+        def env_method(
+            self, method_name: str, *method_args: Any, indices: Any = None, **method_kwargs: Any
+        ) -> list[Any]:
+            return self._ask("env_method", (method_name, method_args, method_kwargs), indices)
+
+        def env_is_wrapped(self, wrapper_class: type, indices: Any = None) -> list[bool]:
+            return self._ask("is_wrapped", wrapper_class, indices)
+
+        def close(self, timeout: float = 30.0) -> None:
+            """Drain pending replies, stop the workers (terminate them when the shared ``timeout``
+            runs out), close the pipes.
+
+            PT-BR: Drena respostas pendentes, para os workers (termina-os quando o ``timeout`` comum se esgota) e fecha
+            os pipes.
             """
             if self.closed:
                 return
+            deadline = time.monotonic() + float(timeout)
+
+            def left() -> float:
+                return max(0.0, deadline - time.monotonic())
+
             for r in self.remotes:
                 while r.pending > 0 and r.process.is_alive():
                     try:
-                        if not r.poll(timeout):
+                        if not r.poll(left()):
                             break
                         r.recv()
                     except VecEnvWorkerError:
@@ -682,8 +852,9 @@ def _guarded_subproc_class() -> Any:
                 with contextlib.suppress(*_PIPE_ERRORS, OSError, VecEnvWorkerError):
                     r.send(("close", None))
             for p in self.processes:
-                p.join(timeout=timeout)
-                if p.is_alive():  # pragma: no cover - hung worker / PT: worker travado
+                p.join(timeout=left())
+            for p in self.processes:
+                if p.is_alive():  # hung worker / PT: worker travado
                     p.terminate()
                     p.join(timeout=5)
             for r in self.remotes:

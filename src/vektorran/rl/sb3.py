@@ -197,19 +197,27 @@ def train(
     ``{"model", "path", "onnx", "seconds"}``.
 
     ``n_envs > 1`` collects experience from ``n_envs`` subprocess environments
-    (:func:`vektorran.rl.vec.make_vec_env`, SB3 backend, disjoint seed shards of ``0..999``,
-    ``<out>/monitor.csv``); ``steps`` still counts environment steps of all envs. Off-policy
-    algorithms then default to ``gradient_steps=-1`` (one gradient step per collected
-    transition, the same update-to-data ratio as one env). Call it under
-    ``if __name__ == "__main__":`` on Windows / macOS (``spawn``).
+    (:func:`vektorran.rl.vec.make_vec_env`, SB3 backend, ``<out>/monitor.csv``): the seeds
+    ``0..999`` are dealt in order (env ``i`` gets ``i, i + N, ...``, not shuffled), so the
+    episodes cover the same seeds as one env, in another order. ``steps`` still counts
+    environment steps of all envs; SB3 collects in whole vector steps, and on-policy algorithms
+    in whole rollouts of ``n_steps × n_envs``, so ``model.num_timesteps`` can exceed ``steps``.
+    Off-policy algorithms then default to ``gradient_steps=-1`` (one gradient step per collected
+    transition, the same update-to-data ratio as one env). The workers are closed on return, so
+    ``info["model"].env`` is closed: give the model a new env (``model.set_env``) to continue
+    training. Call it under ``if __name__ == "__main__":`` on Windows / macOS (``spawn``).
 
     PT-BR: Treina ``algo`` por ``steps`` passos de ambiente; salva ``<out>/<algo>.zip`` (e ``<out>/actor.onnx`` quando
     ``onnx`` e o extra ``[onnx]`` estão instalados). Devolve ``{"model", "path", "onnx", "seconds"}``.
     ``n_envs > 1`` coleta experiência de ``n_envs`` ambientes em subprocessos (:func:`vektorran.rl.vec.make_vec_env`,
-    backend SB3, fatias disjuntas das sementes ``0..999``, ``<out>/monitor.csv``); ``steps`` continua contando passos
-    de ambiente de todos os ambientes. Algoritmos off-policy passam a usar ``gradient_steps=-1`` por padrão (um passo
-    de gradiente por transição coletada, a mesma razão atualização/dados de um ambiente). Chame sob
-    ``if __name__ == "__main__":`` no Windows / macOS (``spawn``).
+    backend SB3, ``<out>/monitor.csv``): as sementes ``0..999`` são distribuídas em ordem (o ambiente ``i`` recebe
+    ``i, i + N, ...``, sem embaralhar), então os episódios cobrem as mesmas sementes de um ambiente, em outra ordem.
+    ``steps`` continua contando passos de ambiente de todos os ambientes; o SB3 coleta em passos vetoriais inteiros, e
+    os algoritmos on-policy em rollouts inteiros de ``n_steps × n_envs``, então ``model.num_timesteps`` pode passar de
+    ``steps``. Algoritmos off-policy passam a usar ``gradient_steps=-1`` por padrão (um passo de gradiente por
+    transição coletada, a mesma razão atualização/dados de um ambiente). Os workers são fechados no retorno, então
+    ``info["model"].env`` está fechado: dê um novo ambiente ao modelo (``model.set_env``) para continuar treinando.
+    Chame sob ``if __name__ == "__main__":`` no Windows / macOS (``spawn``).
     """
     import torch
 
@@ -223,7 +231,8 @@ def train(
         if out is not None:
             Path(out).mkdir(parents=True, exist_ok=True)
             mon = str(Path(out) / "monitor.csv")
-        env = make_vec_env(scenario, int(n_envs), seed, backend="sb3", monitor=mon or True, **kw)
+        env = make_vec_env(scenario, int(n_envs), seed, backend="sb3", seeds=range(0, 1000), shuffle=False,
+                           monitor=mon or True, **kw)  # fmt: skip
         if algo.lower() in OFF_POLICY:
             model_kwargs.setdefault("gradient_steps", -1)
     else:

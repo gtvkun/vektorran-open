@@ -252,8 +252,10 @@ python train.py --algo ddpg --steps 100000 --n-envs 4
   atualização/dados é a mesma de um ambiente, então `--n-envs` acelera a coleta de dados, não
   as atualizações do aprendizado. Com PPO, um rollout tem `n_steps × N` transições.
 * `monitor.csv` reúne os episódios de todos os ambientes, então a aba **Training monitor**
-  funciona como antes. Uma execução retomada restaura o contador de episódios de cada ambiente.
-  `--algo custom` avança um único ambiente (`--n-envs 1`).
+  funciona como antes. Retome com o mesmo `--n-envs` (o `train.py` recusa outro valor, porque o
+  buffer de replay e os contadores de episódios por ambiente dependem dele; `--fresh` recomeça).
+  Uma execução retomada restaura o contador de episódios de cada ambiente. `--algo custom` avança
+  um único ambiente (`--n-envs 1`).
 * Com `--seed-pool P`, as `P` sementes são divididas entre os ambientes, e cada ambiente guarda
   snapshots da sua parte.
 
@@ -307,11 +309,15 @@ O que a tabela diz:
 * Cenários grandes são limitados pela banda de memória (arrays grandes por slot), não pelos
   núcleos. Acima de 2–4 ambientes ganham pouco, e cada ambiente custa memória. Use mais
   ambientes só se `vektor rl bench` mostrar ganho.
-* O backend SB3 (`SubprocVecEnv`) deu 72 / 122 / 226 / 267 passos/s no `drl_small`, o mesmo
-  dentro do ruído. Os workers dele não importam o PyTorch. As observações têm poucos kB, então o
-  transporte não importa: a memória compartilhada do gymnasium e o pickle do SB3 mediram o mesmo.
-* Cada worker fixa as threads de BLAS em 1 (`worker_threads=1`): no `3gpp_uma` com 4 ambientes
-  isso foi 10 % mais rápido que o threading padrão do BLAS.
+* O backend SB3 (`SubprocVecEnv`) deu 72 / 122 / 226 / 267 passos/s no `drl_small` com
+  1 / 2 / 4 / 8 ambientes: o mesmo com 1 e 4 ambientes, 12 % e 16 % abaixo do gymnasium com 2 e
+  8. Os workers dele não importam o PyTorch. As observações têm poucos kB, então o transporte não
+  é o gargalo: com 8 ambientes no `drl_small`, o gymnasium mediu 259 passos/s com memória
+  compartilhada e 294 sem, uma diferença dentro da variação entre execuções.
+* `worker_threads=1` (padrão) pede uma thread de BLAS a cada worker: no `3gpp_uma` com 4
+  ambientes isso foi 10 % mais rápido (49,5 contra 44,8 passos/s) que o threading padrão do BLAS.
+  É confiável com `spawn` (Windows, macOS). Com o `fork` do Linux precisa do `threadpoolctl`
+  (parte do extra `[rl]`); senão defina `OMP_NUM_THREADS=1` antes de iniciar o Python.
 * Partida: cada worker importa o VektorRAN e constrói o seu simulador, e o gymnasium constrói
   mais um ambiente para ler os espaços. Isso custa segundos, uma vez por execução.
 
