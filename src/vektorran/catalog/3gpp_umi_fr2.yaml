@@ -1,0 +1,77 @@
+# TR 38.901 UMi-Street Canyon at FR2 (28 GHz, 100 MHz, mu = 3 / 120 kHz, 66 PRB) with analog
+# beamforming and beam management (docs/specs/beam_management.md).
+# 7 sites x 3 sectors with wrap-around (ISD 200 m, h_BS 10 m), 10 UEs per sector, 20 % indoor,
+# 3 km/h of the UEs moving in straight lines at 30 km/h (outdoor vehicular-like users).
+# BS: one 4x8 dual-polarized panel (TR 38.901 Tab. 7.8-2 style, 0.5 lambda) per sector, 35 dBm,
+# a 8 x 4 grid of fixed analog beams (azimuth -52.5..52.5 deg, LCS zenith 95..125 deg), one RF
+# chain (one beam per cell and slot), round-robin beam scheduling then PF inside the beam.
+# UE: a 1x4 panel of isotropic elements with 4 receive beams, random bearing; noise figure 13 dB.
+# Beam management: SSB burst every 20 ms (P1), CSI-RS refinement around the serving beam every 5 ms
+# (P2/P3), periodic L1-RSRP reports (2 best beams, 7+4 bit quantization) every 5 ms with 1 ms delay,
+# beam failure detection (Qout -8 dB, 3 instances, timer 4 periods) and recovery (10 ms), and a
+# two-state Markov human blockage of the LOS links (20 dB, 200 ms mean, every 2 s on average).
+# The 35 dBm / 13 dB / 4x8x2 values follow the 30 GHz column of TR 38.901 Tab. 7.8-1/7.8-2 (to be
+# confirmed, see docs/specs/beam_management.md §9); the blockage and BFR timers are assumptions.
+# Compare with --set beam_management.scheduler=max_weight, beam_management.blockage=null,
+# beam_management.p2_period_slots=null or beam_management.n_rf_chains=2.
+extends: 3gpp_umi
+name: 3gpp_umi_fr2
+description: TR 38.901 UMi at 28 GHz / 100 MHz / mu=3, 21 cells, analog beams (8x4 SSB grid), P1/P2/P3, BFR, blockage.
+simulation:
+  n_slots: 2000
+  numerology: 3
+  ls_update_distance_m: 0.5
+carrier:
+  fc_ghz: 28.0
+  bandwidth_mhz: 100
+  bs_tx_power_dbm: 35
+  ue_noise_figure_db: 13
+deployment:
+  params:
+    n_rings: 1
+    indoor_ratio: 0.2
+mobility:
+  name: linear
+  params:
+    speed_kmh: 30.0
+    boundary: auto
+channel:
+  los:
+    name: tr38901
+    params:
+      draw: spatial
+antenna:
+  name: tr38901_panel
+  params: {m: 4, n: 8, p: 2, weighting: element}
+beam_management:
+  codebook:
+    n_az: 8
+    n_zen: 4
+    az_min_deg: -52.5
+    az_max_deg: 52.5
+    zen_min_deg: 95.0
+    zen_max_deg: 125.0
+  ue_beams:
+    m: 1
+    n: 4
+    n_az: 4
+    az_min_deg: -45.0
+    az_max_deg: 45.0
+  n_rf_chains: 1
+  scheduler: round_robin
+  ssb_period_ms: 20
+  p2_period_slots: 40
+  report:
+    period_slots: 40
+    delay_slots: 8
+    n_reported: 2
+  failure:
+    q_out_db: -8.0
+    max_count: 3
+    detection_timer: 4
+    recovery_delay_ms: 10.0
+  blockage:
+    mean_blocked_ms: 200.0
+    mean_unblocked_ms: 2000.0
+    loss_db: 20.0
+    links: los

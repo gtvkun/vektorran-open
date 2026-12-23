@@ -37,4 +37,5 @@ KIND_NAMES: tuple[str, ...] = (
     "duplex",
     "bsr",
     "ris_control",  # v1.8 (docs/specs/ris.md)
+    "beam_scheduler",  # beam management / PT: gestão de feixes (docs/specs/beam_management.md)
 )

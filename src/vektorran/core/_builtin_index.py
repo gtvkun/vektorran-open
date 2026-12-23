@@ -162,6 +162,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "ul_ue_features": "vektorran.rl.ul_observations:UlUeFeatures",
     },
     "action": {
+        "beam_select": "vektorran.beam.rl_action:BeamSelectAction",
         "hierarchical": "vektorran.rl.actions:HierarchicalAction",
         "la_offset": "vektorran.rl.actions:LaOffsetAction",
         "metric_weights": "vektorran.rl.actions:MetricWeightsAction",
@@ -199,6 +200,11 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "codebook": "vektorran.ris.control:CodebookRis",
         "external": "vektorran.ris.control:ExternalRis",
         "random": "vektorran.ris.control:RandomRis",
+    },
+    "beam_scheduler": {
+        "external": "vektorran.beam.scheduler:ExternalBeams",
+        "max_weight": "vektorran.beam.scheduler:MaxWeightBeams",
+        "round_robin": "vektorran.beam.scheduler:RoundRobinBeams",
     },
 }
 ALIASES: dict[str, dict[str, str]] = {

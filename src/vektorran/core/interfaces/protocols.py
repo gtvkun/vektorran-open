@@ -708,3 +708,27 @@ class RisControl(Protocol):
 
 # ---------------------------------------------------------------- END RIS
 # PT: ---------------------------------------------------------- FIM RIS
+
+
+# ---------------------------------------------------------------- BEGIN BEAM MANAGEMENT (docs/specs/beam_management.md)
+# PT: ---------------------------------------------------------- INÍCIO GESTÃO DE FEIXES (docs/specs/beam_management.md)
+@runtime_checkable
+class BeamScheduler(Protocol):
+    """kind ``beam_scheduler`` (``beam_management.md`` §6): the analog beams every cell points in a slot.
+
+    PT-BR: kind ``beam_scheduler`` (``beam_management.md`` §6): os feixes analógicos que toda célula aponta num slot.
+    """
+
+    def select(self, slot: int, view: Any, rng: Generator) -> Array:
+        """``[C, K]`` beam indices of every cell for ``slot`` given a ``vektorran.beam.scheduler.BeamView``
+        (``K`` = RF chains, ``-1`` = unused chain, no index repeated within a cell).
+
+        PT-BR: ``[C, K]`` índices de feixe de toda célula para o ``slot`` dada uma
+        ``vektorran.beam.scheduler.BeamView`` (``K`` = cadeias de RF, ``-1`` = cadeia sem uso, nenhum índice repetido
+        dentro de uma célula).
+        """
+        ...
+
+
+# ---------------------------------------------------------------- END BEAM MANAGEMENT
+# PT: ---------------------------------------------------------- FIM GESTÃO DE FEIXES

@@ -10,6 +10,7 @@ from vektorran.core.interfaces.protocols import (
     Action,
     Antenna,
     Association,
+    BeamScheduler,
     Bsr,
     Csi,
     CsiPredictor,
@@ -65,6 +66,8 @@ KIND_PROTOCOLS: dict[str, type] = {
     "bsr": Bsr,
     # v1.8 RIS (docs/specs/ris.md) / PT: v1.8 RIS (docs/specs/ris.md)
     "ris_control": RisControl,
+    # beam management (docs/specs/beam_management.md) / PT: gestão de feixes (docs/specs/beam_management.md)
+    "beam_scheduler": BeamScheduler,
 }
 
 KINDS: tuple[str, ...] = tuple(KIND_PROTOCOLS)
