@@ -6,10 +6,8 @@
   <a href="https://github.com/gtvkun/vektorran-open/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue" alt="Python 3.10-3.13">
   <a href="https://github.com/gtvkun/vektorran-open"><img src="https://img.shields.io/badge/GitHub-gtvkun%2Fvektorran--open-black" alt="GitHub"></a>
-  <!-- Uncomment after the first PyPI release / Zenodo DOI (see RELEASING.md):
   <a href="https://pypi.org/project/vektorran/"><img src="https://img.shields.io/pypi/v/vektorran" alt="PyPI"></a>
-  <a href="https://doi.org/10.5281/zenodo.XXXXXXX"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg" alt="DOI"></a>
-  -->
+  <a href="https://doi.org/10.5281/zenodo.25565599"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25565599.svg" alt="DOI"></a>
 </p>
 
 !!! warning "Under construction"
@@ -39,15 +37,15 @@ deep-reinforcement-learning methods.
 
 ## Install
 
-Python ≥ 3.10 (tested on 3.10–3.13, Linux / Windows / macOS). Until the first release is on
-PyPI, install from GitHub:
+Python ≥ 3.10 (tested on 3.10–3.13, Linux / Windows).
 
 ```bash
-pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"            # core only
-pip install "vektorran[rl,gui] @ git+https://github.com/gtvkun/vektorran-open"     # with extras
+pip install vektorran                 # core only
+pip install "vektorran[rl,gui]"       # with extras
 ```
 
-After the release on PyPI the same is `pip install vektorran` / `pip install "vektorran[rl,gui]"`.
+The development version installs from GitHub:
+`pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"`.
 
 | extra | adds | for |
 |---|---|---|

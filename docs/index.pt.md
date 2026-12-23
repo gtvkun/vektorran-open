@@ -6,10 +6,8 @@
   <a href="https://github.com/gtvkun/vektorran-open/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue" alt="Python 3.10-3.13">
   <a href="https://github.com/gtvkun/vektorran-open"><img src="https://img.shields.io/badge/GitHub-gtvkun%2Fvektorran--open-black" alt="GitHub"></a>
-  <!-- Uncomment after the first PyPI release / Zenodo DOI (see RELEASING.md):
   <a href="https://pypi.org/project/vektorran/"><img src="https://img.shields.io/pypi/v/vektorran" alt="PyPI"></a>
-  <a href="https://doi.org/10.5281/zenodo.XXXXXXX"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg" alt="DOI"></a>
-  -->
+  <a href="https://doi.org/10.5281/zenodo.25565599"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25565599.svg" alt="DOI"></a>
 </p>
 
 !!! warning "Em construção"
@@ -39,16 +37,15 @@ e por aprendizado por reforço profundo.
 
 ## Instalação
 
-Python ≥ 3.10 (testado em 3.10–3.13, Linux / Windows / macOS). Até a primeira versão chegar ao
-PyPI, instale a partir do GitHub:
+Python ≥ 3.10 (testado em 3.10–3.13, Linux / Windows).
 
 ```bash
-pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"            # só o núcleo
-pip install "vektorran[rl,gui] @ git+https://github.com/gtvkun/vektorran-open"     # com extras
+pip install vektorran                 # só o núcleo
+pip install "vektorran[rl,gui]"       # com extras
 ```
 
-Depois do lançamento no PyPI, o mesmo fica `pip install vektorran` /
-`pip install "vektorran[rl,gui]"`.
+A versão de desenvolvimento se instala a partir do GitHub:
+`pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"`.
 
 | extra | acrescenta | para |
 |---|---|---|

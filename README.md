@@ -6,10 +6,8 @@
   <a href="https://gtvkun.github.io/vektorran-open/"><img src="https://img.shields.io/badge/docs-EN%20%7C%20PT--BR-blue" alt="documentation"></a>
   <a href="https://github.com/gtvkun/vektorran-open/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue" alt="Python 3.10-3.13">
-  <!-- Uncomment after the first PyPI release / Zenodo DOI (see RELEASING.md):
   <a href="https://pypi.org/project/vektorran/"><img src="https://img.shields.io/pypi/v/vektorran" alt="PyPI"></a>
-  <a href="https://doi.org/10.5281/zenodo.XXXXXXX"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg" alt="DOI"></a>
-  -->
+  <a href="https://doi.org/10.5281/zenodo.25565599"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25565599.svg" alt="DOI"></a>
 </p>
 
 # VektorRAN
@@ -88,15 +86,15 @@ server. NumPy is the only heavy dependency.
 
 ## Install
 
-Python ≥ 3.10 (tested on 3.10–3.13, Linux / Windows / macOS). VektorRAN is not on PyPI yet
-during pre-alpha, so install it from GitHub:
+Python ≥ 3.10 (tested on 3.10–3.13, Linux / Windows).
 
 ```bash
-pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"            # core only
-pip install "vektorran[rl,gui] @ git+https://github.com/gtvkun/vektorran-open"     # with extras
+pip install vektorran                 # core only
+pip install "vektorran[rl,gui]"       # with extras
 ```
 
-After the first release on PyPI the same is `pip install vektorran` / `pip install "vektorran[rl,gui]"`.
+The development version installs from GitHub:
+`pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"`.
 
 | extra | adds | for |
 |---|---|---|
@@ -166,8 +164,8 @@ site). `pip install -e ".[dev]" && mkdocs serve`, then open <http://127.0.0.1:80
 ## Citing
 
 If you use VektorRAN in academic work, please cite it. The metadata is in
-[CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), and GitHub shows a "Cite this repository" button. A Zenodo DOI per release will be added with the
-first tagged version.
+[CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), and GitHub shows a "Cite this repository" button. Each release is archived on Zenodo:
+[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599).
 
 ```bibtex
 @software{vektorran,
@@ -175,6 +173,7 @@ first tagged version.
   author  = {Domingos, Gustavo and {The VektorRAN contributors}},
   year    = {2026},
   version = {0.1.0},
+  doi     = {10.5281/zenodo.25565599},
   url     = {https://github.com/gtvkun/vektorran-open},
   license = {Apache-2.0}
 }

@@ -9,6 +9,9 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
+### Changed
+- macOS is no longer a supported platform and is no longer tested in CI (Linux and Windows only).
+
 ## [0.1.0] — 2026-12-23
 
 First public release, **pre-alpha / work in progress**. The APIs, defaults and results can still

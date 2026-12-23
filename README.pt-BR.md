@@ -6,10 +6,8 @@
   <a href="https://gtvkun.github.io/vektorran-open/"><img src="https://img.shields.io/badge/docs-EN%20%7C%20PT--BR-blue" alt="documentation"></a>
   <a href="https://github.com/gtvkun/vektorran-open/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue" alt="Python 3.10-3.13">
-  <!-- Descomentar após a primeira versão no PyPI / DOI do Zenodo (ver RELEASING.md):
   <a href="https://pypi.org/project/vektorran/"><img src="https://img.shields.io/pypi/v/vektorran" alt="PyPI"></a>
-  <a href="https://doi.org/10.5281/zenodo.XXXXXXX"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg" alt="DOI"></a>
-  -->
+  <a href="https://doi.org/10.5281/zenodo.25565599"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25565599.svg" alt="DOI"></a>
 </p>
 
 # VektorRAN
@@ -91,15 +89,15 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
 
 ## Instalação
 
-Python ≥ 3.10 (testado em 3.10–3.13, Linux / Windows / macOS). Durante o pré-alfa o VektorRAN
-ainda não está no PyPI, então instale a partir do GitHub:
+Python ≥ 3.10 (testado em 3.10–3.13, Linux / Windows).
 
 ```bash
-pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"            # só o núcleo
-pip install "vektorran[rl,gui] @ git+https://github.com/gtvkun/vektorran-open"     # com extras
+pip install vektorran                 # só o núcleo
+pip install "vektorran[rl,gui]"       # com extras
 ```
 
-Depois da primeira versão no PyPI, basta `pip install vektorran` / `pip install "vektorran[rl,gui]"`.
+A versão de desenvolvimento se instala a partir do GitHub:
+`pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open"`.
 
 | extra | adiciona | para |
 |---|---|---|
@@ -169,8 +167,8 @@ A documentação é bilíngue (inglês e português do Brasil, com seletor de id
 ## Como citar
 
 Se você usar o VektorRAN em trabalhos acadêmicos, cite-o. Os metadados estão em
-[CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), e o GitHub mostra um botão "Cite this repository". Um DOI do Zenodo por versão será adicionado a
-partir da primeira versão com tag.
+[CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), e o GitHub mostra um botão "Cite this repository". Cada versão é arquivada no Zenodo:
+[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599).
 
 ```bibtex
 @software{vektorran,
@@ -178,6 +176,7 @@ partir da primeira versão com tag.
   author  = {Domingos, Gustavo and {The VektorRAN contributors}},
   year    = {2026},
   version = {0.1.0},
+  doi     = {10.5281/zenodo.25565599},
   url     = {https://github.com/gtvkun/vektorran-open},
   license = {Apache-2.0}
 }

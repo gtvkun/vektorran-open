@@ -2,14 +2,14 @@
 # PT: Integração contínua.
 #
 # lint     ruff check + ruff format --check (fast, fails first)
-# test     core install `.[dev]` on Linux/Windows x Python 3.10-3.13 (+ macOS 3.12): the "light core" stays light
+# test     core install `.[dev]` on Linux/Windows x Python 3.10-3.13 (macOS is not supported): the "light core" stays light
 # full     every runtime extra (`.[dev,all]`, CPU torch): the RL/GUI/MCP/ONNX/optim tests actually run, with coverage
 # package  sdist + wheel, twine check, install the wheel in a clean venv and smoke-test it (catalog, sim, csi_predictor/nn)
 # mypy     blocking: zero errors on src/vektorran (core install, pinned mypy/numpy/pydantic: their stubs and
 #          plugin decide the result)
 # slow     `-m slow` with all extras; nightly and on demand (the calibration/validation campaigns under
 #          tests/calibration and tests/validation also need VEKTORRAN_SLOW=1 and stay local)
-# PT: lint (ruff); test (núcleo em Linux/Windows x 3.10-3.13 + macOS); full (todas as extras, com cobertura);
+# PT: lint (ruff); test (núcleo em Linux/Windows x 3.10-3.13; macOS não é suportado); full (todas as extras, com cobertura);
 # PT: package (build, twine check e teste do wheel num venv limpo); mypy (bloqueante, versões fixadas); slow (noturno / sob demanda;
 # PT: as campanhas de calibração/validação também exigem VEKTORRAN_SLOW=1 e ficam locais).
 name: CI
@@ -56,9 +56,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
-        include:
-          - os: macos-latest
-            python-version: "3.12"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

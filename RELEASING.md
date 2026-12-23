@@ -7,7 +7,7 @@ um **DOI no Zenodo**. Os workflows já estão prontos no repositório:
 
 | workflow | quando roda | o que faz |
 |---|---|---|
-| `.github/workflows/ci.yml` | todo push e PR; noturno | lint, testes (núcleo em Linux/Windows/macOS × Python 3.10–3.13), job `full` com todas as extras e cobertura, job `package` (build + `twine check` + teste do wheel num venv limpo), mypy bloqueante (0 erros), testes lentos à noite |
+| `.github/workflows/ci.yml` | todo push e PR; noturno | lint, testes (núcleo em Linux/Windows × Python 3.10–3.13), job `full` com todas as extras e cobertura, job `package` (build + `twine check` + teste do wheel num venv limpo), mypy bloqueante (0 erros), testes lentos à noite |
 | `.github/workflows/docs.yml` | todo push e PR | `gen_cards.py` + `mkdocs build --strict`; publica no GitHub Pages só a partir da `main` |
 | `.github/workflows/release.yml` | push de tag `v*` | confere que a tag bate com a versão do `pyproject.toml`, constrói sdist + wheel, `twine check`, teste rápido do wheel e **publica no PyPI só se a variável `PYPI_PUBLISH` for `true`** |
 
