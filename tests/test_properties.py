@@ -82,8 +82,14 @@ TRAFFIC: dict[str, Any] = {
 }
 # ``optim_milp_slot`` solves a MILP per cell and slot (seconds per run): tested once, below.
 # PT: ``optim_milp_slot`` resolve um MILP por célula e slot (segundos por execução): testado uma vez, abaixo.
-SLOW_SCHEDULERS = ("optim_milp_slot",)
-SCHEDULERS = tuple(c.name for c in registry.catalog("scheduler") if c.name not in SLOW_SCHEDULERS)
+# ``onnx`` needs a trained policy file, so it is exercised by the RL tests instead; schedulers whose
+# optional extra is not installed are left out.
+# PT: ``onnx`` precisa de um arquivo de política treinada e é exercitado pelos testes de RL; escalonadores
+# cuja extra opcional não está instalada ficam de fora.
+_NEEDS_MODEL = ("onnx",)
+_SCHED_CARDS = [c for c in registry.catalog("scheduler") if c.available and c.name not in _NEEDS_MODEL]
+SLOW_SCHEDULERS = tuple(c.name for c in _SCHED_CARDS if c.name == "optim_milp_slot")
+SCHEDULERS = tuple(c.name for c in _SCHED_CARDS if c.name != "optim_milp_slot")
 
 
 # ============================================================================ TBS (TS 38.214 §5.1.3.2)
