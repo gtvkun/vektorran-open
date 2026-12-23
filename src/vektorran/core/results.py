@@ -145,11 +145,11 @@ class ResultsRecorder:
         for f, rows in self._ue.items():
             arr = np.stack(rows) if rows else np.zeros((0, n_u))
             data_vars[f"ue_{f}"] = (_dims("ue", arr), _netcdf_safe(arr))
-            n_cc = max(n_cc, arr.shape[2] if arr.ndim == 3 else 0)
+            n_cc = max(n_cc, int(arr.shape[-1]) if arr.ndim == 3 else 0)
         for f, rows in self._cell.items():
             arr = np.stack(rows) if rows else np.zeros((0, n_c))
             data_vars[f"cell_{f}"] = (_dims("cell", arr), _netcdf_safe(arr))
-            n_cc = max(n_cc, arr.shape[2] if arr.ndim == 3 else 0)
+            n_cc = max(n_cc, int(arr.shape[-1]) if arr.ndim == 3 else 0)
         coords: dict[str, Any] = {
             "slot": np.asarray(self.slots, dtype=np.int64),
             "t_s": ("slot", np.asarray(self.times, dtype=float)),

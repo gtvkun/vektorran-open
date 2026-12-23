@@ -165,7 +165,8 @@ class ComponentCarrier:
         self.wideband_sinr_db = np.zeros(info.n_ues)
         self.ctx: SlotContext | None = None
         self.report: SlotReport | None = None
-        self.csi_rng = accepts(self.csi.measure, "rng")
+        measure: Any = getattr(self.csi, "measure")  # noqa: B009
+        self.csi_rng = accepts(measure, "rng")
         self.la_reset = getattr(self.la, "reset_offset", None)
         self.csi_invalidate = getattr(self.csi, "invalidate", None)
 
