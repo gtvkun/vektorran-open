@@ -49,6 +49,10 @@ release is in the release notes page of the documentation.
 - A one-time warning when mobility re-draws the LOS state independently (LOS model without
   `sample`, or `draw: rng`).
 
+### Known issues
+- The sandboxed evaluation of the LLM design loops fails on macOS CI runners; the two end-to-end
+  tests are skipped on macOS until it is diagnosed (Linux and Windows pass).
+
 ## [0.1.0] — unreleased
 
 First public release, **pre-alpha / work in progress**. The APIs, defaults and results can still
