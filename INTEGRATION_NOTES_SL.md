@@ -102,3 +102,8 @@ If the integrator bumps to 1.9, the cards of the new components may add `interfa
 - Should `report.extra["slicing"]` become a first-class `SlotReport` field (and a results-recorder field) in
   v1.9?
 - Should the regions be chosen channel-aware (e.g. best sub-bands per slice) as an allocator option?
+- `studies/runner.make_jobs` serializes configs with `model_dump(mode="json")`, which now carries
+  `slicing: null` (as it already carries `ris: null`). A sandbox child running an older VektorRAN rejects that
+  key. This only happens when the parent and the child import different code. It did happen on this branch,
+  because the editable install points to the main checkout: `tests/test_llm.py` had 2 failures there. Using
+  `cfg.resolved()` in `make_jobs` would avoid it.
