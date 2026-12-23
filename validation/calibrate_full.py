@@ -1,14 +1,18 @@
 """TR 38.901 §7.8.2 full calibration (Tab. 7.8-2) of the stochastic cluster channel
-(``fading/stochastic_38901`` + ``shadowing/lsp_coupled``); spec: docs/specs/calibration.md §4.
+(``fading/stochastic_38901`` + ``shadowing/lsp_coupled``); spec: docs/specs/calibration.md §4;
+results and investigation: docs/validation.md §2.
 
 Per drop the large scale comes from the engine; the small scale is evaluated *offline* from the
 rays of the fading component at t = 0 (the same RaySet the engine uses), with the antenna
 configurations of Tab. 7.8-2 built explicitly:
 
 * config 1: BS M=4, N=4, P=2, M_g=1, N_g=2, d=0.5λ, d_g=2.5λ, ±45° X-pol; port 0 = the 16
-  +45° elements of panel 0 with the column-tilt weights of eq. 7.3-1 (downtilt of Tab. 7.8-1)
-  and no horizontal panning. UE: 1 element pair, X-pol 0°/90°, isotropic, Ω_UT,α ~ U[0,360).
-* config 2: BS M=N=2, P=1 (vertical), every element one port; same UE.
+  +45° elements of panel 0 with the column-tilt weights of eq. 7.3-1 (downtilt of Tab. 7.8-1:
+  102° UMa/UMi, 110° InH) and no horizontal panning.
+* config 2: BS M=N=2, P=1 (vertical), every element one port.
+* UE: 1 element pair, X-pol 0°/90°, isotropic, orientation Ω_UT,α ~ U[0,360) (layout),
+  Ω_UT,β = 90° (``--ue-beta``, Tab. 7.8-2 read literally in the §7.1.3 rotation), Ω_UT,γ = 0°.
+  Only this script applies Ω_UT,β; the engine keeps β = 0.
 
 Metrics (calibration.md §4.2): (1) coupling gain of the serving cell, from the RSRP of port 0
 (|H|² averaged over the RBs and the two UE antennas, eq. C-1 with fading); serving cell =
@@ -22,16 +26,32 @@ scale + antenna only, no pathloss) and their ratio.
 Outputs ``validation/results/full_calibration/<campaign>.csv`` (percentiles 0..100 of every
 metric) and ``summary_<campaign>.csv``: comparison with the 3GPP R1-165975 reference
 (``tests/calibration/r1_165975_full.csv``, scripts/calibrate_extract_r1_165975.py) by the C-3
-rule; ``--merge`` joins the per-campaign summaries into ``summary.csv`` (campaigns can run in
-separate processes).
+rule; ``--merge`` joins the per-campaign summaries of one UE downtilt into ``summary.csv``
+(campaigns can run in separate processes); ``--report VARIANT`` prints the pass/fail matrix.
 
-    python validation/calibrate_full.py                       # uma/umi 6 & 30 GHz, both configs
+    python validation/calibrate_full.py                # all 24 campaigns: uma/umi/inh x 6/30/60/70 GHz x configs 1, 2
     python validation/calibrate_full.py uma:6:1 --drops 3
     python validation/calibrate_full.py --merge
-    python validation/calibrate_full.py uma:30:1 umi:30:1 --drops 20 --jobs 4   # parallel + merge
+    python validation/calibrate_full.py --report v17
+    python validation/calibrate_full.py uma:30:1 umi:30:1 --drops 10 --jobs 4   # parallel + merge
 
 Finished drops are cached in ``results/full_calibration/cache/<campaign>/`` (not versioned), so
 an interrupted run continues where it stopped when re-run with the same arguments.
+
+PT-BR: Calibração completa da TR 38.901 §7.8.2 (Tab. 7.8-2) do canal estocástico por clusters
+(``fading/stochastic_38901`` + ``shadowing/lsp_coupled``); especificação: docs/specs/calibration.md
+§4; resultados e investigação: docs/validation.md §2. Em cada drop a grande escala vem do motor e a
+pequena escala é avaliada *offline* a partir dos raios do componente de desvanecimento em t = 0, com
+as antenas da Tab. 7.8-2 montadas explicitamente (configuração 1: painel 4×4×2 X-pol ±45°, 2
+painéis, porta 0 = os 16 elementos +45° do painel 0 com os pesos de tilt de coluna; configuração 2:
+2×2 vertical, uma porta por elemento; UE: par X-pol 0°/90° isotrópico, Ω_UT,α aleatório,
+Ω_UT,β = 90° (``--ue-beta``; só este script aplica, o motor mantém β = 0), Ω_UT,γ = 0°). Métricas:
+ganho de acoplamento pelo RSRP da porta 0, SIR de banda larga, DS e ASD/ASA/ZSD/ZSA do enlace
+servidor (Anexo A da TR 25.996) e, na configuração 2, os autovalores de HᴴH por PRB. Gera os CSVs
+por campanha e os resumos comparados com o R1-165975 pela regra C-3; ``--merge`` junta os resumos
+de um downtilt do UE em ``summary.csv`` e ``--report VARIANTE`` imprime a matriz de aprovação. Sem
+argumentos roda as 24 campanhas. Os drops concluídos ficam em cache, então uma rodada interrompida
+continua de onde parou.
 """
 
 from __future__ import annotations
@@ -85,6 +105,9 @@ class PortArray:
             sub.element_pol = panel.element_pol[nz]
             sub.element_slant = panel.element_slant[nz]
             sub.n_elements = int(nz.size)
+            sub.weights = panel.weights[
+                nz
+            ]  # large-scale weights, unused here / PT: pesos de grande escala, não usados aqui
             panel, w = sub, w[nz]
         self.panel = panel
         self.w = w
@@ -397,17 +420,28 @@ _SHORT = {"coupling_gain_db": "CG", "sir_db": "SIR", "ds_log10_s": "DS", "asd_lo
           "eig_min_db": "σ2", "eig_ratio_db": "σ1/σ2"}  # fmt: skip
 
 
-def report(rows: list[dict], variant: str = "v17") -> str:
-    """Markdown pass/fail matrix (campaign × metric) of the summary rows of ``variant``: ✓ = C-3
-    pass, otherwise ✗ with the worst |Δ|/tol over p5..p95 and the KS distance ("ks" when only KS
-    fails).
+def row_beta(r: dict) -> float:
+    """UE downtilt of a summary row (rows written before the column existed used β = 0).
 
-    PT-BR: Matriz markdown de aprovação (campanha × métrica) das linhas de resumo de ``variant``:
-    ✓ = passa C-3, senão ✗ com o pior |Δ|/tol em p5..p95 e a distância KS ("ks" quando só o KS falha)."""
+    PT-BR: Downtilt do UE de uma linha de resumo (linhas anteriores à coluna usavam β = 0)."""
+    v = r.get("ue_beta_deg")
+    return 0.0 if v in (None, "") else float(v)
+
+
+def report(rows: list[dict], variant: str = "v17", ue_beta_deg: float = UE_BETA_DEG) -> str:
+    """Markdown pass/fail matrix (campaign × metric) of the summary rows of ``variant`` and UE
+    downtilt ``ue_beta_deg``: ✓ = C-3 pass, otherwise ✗ with the worst |Δ|/tol over p5..p95 and
+    the KS distance ("ks" when only KS fails).
+
+    PT-BR: Matriz markdown de aprovação (campanha × métrica) das linhas de resumo de ``variant`` e
+    downtilt do UE ``ue_beta_deg``: ✓ = passa C-3, senão ✗ com o pior |Δ|/tol em p5..p95 e a
+    distância KS ("ks" quando só o KS falha)."""
     order = {s: i for i, s in enumerate(("uma", "umi", "inh"))}
     camps: dict[str, dict[str, str]] = {}
     for r in rows:
         if r.get("variant", "v17") != variant or r["metric"] not in _SHORT or not r.get("ks"):
+            continue
+        if row_beta(r) != ue_beta_deg:
             continue
         worst = max(abs(float(r[f"d_p{p}"])) / float(r[f"tol_p{p}"]) for p in (5, 10, 50, 90, 95))
         ks = float(r["ks"])
@@ -454,18 +488,22 @@ def main(argv: list[str] | None = None) -> int:
             for pr in [pr for pr in running if pr.poll() is not None]:
                 rc |= pr.returncode
                 running.remove(pr)
-        main(["--merge"])
+        main(["--merge", "--ue-beta", str(a.ue_beta)])
         return rc
     if a.merge:
+        # only the rows of the selected UE downtilt (``--ue-beta``), so runs with another β
+        # (``*_b<β>`` files) never mix into or overwrite the cells of the default runs
+        # PT: só as linhas do downtilt do UE selecionado (``--ue-beta``), para que rodadas com outro β
+        # (arquivos ``*_b<β>``) nunca se misturem nem sobrescrevam as células das rodadas padrão
         rows: list[dict] = []
         for f in sorted(OUT.glob("summary_*.csv")):
             with open(f, encoding="utf-8") as fh:
-                rows += list(csv.DictReader(fh))
+                rows += [r for r in csv.DictReader(fh) if row_beta(r) == a.ue_beta]
         summarize(rows, OUT / "summary.csv")
         return 0
     if a.report:
         with open(OUT / "summary.csv", encoding="utf-8") as fh:
-            txt = report(list(csv.DictReader(fh)), a.report)
+            txt = report(list(csv.DictReader(fh)), a.report, a.ue_beta)
         sys.stdout.buffer.write((txt + "\n").encode("utf-8"))
         return 0
     ref = load_full_reference()

@@ -150,9 +150,11 @@ de LSPs correlacionados):
   ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz erra o KS por 0,002).
 * **InH (escritório aberto), todas as frequências:** o ganho de acoplamento passa (InH 30 GHz
   configuração 1 falha por pouco, pior |Δ|/tol 1,07), a SIR falha por pouco na cauda superior,
-  o DS passa ou falha por pouco, e os quatro espalhamentos angulares falham claramente (ASA por
-  3–5 tolerâncias); na configuração 2 os percentis dos valores singulares ficam dentro da
-  tolerância, exceto σ1 em p5, mas o KS falha. Nenhum erro de implementação foi encontrado (§2.1
+  o DS passa a 30/70 GHz e falha a 6 GHz (1,06 tolerância) e a 60 GHz (p5, 1,71 tolerância), e
+  os quatro espalhamentos angulares falham claramente (ASA por 3–5 tolerâncias); na configuração 2
+  o σ1 (maior valor singular) falha na cauda inferior nas quatro campanhas (p5 e p10 a 1,03–1,74
+  tolerância, p50 a 6 GHz 1,01), σ2 e σ1/σ2 têm os percentis dentro da tolerância mas falham no
+  KS (σ1/σ2 passa a 70 GHz). Nenhum erro de implementação foi encontrado (§2.1
   itens 7 e 9); os desvios se concentram nos enlaces LOS (98 % dos enlaces servidores InH) e
   apontam para o conjunto de parâmetros InH/LOS ou o procedimento da TR 38.900 V14.0.0, que não
   puderam ser conferidos neste trabalho.
@@ -193,8 +195,11 @@ numa grade de 5° refinada para 0,5°; o desvio circular da eq. A-1 da TR 38.901
 de diagnóstico `*_circ_*`); configuração 2: autovalores de HᴴH por PRB (= valores singulares ao
 quadrado, só pequena escala e antena) e a razão entre eles.
 
-Rodadas: 20 drops na configuração 1 de InH (7200 UEs), 10 drops nas outras campanhas (5700 UEs
-UMa/UMi, 3600 InH), semente 1; `python validation/calibrate_full.py <campanhas> --drops 10 --jobs 2`
+Rodadas: 20 drops na configuração 1 de InH (7200 UEs; foi o primeiro e o mais barato conjunto de
+campanhas, rodado antes de o orçamento de CPU da máquina compartilhada impor 10 drops), 10 drops
+nas outras campanhas (5700 UEs UMa/UMi, 3600 InH), semente 1. Com 10 drops um valor de KS tem
+ruído de amostragem de cerca de ±0,01, então resultados de KS entre 0,04 e 0,06 não são
+significativos em nenhum sentido; `python validation/calibrate_full.py <campanhas> --drops 10 --jobs 2`
 roda as campanhas em processos paralelos e junta o `summary.csv`; os drops concluídos ficam em
 cache em `validation/results/full_calibration/cache/` (não versionado), então uma rodada
 interrompida continua ao ser repetida com os mesmos argumentos.
@@ -298,17 +303,24 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    R1-165975).
 5. **UEs O2I** fazem parte das CDFs de referência (a Tab. 7.8-2 usa o drop da Tab. 7.8-1, 80 %
    indoor); excluí-los não é uma explicação.
-6. **Orientação do UE (bug em `validation/calibrate_full.py`, corrigido).** A Tab. 7.8-2 fixa
-   Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.md), linha 7); o
-   script usava β = 0. Com β = 90° o par X-pol fica girado de modo que uma onda de polarização
-   vertical vinda do horizonte acopla no elemento de 90° (`test_ue_orientation_tab_7_8_2`). O
-   ganho de acoplamento, a SIR e os espalhamentos angulares não dependem disso (o par capta todo
-   o campo transversal; os espalhamentos não têm ponderação de antena); os valores singulares sim.
-   InH configuração 2, mediana de σ2: −25,3 dB (β = 0) → −21,6 dB (β = 90°) contra −19,0 dB na
-   referência; σ1/σ2 36,5 → 32,7 dB (referência 28,9). UMa/UMi configuração 2 passam com os dois
-   (mediana de σ2 +0,9 dB acima da referência a 6 GHz com β = 90°, −0,2 dB com β = 0; σ1/σ2
-   −0,6 / +0,5 dB), então ali a referência não distingue os dois. O padrão agora é o valor da
-   Tab. 7.8-2; `--ue-beta 0` reproduz as rodadas anteriores. Todas as campanhas foram refeitas.
+6. **Orientação do UE (o script de calibração agora segue a Tab. 7.8-2 literalmente).** A
+   Tab. 7.8-2 fixa Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.md),
+   linha 7); o script usava β = 0. Com β = 90° na rotação da §7.1.3 (β = downtilt em torno de y')
+   o par X-pol fica girado de modo que uma onda de polarização vertical vinda do horizonte acopla
+   no elemento de 90° (`test_ue_orientation_tab_7_8_2`). O valor é ambíguo: a Tab. 7.8-1 dá o tilt
+   da BS na convenção zenital (102° = 12° abaixo do horizonte, 90° = horizontal), e se
+   Ω_UT,β = 90° segue essa convenção significa um UE sem inclinação, isto é, β = 0 na rotação da
+   §7.1.3. O ganho de acoplamento, a SIR e os espalhamentos angulares não dependem disso (o par
+   capta todo o campo transversal; os espalhamentos não têm ponderação de antena); os valores
+   singulares sim, e a evidência é mista. InH configuração 2, mediana de σ2: −25,3 dB (β = 0) →
+   −21,6 dB (β = 90°) contra −19,0 dB na referência; σ1/σ2 36,5 → 32,7 dB (referência 28,9), isto
+   é, melhor com 90°. UMa/UMi configuração 2 a 6 GHz: mediana de σ2 a −0,2 dB da referência com
+   β = 0 e +0,9 dB com β = 90° (σ1/σ2 +0,5 / −0,6 dB), isto é, σ2 melhor com 0 (os dois passam na
+   regra dos percentis; com β = 90° σ2 erra o KS por ≤ 0,010). O script usa a leitura literal
+   (`--ue-beta`, padrão 90; `--ue-beta 0` reproduz as rodadas anteriores); todas as campanhas
+   foram refeitas. Só o script de calibração aplica isso: o `fading/stochastic_38901` do motor
+   mantém a orientação do UE com β = γ = 0 (só azimute, `ray_base.py`), então as simulações
+   não mudam.
 7. **Espalhamentos angulares em InH.** 98 % dos enlaces servidores InH são LOS (escritório
    aberto). Nossas tabelas batem valor a valor com a TR 38.901 V16.0.0, Tab. 7.5-6 Parte 2 e
    Tab. 7.5-10 (LSPs, correlações cruzadas, parâmetros de cluster, ZSD/offset de ZOD de InH). Os

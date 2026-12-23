@@ -203,7 +203,7 @@ def test_report_matrix() -> None:
     PT-BR: Matriz de aprovação do ``--report``: ✓, falha só no KS e falha de percentil."""
 
     def row(metric: str, d: float, ks: float) -> dict:
-        r = {"campaign": "uma:6:1", "variant": "v17", "metric": metric, "ks": str(ks)}
+        r = {"campaign": "uma:6:1", "variant": "v17", "metric": metric, "ks": str(ks), "ue_beta_deg": "90"}
         for p in (5, 10, 50, 90, 95):
             r[f"d_p{p}"], r[f"tol_p{p}"] = str(d), "1.0"
         return r
@@ -214,6 +214,87 @@ def test_report_matrix() -> None:
     assert line.startswith("| uma:6:1 |")
     assert "✓" in line and "✗ ks 0.100" in line and "✗ 2.00 / 0.200" in line
     assert len(txt.splitlines()) == 3
+
+
+def test_report_filters_ue_beta() -> None:
+    """``report`` only uses the rows of the selected UE downtilt (rows without the column = β 0),
+    so runs with another β never overwrite the cells of the default runs.
+
+    PT-BR: ``report`` só usa as linhas do downtilt do UE selecionado (linhas sem a coluna = β 0),
+    então rodadas com outro β nunca sobrescrevem as células das rodadas padrão."""
+
+    def row(d: float, beta: str | None) -> dict:
+        r = {"campaign": "uma:6:2", "variant": "v17", "metric": "sir_db", "ks": "0.01"}
+        if beta is not None:
+            r["ue_beta_deg"] = beta
+        for p in (5, 10, 50, 90, 95):
+            r[f"d_p{p}"], r[f"tol_p{p}"] = str(d), "1.0"
+        return r
+
+    rows = [row(0.5, "90.0"), row(3.0, "0.0"), row(4.0, None)]
+    assert "✓" in cf.report(rows).splitlines()[2]
+    b0 = cf.report(rows, ue_beta_deg=0.0).splitlines()
+    assert len(b0) == 3 and "✗ 4.00" in b0[2]  # last β = 0 row wins, β = 90 ignored
+    assert len(cf.report(rows, ue_beta_deg=45.0).splitlines()) == 2  # header only
+
+
+def _annex_a_exact(power: np.ndarray, ang_deg: np.ndarray) -> np.ndarray:
+    # exact Annex A minimum: the spread is piecewise constant in Δ and only changes where a ray
+    # crosses ±180°, so evaluating one Δ inside every interval between breakpoints is exhaustive
+    # PT: mínimo exato do Anexo A: o espalhamento é constante por partes em Δ e só muda quando um raio
+    # cruza ±180°, então avaliar um Δ dentro de cada intervalo entre pontos de quebra é exaustivo
+    p = power / power.sum(axis=1, keepdims=True)
+    out = np.empty(p.shape[0])
+    for i in range(p.shape[0]):
+        b = np.sort((180.0 - ang_deg[i]) % 360.0)
+        mid = 0.5 * (b + np.append(b[1:], b[0] + 360.0))
+        n = mid.size
+        out[i] = cf._annex_a_eval(
+            np.repeat(p[i : i + 1], n, 0), np.repeat(ang_deg[i : i + 1], n, 0), mid[:, None]
+        ).min()
+    return out
+
+
+def test_annex_a_search_matches_exact_breakpoint_search() -> None:
+    """The coarse/fine Δ search of ``annex_a_as_deg`` reaches the exact minimum (breakpoint-midpoint
+    search) on random multi-cluster ray sets, including near-uniform ones, to 1e-3 relative.
+
+    PT-BR: A busca grossa/fina de Δ do ``annex_a_as_deg`` atinge o mínimo exato (busca nos pontos
+    médios entre quebras) em conjuntos aleatórios de raios com vários clusters, inclusive quase
+    uniformes, a 1e-3 relativo."""
+    rng = np.random.default_rng(7)
+    for trial in range(24):
+        nc = int(rng.integers(1, 20))
+        cen = rng.uniform(-180.0, 180.0, (6, nc))
+        if trial % 3 == 0:  # near-uniform cluster centres / PT: centros de cluster quase uniformes
+            cen = np.linspace(-180.0, 180.0, nc, endpoint=False)[None, :] + rng.normal(0.0, 3.0, (6, nc))
+        spr = rng.uniform(1.0, 40.0, (6, 1))
+        ang = (np.repeat(cen, 20, axis=1) + spr * rng.normal(0.0, 1.0, (6, nc * 20)) + 180.0) % 360.0 - 180.0
+        pw = rng.exponential(1.0, ang.shape)
+        ex = _annex_a_exact(pw, ang)
+        got = cf.annex_a_as_deg(pw, ang)
+        assert np.all(got >= ex - 1e-9)
+        np.testing.assert_allclose(got, ex, rtol=1e-3)
+
+
+@pytest.mark.slow
+def test_run_drop_refresh_matches_channel_path() -> None:
+    """``run_drop`` builds the cluster parameters with ``_refresh`` (no SISO coefficients); the
+    result is bit-identical to calling ``fad.channel`` first (the earlier path).
+
+    PT-BR: ``run_drop`` monta os parâmetros de cluster com ``_refresh`` (sem coeficientes SISO); o
+    resultado é idêntico bit a bit a chamar ``fad.channel`` antes (o caminho anterior)."""
+    from vektorran.core.engine import Simulator
+
+    ov = cf._campaign_overrides("inh", 6.0, 20)
+    a = Simulator("3gpp_uma", seed=3, overrides=ov)
+    ra = cf.run_drop(a, 2, 110.0)
+    b = Simulator("3gpp_uma", seed=3, overrides=ov)
+    b.fading.channel(b.links, 0.0, b.rng["fading"])
+    rb = cf.run_drop(b, 2, 110.0)
+    assert sorted(ra) == sorted(rb)
+    for k in ra:
+        np.testing.assert_array_equal(ra[k], rb[k], err_msg=k)
 
 
 @pytest.mark.slow
@@ -278,6 +359,39 @@ def test_run_campaign_resumes_from_cache(tmp_path: Path, monkeypatch: pytest.Mon
     np.testing.assert_array_equal(r2["x"], [5.0, 6.0, 7.0, 8.0])
 
 
+def test_run_campaign_cache_key_includes_ue_beta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The drop cache is keyed by the UE downtilt: a run with another β does not reuse it, and
+    files of older formats (``*_m3.npz``) are ignored.
+
+    PT-BR: O cache de drops tem o downtilt do UE na chave: uma rodada com outro β não o reaproveita, e
+    arquivos de formatos antigos (``*_m3.npz``) são ignorados."""
+    import vektorran.core.engine as eng
+
+    calls: list[tuple[int, float]] = []
+
+    class FakeSim:
+        def __init__(self, scenario: str, seed: int, overrides: dict) -> None:
+            self.seed = seed
+
+        def reset(self, seed: int) -> None:
+            self.seed = seed
+
+    def fake_drop(sim, cfg, tilt, ue_beta_deg=cf.UE_BETA_DEG, **kw):  # type: ignore[no-untyped-def]
+        calls.append((sim.seed, ue_beta_deg))
+        return {"x": np.array([ue_beta_deg])}
+
+    monkeypatch.setattr(eng, "Simulator", FakeSim)
+    monkeypatch.setattr(cf, "run_drop", fake_drop)
+    np.savez(tmp_path / "drop_5_k20_m3.npz", x=np.array([-1.0]))  # old format / PT: formato antigo
+    r90 = cf.run_campaign("uma", 6.0, 1, drops=1, seed=5, cache=tmp_path)
+    r0 = cf.run_campaign("uma", 6.0, 1, drops=1, seed=5, cache=tmp_path, ue_beta_deg=0.0)
+    r90b = cf.run_campaign("uma", 6.0, 1, drops=1, seed=5, cache=tmp_path)
+    assert calls == [(5, 90.0), (5, 0.0)]
+    np.testing.assert_array_equal(r90["x"], [90.0])
+    np.testing.assert_array_equal(r0["x"], [0.0])
+    np.testing.assert_array_equal(r90b["x"], [90.0])
+
+
 # metrics that pass C-3 (5 percentiles) in the UMa/UMi runs of every frequency (docs/validation.md §2);
 # the ASA/ZSA lower tails and the DS KS distance do not and are tracked there
 # PT: métricas que passam na C-3 (5 percentis) nas rodadas UMa/UMi de todas as frequências
@@ -293,6 +407,10 @@ _FULL_PASS = {
 def test_full_calibration_6ghz_vs_r1_165975(scen: str, cfg: int) -> None:
     """§7.8.2 at 6 GHz against the 3GPP R1-165975 curves: C-3 percentile rule with a 1.5x
     margin for the sampling noise of 3 drops (the 10-drop runs pass without margin,
+    docs/validation.md §2).
+
+    PT-BR: §7.8.2 a 6 GHz contra as curvas do 3GPP R1-165975: regra de percentis da C-3 com margem
+    de 1,5x para o ruído de amostragem de 3 drops (as rodadas de 10 drops passam sem margem,
     docs/validation.md §2)."""
     ref = cf.load_full_reference()
     assert ref is not None

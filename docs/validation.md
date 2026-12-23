@@ -146,9 +146,11 @@ LSP vector):
   that configuration (`--variant 2016_sf_indep`) DS, ASA, ZSA pass as well, except the UMi ZSA
   lower tail (KS 0.053–0.062, LOS links, §2.1 item 8; UMa 70 GHz SIR misses KS by 0.002).
 * **InH (open office), every frequency:** coupling gain passes (InH 30 GHz config 1 marginally
-  fails, worst |Δ|/tol 1.07), SIR fails narrowly at the upper tail, DS passes or fails narrowly,
-  and the four angle spreads fail clearly (ASA by 3–5 tolerances); in config 2 the singular-value
-  percentiles are within tolerance except σ1 at p5, but KS fails. No implementation error was
+  fails, worst |Δ|/tol 1.07), SIR fails narrowly at the upper tail, DS passes at 30/70 GHz and
+  fails at 6 GHz (1.06 tolerances) and 60 GHz (p5, 1.71 tolerances), and the four angle spreads
+  fail clearly (ASA by 3–5 tolerances); in config 2 σ1 (largest singular value) fails its lower
+  tail in all four campaigns (p5 and p10 at 1.03–1.74 tolerances, p50 at 6 GHz 1.01), σ2 and
+  σ1/σ2 have their percentiles within tolerance but fail KS (σ1/σ2 passes at 70 GHz). No implementation error was
   found (§2.1 items 7, 9); the deviations are concentrated in LOS links (98 % of the InH serving
   links) and point to the InH/LOS parameter set or procedure of TR 38.900 V14.0.0, which could
   not be checked in this work.
@@ -188,8 +190,10 @@ searched on a 5° grid refined to 0.5°; the circular std of TR 38.901 eq. A-1 i
 `*_circ_*` diagnostic columns); config 2: eigenvalues of HᴴH per PRB (= squared singular
 values, small scale and antenna only) and their ratio.
 
-Runs: 20 drops for InH config 1 (7200 UEs), 10 drops for the other campaigns (5700 UEs UMa/UMi,
-3600 InH), seed 1; `python validation/calibrate_full.py <campaigns> --drops 10 --jobs 2` runs
+Runs: 20 drops for InH config 1 (7200 UEs; it was the first and the cheapest campaign set, run
+before the CPU budget of the shared machine forced 10 drops), 10 drops for the other campaigns
+(5700 UEs UMa/UMi, 3600 InH), seed 1. With 10 drops a KS value has a sampling noise of about
+±0.01, so KS results between 0.04 and 0.06 are not significant either way; `python validation/calibrate_full.py <campaigns> --drops 10 --jobs 2` runs
 campaigns in parallel processes and merges `summary.csv`; finished drops are cached in
 `validation/results/full_calibration/cache/` (not versioned), so an interrupted run resumes when
 re-run with the same arguments. `python validation/calibrate_full.py --report v17` prints the
@@ -289,17 +293,23 @@ V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 and TR 25.996 V19
    (inferred, not stated in R1-165975).
 5. **O2I UEs** are part of the reference CDFs (Tab. 7.8-2 uses the Tab. 7.8-1 drop, 80 %
    indoor); their exclusion is not an explanation.
-6. **UE orientation (bug in `validation/calibrate_full.py`, fixed).** Tab. 7.8-2 sets
+6. **UE orientation (calibration script now follows Tab. 7.8-2 literally).** Tab. 7.8-2 sets
    Ω_UT,β = 90° (also listed in [standards check](standards_check.md), row 7); the script used
-   β = 0. With β = 90° the X-pol pair is turned so that a vertically polarized wave from the
-   horizon couples into the 90° element (`test_ue_orientation_tab_7_8_2`). The coupling gain,
-   SIR and angle spreads do not depend on it (the pair captures the whole transverse field; the
-   spreads have no antenna weighting); the singular values do. InH config 2, median σ2:
-   −25.3 dB (β = 0) → −21.6 dB (β = 90°) against −19.0 dB in the reference; σ1/σ2 36.5 → 32.7 dB
-   (reference 28.9). UMa/UMi config 2 pass with both (σ2 median +0.9 dB above the reference at
-   6 GHz with β = 90°, −0.2 dB with β = 0; σ1/σ2 −0.6 / +0.5 dB), so the reference cannot tell
-   the two apart there. The default is now the Tab. 7.8-2 value; `--ue-beta 0` reproduces the
-   earlier runs. All campaigns were re-run.
+   β = 0. With β = 90° in the §7.1.3 rotation (β = downtilt about y') the X-pol pair
+   is turned so that a vertically polarized wave from the horizon couples into the 90° element
+   (`test_ue_orientation_tab_7_8_2`). The value is ambiguous: Tab. 7.8-1 gives the BS tilt in
+   the zenith convention (102° = 12° below the horizon, 90° = horizontal), and if Ω_UT,β = 90°
+   follows that convention it means an untilted UE, i.e. β = 0 in the §7.1.3 rotation. The
+   coupling gain, SIR and angle spreads do not depend on it (the pair captures the whole
+   transverse field; the spreads have no antenna weighting); the singular values do, and the
+   evidence is mixed. InH config 2, median σ2: −25.3 dB (β = 0) → −21.6 dB (β = 90°) against
+   −19.0 dB in the reference; σ1/σ2 36.5 → 32.7 dB (reference 28.9), i.e. better with 90°.
+   UMa/UMi config 2 at 6 GHz: σ2 median −0.2 dB from the reference with β = 0 and +0.9 dB with
+   β = 90° (σ1/σ2 +0.5 / −0.6 dB), i.e. σ2 better with 0 (both pass the percentile rule; with
+   β = 90° σ2 misses KS by ≤ 0.010). The script uses the literal reading (`--ue-beta`, default
+   90; `--ue-beta 0` reproduces the earlier runs); all campaigns were re-run. Only the
+   calibration script applies it: the engine's `fading/stochastic_38901` keeps its UE
+   orientation β = γ = 0 (bearing only, `ray_base.py`), so simulations are unchanged.
 7. **InH angle spreads.** 98 % of the InH serving links are LOS (open office). Our tables match
    TR 38.901 V16.0.0 Tab. 7.5-6 Part-2 and Tab. 7.5-10 (InH LSPs, cross-correlations, cluster
    parameters, ZSD/ZOD offset) value by value. The realized spreads of LOS links are 0.12 dex

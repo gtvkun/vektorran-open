@@ -112,16 +112,19 @@ TR 38.901 V17 tables (cluster ASA/ZSA and cross-correlations); VektorRAN offers 
 [Validation §2.1](validation.md#21-investigation-of-the-dsasazsa-failures). The §7.8.2 angle
 spreads use the TR 25.996 Annex A definition (3GPP archive `Specs/archive/25_series/25.996/`).
 
-
 **Settings and results (summary).** Tab. 7.8-2 on top of Tab. 7.8-1: config 1 (4×4×2 X-pol,
 2 panels, port 0 = 16 +45° elements with the large-scale downtilt) or config 2 (2×2 vertical,
-one port per element); UE X-pol 0°/90° isotropic, Ω_UT,α random, Ω_UT,β = 90°, Ω_UT,γ = 0°;
+one port per element); UE X-pol 0°/90° isotropic, Ω_UT,α random, Ω_UT,β = 90°, Ω_UT,γ = 0°
+(applied in the calibration script only, see [Validation §2.1](validation.md#21-investigation-of-the-dsasazsa-failures));
 serving cell by port-0 RSRP; 60 GHz uses the 30/70 GHz settings (100 MHz, 35 dBm). All 24
-campaigns were run (10–20 drops). Default model: UMa/UMi pass coupling gain, SIR, ASD, ZSD and
-the singular values at 6/30/60/70 GHz; DS/ASA/ZSA need the 2016 parameter set with an independent
-coupling-gain SF (then only the UMi ZSA lower tail misses); InH passes the coupling gain but not
-the angle spreads (InH parameter set of 2016 not available here). Full tables:
-[Validation §2](validation.md#2-full-calibration-tr-38901-782).
+campaigns were run (10–20 drops). Default model: UMa/UMi pass coupling gain, SIR, ASD and ZSD at
+6/30/60/70 GHz, and the singular values except σ2, which misses KS narrowly at UMa 6 GHz (0.060),
+UMi 6 GHz (0.057) and UMi 70 GHz (0.055) with the percentiles within tolerance; DS/ASA/ZSA need
+the 2016 parameter set with an independent coupling-gain SF (then UMi ZSA misses KS, 0.053–0.062,
+and UMa 70 GHz SIR misses KS, 0.052); InH passes the coupling gain except InH 30 GHz config 1
+(worst |Δ|/tol 1.07), but not the angle spreads (InH parameter set of 2016 not available here).
+Full tables: [Validation §2](validation.md#2-full-calibration-tr-38901-782).
+
 ## 2. ITU-R M.2410-0 minimum requirements (eMBB)
 
 Source: Report ITU-R M.2410-0 (11/2017), *"Minimum requirements related to technical

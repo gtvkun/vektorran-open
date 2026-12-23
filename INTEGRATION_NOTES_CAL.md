@@ -32,7 +32,10 @@ Drops: InH config 1 20, everything else 10 (seed 1). Full matrices in `docs/vali
 
 - UMa/UMi DS/ASA/ZSA: 2016 parameter set (TR 38.900 V14.0.0 O2I column) + coupling-gain SF
   independent of DS/AS (already known; now confirmed at 60/70 GHz).
-- Calibration-script bug: UE Ω_UT,β = 90° of Tab. 7.8-2 was not applied (fixed).
+- Calibration script: UE Ω_UT,β = 90° of Tab. 7.8-2 was not applied; it now is, read literally
+  in the §7.1.3 rotation. The value is ambiguous (Tab. 7.8-1 uses the zenith convention for the
+  BS tilt, where 90° = horizontal, i.e. β = 0); InH σ2 favours 90°, UMa/UMi 6 GHz σ2 favours 0.
+  Only the script applies it; the engine keeps β = γ = 0.
 - InH: no implementation error (tables checked against TR 38.901 V16.0.0; an independent
   re-implementation of steps 5–7 for LOS links reproduces the realized spreads within
   0.03 dex). The reference deviates by metric-specific, frequency-independent offsets in LOS
@@ -52,4 +55,6 @@ No change: nothing under `src/` was modified; only `validation/`, `tests/validat
 - 10 drops for most campaigns (CPU/memory budget of the shared machine); KS values near 0.05
   have ~±0.01 sampling noise. The `2016_sf_indep` variant was not run for config 2.
 - The UMa/UMi config-2 σ2 sits +0.9 dB above the reference at 6 GHz with β = 90° (−0.2 dB with
-  β = 0); both pass the percentile rule, the reference cannot discriminate there.
+  β = 0); both pass the percentile rule, but with β = 90° σ2 misses KS narrowly (uma:6:2 0.060,
+  umi:6:2 0.057, umi:70:2 0.055).
+- `--merge`/`--report` only use the summary rows of the selected `--ue-beta` (default 90).

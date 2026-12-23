@@ -112,17 +112,20 @@ TR 38.901 V17 (ASA/ZSA de cluster e correlações cruzadas); o VektorRAN a ofere
 espalhamentos angulares da §7.8.2 usam a definição do Anexo A da TR 25.996 (arquivo do 3GPP
 `Specs/archive/25_series/25.996/`).
 
-
 **Configuração e resultados (resumo).** Tab. 7.8-2 sobre a Tab. 7.8-1: configuração 1 (4×4×2
 X-pol, 2 painéis, porta 0 = 16 elementos +45° com o downtilt da grande escala) ou configuração 2
 (2×2 vertical, uma porta por elemento); UE X-pol 0°/90° isotrópico, Ω_UT,α aleatório,
-Ω_UT,β = 90°, Ω_UT,γ = 0°; célula servidora pelo RSRP da porta 0; 60 GHz usa a configuração de
-30/70 GHz (100 MHz, 35 dBm). As 24 campanhas foram rodadas (10–20 drops). Modelo padrão: UMa/UMi
-passam ganho de acoplamento, SIR, ASD, ZSD e valores singulares a 6/30/60/70 GHz; DS/ASA/ZSA
-precisam do conjunto de parâmetros de 2016 com SF do ganho de acoplamento independente (aí só a
-cauda inferior do ZSA em UMi falha); InH passa o ganho de acoplamento, mas não os espalhamentos
-angulares (o conjunto de parâmetros InH de 2016 não está disponível aqui). Tabelas completas:
-[Validação](validation.md), §2.
+Ω_UT,β = 90°, Ω_UT,γ = 0° (aplicado só no script de calibração, ver [Validação](validation.md),
+§2.1); célula servidora pelo RSRP da porta 0; 60 GHz usa a configuração de 30/70 GHz (100 MHz,
+35 dBm). As 24 campanhas foram rodadas (10–20 drops). Modelo padrão: UMa/UMi passam ganho de
+acoplamento, SIR, ASD e ZSD a 6/30/60/70 GHz, e os valores singulares exceto σ2, que erra o KS por
+pouco em UMa 6 GHz (0,060), UMi 6 GHz (0,057) e UMi 70 GHz (0,055) com os percentis dentro da
+tolerância; DS/ASA/ZSA precisam do conjunto de parâmetros de 2016 com SF do ganho de acoplamento
+independente (aí o ZSA em UMi erra o KS, 0,053–0,062, e a SIR de UMa 70 GHz erra o KS, 0,052);
+InH passa o ganho de acoplamento, exceto InH 30 GHz configuração 1 (pior |Δ|/tol 1,07), mas não os
+espalhamentos angulares (o conjunto de parâmetros InH de 2016 não está disponível aqui). Tabelas
+completas: [Validação](validation.md), §2.
+
 ## 2. Requisitos mínimos ITU-R M.2410-0 (eMBB)
 
 Fonte: Report ITU-R M.2410-0 (11/2017), *"Minimum requirements related to technical
