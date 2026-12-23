@@ -18,10 +18,11 @@ verificações garantem isso:
 
 * os testes de KPI golden (`tests/test_golden_kpis.py`), no nível exato;
 * `benchmarks/perf/check_bitexact.py`. Ele calcula o hash (SHA-256) de todo array de todo report de slot e
-  do resumo, para 8 cenários do catálogo (`minimal`, `drl_small`, `3gpp_uma`, `3gpp_uma_mimo`,
-  `3gpp_uma_cdl`, `3gpp_uma_ca`, `slicing_embb_urllc`, `3gpp_umi_fr2`), mais o caminho de passo de RL do
-  `drl_small` (observações e recompensas). Ele compara os hashes com `bitexact_reference.json`, gravado
-  antes do trabalho.
+  do resumo, para 9 cenários do catálogo (`minimal`, `drl_small`, `3gpp_uma`, `3gpp_uma_mimo`,
+  `3gpp_uma_cdl`, `3gpp_uma_ca`, `slicing_embb_urllc`, `3gpp_umi_fr2` e `3gpp_uma_mobility` em 400 slots,
+  para mobilidade e handover), mais o caminho de passo de RL do `drl_small` e do `drl_slicing`
+  (observações e recompensas). Ele compara os hashes com `bitexact_reference.json`, gravado a partir do
+  código anterior ao trabalho.
 
 ```bash
 python benchmarks/perf/check_bitexact.py --check     # código de saída 1 em qualquer divergência
@@ -47,9 +48,11 @@ channel:
 ```
 
 Por padrão o canal de pequena escala é avaliado em todo slot. Com `update_period_slots: N` ele é avaliado a
-cada N slots e mantido entre as atualizações, como desvanecimento em bloco com bloco de N slots. A nova
-seleção dos enlaces detalhados também espera a próxima atualização. A grande escala (perda de percurso,
-sombreamento, SINR wideband, handover) não é afetada.
+cada N slots e mantido entre as atualizações, como desvanecimento em bloco com bloco de N slots. A
+retenção termina na hora quando a grande escala muda (`links.version`: um novo drop, atualizações de grande
+escala por mobilidade) ou uma célula servidora muda (handover): os enlaces detalhados são então
+re-selecionados, e o novo enlace servidor é sempre detalhado. A grande escala em si (perda de percurso,
+sombreamento, SINR wideband, decisões de handover) não é aproximada.
 
 O erro fica pequeno enquanto N slots forem bem mais curtos que o tempo de coerência do canal,
 T_c ≈ 0,423 / f_D. A 3 km/h e 3,5 GHz, f_D ≈ 9,7 Hz e T_c ≈ 43 ms, ou seja, 87 slots em μ = 1. O último
@@ -65,13 +68,18 @@ J0(2π f_D (N − 1) T_slot):
 A opção serve para os cenários estáticos e de pedestres (os UMa/UMi do catálogo usam velocidade virtual de
 3 km/h). Para velocidades veiculares, mantenha N em 1 ou 2.
 
-A opção não tem efeito no fallback MIMO do TDL (a assinatura espacial continua evoluindo em todo slot). Para
-MIMO use `phy.mimo.update_slots` ([Guia: dicas de desempenho](howto/performance.md) §2).
+Com TDL e MIMO, o fallback MIMO monta as matrizes a partir de `fading.channel()`, então os ganhos SISO e a
+seleção de enlaces também ficam retidos; só a assinatura espacial continua evoluindo em todo slot, e o
+fallback não fica mais rápido. CDL e `stochastic_38901` também retêm a saída de `matrix()`. Para deixar o
+próprio MIMO mais barato use `phy.mimo.update_slots` ([Guia: dicas de desempenho](howto/performance.md) §2).
 
 ## 3. Velocidade e erro medidos (`3gpp_uma`, 1000 slots)
 
 `python benchmarks/perf/approx_error.py 3gpp_uma --slots 1000` compara cada variante com a execução exata
-padrão (mesma semente). A velocidade é a melhor de 3 blocos de 60 slots, em tempo de CPU. Duas linhas de
+padrão (mesma semente); ele também imprime um ganho de velocidade (melhor de `--repeat 3` blocos de
+`--time-slots 40` slots, tempo de CPU, sequencial). Os ganhos das tabelas abaixo vêm, em vez disso, das
+execuções pareadas do `ab_compare.py` (§ máquina e método em `benchmarks/perf/README.md`), que também dão a
+coluna do passo de RL (`--rl`). Duas linhas de
 "piso de ruído" mostram quanto os KPIs se movem sem aproximação nenhuma: o mesmo drop com outra realização
 de pequena escala, e outro drop (semente 2). Uma aproximação cujo erro fica dentro desse piso de ruído não
 custa nada mensurável nesta duração de execução.

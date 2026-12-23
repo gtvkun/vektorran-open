@@ -50,6 +50,7 @@ import numpy as np
 from pydantic import Field
 
 from vektorran.antenna.tr38901 import Tr38901Panel
+from vektorran.channel.fading._hold import same_serving, serving_copy
 from vektorran.channel.fading.rays import (
     SPEED_OF_LIGHT,
     ArrayModel,
@@ -535,16 +536,39 @@ class RayFadingBase(Component):
         PT-BR: Saída ``key`` em cache enquanto dura a retenção opcional de ``update_period_slots`` (senão None).
         """
         period = self.params.update_period_slots
+        if period <= 1:
+            return None
         cached = self._cache.get(key)
-        if period <= 1 or cached is None or self.info is None or self._shape != tuple(np.shape(links.rx_rb_mw)):
+        snap = self._cache.get(key + "_serv")
+        if (
+            cached is None
+            or snap is None
+            or self.info is None
+            or self._shape != tuple(np.shape(links.rx_rb_mw))
+            # a large-scale or serving-cell change (handover) re-selects at once, so that the new serving link is
+            # detailed
+            # PT: uma mudança de grande escala ou de célula servidora (handover) re-seleciona na hora, para que o
+            # PT: novo enlace servidor seja detalhado
+            or getattr(links, "version", None) != self._version
+            or not same_serving(links, snap[1])
+        ):
             return None
         return cached[1] if float(t_s) - cached[0] < (period - 0.5) * self.info.slot_duration_s else None
+
+    def _snap_serving(self, key: str, links: Any) -> None:
+        """Remember the serving cells the output ``key`` was evaluated for (hold only).
+
+        PT-BR: Guarda as células servidoras para as quais a saída ``key`` foi avaliada (só com retenção).
+        """
+        if self.params.update_period_slots > 1:
+            self._cache[key + "_serv"] = (0.0, serving_copy(links))
 
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:
         held = self._held("siso_out", links, t_s)
         if held is not None:
             return cast(FadingOutput, held)
         st, changed = self._step(links, t_s, rng, "siso")
+        self._snap_serving("siso_out", links)
         cached = self._cache.get("siso_out")
         if not changed and cached is not None:
             return cached[1]
@@ -580,6 +604,7 @@ class RayFadingBase(Component):
         if held is not None:
             return cast(ChannelMatrix, held)
         st, changed = self._step(links, t_s, rng, "mimo")
+        self._snap_serving("mimo_out", links)
         cached = self._cache.get("mimo_out")
         if not changed and cached is not None:
             return cached[1]

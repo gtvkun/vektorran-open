@@ -47,6 +47,7 @@ import numpy as np
 from pydantic import Field
 
 from vektorran.channel import scenario as _scn
+from vektorran.channel.fading._hold import same_serving, serving_copy
 from vektorran.channel.fading.sos import (
     exact_phasors,
     los_phase,
@@ -280,6 +281,7 @@ class TdlFading(Component):
         self._profiles: dict[str, TdlProfile] = {}
         self._kernels: dict[tuple[str, int], np.ndarray] = {}
         self._version: Any = object()
+        self._held_serv: np.ndarray | None = None
         self._t: float | None = None
         self._dt = 0.0
         self._steps = 0
@@ -433,12 +435,24 @@ class TdlFading(Component):
         t = float(t_s)
         n_c, n_u = np.shape(links.rx_rb_mw)
         period = self.params.update_period_slots
-        if period > 1 and self._cache is not None and self._t is not None and self._sel_shape == (n_c, n_u):
-            # opt-in block fading: keep the last output until N slots have passed since the last update
+        if (
+            period > 1
+            and self._cache is not None
+            and self._t is not None
+            and self._sel_shape == (n_c, n_u)
+            and getattr(links, "version", None) == self._version
+            and same_serving(links, self._held_serv)
+        ):
+            # opt-in block fading: keep the last output until N slots have passed since the last update, but only
+            # while the large scale and the serving cells are unchanged (a handover must re-select at once, so
+            # that the new serving link is detailed)
             # PT: desvanecimento em bloco opcional: mantém a última saída até passarem N slots desde a última
-            # PT: atualização
+            # PT: atualização, mas só enquanto a grande escala e as células servidoras não mudam (um handover
+            # PT: precisa re-selecionar na hora, para que o novo enlace servidor seja detalhado)
             if t - self._t < (period - 0.5) * info.slot_duration_s:
                 return self._cache
+        if period > 1:
+            self._held_serv = serving_copy(links)
         fd_u = self._doppler(links, n_u)
         dirty = False
         # 1. advance the kept processes to t

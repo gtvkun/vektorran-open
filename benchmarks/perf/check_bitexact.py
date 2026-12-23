@@ -2,8 +2,9 @@
 
 Each scenario runs for a fixed number of slots with its catalog seed; the SHA-256 digest covers the
 raw bytes of every array of every :class:`SlotReport` (``ue``, ``cell``, the allocation) and of the
-summary, so any change of a single bit of any KPI changes it. The RL environment step path of
-``drl_small`` (observations, rewards) is hashed too.
+summary, so any change of a single bit of any KPI changes it. ``3gpp_uma_mobility`` (400 slots) covers
+mobility and handover. The RL environment step path of ``drl_small`` and ``drl_slicing``
+(observations, rewards) is hashed too.
 
 Usage::
 
@@ -20,8 +21,9 @@ do resumo.
 
 Cada cenário roda por um número fixo de slots com a semente do catálogo; o digest SHA-256 cobre os
 bytes crus de todo array de todo :class:`SlotReport` (``ue``, ``cell``, a alocação) e do resumo, de
-modo que a mudança de um único bit de qualquer KPI o altera. O caminho de passo do ambiente de RL do
-``drl_small`` (observações, recompensas) também entra no hash.
+modo que a mudança de um único bit de qualquer KPI o altera. ``3gpp_uma_mobility`` (400 slots) cobre
+mobilidade e handover. O caminho de passo do ambiente de RL do ``drl_small`` e do ``drl_slicing``
+(observações, recompensas) também entra no hash.
 
 ``bitexact_reference.json`` (ao lado deste script) guarda os digests do código anterior ao pacote de
 trabalho de desempenho, para a plataforma registrada na sua entrada ``fingerprint``; resultados de
@@ -52,9 +54,10 @@ SCENARIOS: dict[str, int] = {
     "3gpp_uma_ca": 40,
     "slicing_embb_urllc": 100,
     "3gpp_umi_fr2": 60,
+    "3gpp_uma_mobility": 400,
 }
 #: RL step path: scenario -> steps hashed. / PT: Caminho de passo de RL: cenário -> passos no hash.
-RL_SCENARIOS: dict[str, int] = {"drl_small": 60}
+RL_SCENARIOS: dict[str, int] = {"drl_small": 60, "drl_slicing": 60}
 
 REFERENCE = Path(__file__).with_name("bitexact_reference.json")
 

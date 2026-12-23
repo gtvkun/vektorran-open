@@ -9,8 +9,8 @@ and measure the error of the opt-in speed/accuracy knobs. User documentation:
 | script | what it does |
 |---|---|
 | `bench.py` | slots/s of catalog scenarios (`Simulator.step` and the RL `env.step` path, `--rl NAME`), best of `--repeat` blocks, CPU and wall time; `--profile DIR` writes cProfile `.prof` and top-40 text files; `--set KEY=VALUE` applies overrides |
-| `ab_compare.py` | A/B speed of two source trees (or one tree with `--set-b` overrides), alternating rounds in fresh subprocesses; the robust way to measure a speed-up on a loaded machine |
-| `check_bitexact.py` | SHA-256 of every slot report + summary of 8 scenarios and of the `drl_small` RL step path; `--save` / `--check` against `bitexact_reference.json` |
+| `ab_compare.py` | A/B speed of two source trees (or one tree with `--set-b` overrides), paired rounds (A and B at the same time) in fresh subprocesses; the robust way to measure a speed-up on a loaded machine |
+| `check_bitexact.py` | SHA-256 of every slot report + summary of 9 scenarios (incl. `3gpp_uma_mobility`, 400 slots) and of the `drl_small` / `drl_slicing` RL step paths; `--save` / `--check` against `bitexact_reference.json` |
 | `approx_error.py` | KPI error and speed-up of the opt-in knobs vs. the exact run, with two noise-floor rows (other fading realization, other drop) |
 | `parallel_envs.py` | aggregate RL transitions/s with `n` environments in subprocesses (`AsyncVectorEnv`) |
 
@@ -152,8 +152,8 @@ bit a bit e medir o erro dos ajustes opcionais de velocidade/precisão. Document
 | script | o que faz |
 |---|---|
 | `bench.py` | slots/s de cenários do catálogo (`Simulator.step` e o caminho `env.step` de RL, `--rl NOME`), melhor de `--repeat` blocos, tempo de CPU e de relógio; `--profile DIR` grava `.prof` do cProfile e o top-40 em texto; `--set CHAVE=VALOR` aplica sobrescritas |
-| `ab_compare.py` | velocidade A/B de duas árvores de código (ou uma árvore com sobrescritas `--set-b`), em rodadas alternadas em subprocessos novos; o jeito robusto de medir um ganho numa máquina carregada |
-| `check_bitexact.py` | SHA-256 de todo report de slot + resumo de 8 cenários e do caminho de passo de RL do `drl_small`; `--save` / `--check` contra `bitexact_reference.json` |
+| `ab_compare.py` | velocidade A/B de duas árvores de código (ou uma árvore com sobrescritas `--set-b`), em rodadas pareadas (A e B ao mesmo tempo) em subprocessos novos; o jeito robusto de medir um ganho numa máquina carregada |
+| `check_bitexact.py` | SHA-256 de todo report de slot + resumo de 9 cenários (incl. `3gpp_uma_mobility`, 400 slots) e dos caminhos de passo de RL do `drl_small` / `drl_slicing`; `--save` / `--check` contra `bitexact_reference.json` |
 | `approx_error.py` | erro de KPI e ganho de velocidade dos ajustes opcionais contra a execução exata, com duas linhas de piso de ruído (outra realização de desvanecimento, outro drop) |
 | `parallel_envs.py` | transições de RL por segundo agregadas com `n` ambientes em subprocessos (`AsyncVectorEnv`) |
 

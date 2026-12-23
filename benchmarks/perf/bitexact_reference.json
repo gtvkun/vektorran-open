@@ -14,6 +14,8 @@
     "sim:3gpp_uma_ca": "fdae907b4b680e52b8845cde22af8e6b3bd3b28782cd48c54775532411e602f7",
     "sim:slicing_embb_urllc": "09f9b20aeb49240f2cd11532d591d3825b2c23a7c33f06bd12f073bbbf2422d5",
     "sim:3gpp_umi_fr2": "60464e1d8933c3b49c25862e22d4c29ddcd1c579fcbc905bdf9b5b980d59a64e",
-    "rl:drl_small": "a44e5ce4a5d14b1a58ce1fe969a490b6e5fda1e6a4fdfbca823a6e72a2fca600"
+    "rl:drl_small": "a44e5ce4a5d14b1a58ce1fe969a490b6e5fda1e6a4fdfbca823a6e72a2fca600",
+    "sim:3gpp_uma_mobility": "777ebbe17d781bf4fda7524d18e40093535bfa1e7428041f27e490af4ee08efc",
+    "rl:drl_slicing": "248c18bdafd1b1867369ca3cfb8acca70465c347b6ff1e8d9ddc9203c52ee50e"
   }
 }

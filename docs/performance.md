@@ -17,10 +17,10 @@ optimizations. Two checks guard this:
 
 * the golden KPI tests (`tests/test_golden_kpis.py`), at the exact tier;
 * `benchmarks/perf/check_bitexact.py`. It hashes (SHA-256) every array of every slot report and the
-  summary, for 8 catalog scenarios (`minimal`, `drl_small`, `3gpp_uma`, `3gpp_uma_mimo`, `3gpp_uma_cdl`,
-  `3gpp_uma_ca`, `slicing_embb_urllc`, `3gpp_umi_fr2`), plus the RL step path of `drl_small`
-  (observations and rewards). It compares the hashes with `bitexact_reference.json`, which was recorded
-  before the work.
+  summary, for 9 catalog scenarios (`minimal`, `drl_small`, `3gpp_uma`, `3gpp_uma_mimo`, `3gpp_uma_cdl`,
+  `3gpp_uma_ca`, `slicing_embb_urllc`, `3gpp_umi_fr2`, and `3gpp_uma_mobility` over 400 slots for mobility
+  and handover), plus the RL step path of `drl_small` and `drl_slicing` (observations and rewards). It
+  compares the hashes with `bitexact_reference.json`, which was recorded from the code before the work.
 
 ```bash
 python benchmarks/perf/check_bitexact.py --check     # exit code 1 on any mismatch
@@ -46,9 +46,11 @@ channel:
 ```
 
 By default the small-scale channel is evaluated in every slot. With `update_period_slots: N` it is
-evaluated every N slots and held in between, as block fading with a block of N slots. Re-selection of the
-detailed links also waits for the next update. The large scale (pathloss, shadowing, the wideband SINR,
-handover) is not affected.
+evaluated every N slots and held in between, as block fading with a block of N slots. The hold ends at
+once when the large scale changes (`links.version`: a new drop, mobility updates of the large scale) or a
+serving cell changes (handover): the detailed links are then re-selected, so the new serving link is
+always detailed. The large scale itself (pathloss, shadowing, the wideband SINR, handover decisions) is not
+approximated.
 
 The error stays small while N slots are much shorter than the channel coherence time, T_c ≈ 0.423 / f_D.
 At 3 km/h and 3.5 GHz, f_D ≈ 9.7 Hz and T_c ≈ 43 ms, which is 87 slots at μ = 1. The last slot of a block
@@ -64,13 +66,18 @@ J0(2π f_D (N − 1) T_slot):
 The option suits the static and pedestrian scenarios (the catalog UMa/UMi use a 3 km/h virtual
 velocity). For vehicular speeds, keep N at 1 or 2.
 
-The option has no effect on the MIMO TDL fallback (the spatial signature still evolves every slot). For
-MIMO use `phy.mimo.update_slots` ([How-to: performance tips](howto/performance.md) §2).
+With TDL and MIMO, the MIMO fallback builds its matrices from `fading.channel()`, so the SISO gains and
+the link selection are held as well; only the spatial signature keeps evolving every slot, and the
+fallback is not faster. CDL and `stochastic_38901` hold their `matrix()` output too. To make MIMO itself
+cheaper use `phy.mimo.update_slots` ([How-to: performance tips](howto/performance.md) §2).
 
 ## 3. Measured speed and error (`3gpp_uma`, 1000 slots)
 
 `python benchmarks/perf/approx_error.py 3gpp_uma --slots 1000` compares each variant with the exact
-default run (same seed). Speed is the best of 3 blocks of 60 slots, in CPU time. Two "noise floor" rows
+default run (same seed); it also prints a speed-up (best of `--repeat 3` blocks of `--time-slots 40`
+slots, CPU time, sequential). The speed-ups in the tables below are instead the paired runs of
+`ab_compare.py` (§ machine and method in `benchmarks/perf/README.md`), which also give the RL-step column
+(`--rl`). Two "noise floor" rows
 show how much the KPIs move with no approximation at all: the same drop with another small-scale
 realization, and another drop (seed 2). An approximation whose error sits inside that noise floor costs
 nothing measurable at this run length.

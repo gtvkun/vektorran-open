@@ -3,7 +3,9 @@
 ``uclip`` is the ``clip`` ufunc that :func:`numpy.clip` ends up calling for floating-point arrays
 with both bounds given: calling it directly skips the Python wrapper layers (``_wrapfunc`` ->
 ``ndarray.clip`` -> ``_methods._clip``), a few microseconds per call that add up over the
-thousands of calls of one slot. Results are identical by construction.
+thousands of calls of one slot. For floating-point arrays with floating-point (or in-range) bounds, as in
+every call site here, the results are identical; unlike :func:`numpy.clip` it does not adapt Python-int
+bounds that overflow an integer array's dtype (it raises ``OverflowError``).
 
 PT-BR: Auxiliares NumPy de baixo overhead para os caminhos quentes por slot (idênticos bit a bit às chamadas
 públicas).
@@ -11,7 +13,9 @@ públicas).
 ``uclip`` é o ufunc ``clip`` que :func:`numpy.clip` acaba chamando para arrays de ponto flutuante com os dois
 limites dados: chamá-lo diretamente pula as camadas de wrapper em Python (``_wrapfunc`` -> ``ndarray.clip`` ->
 ``_methods._clip``), alguns microssegundos por chamada que se acumulam nas milhares de chamadas de um slot. Os
-resultados são idênticos por construção.
+resultados são idênticos para arrays de ponto flutuante com limites de ponto flutuante (ou dentro da faixa),
+como em todos os usos aqui; ao contrário de :func:`numpy.clip`, ele não adapta limites int do Python que
+estouram o dtype de um array inteiro (levanta ``OverflowError``).
 """
 
 from __future__ import annotations

@@ -195,17 +195,20 @@ class RxPower:
             # PT: antes), depois escala in-place (produtos IEEE comutam, então o resultado é idêntico bit a bit)
             self._gain = fo.gain
             self._gk: np.ndarray | None = None
-            # same gains object (fading unchanged or held) on the same selection/large scale: reuse ``delta``
-            # PT: mesmo objeto de ganhos (desvanecimento inalterado ou retido) na mesma seleção/grande escala:
-            # PT: reutiliza ``delta``
-            if same and cache.get("delta_src") is fo.gain and cache.get("delta_bg") == self.bg:
+            # same read-only gains object (fading unchanged or held) on the same selection/large scale: reuse
+            # ``delta``; a writable buffer may have been changed in place, so it is never reused
+            # PT: mesmo objeto de ganhos somente-leitura (desvanecimento inalterado ou retido) na mesma
+            # PT: seleção/grande escala: reutiliza ``delta``; um buffer gravável pode ter sido mudado in-place,
+            # PT: então nunca é reutilizado
+            frozen = not np.asarray(fo.gain).flags.writeable
+            if frozen and same and cache.get("delta_src") is fo.gain and cache.get("delta_bg") == self.bg:
                 self.delta = cache["delta"]
                 return
             delta = np.subtract(fo.gain, self.bg, dtype=np.float64)
             delta *= cache["rx_k"][:, None]
             delta.flags.writeable = False
             self.delta = delta  # [K,B']
-            cache["delta_src"], cache["delta_bg"], cache["delta"] = fo.gain, self.bg, delta
+            cache["delta_src"], cache["delta_bg"], cache["delta"] = (fo.gain if frozen else None), self.bg, delta
             return
         g = fo.gain if fo.gain is not None else np.mean(np.abs(fo.H) ** 2, axis=(2, 3))
         g = np.asarray(g)
@@ -225,7 +228,11 @@ class RxPower:
         """
         g = self.__dict__.get("_gk")
         if g is None:
-            g = np.asarray(self.__dict__["_gain"], dtype=np.float64)
+            src = self.__dict__.get("_gain")
+            if src is None:  # flat/full form (or a subclass without sparse gains): no such attribute
+                # PT: forma flat/full (ou subclasse sem ganhos esparsos): o atributo não existe
+                raise AttributeError("gk")
+            g = np.asarray(src, dtype=np.float64)
             self._gk = g
         return g
 

@@ -142,3 +142,135 @@ def test_fast_numpy_helpers_match_reference():
     f = pos - i0
     ref = np.where(np.isnan(x), np.nan, tab[i0] * (1.0 - f) + tab[i0 + 1] * f)
     np.testing.assert_array_equal(_interp_grid(tab, x), ref)
+
+
+_MOBILE_HO = {
+    "mobility": {
+        "name": "linear",
+        "params": {"speed_dist": "groups", "speed_groups_kmh": [300.0, 300.0, 300.0], "boundary": "auto"},
+    },
+    "rrm.handover": {
+        "name": "a3",
+        "params": {
+            "a3_offset_db": 0.0,
+            "hysteresis_db": 0.0,
+            "ttt_ms": 0,
+            "l1_period_ms": 1,
+            "report_delay_ms": 0,
+            "prep_delay_ms": 0,
+            "interruption_ms": 0,
+        },
+    },
+}
+_MIMO = {
+    "carrier.n_tx": 4,
+    "carrier.n_rx": 2,
+    "phy.max_layers": 2,
+    "phy.csi": {"name": "mimo", "params": {"period_slots": 10}},
+    "phy.precoder": "type1",
+    "phy.mimo": {"receiver": "mmse"},
+}
+
+
+def _check_serving(links, cells, ues) -> None:
+    serv = np.asarray(links.serving_cell, dtype=np.int64)
+    have = set(zip(np.asarray(cells).tolist(), np.asarray(ues).tolist(), strict=True))
+    missing = [u for u, c in enumerate(serv.tolist()) if c >= 0 and (c, u) not in have]
+    assert not missing, f"serving link not detailed for UEs {missing[:5]}"
+
+
+@pytest.mark.parametrize("fading", ["tdl", "cdl"])
+@pytest.mark.parametrize("mimo", [False, True], ids=["siso", "mimo"])
+def test_hold_keeps_serving_link_detailed_across_handover(fading: str, mimo: bool):
+    """Hold + fast mobility + A3 handover + ``top_k_cells: 1``: every fading output contains the serving link.
+
+    A handover bumps ``links.version`` and changes ``links.serving_cell``; the hold must end at once so that
+    the new serving link is detailed (otherwise MIMO fails and SISO silently loses the serving fading).
+
+    PT-BR: Retenção + mobilidade rápida + handover A3 + ``top_k_cells: 1``: toda saída de desvanecimento contém o
+    enlace servidor. Um handover incrementa ``links.version`` e muda ``links.serving_cell``; a retenção precisa
+    terminar na hora para que o novo enlace servidor seja detalhado (senão o MIMO falha e o SISO perde em
+    silêncio o desvanecimento servidor).
+    """
+    ov: dict = {"channel.fading": {"name": fading, "params": {"top_k_cells": 1, "update_period_slots": 4}}}
+    ov.update(_MOBILE_HO)
+    if mimo:
+        ov.update(_MIMO)
+    if fading != "tdl":
+        ov["channel.shadowing"] = "lsp_coupled"
+    sim = Simulator("drl_small", overrides=ov)
+    fad = sim.fading
+    orig_channel = fad.channel
+    orig_matrix = getattr(fad, "matrix", None)
+
+    def channel(links, t_s, rng):
+        fo = orig_channel(links, t_s, rng)
+        if fo.is_sparse:
+            _check_serving(links, fo.cells, fo.ues)
+        return fo
+
+    def matrix(links, t_s, rng):
+        cm = orig_matrix(links, t_s, rng)
+        _check_serving(links, cm.cells, cm.ues)
+        return cm
+
+    fad.channel = channel  # type: ignore[method-assign]
+    if orig_matrix is not None:
+        fad.matrix = matrix  # type: ignore[method-assign]
+    versions = set()
+    for _ in range(200):
+        sim.step()
+        versions.add(sim.links.version)
+    assert len(versions) > 1  # the large scale / serving cells did change
+    # PT: a grande escala / células servidoras mudaram de fato
+
+
+def test_hold_with_carrier_aggregation_keeps_large_scale():
+    """Hold on a CA scenario: the run works and the wideband SINR (large scale) is unchanged.
+
+    PT-BR: Retenção num cenário com CA: a execução funciona e a SINR wideband (grande escala) não muda.
+    """
+    ref = _kpis("3gpp_uma_ca", 8)
+    var = _kpis("3gpp_uma_ca", 8, {HOLD: 4})
+    assert abs(var["mean_wideband_sinr_db"] - ref["mean_wideband_sinr_db"]) < 1e-9
+    assert var["mean_ue_tput_mbps"] > 0
+
+
+def test_rxpower_never_reuses_delta_of_writable_gains():
+    """A fading plugin may update a writable gain buffer in place: ``delta`` must then be rebuilt.
+
+    PT-BR: Um plugin de desvanecimento pode atualizar um buffer de ganhos gravável in-place: ``delta`` precisa
+    então ser reconstruído.
+    """
+    from vektorran.core.interfaces import FadingOutput
+
+    sim = Simulator("drl_small")
+    sim.step()
+    fo0 = sim.fading._cache
+    buf = np.array(fo0.gain, dtype=np.float32)
+    cache: dict = {"version_now": sim.links.version}
+    a = RxPower(sim.links.rx_rb_mw, FadingOutput(gain=buf, cells=fo0.cells, ues=fo0.ues), sim.info, cache)
+    buf *= 3.0
+    fo2 = FadingOutput(gain=buf, cells=fo0.cells, ues=fo0.ues)
+    b = RxPower(sim.links.rx_rb_mw, fo2, sim.info, cache)
+    fresh = RxPower(sim.links.rx_rb_mw, fo2, sim.info, {"version_now": sim.links.version})
+    assert b.delta is not a.delta
+    serv = sim.ues.serving_cell
+    np.testing.assert_array_equal(b.sinr(serv, None, sim.noise_rb_mw), fresh.sinr(serv, None, sim.noise_rb_mw))
+
+
+def test_gk_is_a_plain_missing_attribute_outside_sparse_mode():
+    """``gk`` of a flat/full ``RxPower`` raises AttributeError, so ``getattr(x, "gk", None)`` keeps working.
+
+    PT-BR: ``gk`` de um ``RxPower`` flat/full levanta AttributeError, então ``getattr(x, "gk", None)`` continua
+    funcionando.
+    """
+    from vektorran.core.interfaces import FadingOutput
+
+    sim = Simulator("minimal")
+    sim.step()
+    fo = FadingOutput(gain=np.ones((sim.info.n_cells, sim.info.n_ues, 1), dtype=np.float32))
+    rxp = RxPower(sim.links.rx_rb_mw, fo, sim.info, {})
+    assert rxp.mode != "sparse"
+    assert getattr(rxp, "gk", None) is None
+    assert not hasattr(rxp, "gk")
