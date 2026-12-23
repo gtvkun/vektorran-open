@@ -97,7 +97,7 @@ Public download:
 UMa, InH × 6/30/60/70 GHz); per company the CDF x value at 0..100 % of: coupling loss (given
 as coupling gain, dB), wideband SIR (dB), and for config 1 DS (ns) and ASD/ZSD/ASA/ZSA
 (degrees), for config 2 10log10 of the 1st and 2nd singular value and of their ratio.
-Companies per sheet: 19 (UMa/UMi), 16 (InH); some metrics have 18.
+Companies per sheet: 19 (UMa/UMi), 16 (InH; 5 at 60 GHz); some metrics have 18.
 
 **Reduction.** `python -I scripts/calibrate_extract_r1_165975.py <config1.xlsx> <config2.xlsx>
 tests/calibration/r1_165975_full.csv` (standard library only; the workbooks are treated as
@@ -112,6 +112,16 @@ TR 38.901 V17 tables (cluster ASA/ZSA and cross-correlations); VektorRAN offers 
 [Validation §2.1](validation.md#21-investigation-of-the-dsasazsa-failures). The §7.8.2 angle
 spreads use the TR 25.996 Annex A definition (3GPP archive `Specs/archive/25_series/25.996/`).
 
+
+**Settings and results (summary).** Tab. 7.8-2 on top of Tab. 7.8-1: config 1 (4×4×2 X-pol,
+2 panels, port 0 = 16 +45° elements with the large-scale downtilt) or config 2 (2×2 vertical,
+one port per element); UE X-pol 0°/90° isotropic, Ω_UT,α random, Ω_UT,β = 90°, Ω_UT,γ = 0°;
+serving cell by port-0 RSRP; 60 GHz uses the 30/70 GHz settings (100 MHz, 35 dBm). All 24
+campaigns were run (10–20 drops). Default model: UMa/UMi pass coupling gain, SIR, ASD, ZSD and
+the singular values at 6/30/60/70 GHz; DS/ASA/ZSA need the 2016 parameter set with an independent
+coupling-gain SF (then only the UMi ZSA lower tail misses); InH passes the coupling gain but not
+the angle spreads (InH parameter set of 2016 not available here). Full tables:
+[Validation §2](validation.md#2-full-calibration-tr-38901-782).
 ## 2. ITU-R M.2410-0 minimum requirements (eMBB)
 
 Source: Report ITU-R M.2410-0 (11/2017), *"Minimum requirements related to technical

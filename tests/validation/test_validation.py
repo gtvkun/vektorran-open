@@ -156,6 +156,66 @@ def test_config1_port_gain() -> None:
     assert cf.bs_array(2, 102.0).n_elements == 4 and cf.ue_array().n_elements == 2
 
 
+def test_ue_orientation_tab_7_8_2() -> None:
+    """Tab. 7.8-2 UE orientation Ω_UT,β = 90°: a θ-polarized wave arriving from the GCS y axis
+    couples to the 0° (vertical) element when β = 0 and to the 90° element when β = 90°; the
+    X-pol pair always captures the whole transverse field.
+
+    PT-BR: Orientação do UE da Tab. 7.8-2 (Ω_UT,β = 90°): uma onda polarizada em θ chegando pelo
+    eixo y do GCS acopla no elemento de 0° (vertical) com β = 0 e no elemento de 90° com β = 90°; o
+    par X-pol sempre capta todo o campo transversal."""
+    assert cf.UE_BETA_DEG == 90.0
+    rx = cf.ue_array()
+    th, ph = np.array([[90.0]]), np.array([[90.0]])
+    for beta, on in ((0.0, 0), (90.0, 1)):
+        ft, fp = rx.field(th, ph, np.array([[0.0, beta, 0.0]]))
+        assert abs(ft[0, 0, on]) == pytest.approx(1.0, abs=1e-9)
+        assert abs(ft[0, 0, 1 - on]) == pytest.approx(0.0, abs=1e-9)
+        assert np.sum(np.abs(ft) ** 2 + np.abs(fp) ** 2) == pytest.approx(2.0, abs=1e-9)
+
+
+def test_config1_port_array_uses_port0_elements_only() -> None:
+    """Config 1 keeps only the 16 +45° elements of panel 0 (zero-weight elements dropped) and
+    gives the same port field as the full 32-element weighting.
+
+    PT-BR: A configuração 1 mantém só os 16 elementos +45° do painel 0 (elementos de peso nulo
+    descartados) e dá o mesmo campo de porta que a ponderação completa de 32 elementos."""
+    from vektorran.antenna.tr38901 import Tr38901Panel
+
+    arr = cf.bs_array(1, 102.0)
+    assert arr.panel.n_elements == 16 and arr.w.shape == (16, 1)
+    full = Tr38901Panel(m=4, n=4, p=2, m_g=1, n_g=2, d_h=0.5, d_v=0.5, d_gh=2.5, d_gv=2.5, weighting="element")
+    w = np.zeros((full.n_elements, 1), dtype=complex)
+    w[:16] = arr.w
+    th = np.array([[95.0, 110.0, 130.0]])
+    ph = np.array([[-40.0, 0.0, 25.0]])
+    o = np.array([[30.0, 0.0, 0.0]])
+    ft, fp = full.field_gcs(th, ph, o)
+    a = full.steering(th, ph, o)
+    ft2, fp2 = arr.field(th, ph, o)
+    np.testing.assert_allclose(ft2, (ft * a) @ w, atol=1e-12)
+    np.testing.assert_allclose(fp2, (fp * a) @ w, atol=1e-12)
+
+
+def test_report_matrix() -> None:
+    """Pass/fail matrix of ``--report``: ✓, KS-only failure and percentile failure.
+
+    PT-BR: Matriz de aprovação do ``--report``: ✓, falha só no KS e falha de percentil."""
+
+    def row(metric: str, d: float, ks: float) -> dict:
+        r = {"campaign": "uma:6:1", "variant": "v17", "metric": metric, "ks": str(ks)}
+        for p in (5, 10, 50, 90, 95):
+            r[f"d_p{p}"], r[f"tol_p{p}"] = str(d), "1.0"
+        return r
+
+    txt = cf.report([row("sir_db", 0.5, 0.01), row("ds_log10_s", 0.5, 0.1), row("zsa_log10_deg", 2.0, 0.2),
+                     {**row("sir_db", 0.0, 0.0), "variant": "2016"}])  # fmt: skip
+    line = txt.splitlines()[2]
+    assert line.startswith("| uma:6:1 |")
+    assert "✓" in line and "✗ ks 0.100" in line and "✗ 2.00 / 0.200" in line
+    assert len(txt.splitlines()) == 3
+
+
 @pytest.mark.slow
 def test_full_calibration_uma6_cfg1_properties() -> None:
     """Self-consistency of the §7.8.2 campaign (no reference curves shipped yet): SIR
@@ -209,7 +269,7 @@ def test_run_campaign_resumes_from_cache(tmp_path: Path, monkeypatch: pytest.Mon
 
     monkeypatch.setattr(eng, "Simulator", FakeSim)
     monkeypatch.setattr(
-        cf, "run_drop", lambda sim, cfg, tilt: calls.append(sim.seed) or {"x": np.array([float(sim.seed)])}
+        cf, "run_drop", lambda sim, cfg, tilt, **kw: calls.append(sim.seed) or {"x": np.array([float(sim.seed)])}
     )
     r1 = cf.run_campaign("uma", 6.0, 1, drops=2, seed=5, cache=tmp_path)
     r2 = cf.run_campaign("uma", 6.0, 1, drops=4, seed=5, cache=tmp_path)
@@ -218,8 +278,10 @@ def test_run_campaign_resumes_from_cache(tmp_path: Path, monkeypatch: pytest.Mon
     np.testing.assert_array_equal(r2["x"], [5.0, 6.0, 7.0, 8.0])
 
 
-# metrics that pass C-3 (5 percentiles) in the 20-drop runs (docs/validation.md §2); the
-# ASA/ZSA lower tails and the DS KS distance do not and are tracked there
+# metrics that pass C-3 (5 percentiles) in the UMa/UMi runs of every frequency (docs/validation.md §2);
+# the ASA/ZSA lower tails and the DS KS distance do not and are tracked there
+# PT: métricas que passam na C-3 (5 percentis) nas rodadas UMa/UMi de todas as frequências
+# (docs/validation.md §2); as caudas inferiores de ASA/ZSA e o KS do DS não passam e são acompanhados lá
 _FULL_PASS = {
     1: ("coupling_gain_db", "sir_db", "ds_log10_s", "asd_log10_deg", "zsd_log10_deg"),
     2: ("coupling_gain_db", "sir_db", "eig_max_db", "eig_min_db", "eig_ratio_db"),
@@ -230,14 +292,45 @@ _FULL_PASS = {
 @pytest.mark.parametrize("scen,cfg", [("uma", 1), ("uma", 2), ("umi", 1), ("umi", 2)])
 def test_full_calibration_6ghz_vs_r1_165975(scen: str, cfg: int) -> None:
     """§7.8.2 at 6 GHz against the 3GPP R1-165975 curves: C-3 percentile rule with a 1.5x
-    margin for the sampling noise of 3 drops (the 20-drop runs pass without margin, worst
-    |Δ|/tol = 0.76, docs/validation.md §2)."""
+    margin for the sampling noise of 3 drops (the 10-drop runs pass without margin,
+    docs/validation.md §2)."""
     ref = cf.load_full_reference()
     assert ref is not None
     r = cf.run_campaign(scen, 6.0, cfg, drops=3, seed=1)
     for m in _FULL_PASS[cfg]:
         c = cf.compare_metric(m, r[m], ref[(scen, 6.0, cfg, m)])
         assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("scen,fc,cfg", [("uma", 70.0, 1), ("umi", 60.0, 2)])
+def test_full_calibration_high_freq_vs_r1_165975(scen: str, fc: float, cfg: int) -> None:
+    """§7.8.2 at 60/70 GHz (Tab. 7.8-2: 100 MHz, 35 dBm) against R1-165975: the metrics that pass
+    at 6 GHz also pass here (C-3 percentile rule, 1.5x margin for 3 drops).
+
+    PT-BR: §7.8.2 a 60/70 GHz contra o R1-165975: as métricas que passam a 6 GHz também passam
+    aqui (regra C-3 dos percentis, margem 1,5x para 3 drops)."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    r = cf.run_campaign(scen, fc, cfg, drops=3, seed=1)
+    for m in _FULL_PASS[cfg]:
+        c = cf.compare_metric(m, r[m], ref[(scen, fc, cfg, m)])
+        assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
+
+
+@pytest.mark.slow
+def test_full_calibration_inh_coupling_gain() -> None:
+    """InH (open office, 6 GHz, config 2): coupling gain against R1-165975 (C-3 percentiles,
+    1.5x margin for 3 drops); the InH angle spreads do not pass (docs/validation.md §2.1).
+
+    PT-BR: InH (escritório aberto, 6 GHz, configuração 2): ganho de acoplamento contra o
+    R1-165975 (percentis da C-3, margem 1,5x para 3 drops); os espalhamentos angulares de InH não
+    passam (docs/validation.md §2.1)."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    r = cf.run_campaign("inh", 6.0, 2, drops=3, seed=1)
+    c = cf.compare_metric("coupling_gain_db", r["coupling_gain_db"], ref[("inh", 6.0, 2, "coupling_gain_db")])
+    assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (c["delta"], c["tol"])
 
 
 @pytest.mark.slow

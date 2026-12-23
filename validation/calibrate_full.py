@@ -37,6 +37,7 @@ an interrupted run continues where it stopped when re-run with the same argument
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import importlib.util
 import math
@@ -57,22 +58,55 @@ _spec.loader.exec_module(cal)
 METRICS_1 = ("coupling_gain_db", "sir_db", "ds_log10_s", "asd_log10_deg", "asa_log10_deg", "zsd_log10_deg",
              "zsa_log10_deg")  # fmt: skip
 METRICS_2 = ("coupling_gain_db", "sir_db", "eig_max_db", "eig_min_db", "eig_ratio_db")
-CAMPAIGNS = tuple(f"{s}:{f}:{c}" for s in ("uma", "umi") for f in (6, 30) for c in (1, 2))
+CAMPAIGNS = tuple(f"{s}:{f}:{c}" for s in ("uma", "umi", "inh") for f in (6, 30, 60, 70) for c in (1, 2))
+#: UE array downtilt Ω_UT,β of Tab. 7.8-2 (degrees).
+# PT: downtilt Ω_UT,β do arranjo do UE da Tab. 7.8-2 (graus).
+UE_BETA_DEG = 90.0
 
 
 # ============================================================================ antennas
 class PortArray:
     """Array model (``channel.fading.rays.ArrayModel``) whose 'elements' are ports: the
-    element fields of ``panel`` combined with the weight matrix ``w`` [E, P] (steering included)."""
+    element fields of ``panel`` combined with the weight matrix ``w`` [E, P] (steering included).
+    Elements with zero weight on every port are dropped before the field evaluation (same
+    positions and slants, so the result is unchanged; config 1 evaluates 16 of 32 elements).
+
+    PT-BR: Modelo de arranjo cujos 'elementos' são portas: os campos dos elementos de ``panel``
+    combinados com a matriz de pesos ``w`` [E, P] (steering incluído). Elementos com peso nulo em
+    todas as portas são descartados antes do cálculo dos campos (mesmas posições e slants, então o
+    resultado não muda; a config 1 avalia 16 de 32 elementos)."""
 
     def __init__(self, panel, w: np.ndarray):  # type: ignore[no-untyped-def]
+        w = np.asarray(w, dtype=complex)
+        nz = np.flatnonzero(np.any(np.abs(w) > 0, axis=1))
+        if nz.size < w.shape[0]:
+            sub = copy.copy(panel)
+            sub.element_pos = panel.element_pos[nz]
+            sub.element_pol = panel.element_pol[nz]
+            sub.element_slant = panel.element_slant[nz]
+            sub.n_elements = int(nz.size)
+            panel, w = sub, w[nz]
         self.panel = panel
-        self.w = np.asarray(w, dtype=complex)
+        self.w = w
         self.n_elements = self.w.shape[1]
+        # all kept elements with the same slant: identical element fields, so the port field is
+        # one element field times the array factor (a @ w)
+        # PT: todos os elementos mantidos com o mesmo slant: campos de elemento idênticos, então o
+        # campo da porta é o campo de um elemento vezes o fator de arranjo (a @ w)
+        self._one = None
+        if panel.n_elements > 1 and np.all(panel.element_slant == panel.element_slant[0]):
+            one = copy.copy(panel)
+            one.element_pos, one.element_pol = panel.element_pos[:1], panel.element_pol[:1]
+            one.element_slant, one.n_elements = panel.element_slant[:1], 1
+            self._one = one
 
     def field(self, theta, phi, orient):  # type: ignore[no-untyped-def]
-        ft, fp = self.panel.field_gcs(theta, phi, orient)  # [...,E]
         a = self.panel.steering(theta, phi, orient)  # [...,E]
+        if self._one is not None:
+            ft, fp = self._one.field_gcs(theta, phi, orient)  # [...,1]
+            af = a @ self.w
+            return ft * af, fp * af
+        ft, fp = self.panel.field_gcs(theta, phi, orient)  # [...,E]
         return (ft * a) @ self.w, (fp * a) @ self.w
 
     def phase(self, theta, phi, orient):  # type: ignore[no-untyped-def]
@@ -115,19 +149,38 @@ def circular_as_deg(power: np.ndarray, ang_deg: np.ndarray) -> np.ndarray:
     return np.degrees(np.sqrt(-2.0 * np.log(np.clip(np.abs(z), 1e-12, 1.0))))
 
 
-def annex_a_as_deg(power: np.ndarray, ang_deg: np.ndarray, step_deg: float = 1.0) -> np.ndarray:
+def _annex_a_eval(p: np.ndarray, ang_deg: np.ndarray, shift: np.ndarray) -> np.ndarray:
+    # rms of the wrapped angles around their power-weighted mean for a rotation ``shift`` [K,1]
+    # PT: rms dos ângulos (com wrap) em torno da média ponderada para uma rotação ``shift`` [K,1]
+    a = (ang_deg + shift + 180.0) % 360.0 - 180.0
+    mu = (p * a).sum(axis=1, keepdims=True)
+    t = (a - mu + 180.0) % 360.0 - 180.0
+    return np.sqrt((p * t**2).sum(axis=1))
+
+
+def annex_a_as_deg(
+    power: np.ndarray, ang_deg: np.ndarray, step_deg: float = 0.5, coarse_deg: float = 5.0
+) -> np.ndarray:
     """TR 25.996 Annex A angle spread: power-weighted rms of the wrapped angles around their
-    mean, minimized over a common rotation Δ (grid of ``step_deg``); degrees; rows.
+    mean, minimized over a common rotation Δ; degrees; rows. Δ is searched on a ``coarse_deg``
+    grid over [0, 360) and then refined with ``step_deg`` within ±``coarse_deg`` of the best
+    coarse value (per row).
 
     PT-BR: Espalhamento angular do Anexo A da TR 25.996: rms ponderado por potência dos ângulos
-    (com wrap) em torno da média, minimizado sobre uma rotação comum Δ (grade de ``step_deg``); graus; por linha."""
+    (com wrap) em torno da média, minimizado sobre uma rotação comum Δ; graus; por linha. Δ é
+    buscado numa grade de ``coarse_deg`` em [0, 360) e refinado com passo ``step_deg`` em
+    ±``coarse_deg`` em torno do melhor valor grosso (por linha)."""
     p = power / power.sum(axis=1, keepdims=True)
-    best = np.full(power.shape[0], np.inf)
-    for d in np.arange(0.0, 360.0, step_deg):
-        a = (ang_deg + d + 180.0) % 360.0 - 180.0
-        mu = (p * a).sum(axis=1, keepdims=True)
-        t = (a - mu + 180.0) % 360.0 - 180.0
-        best = np.minimum(best, np.sqrt((p * t**2).sum(axis=1)))
+    k = power.shape[0]
+    best = np.full(k, np.inf)
+    best_d = np.zeros(k)
+    for d in np.arange(0.0, 360.0, coarse_deg):
+        v = _annex_a_eval(p, ang_deg, np.full((k, 1), d))
+        better = v < best
+        best = np.where(better, v, best)
+        best_d = np.where(better, d, best_d)
+    for dd in np.arange(-coarse_deg, coarse_deg + 0.5 * step_deg, step_deg):
+        best = np.minimum(best, _annex_a_eval(p, ang_deg, (best_d + dd)[:, None]))
     return best
 
 
@@ -176,16 +229,29 @@ def _campaign_overrides(scen: str, fc: float, top_k: int, variant: str = "v17") 
     return ov
 
 
-def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, np.ndarray]:  # type: ignore[no-untyped-def]
+def run_drop(  # type: ignore[no-untyped-def]
+    sim, config: int, tilt: float, max_chunk: int = 256, ue_beta_deg: float = UE_BETA_DEG
+) -> dict[str, np.ndarray]:
     from vektorran.channel.fading.rays import freq_kernel, ray_coefficients, rb_frequencies
 
     fad = sim.fading
-    fad.channel(sim.links, 0.0, sim.rng["fading"])  # builds the per-link cluster parameters
+    # link selection + per-pair cluster parameters, as the first ``fad.channel`` call does (same
+    # hash-seed draw) but without building the unused SISO coefficients
+    # PT: seleção de enlaces + parâmetros de cluster por par, como a primeira chamada de
+    # ``fad.channel`` (mesmo sorteio da semente de hash), mas sem construir os coeficientes SISO não usados
+    if fad._seed is None:
+        fad._seed = int(sim.rng["fading"].integers(0, 2**63 - 1))
+    fad._refresh(sim.links, 0.0)
     geo = fad._geo
     rs_all = fad._rays(geo, 0.0)
     info = sim.info
     n_c, n_u = info.n_cells, info.n_ues
     tx, rx = bs_array(config, tilt), ue_array()
+    # UE array orientation of Tab. 7.8-2: Ω_UT,α = random bearing (layout), Ω_UT,β = 90°, Ω_UT,γ = 0°
+    # PT: orientação do arranjo do UE da Tab. 7.8-2: Ω_UT,α = azimute aleatório (layout), Ω_UT,β = 90°, Ω_UT,γ = 0°
+    ue_orient = np.array(geo.ue_orient, dtype=float, copy=True)
+    ue_orient[:, 1] = ue_beta_deg
+    ue_orient[:, 2] = 0.0
     f = rb_frequencies(info.n_rb, info.scs_hz, 1)
     k_all = geo.cells.size
     starts = rs_all.path_starts
@@ -199,7 +265,7 @@ def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, n
         sl = slice(lo, min(lo + max_chunk, k_all))
         rs = type(rs_all)(*(getattr(rs_all, fld)[sl] if fld not in ("los", "path_starts") else getattr(rs_all, fld)
                             for fld in rs_all.__dataclass_fields__))  # fmt: skip
-        c = ray_coefficients(rs, tx, rx, geo.bs_orient[sl], geo.ue_orient[sl])  # [k,Rr,R,T]
+        c = ray_coefficients(rs, tx, rx, geo.bs_orient[sl], ue_orient[sl])  # [k,Rr,R,T]
         cp = np.add.reduceat(c, starts, axis=1)  # [k,P,R,T]
         E = freq_kernel(rs.tau_s, f)  # [k,P,F]
         H = np.einsum("kprt,kpf->kfrt", cp, E)  # [k,F,R,T]
@@ -242,14 +308,6 @@ def run_drop(sim, config: int, tilt: float, max_chunk: int = 256) -> dict[str, n
     return out
 
 
-# cache layout m2 -> m3 key names (m2: AS = eq. A-1, *_a1_* = TR 25.996)
-# PT: nomes das chaves do cache m2 -> m3 (m2: AS = eq. A-1, *_a1_* = TR 25.996)
-_M2_KEYS = {
-    **{f"{a}_log10_deg": f"{a}_circ_log10_deg" for a in ("asd", "asa", "zsd", "zsa")},
-    **{f"{a}_a1_log10_deg": f"{a}_log10_deg" for a in ("asd", "asa", "zsd", "zsa")},
-}
-
-
 def run_campaign(
     scen: str,
     fc: float,
@@ -259,34 +317,33 @@ def run_campaign(
     top_k: int = 20,
     cache: Path | None = None,
     variant: str = "v17",
+    ue_beta_deg: float = UE_BETA_DEG,
 ) -> dict:
     """Run ``drops`` drops (drop d uses seed + d; ``Simulator.reset`` rebuilds everything, so a
     drop does not depend on the previous ones). With ``cache``, every finished drop is stored
-    as ``<cache>/drop_<seed+d>_k<top_k>_m3.npz`` and reused: an interrupted campaign resumes.
+    as ``<cache>/drop_<seed+d>_k<top_k>_b<ue_beta_deg>_m4.npz`` and reused: an interrupted
+    campaign resumes. ``ue_beta_deg``: UE array downtilt Ω_UT,β (Tab. 7.8-2: 90°).
 
     PT-BR: Roda ``drops`` drops (o drop d usa seed + d; ``Simulator.reset`` reconstrói tudo, então um
     drop não depende dos anteriores). Com ``cache``, cada drop concluído é salvo e reaproveitado: uma
-    campanha interrompida continua de onde parou."""
+    campanha interrompida continua de onde parou. ``ue_beta_deg``: downtilt Ω_UT,β do arranjo do UE
+    (Tab. 7.8-2: 90°)."""
     from vektorran.core.engine import Simulator
 
     tilt = 110.0 if scen == "inh" else 102.0
     sim = None
     acc: dict[str, list[np.ndarray]] = {}
     for d in range(drops):
-        f = None if cache is None else cache / f"drop_{seed + d}_k{top_k}_m3.npz"
-        f2 = None if cache is None else cache / f"drop_{seed + d}_k{top_k}_m2.npz"
+        f = None if cache is None else cache / f"drop_{seed + d}_k{top_k}_b{ue_beta_deg:g}_m4.npz"
         if f is not None and f.exists():
             with np.load(f) as z:
                 res = {k: z[k] for k in z.files}
-        elif f2 is not None and f2.exists():  # earlier key layout: AS = eq. A-1, *_a1_* = TR 25.996
-            with np.load(f2) as z:
-                res = {_M2_KEYS.get(k, k): z[k] for k in z.files}
         else:
             if sim is None:
                 sim = Simulator("3gpp_uma", seed=seed + d, overrides=_campaign_overrides(scen, fc, top_k, variant))
             else:
                 sim.reset(seed + d)
-            res = run_drop(sim, config, tilt)
+            res = run_drop(sim, config, tilt, ue_beta_deg=ue_beta_deg)
             if f is not None:
                 f.parent.mkdir(parents=True, exist_ok=True)
                 tmp = f.with_name(f.stem + ".tmp.npz")
@@ -335,6 +392,39 @@ def summarize(rows: list[dict], path: Path) -> None:
             w.writerow({k: (f"{v:.4f}" if isinstance(v, float) and not math.isnan(v) else v) for k, v in r.items()})
 
 
+_SHORT = {"coupling_gain_db": "CG", "sir_db": "SIR", "ds_log10_s": "DS", "asd_log10_deg": "ASD",
+          "asa_log10_deg": "ASA", "zsd_log10_deg": "ZSD", "zsa_log10_deg": "ZSA", "eig_max_db": "σ1",
+          "eig_min_db": "σ2", "eig_ratio_db": "σ1/σ2"}  # fmt: skip
+
+
+def report(rows: list[dict], variant: str = "v17") -> str:
+    """Markdown pass/fail matrix (campaign × metric) of the summary rows of ``variant``: ✓ = C-3
+    pass, otherwise ✗ with the worst |Δ|/tol over p5..p95 and the KS distance ("ks" when only KS
+    fails).
+
+    PT-BR: Matriz markdown de aprovação (campanha × métrica) das linhas de resumo de ``variant``:
+    ✓ = passa C-3, senão ✗ com o pior |Δ|/tol em p5..p95 e a distância KS ("ks" quando só o KS falha)."""
+    order = {s: i for i, s in enumerate(("uma", "umi", "inh"))}
+    camps: dict[str, dict[str, str]] = {}
+    for r in rows:
+        if r.get("variant", "v17") != variant or r["metric"] not in _SHORT or not r.get("ks"):
+            continue
+        worst = max(abs(float(r[f"d_p{p}"])) / float(r[f"tol_p{p}"]) for p in (5, 10, 50, 90, 95))
+        ks = float(r["ks"])
+        if worst <= 1.0 and ks <= 0.05:
+            cell = "✓"
+        elif worst <= 1.0:
+            cell = f"✗ ks {ks:.3f}"
+        else:
+            cell = f"✗ {worst:.2f} / {ks:.3f}"
+        camps.setdefault(r["campaign"], {})[_SHORT[r["metric"]]] = cell
+    cols = list(_SHORT.values())
+    out = ["| campaign | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+    for c in sorted(camps, key=lambda c: (order.get(c.split(":")[0], 9), int(c.split(":")[2]), float(c.split(":")[1]))):
+        out.append(f"| {c} | " + " | ".join(camps[c].get(k, "") for k in cols) + " |")
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("campaigns", nargs="*", default=list(CAMPAIGNS), help="scenario:fc_ghz:config")
@@ -342,9 +432,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--top-k", type=int, default=20)
     ap.add_argument("--merge", action="store_true", help="only merge the per-campaign summaries into summary.csv")
+    ap.add_argument("--report", metavar="VARIANT", help="print the markdown pass/fail matrix of summary.csv")
     ap.add_argument("--jobs", type=int, default=1, help="campaigns run in parallel processes (then merged)")
     ap.add_argument("--no-cache", action="store_true", help="do not store/reuse finished drops")
     ap.add_argument("--variant", default="v17", choices=VARIANTS, help="model variant (see VARIANTS)")
+    ap.add_argument("--ue-beta", type=float, default=UE_BETA_DEG, help="UE array downtilt Ω_UT,β (Tab. 7.8-2: 90)")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if a.jobs > 1 and not a.merge:
@@ -352,7 +444,8 @@ def main(argv: list[str] | None = None) -> int:
         import time
 
         base = [sys.executable, str(Path(__file__).resolve()), "--drops", str(a.drops), "--seed", str(a.seed),
-                "--top-k", str(a.top_k), "--variant", a.variant] + (["--no-cache"] if a.no_cache else [])  # fmt: skip
+                "--top-k", str(a.top_k), "--variant", a.variant, "--ue-beta", str(a.ue_beta)]  # fmt: skip
+        base += ["--no-cache"] if a.no_cache else []
         todo, running, rc = list(a.campaigns), [], 0
         while todo or running:
             while todo and len(running) < a.jobs:
@@ -370,13 +463,19 @@ def main(argv: list[str] | None = None) -> int:
                 rows += list(csv.DictReader(fh))
         summarize(rows, OUT / "summary.csv")
         return 0
+    if a.report:
+        with open(OUT / "summary.csv", encoding="utf-8") as fh:
+            txt = report(list(csv.DictReader(fh)), a.report)
+        sys.stdout.buffer.write((txt + "\n").encode("utf-8"))
+        return 0
     ref = load_full_reference()
     pct = np.arange(101)
     for c in a.campaigns:
         s, f, cfg = c.split(":")
         tag = f"{s}_{f}ghz_cfg{cfg}" + ("" if a.variant == "v17" else f"_{a.variant}")
+        tag += "" if a.ue_beta == UE_BETA_DEG else f"_b{a.ue_beta:g}"
         cache = None if a.no_cache else OUT / "cache" / tag
-        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k, cache, a.variant)
+        res = run_campaign(s, float(f), int(cfg), a.drops, a.seed, a.top_k, cache, a.variant, a.ue_beta)
         with open(OUT / f"{tag}.csv", "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["percentile", *res])
@@ -385,7 +484,8 @@ def main(argv: list[str] | None = None) -> int:
                 w.writerow([int(p)] + [f"{q[k][i]:.4f}" for k in res])
         summary = []
         for k, v in res.items():
-            line: dict = {"campaign": c, "variant": a.variant, "metric": k, "n": v.size, "drops": a.drops}
+            line: dict = {"campaign": c, "variant": a.variant, "ue_beta_deg": a.ue_beta, "metric": k, "n": v.size,
+                          "drops": a.drops}  # fmt: skip
             key = (s, float(f), int(cfg), k.replace("_circ", ""))
             if ref is not None and key in ref:
                 cmp_ = compare_metric(k, v, ref[key])
