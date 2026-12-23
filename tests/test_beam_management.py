@@ -655,6 +655,10 @@ def test_config_rejects_invalid_values_and_combinations():
     ca = {"secondary": [{"fc_ghz": 30.0, "bandwidth_mhz": 50}]}
     with pytest.raises(ValueError, match="carrier aggregation"):
         _sim(_bm(), carriers=ca)
+    with pytest.raises(ValueError, match="carrier aggregation"):
+        load_scenario(_scenario(_bm(), carriers=ca))
+    with pytest.raises(ValueError, match="RAN slicing"):
+        load_scenario("slicing_embb_urllc").with_overrides({"beam_management": _bm()})
     cfg = load_scenario("minimal").with_overrides({"mac.scheduler": "round_robin"})
     assert cfg.beam_management is None and "beam_management" not in cfg.resolved()
 

@@ -356,8 +356,8 @@ median throughput. These numbers are a plausibility and sensitivity check, not a
   interferer beams (§2.3), but the handover-failure check of `rrm/handover.py` assumes every interferer on its best
   beam (pessimistic). Blockage does not trigger a handover by itself.
 - The blockage is beam-agnostic (§4).
-- Analog beams are combined with the SISO path only (no MIMO, no RIS, no carrier aggregation: each combination
-  raises an error); hybrid digital precoding is not modelled.
+- Analog beams are combined with the SISO path only (no MIMO, no RIS, no carrier aggregation, no RAN slicing: each
+  combination raises an error); hybrid digital precoding is not modelled.
 - Downlink only; the SSB burst is instantaneous; beam procedures have no control overhead; the RRC
   re-establishment after a radio link failure has no delay; a failure on the best beam is a coverage failure
   without random access (§5).

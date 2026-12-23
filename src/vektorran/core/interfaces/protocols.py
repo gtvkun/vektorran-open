@@ -732,3 +732,28 @@ class BeamScheduler(Protocol):
 
 # ---------------------------------------------------------------- END BEAM MANAGEMENT
 # PT: ---------------------------------------------------------- FIM GESTÃO DE FEIXES
+
+
+# ---------------------------------------------------------------- BEGIN SLICING (docs/specs/slicing.md)
+# PT: ---------------------------------------------------------- INÍCIO FATIAMENTO (docs/specs/slicing.md)
+@runtime_checkable
+class SliceAllocator(Protocol):
+    """kind ``slice_allocator`` (``slicing.md`` §4): PRB budget of every slice in every cell.
+
+    PT-BR: kind ``slice_allocator`` (``slicing.md`` §4): orçamento de PRBs de toda fatia em toda célula.
+    """
+
+    def budgets(self, slot: int, state: Any, rng: Generator) -> Any:
+        """``vektorran.slicing.model.SliceBudget`` (integer ``quota``, ``cap``, ``dedicated`` [C,S] in PRBs,
+        ``0 <= dedicated <= quota <= cap <= n_rb``, ``sum_s quota <= n_rb`` per cell) for the decision period
+        that starts at ``slot``, given a ``vektorran.slicing.model.SliceState``.
+
+        PT-BR: ``vektorran.slicing.model.SliceBudget`` (``quota``, ``cap``, ``dedicated`` inteiros [C,S] em PRBs,
+        ``0 <= dedicated <= quota <= cap <= n_rb``, ``sum_s quota <= n_rb`` por célula) para o período de decisão
+        que começa em ``slot``, dado um ``vektorran.slicing.model.SliceState``.
+        """
+        ...
+
+
+# ---------------------------------------------------------------- END SLICING
+# PT: ---------------------------------------------------------- FIM FATIAMENTO

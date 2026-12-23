@@ -90,6 +90,10 @@ from vektorran.testing.contracts.ris import (
 )
 
 # END RIS / PT: FIM RIS
+# BEGIN SLICING / PT: INÍCIO FATIAMENTO
+from vektorran.testing.contracts.slicing import slice_budget_deterministic, slice_budget_valid
+
+# END SLICING / PT: FIM FATIAMENTO
 from vektorran.testing.contracts.system import (
     action_materializes,
     association_picks_dominant_cell,
@@ -166,6 +170,8 @@ __all__ = [
     "scheduler_shapes",
     "scheduler_work_conserving",
     "shadowing_shape_deterministic",
+    "slice_budget_deterministic",
+    "slice_budget_valid",
     "traffic_queue_invariants",
     "ul_power_capped_monotone",
 ]

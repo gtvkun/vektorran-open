@@ -135,17 +135,30 @@ RR < PF and Max C/I starving the edge (p5 = 0).
 
 ## 2. Full calibration (TR 38.901 §7.8.2)
 
-**Status (UMa/UMi, 6 and 30 GHz, configs 1 and 2, 20 drops each).** With the default model
-(TR 38.901 V17 tables, SF of the coupling gain taken from the correlated LSP vector) coupling
-gain, wideband SIR, ASD, ZSD and the three singular-value metrics pass; DS fails KS (uniform
-−0.1 dex), ASA fails in UMi and borderline in UMa, ZSA fails its lower tail. The cause is
-explained (§2.1): the 2016 reference used the TR 38.900 V14.0.0 O2I parameters and, as most
-companies did, a coupling-gain SF independent of DS/AS. With that configuration
-(`--variant 2016_sf_indep`) every metric passes except UMi ZSA, which meets the percentile rule
-and misses KS by 0.002–0.010. The default model is unchanged (V17 is the current standard).
+**Status (all 24 campaigns of R1-165975: UMa, UMi, InH × 6/30/60/70 GHz × configs 1 and 2).**
+With the default model (TR 38.901 V17 tables, SF of the coupling gain taken from the correlated
+LSP vector):
+
+* **UMa and UMi, every frequency:** coupling gain, wideband SIR, ASD, ZSD and the three
+  singular-value metrics pass (σ2 misses KS by ≤ 0.010 at 6 GHz and UMi 70 GHz, percentiles within
+  tolerance); DS fails KS, ASA and ZSA fail. The cause is explained (§2.1): the 2016 reference
+  used the TR 38.900 V14.0.0 O2I parameters and a coupling-gain SF independent of DS/AS. With
+  that configuration (`--variant 2016_sf_indep`) DS, ASA, ZSA pass as well, except the UMi ZSA
+  lower tail (KS 0.053–0.062, LOS links, §2.1 item 8; UMa 70 GHz SIR misses KS by 0.002).
+* **InH (open office), every frequency:** coupling gain passes (InH 30 GHz config 1 marginally
+  fails, worst |Δ|/tol 1.07), SIR fails narrowly at the upper tail, DS passes at 30/70 GHz and
+  fails at 6 GHz (1.06 tolerances) and 60 GHz (p5, 1.71 tolerances), and the four angle spreads
+  fail clearly (ASA by 3–5 tolerances); in config 2 σ1 (largest singular value) fails its lower
+  tail in all four campaigns (p5 and p10 at 1.03–1.74 tolerances, p50 at 6 GHz 1.01), σ2 and
+  σ1/σ2 have their percentiles within tolerance but fail KS (σ1/σ2 passes at 70 GHz). No implementation error was
+  found (§2.1 items 7, 9); the deviations are concentrated in LOS links (98 % of the InH serving
+  links) and point to the InH/LOS parameter set or procedure of TR 38.900 V14.0.0, which could
+  not be checked in this work.
+
+The default model is unchanged (V17 is the current standard).
 
 **Reference.** 3GPP R1-165975 (Samsung, *"E-mail discussion summary of the full scale
-calibration"*, RAN1#85, 19 companies), archive
+calibration"*, RAN1#85, 19 companies; 16 for InH, 5 for InH 60 GHz), archive
 <https://www.3gpp.org/ftp/email_discussions/RAN1/Archives/RAN1_ChM_Calibration/R1-165975.zip>
 with `Phase2Config1Calibration_v35_CMCC.xlsx` and `Phase2Config2Calibration_v28_CMCC.xlsx`.
 `scripts/calibrate_extract_r1_165975.py` reduces them (per-company CDF values at 0..100 %) to
@@ -157,84 +170,88 @@ p = 5/10/50/90/95, and KS ≤ 0.05.
 
 **Implementation** (`validation/calibrate_full.py`). Engine large scale with
 `shadowing/lsp_coupled` (SF and DS/AS/K drawn jointly) and the rays of
-`fading/stochastic_38901` at t = 0; the Tab. 7.8-2 antennas are built explicitly:
+`fading/stochastic_38901` at t = 0; Tab. 7.8-1/7.8-2 settings per campaign (20 MHz at 6 GHz,
+100 MHz above; 49/44 dBm UMa/UMi at 6 GHz, 35 dBm above, 24 dBm InH; InH open office, 12 sites ×
+3 sectors); the Tab. 7.8-2 antennas are built explicitly:
 
 * config 1: BS M=4, N=4, P=2, M_g=1, N_g=2 (0.5λ / 2.5λ, ±45°); port 0 = the 16 +45° elements
-  of panel 0 with the column-tilt weights (102°), no panning; UE X-pol 0°/90° isotropic with
-  random bearing;
-* config 2: BS M=N=2, P=1, each element one port (H is 2×4).
+  of panel 0 with the column-tilt weights (102° UMa/UMi, 110° InH), no panning;
+* config 2: BS M=N=2, P=1, each element one port (H is 2×4);
+* UE: X-pol 0°/90° isotropic, orientation Ω_UT,α ~ U[0°, 360°), **Ω_UT,β = 90°**, Ω_UT,γ = 0°
+  (Tab. 7.8-2; `--ue-beta`, default 90).
 
 Metrics per serving link: coupling gain from the port-0 RSRP (|H|² over RBs and both UE
 antennas, cluster delays and ray phases included), serving cell by max RSRP; wideband SIR
 (the 20 strongest links per UE with fading, the rest with their large-scale gain); DS from the
 path powers/delays and ASD/ASA/ZSD/ZSA from the ray powers incl. the LOS ray, without antenna
 weighting, with the "circular angle spread definition of TR 25.996" that Tab. 7.8-2 prescribes
-(TR 25.996 Annex A: power-weighted rms of the wrapped angles, minimized over a common shift Δ;
-the circular std of TR 38.901 eq. A-1 is kept as `*_circ_*` diagnostic columns); config 2: eigenvalues of HᴴH per PRB (= squared singular values,
-small scale and antenna only) and their ratio.
+(TR 25.996 Annex A: power-weighted rms of the wrapped angles, minimized over a common shift Δ,
+searched on a 5° grid refined to 0.5°; the circular std of TR 38.901 eq. A-1 is kept as
+`*_circ_*` diagnostic columns); config 2: eigenvalues of HᴴH per PRB (= squared singular
+values, small scale and antenna only) and their ratio.
 
-Results of the default model (20 drops × ~570 UEs, seed 1; `python validation/calibrate_full.py
-<campaigns> --drops 20 --jobs 2`, which runs campaigns in parallel processes and merges
-`summary.csv`; finished drops are cached in `validation/results/full_calibration/cache/` (not
-versioned), so an interrupted run resumes when re-run with the same arguments). VektorRAN /
-reference mean; "worst" = max over the 5 percentiles of |Δ|/tol (≤ 1 passes):
+Runs: 20 drops for InH config 1 (7200 UEs; it was the first and the cheapest campaign set, run
+before the CPU budget of the shared machine forced 10 drops), 10 drops for the other campaigns
+(5700 UEs UMa/UMi, 3600 InH), seed 1. With 10 drops a KS value has a sampling noise of about
+±0.01, so KS results between 0.04 and 0.06 are not significant either way; `python validation/calibrate_full.py <campaigns> --drops 10 --jobs 2` runs
+campaigns in parallel processes and merges `summary.csv`; finished drops are cached in
+`validation/results/full_calibration/cache/` (not versioned), so an interrupted run resumes when
+re-run with the same arguments. `python validation/calibrate_full.py --report v17` prints the
+matrix below from `summary.csv`.
 
-| campaign | metric | p5 | p50 | p95 | worst | KS | result |
-|---|---|---|---|---|---|---|---|
-| uma:6:1 | coupling_gain_db | -146.48 / -147.08 | -117.45 / -118.00 | -89.26 / -88.75 | 0.26 | 0.016 | pass |
-| uma:6:1 | sir_db | -3.08 / -3.07 | 4.23 / 4.42 | 24.60 / 24.54 | 0.17 | 0.017 | pass |
-| uma:6:1 | ds_log10_s | -7.41 / -7.32 | -6.74 / -6.64 | -6.13 / -6.03 | 0.65 | 0.104 | **fail (KS)** |
-| uma:6:1 | asd_log10_deg | 0.81 / 0.80 | 1.32 / 1.30 | 1.89 / 1.89 | 0.26 | 0.018 | pass |
-| uma:6:1 | asa_log10_deg | 1.46 / 1.50 | 1.78 / 1.80 | 1.96 / 1.98 | 0.98 | 0.050 | **fail (KS)** |
-| uma:6:1 | zsd_log10_deg | -0.69 / -0.67 | 0.25 / 0.28 | 1.09 / 1.12 | 0.32 | 0.031 | pass |
-| uma:6:1 | zsa_log10_deg | 0.56 / 0.80 | 1.05 / 1.11 | 1.57 / 1.58 | 4.83 | 0.209 | **fail** |
-| uma:6:2 | coupling_gain_db | -151.35 / -151.36 | -122.58 / -122.92 | -94.27 / -93.48 | 0.28 | 0.009 | pass |
-| uma:6:2 | sir_db | -3.63 / -3.70 | 2.82 / 2.93 | 17.80 / 18.05 | 0.27 | 0.009 | pass |
-| uma:6:2 | eig_max_db | 3.91 / 3.54 | 10.67 / 10.53 | 16.45 / 16.24 | 0.37 | 0.016 | pass |
-| uma:6:2 | eig_min_db | -19.59 / -19.00 | -5.66 / -5.45 | 2.94 / 3.04 | 0.26 | 0.017 | pass |
-| uma:6:2 | eig_ratio_db | 6.35 / 6.17 | 16.32 / 15.79 | 30.69 / 30.01 | 0.38 | 0.029 | pass |
-| umi:6:1 | coupling_gain_db | -133.11 / -132.35 | -105.73 / -106.18 | -77.99 / -77.44 | 0.35 | 0.017 | pass |
-| umi:6:1 | sir_db | -3.35 / -3.47 | 3.52 / 3.46 | 21.31 / 20.96 | 0.13 | 0.011 | pass |
-| umi:6:1 | ds_log10_s | -7.77 / -7.59 | -6.83 / -6.72 | -6.22 / -6.12 | 0.72 | 0.110 | **fail (KS)** |
-| umi:6:1 | asd_log10_deg | 0.76 / 0.77 | 1.31 / 1.29 | 1.90 / 1.89 | 0.54 | 0.029 | pass |
-| umi:6:1 | asa_log10_deg | 1.32 / 1.42 | 1.75 / 1.78 | 1.95 / 1.97 | 1.36 | 0.075 | **fail** |
-| umi:6:1 | zsd_log10_deg | -0.58 / -0.59 | -0.08 / -0.06 | 0.67 / 0.69 | 0.14 | 0.019 | pass |
-| umi:6:1 | zsa_log10_deg | 0.51 / 0.74 | 0.97 / 1.04 | 1.58 / 1.58 | 4.73 | 0.226 | **fail** |
-| umi:6:2 | coupling_gain_db | -136.14 / -135.74 | -109.49 / -109.59 | -82.78 / -82.29 | 0.25 | 0.013 | pass |
-| umi:6:2 | sir_db | -3.66 / -3.76 | 2.49 / 2.45 | 16.57 / 16.71 | 0.22 | 0.013 | pass |
-| umi:6:2 | eig_max_db | 3.96 / 3.62 | 10.80 / 10.61 | 16.45 / 16.27 | 0.34 | 0.020 | pass |
-| umi:6:2 | eig_min_db | -25.69 / -23.43 | -6.74 / -6.43 | 2.73 / 2.77 | 0.56 | 0.027 | pass |
-| umi:6:2 | eig_ratio_db | 6.74 / 6.47 | 17.50 / 16.83 | 36.49 / 34.39 | 0.65 | 0.036 | pass |
-| uma:30:1 | coupling_gain_db | -167.37 / -167.32 | -136.35 / -137.33 | -104.82 / -104.76 | 0.45 | 0.022 | pass |
-| uma:30:1 | sir_db | -3.28 / -3.18 | 3.92 / 4.26 | 24.00 / 23.98 | 0.33 | 0.021 | pass |
-| uma:30:1 | ds_log10_s | -7.43 / -7.34 | -6.75 / -6.66 | -6.17 / -6.07 | 0.63 | 0.114 | **fail (KS)** |
-| uma:30:1 | asd_log10_deg | 0.81 / 0.81 | 1.31 / 1.30 | 1.89 / 1.89 | 0.37 | 0.015 | pass |
-| uma:30:1 | asa_log10_deg | 1.46 / 1.51 | 1.76 / 1.78 | 1.95 / 1.97 | 1.06 | 0.065 | **fail** |
-| uma:30:1 | zsd_log10_deg | -0.68 / -0.67 | 0.24 / 0.27 | 1.09 / 1.11 | 0.29 | 0.027 | pass |
-| uma:30:1 | zsa_log10_deg | 0.56 / 0.80 | 1.02 / 1.08 | 1.57 / 1.58 | 4.82 | 0.209 | **fail** |
-| uma:30:2 | coupling_gain_db | -173.25 / -172.76 | -142.21 / -142.36 | -109.56 / -108.74 | 0.33 | 0.011 | pass |
-| uma:30:2 | sir_db | -3.71 / -3.72 | 2.83 / 2.92 | 17.89 / 17.95 | 0.15 | 0.010 | pass |
-| uma:30:2 | eig_max_db | 3.67 / 3.55 | 10.52 / 10.43 | 16.31 / 16.16 | 0.15 | 0.012 | pass |
-| uma:30:2 | eig_min_db | -20.02 / -19.36 | -5.79 / -5.25 | 2.80 / 3.09 | 0.28 | 0.034 | pass |
-| uma:30:2 | eig_ratio_db | 6.30 / 6.08 | 16.28 / 15.55 | 30.90 / 30.06 | 0.34 | 0.043 | pass |
-| umi:30:1 | coupling_gain_db | -155.31 / -154.78 | -125.39 / -125.70 | -93.35 / -92.62 | 0.32 | 0.014 | pass |
-| umi:30:1 | sir_db | -3.23 / -3.33 | 3.76 / 3.61 | 21.54 / 21.27 | 0.21 | 0.010 | pass |
-| umi:30:1 | ds_log10_s | -7.95 / -7.74 | -6.83 / -6.72 | -6.22 / -6.11 | 0.81 | 0.110 | **fail (KS)** |
-| umi:30:1 | asd_log10_deg | 0.75 / 0.77 | 1.30 / 1.28 | 1.89 / 1.89 | 0.39 | 0.024 | pass |
-| umi:30:1 | asa_log10_deg | 1.30 / 1.40 | 1.75 / 1.78 | 1.95 / 1.98 | 1.35 | 0.077 | **fail** |
-| umi:30:1 | zsd_log10_deg | -0.58 / -0.59 | -0.08 / -0.07 | 0.67 / 0.68 | 0.12 | 0.020 | pass |
-| umi:30:1 | zsa_log10_deg | 0.51 / 0.72 | 0.96 / 1.03 | 1.57 / 1.58 | 4.32 | 0.233 | **fail** |
-| umi:30:2 | coupling_gain_db | -158.37 / -157.94 | -129.18 / -129.36 | -97.56 / -97.22 | 0.19 | 0.015 | pass |
-| umi:30:2 | sir_db | -3.51 / -3.66 | 2.65 / 2.63 | 16.84 / 16.75 | 0.19 | 0.009 | pass |
-| umi:30:2 | eig_max_db | 3.72 / 3.62 | 10.67 / 10.62 | 16.36 / 16.26 | 0.10 | 0.009 | pass |
-| umi:30:2 | eig_min_db | -25.57 / -23.67 | -6.77 / -6.23 | 2.68 / 2.86 | 0.50 | 0.036 | pass |
-| umi:30:2 | eig_ratio_db | 6.63 / 6.42 | 17.42 / 16.65 | 36.43 / 34.54 | 0.53 | 0.041 | pass |
+Default model (v17). ✓ = C-3 pass; ✗ a / b = worst |Δ|/tol over p5..p95 (≤ 1 passes) / KS
+distance; "✗ ks" = only the KS criterion fails. σ1, σ2 = largest/smallest PRB singular value:
 
-Per-campaign CSVs (all percentiles) and `summary.csv` (deltas, tolerances, KS, variant) are in
-`validation/results/full_calibration/`. The singular-value metrics of the workbook
-("10log10(1st/2nd singular value)") match our eigenvalues of HᴴH in dB (squared singular
-values) within 0.4 dB at the median, so the two conventions agree. The 60/70 GHz and InH
-reference curves are in the CSV but were not run (CPU budget).
+| campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| uma:6:1 | ✓ | ✓ | ✗ ks 0.108 | ✓ | ✗ 1.06 / 0.050 | ✓ | ✗ 4.85 / 0.211 |  |  |  |
+| uma:30:1 | ✓ | ✓ | ✗ ks 0.112 | ✓ | ✗ 1.16 / 0.071 | ✓ | ✗ 4.87 / 0.213 |  |  |  |
+| uma:60:1 | ✓ | ✓ | ✗ ks 0.113 | ✓ | ✗ ks 0.069 | ✓ | ✗ 4.84 / 0.212 |  |  |  |
+| uma:70:1 | ✓ | ✓ | ✗ ks 0.075 | ✓ | ✗ 1.18 / 0.069 | ✓ | ✗ 4.85 / 0.211 |  |  |  |
+| uma:6:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.060 | ✓ |
+| uma:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| uma:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| uma:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:6:1 | ✓ | ✓ | ✗ ks 0.111 | ✓ | ✗ 1.36 / 0.071 | ✓ | ✗ 4.65 / 0.226 |  |  |  |
+| umi:30:1 | ✓ | ✓ | ✗ ks 0.115 | ✓ | ✗ 1.24 / 0.076 | ✓ | ✗ 4.27 / 0.232 |  |  |  |
+| umi:60:1 | ✓ | ✓ | ✗ ks 0.111 | ✓ | ✗ 1.23 / 0.072 | ✓ | ✗ 3.67 / 0.230 |  |  |  |
+| umi:70:1 | ✓ | ✓ | ✗ 1.36 / 0.063 | ✓ | ✗ 1.13 / 0.087 | ✓ | ✗ 3.68 / 0.230 |  |  |  |
+| umi:6:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.057 | ✓ |
+| umi:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.055 | ✓ |
+| inh:6:1 | ✓ | ✗ 1.50 / 0.064 | ✗ 1.06 / 0.086 | ✗ 1.72 / 0.185 | ✗ 4.03 / 0.463 | ✗ 2.67 / 0.211 | ✗ 1.93 / 0.216 |  |  |  |
+| inh:30:1 | ✗ 1.07 / 0.042 | ✗ 1.56 / 0.059 | ✓ | ✗ 1.79 / 0.193 | ✗ 4.62 / 0.381 | ✗ 2.17 / 0.181 | ✗ 1.94 / 0.338 |  |  |  |
+| inh:60:1 | ✓ | ✗ 1.41 / 0.053 | ✗ 1.71 / 0.034 | ✗ 1.52 / 0.172 | ✗ 3.23 / 0.313 | ✗ 1.41 / 0.164 | ✗ 1.07 / 0.337 |  |  |  |
+| inh:70:1 | ✓ | ✗ 1.20 / 0.058 | ✓ | ✗ 1.71 / 0.196 | ✗ 4.57 / 0.336 | ✗ 1.70 / 0.180 | ✗ 1.63 / 0.429 |  |  |  |
+| inh:6:2 | ✓ | ✗ 1.06 / 0.066 |  |  |  |  |  | ✗ 1.24 / 0.132 | ✗ ks 0.086 | ✗ ks 0.111 |
+| inh:30:2 | ✓ | ✗ 1.33 / 0.075 |  |  |  |  |  | ✗ 1.51 / 0.117 | ✗ ks 0.072 | ✗ ks 0.067 |
+| inh:60:2 | ✓ | ✗ 1.20 / 0.069 |  |  |  |  |  | ✗ 1.74 / 0.093 | ✗ ks 0.090 | ✗ ks 0.065 |
+| inh:70:2 | ✓ | ✗ 1.10 / 0.069 |  |  |  |  |  | ✗ 1.25 / 0.106 | ✗ ks 0.073 | ✓ |
+
+Variant `2016_sf_indep` (TR 38.900 V14.0.0 O2I parameters, coupling-gain SF independent of
+DS/AS; config 1, 10 drops). For InH the 2016 and V17 tables are identical in VektorRAN (only the
+UMa/UMi O2I column was changed, §2.1 item 2), so this is the V17 InH model with an independent SF:
+
+| campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| uma:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| uma:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| uma:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| uma:70:1 | ✓ | ✗ ks 0.052 | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| umi:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.053 |  |  |  |
+| umi:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.062 |  |  |  |
+| umi:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
+| umi:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
+| inh:6:1 | ✓ | ✗ 1.01 / 0.059 | ✗ ks 0.141 | ✗ 1.27 / 0.095 | ✗ 3.15 / 0.377 | ✗ 2.74 / 0.231 | ✗ 2.01 / 0.201 |  |  |  |
+| inh:30:1 | ✓ | ✗ 1.16 / 0.048 | ✗ ks 0.114 | ✗ 1.11 / 0.109 | ✗ 3.85 / 0.301 | ✗ 2.14 / 0.207 | ✗ 1.88 / 0.325 |  |  |  |
+| inh:60:1 | ✓ | ✓ | ✗ ks 0.089 | ✗ 1.11 / 0.086 | ✗ 2.57 / 0.231 | ✗ 1.45 / 0.195 | ✗ 1.02 / 0.325 |  |  |  |
+| inh:70:1 | ✓ | ✓ | ✗ ks 0.127 | ✗ 1.25 / 0.118 | ✗ 3.77 / 0.260 | ✗ 1.66 / 0.205 | ✗ 1.57 / 0.422 |  |  |  |
+
+Per-campaign CSVs (all percentiles) and `summary.csv` (deltas, tolerances, KS, variant, UE
+downtilt) are in `validation/results/full_calibration/`. The singular-value metrics of the
+workbook ("10log10(1st/2nd singular value)") match our eigenvalues of HᴴH in dB (squared
+singular values) within 1 dB at the median, so the two conventions agree.
 
 ### 2.1 Investigation of the DS/ASA/ZSA failures
 
@@ -276,29 +293,83 @@ V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 and TR 25.996 V19
    (inferred, not stated in R1-165975).
 5. **O2I UEs** are part of the reference CDFs (Tab. 7.8-2 uses the Tab. 7.8-1 drop, 80 %
    indoor); their exclusion is not an explanation.
+6. **UE orientation (calibration script now follows Tab. 7.8-2 literally).** Tab. 7.8-2 sets
+   Ω_UT,β = 90° (also listed in [standards check](standards_check.md), row 7); the script used
+   β = 0. With β = 90° in the §7.1.3 rotation (β = downtilt about y') the X-pol pair
+   is turned so that a vertically polarized wave from the horizon couples into the 90° element
+   (`test_ue_orientation_tab_7_8_2`). The value is ambiguous: Tab. 7.8-1 gives the BS tilt in
+   the zenith convention (102° = 12° below the horizon, 90° = horizontal), and if Ω_UT,β = 90°
+   follows that convention it means an untilted UE, i.e. β = 0 in the §7.1.3 rotation. The
+   coupling gain, SIR and angle spreads do not depend on it (the pair captures the whole
+   transverse field; the spreads have no antenna weighting); the singular values do, and the
+   evidence is mixed. InH config 2, median σ2: −25.3 dB (β = 0) → −21.6 dB (β = 90°) against
+   −19.0 dB in the reference; σ1/σ2 36.5 → 32.7 dB (reference 28.9), i.e. better with 90°.
+   UMa/UMi config 2 at 6 GHz: σ2 median −0.2 dB from the reference with β = 0 and +0.9 dB with
+   β = 90° (σ1/σ2 +0.5 / −0.6 dB), i.e. σ2 better with 0 (both pass the percentile rule; with
+   β = 90° σ2 misses KS by ≤ 0.010). The script uses the literal reading (`--ue-beta`, default
+   90; `--ue-beta 0` reproduces the earlier runs); all campaigns were re-run. Only the
+   calibration script applies it: the engine's `fading/stochastic_38901` keeps its UE
+   orientation β = γ = 0 (bearing only, `ray_base.py`), so simulations are unchanged.
+7. **InH angle spreads.** 98 % of the InH serving links are LOS (open office). Our tables match
+   TR 38.901 V16.0.0 Tab. 7.5-6 Part-2 and Tab. 7.5-10 (InH LSPs, cross-correlations, cluster
+   parameters, ZSD/ZOD offset) value by value. The realized spreads of LOS links are 0.12 dex
+   below the drawn LSPs (InH 6 GHz, serving links: ASD 1.49 vs 1.60, ASA 1.48 vs 1.60, ZSD 0.92
+   vs 1.04, ZSA 1.16 vs 1.29): the LOS ray (K ≈ 7 dB) dominates the power-weighted rms. An
+   independent re-implementation of steps 5–7 for LOS links (written for this check, not
+   using the package's cluster code) gives the same compression within 0.03 dex, so it is a
+   property of the procedure, not a bug. The reference, in contrast, is *above* the drawn ASA
+   (1.66 vs V17 LOS mean 1.62) and *below* the drawn ZSA (1.07 vs 1.22), i.e. the difference is
+   metric-specific and cannot come from one scaling error or from the spread definition
+   (excluding the LOS ray would raise ZSA further). Its frequency dependence is the V17 one
+   (median slope vs log10(1+fc): ASA −0.18 (V17 LOS −0.19), ZSA −0.27 (−0.26), ZSD −1.38
+   (−1.43), ASD ≈ 0 (0)), so the reference differs by frequency-independent offsets/widths. The
+   InH model changed after the 2016 campaigns: TR 38.901 was created from TR 38.900 V14.2.0 with
+   further changes (Feb. 2017), and its change history lists the CRs "Correction for scaling
+   factor for ZOD generation", "Correction for modelling of intra-cluster angular and delay
+   spreads", "Correction on the formula of Annex A" (V14.1.0/V14.2.0, 2017) and "Correction on
+   3D-InH channel model in TR 38.901" (V14.3.0, Dec. 2017). The InH column of TR 38.900
+   V14.0.0 could not be checked here, so no 2016 InH table is implemented; this is the main
+   open item of the full calibration.
+8. **UMi ZSA (2016 variant).** The remaining miss is the lower tail (p5 0.63 vs 0.74). 69 % of
+   the UEs in the lowest ZSA decile are outdoor LOS links (11 % of all UEs; median ZSA 0.67,
+   V17 UMi LOS µlgZSA = 0.645 at 6 GHz), i.e. the same LOS-link population as in InH.
+9. **InH coupling gain and SIR.** With the default coupled SF the coupling gain passes except
+   InH 30 GHz (worst 1.07); with an independent SF it passes at every frequency (KS ≤ 0.033) and
+   the SIR passes at 60/70 GHz (6/30 GHz: worst 1.0–1.2 at the upper tail). A probe that widens
+   ZSD by +0.2 dex does not change the coupling gain, so it is not a consequence of the ZSD
+   deviation.
+10. **60/70 GHz** behave as 6/30 GHz in UMa/UMi (same metrics pass/fail, same deltas within
+    sampling noise); nothing frequency-specific was found. The InH 60 GHz reference has only 5
+    companies.
 
-Variant study (config 1, 20 drops each; worst |Δ|/tol / KS, ✓ = C-3 pass):
+Variant study (config 1, 10 drops each, UE downtilt 90°; worst |Δ|/tol / KS, ✓ = C-3 pass):
 
 | campaign | variant | DS | ASA | ZSA | ASA (eq. A-1) |
 |---|---|---|---|---|---|
-| uma:6:1 | v17 | 0.65 / 0.104 ✗ | 0.98 / 0.050 ✗ | 4.83 / 0.209 ✗ | 1.53 / 0.074 ✗ |
-| uma:6:1 | v17_sf_indep | 0.22 / 0.010 ✓ | 1.03 / 0.046 ✗ | 4.76 / 0.213 ✗ | 1.57 / 0.076 ✗ |
-| uma:6:1 | 2016 | 0.72 / 0.109 ✗ | 0.62 / 0.086 ✗ | 0.50 / 0.054 ✗ | 1.65 / 0.120 ✗ |
-| uma:6:1 | 2016_sf_indep | 0.24 / 0.013 ✓ | 0.33 / 0.033 ✓ | 0.16 / 0.031 ✓ | 1.30 / 0.081 ✗ |
-| umi:6:1 | v17 | 0.72 / 0.110 ✗ | 1.36 / 0.075 ✗ | 4.73 / 0.226 ✗ | 1.86 / 0.086 ✗ |
-| umi:6:1 | v17_sf_indep | 0.15 / 0.025 ✓ | 1.03 / 0.059 ✗ | 4.63 / 0.220 ✗ | 1.43 / 0.068 ✗ |
-| umi:6:1 | 2016 | 0.71 / 0.111 ✗ | 1.08 / 0.060 ✗ | 0.88 / 0.055 ✗ | 1.82 / 0.103 ✗ |
-| umi:6:1 | 2016_sf_indep | 0.15 / 0.021 ✓ | 0.53 / 0.031 ✓ | 0.80 / 0.052 ✗ | 1.34 / 0.066 ✗ |
-| uma:30:1 | v17 | 0.63 / 0.114 ✗ | 1.06 / 0.065 ✗ | 4.82 / 0.209 ✗ | 1.57 / 0.073 ✗ |
-| uma:30:1 | 2016_sf_indep | 0.23 / 0.012 ✓ | 0.24 / 0.028 ✓ | 0.19 / 0.029 ✓ | 1.20 / 0.066 ✗ |
-| umi:30:1 | v17 | 0.81 / 0.110 ✗ | 1.35 / 0.077 ✗ | 4.32 / 0.233 ✗ | 1.81 / 0.087 ✗ |
-| umi:30:1 | 2016_sf_indep | 0.23 / 0.029 ✓ | 0.48 / 0.031 ✓ | 0.73 / 0.060 ✗ | 1.19 / 0.065 ✗ |
+| uma:6:1 | v17 | 0.83 / 0.108 ✗ | 1.06 / 0.050 ✗ | 4.85 / 0.211 ✗ | 1.67 / 0.078 ✗ |
+| uma:6:1 | v17_sf_indep | 0.52 / 0.017 ✓ | 1.12 / 0.052 ✗ | 4.73 / 0.213 ✗ | 1.81 / 0.074 ✗ |
+| uma:6:1 | 2016 | 0.80 / 0.110 ✗ | 0.60 / 0.082 ✗ | 0.45 / 0.052 ✗ | 1.63 / 0.119 ✗ |
+| uma:6:1 | 2016_sf_indep | 0.54 / 0.020 ✓ | 0.36 / 0.034 ✓ | 0.19 / 0.031 ✓ | 1.27 / 0.077 ✗ |
+| umi:6:1 | v17 | 0.74 / 0.111 ✗ | 1.36 / 0.071 ✗ | 4.65 / 0.226 ✗ | 1.98 / 0.081 ✗ |
+| umi:6:1 | v17_sf_indep | 0.18 / 0.024 ✓ | 1.19 / 0.059 ✗ | 4.67 / 0.225 ✗ | 1.71 / 0.068 ✗ |
+| umi:6:1 | 2016 | 0.76 / 0.109 ✗ | 1.27 / 0.066 ✗ | 0.85 / 0.053 ✗ | 1.91 / 0.105 ✗ |
+| umi:6:1 | 2016_sf_indep | 0.18 / 0.020 ✓ | 0.68 / 0.031 ✓ | 0.80 / 0.053 ✗ | 1.40 / 0.068 ✗ |
+| uma:30:1 | v17 | 0.63 / 0.112 ✗ | 1.16 / 0.071 ✗ | 4.87 / 0.213 ✗ | 1.76 / 0.071 ✗ |
+| uma:30:1 | 2016_sf_indep | 0.33 / 0.020 ✓ | 0.25 / 0.036 ✓ | 0.21 / 0.025 ✓ | 1.21 / 0.067 ✗ |
+| umi:30:1 | v17 | 0.85 / 0.115 ✗ | 1.24 / 0.076 ✗ | 4.27 / 0.232 ✗ | 1.83 / 0.082 ✗ |
+| umi:30:1 | 2016_sf_indep | 0.26 / 0.026 ✓ | 0.60 / 0.034 ✓ | 0.74 / 0.062 ✗ | 1.32 / 0.064 ✗ |
+| uma:70:1 | v17 | 0.77 / 0.075 ✗ | 1.18 / 0.069 ✗ | 4.85 / 0.211 ✗ | 1.71 / 0.074 ✗ |
+| uma:70:1 | 2016_sf_indep | 0.53 / 0.045 ✓ | 0.44 / 0.038 ✓ | 0.31 / 0.046 ✓ | 1.34 / 0.082 ✗ |
+| umi:70:1 | v17 | 1.36 / 0.063 ✗ | 1.13 / 0.087 ✗ | 3.68 / 0.230 ✗ | 1.72 / 0.078 ✗ |
+| umi:70:1 | 2016_sf_indep | 0.67 / 0.038 ✓ | 0.35 / 0.042 ✓ | 0.61 / 0.061 ✗ | 1.42 / 0.085 ✗ |
 
 DS is fixed by the SF independence alone; ZSA by the 2016 O2I parameters alone; ASA needs both
 plus the TR 25.996 definition (it fails with eq. A-1 in every variant). The remaining UMi ZSA
-KS (0.052/0.060, percentiles within tolerance) is small. Slow tests (`VEKTORRAN_SLOW=1`,
-3 drops, 1.5× tolerance margin): `test_full_calibration_6ghz_vs_r1_165975` (default model,
-the metrics that pass) and `test_full_calibration_6ghz_2016_variant_spreads` (2016 variant,
+miss (KS 0.053–0.062, percentiles within tolerance) is the LOS lower tail (item 8). Slow tests
+(`VEKTORRAN_SLOW=1`, 3 drops, 1.5× tolerance margin): `test_full_calibration_6ghz_vs_r1_165975`
+(default model, the metrics that pass), `test_full_calibration_high_freq_vs_r1_165975` (UMa
+70 GHz config 1, UMi 60 GHz config 2), `test_full_calibration_inh_coupling_gain` (InH 6 GHz
+config 2) and `test_full_calibration_6ghz_2016_variant_spreads` (2016 variant,
 DS/ASA/ZSA/ASD/ZSD).
 
 ## 3. The 0.6 dB SIR offset of the large-scale calibration
@@ -347,9 +418,12 @@ be settled with per-company curves of companies that document their wrap-around 
 
 ## 4. Open issues
 
-1. **§7.8.2 DS/ASA/ZSA** (§2.1): explained by the 2016 parameter set (O2I) and the SF coupling;
-   with `--variant 2016_sf_indep` only UMi ZSA misses KS (by ≤ 0.010). 60/70 GHz and InH not
-   yet run. `docs/specs/calibration.md` C-4 should name TR 25.996 Annex A for the §7.8.2 AS.
+1. **§7.8.2** (§2.1): UMa/UMi DS/ASA/ZSA explained by the 2016 parameter set (O2I) and the SF
+   coupling; with `--variant 2016_sf_indep` only the UMi ZSA (LOS lower tail) misses KS by
+   ≤ 0.012. **InH angle spreads do not pass** (and InH SIR/σ1 narrowly): needs the InH column of
+   TR 38.900 V14.0.0 (archive `38900-e00.zip`), not available in this work, to test the 2016
+   parameter set. `docs/specs/calibration.md` C-4 should name TR 25.996 Annex A for the
+   §7.8.2 AS.
 2. **Aged-CSI BLER without OLLA** (§1.3): VektorRAN's opportunistic schedulers are much more
    sensitive to a 1-slot CQI delay at 30 km/h than the reference. Physically consistent, but
    worth a closer look at how the CQI is quantized per sub-band (2-bit differential) and

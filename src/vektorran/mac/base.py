@@ -163,6 +163,14 @@ class MetricScheduler(Component):
 
     params: Params
 
+    #: Optional ``[C,B]`` mask of the RBs new data may use (``None`` = all). Set by ``scheduler/sliced`` around
+    #: ``assign_new`` to restrict a slice scheduler to its PRBs (docs/specs/slicing.md §3); a custom
+    #: ``assign_new`` that does not go through :meth:`_assign_new` must honour it.
+    # PT: Máscara ``[C,B]`` opcional dos RBs que os dados novos podem usar (``None`` = todos). Definida pelo
+    # PT: ``scheduler/sliced`` em volta do ``assign_new`` para restringir o escalonador de uma fatia aos seus PRBs
+    # PT: (docs/specs/slicing.md §3); um ``assign_new`` próprio que não passa por :meth:`_assign_new` deve respeitá-la.
+    rb_allowed: np.ndarray | None = None
+
     # ------------------------------------------------------------------ hooks
     def metric(self, ctx: SlotContext) -> np.ndarray:
         """Priority [U,B] (or broadcastable, e.g. [U,1]); larger wins.
@@ -287,6 +295,8 @@ class MetricScheduler(Component):
             metric = self.metric(ctx)
         m = np.broadcast_to(np.asarray(metric, dtype=float), (ctx.n_ues, ctx.info.n_rb))
         m = np.where(elig[:, None], m, -np.inf)
+        if self.rb_allowed is not None:  # slice restriction / PT: restrição de fatia
+            m = np.where(np.asarray(self.rb_allowed, dtype=bool)[serving], m, -np.inf)
         if p.skip_zero_rate:
             m = np.where(np.asarray(ctx.bits_per_rb) > 0, m, -np.inf)
         if (owner >= 0).any():

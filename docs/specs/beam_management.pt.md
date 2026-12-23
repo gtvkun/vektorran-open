@@ -366,8 +366,8 @@ e ~16 % de vazão mediana. Estes números são uma verificação de plausibilida
   interferentes esperados (§2.3), mas a verificação de falha de handover do `rrm/handover.py` supõe todo
   interferente no seu melhor feixe (pessimista). O bloqueio sozinho não dispara handover.
 - O bloqueio é indiferente ao feixe (§4).
-- Feixes analógicos são combinados só com o caminho SISO (sem MIMO, sem RIS, sem agregação de portadoras: cada
-  combinação levanta um erro); precodificação digital híbrida não é modelada.
+- Feixes analógicos são combinados só com o caminho SISO (sem MIMO, sem RIS, sem agregação de portadoras, sem fatiamento
+  da RAN: cada combinação levanta um erro); precodificação digital híbrida não é modelada.
 - Só downlink; a rajada de SSB é instantânea; os procedimentos de feixe não têm overhead de controle; o
   restabelecimento de RRC após uma falha de enlace de rádio não tem atraso; uma falha no melhor feixe é uma falha de
   cobertura sem acesso aleatório (§5).

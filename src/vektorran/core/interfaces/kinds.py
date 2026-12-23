@@ -32,6 +32,7 @@ from vektorran.core.interfaces.protocols import (
     RisControl,
     Scheduler,
     Shadowing,
+    SliceAllocator,
     Traffic,
     UlPowerControl,
 )
@@ -68,6 +69,8 @@ KIND_PROTOCOLS: dict[str, type] = {
     "ris_control": RisControl,
     # beam management (docs/specs/beam_management.md) / PT: gestão de feixes (docs/specs/beam_management.md)
     "beam_scheduler": BeamScheduler,
+    # RAN slicing (docs/specs/slicing.md) / PT: fatiamento da RAN (docs/specs/slicing.md)
+    "slice_allocator": SliceAllocator,
 }
 
 KINDS: tuple[str, ...] = tuple(KIND_PROTOCOLS)

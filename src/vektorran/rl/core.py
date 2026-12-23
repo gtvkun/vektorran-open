@@ -327,6 +327,16 @@ class SchedulingCore:
 
     def _setup_components(self) -> None:
         sim = self.sim
+        cfg = sim.config
+        if (getattr(cfg, "slicing", None) is not None or cfg.mac.scheduler.name == "sliced") and not getattr(
+            self.action, "slice_aware", False
+        ):
+            # an agent that writes RB owners would bypass the slice budgets (docs/specs/slicing.md §6)
+            # PT: um agente que escreve donos de RB contornaria os orçamentos das fatias (docs/specs/slicing.md §6)
+            raise ValueError(
+                f"action {self.action.ref()} ignores the slice budgets of a slicing scenario; use action "
+                "slice_shares (or remove the slicing: section)"
+            )
         for c in (self.action, self.observation, *self.rewards.terms):
             c.bind(sim.layout)
             c.reset(sim.info)

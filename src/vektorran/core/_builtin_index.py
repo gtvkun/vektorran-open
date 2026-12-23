@@ -127,6 +127,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "proportional_fair": "vektorran.mac.proportional_fair:ProportionalFair",
         "round_robin": "vektorran.mac.round_robin:RoundRobin",
         "score": "vektorran.mac.rules.external:ScoreScheduler",
+        "sliced": "vektorran.slicing.scheduler:SlicedScheduler",
         "weighted": "vektorran.mac.rules.external:WeightedRuleScheduler",
     },
     "traffic": {
@@ -152,12 +153,14 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "handover": "vektorran.rrm.metrics:HandoverMetric",
         "jain": "vektorran.metrics.basic:JainMetric",
         "sinr": "vektorran.metrics.basic:SinrMetric",
+        "slicing": "vektorran.slicing.kpi:SlicingMetric",
         "throughput": "vektorran.metrics.basic:ThroughputMetric",
         "uplink": "vektorran.uplink.metrics:UplinkMetric",
     },
     "observation": {
         "beam_features": "vektorran.beam.rl_observation:BeamFeatures",
         "graph": "vektorran.rl.observations:GraphObservation",
+        "slice_features": "vektorran.slicing.rl:SliceFeatures",
         "ue_features": "vektorran.rl.observations:UeFeatures",
         "ue_features_csi": "vektorran.rl.csi_pred_obs:UeFeaturesCsi",
         "ue_rb_tensor": "vektorran.rl.observations:UeRbTensor",
@@ -172,6 +175,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "ris_phase": "vektorran.ris.rl_action:RisPhaseAction",
         "rule_choice": "vektorran.rl.actions:RuleChoiceAction",
         "scores": "vektorran.rl.actions:ScoresAction",
+        "slice_shares": "vektorran.slicing.rl:SliceSharesAction",
     },
     "reward": {
         "alpha_utility": "vektorran.rl.rewards:AlphaUtilityReward",
@@ -184,6 +188,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "jain": "vektorran.rl.rewards:JainReward",
         "pf_utility": "vektorran.rl.rewards:PfUtilityReward",
         "rb_usage": "vektorran.rl.rewards:RbUsageReward",
+        "slice_sla": "vektorran.slicing.rl:SliceSlaReward",
         "throughput": "vektorran.rl.rewards:ThroughputReward",
     },
     "ul_power_control": {
@@ -207,6 +212,12 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "external": "vektorran.beam.scheduler:ExternalBeams",
         "max_weight": "vektorran.beam.scheduler:MaxWeightBeams",
         "round_robin": "vektorran.beam.scheduler:RoundRobinBeams",
+    },
+    "slice_allocator": {
+        "external": "vektorran.slicing.allocators:ExternalAllocator",
+        "rrm_policy": "vektorran.slicing.allocators:RrmPolicyAllocator",
+        "sla_dynamic": "vektorran.slicing.allocators:SlaDynamicAllocator",
+        "static": "vektorran.slicing.allocators:StaticAllocator",
     },
 }
 ALIASES: dict[str, dict[str, str]] = {

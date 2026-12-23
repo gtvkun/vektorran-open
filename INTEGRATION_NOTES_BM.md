@@ -36,7 +36,7 @@ unless the branch was already released. Listed for the reviewer.)
   pattern (`ue_beams.element`) and `orientation: motion`.
 - BFD runs before the beam scheduling; beam-scheduler demand masked by eligibility; external commands validated;
   float RL beam actions rounded; `from_allocation` fills the beam part.
-- `with_overrides` no longer emits `beam_management: null`; `beam_management` + `carriers` rejected.
+- `ScenarioConfig.model_dump` / `with_overrides` no longer emit `beam_management: null` (field `exclude_if`); `beam_management` + `carriers` / slicing rejected.
 - Slot cost reduced (scaled copies of the beam-less `RxPower`, no cache rebuild; vectorized round robin).
 
 ## mkdocs nav entries
@@ -97,7 +97,9 @@ A bump is needed: **minor** (e.g. 1.8 → 1.9), additive only.
 - `core/engine.py` (geometry SINR): `sinr_wb_matrix_db` and `_update_geometry_sinr` take a guarded branch through
   `bm.interference_rx`.
 - `core/config.py` / `core/engine.py` after merging main (carrier aggregation): the BM and CA blocks sit side by
-  side (BM first); `BeamPath` raises if `carriers:` is set.
+  side (BM first). After merging main e28888a (slicing, calibration): the kind lists keep `beam_scheduler`
+  before `slice_allocator`; `ScenarioConfig._resolve` rejects `beam_management` with `carriers:`, `slicing:` or
+  `mac.scheduler: sliced` (`BeamPath` also rejects `carriers:`).
 - `core/_builtin_index.py`: regenerated (`beam_scheduler` kind, `action/beam_select`, `observation/beam_features`).
 - New config fields since the first delivery: `beam_management.ssb_scs_khz`, `p3`, `ue_beams.element`,
   `ue_beams.orientation: motion`; `beam_failure.recovery_timer_ms` restricted to 10/20/40/60/80/100/150/200.
@@ -117,7 +119,7 @@ A bump is needed: **minor** (e.g. 1.8 → 1.9), additive only.
   interferer beams, but the handover-failure check in `rrm/handover.py` still assumes best-beam interferers
   (pessimistic). Blockage does not trigger a handover and is beam-agnostic (KPI inflation, spec §4).
 - SISO path only (an error is raised with the MIMO path), downlink only (error with `link: ul/both`), not combined
-  with `ris:` or `carriers:` (error).
+  with `ris:`, `carriers:` or `slicing:` / `mac.scheduler: sliced` (error in `ScenarioConfig` validation).
 - Radio link failure after `beamFailureRecoveryTimer`: re-establishment on the strongest cell (no handover
   component) or the serving cell (with one); the RRC re-establishment delay is not modelled.On `3gpp_umi_fr2`
   every BFD crossing is on the best beam (coverage failure), so the beam outage is now 0 (was 3.4 % of UE-slots).
@@ -131,9 +133,7 @@ A bump is needed: **minor** (e.g. 1.8 → 1.9), additive only.
 
 ## Test-suite note (worktree environment)
 
-In this worktree `PYTHONPATH=src` is needed (the editable install points to the main checkout). The subprocess
-sandbox drops `PYTHONPATH`, so its child imports the main checkout: `tests/test_llm.py::test_one_iteration_end_to_end_and_export`
-and `::test_cli_evolve_show_export` fail here (the old child config rejects the new `beam_management` key), and
+In this worktree `PYTHONPATH=src` is needed (the editable install points to the main checkout). Since an unset
+`beam_management` is no longer dumped, the `tests/test_llm.py` sandbox tests pass here too.
 `tests/test_mcp.py::test_workspace_components_never_run_in_the_server` fails here and on the base commit too
-(sandbox read access to the worktree path). All three should pass once the branch is installed/merged; re-run them
-after integration.
+(sandbox read access to the worktree path); re-run it after integration.

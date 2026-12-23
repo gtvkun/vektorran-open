@@ -1,0 +1,39 @@
+# RAN slicing with an SLA-aware inter-slice allocator (docs/specs/slicing.md, tutorial 16-slicing).
+# drl_small geometry (21 cells, 84 UEs, 10 MHz at 30 kHz, TDL, CQI+OLLA+HARQ) with two slices:
+# eMBB (75 % of the UEs, FTP model 3 at ~16 Mbit/s per UE: more than a cell can carry) and URLLC
+# (25 %, 200-byte packets every 2 ms, 5QI 85, PDB 5 ms). The sla_dynamic allocator gives each slice
+# per cell the PRBs of its throughput target / demand, boosts URLLC when its HOL delay nears the
+# 5 ms budget and shares the rest by weight; URLLC keeps 10 % dedicated PRBs (TS 28.541 ratios).
+# Intra-slice schedulers: PF for eMBB, M-LWDF for URLLC. KPIs per slice: metric `slicing`.
+extends: drl_small
+name: slicing_embb_urllc
+description: Two RAN slices (eMBB FTP3 overload, URLLC 5 ms) with the SLA-aware dynamic allocator, PF / M-LWDF.
+mac:
+  scheduler: proportional_fair
+traffic:
+  name: mix
+  params:
+    assignment: fraction
+    groups:
+      - {name: embb, model: ftp3, fraction: 0.75, five_qi: 9, params: {file_size_bytes: 500000, lambda_per_s: 4.0}}
+      - {name: urllc, model: cbr, fraction: 0.25, five_qi: 85, pdb_ms: 5.0, params: {size_bytes: 200, period_ms: 2.0}}
+slicing:
+  slices:
+    - name: embb
+      type: eMBB
+      groups: [embb]
+      min_ratio: 0.3
+      max_ratio: 1.0
+      thpt_per_ue_bps: 2000000
+    - name: urllc
+      type: URLLC
+      groups: [urllc]
+      scheduler: mlwdf
+      min_ratio: 0.3
+      max_ratio: 0.7
+      dedicated_ratio: 0.1
+      max_delay_ms: 5.0
+      priority: 1
+      weight: 2.0
+  allocator: sla_dynamic
+metrics: [throughput, sinr, jain, slicing]
