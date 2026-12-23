@@ -151,13 +151,13 @@ def allocate_cells(scheduler: Any, ctx: SlotContext, cells: np.ndarray) -> Alloc
     PT-BR: ``scheduler.allocate(ctx, cells=cells)`` quando o escalonador aceita ``cells``
     (:class:`~vektorran.mac.base.MetricScheduler`), senão um ``allocate(ctx)`` completo (ex.: ``mu_sus``).
     """
-    if _accepts_cells(type(scheduler)):
+    if _accepts_cells(scheduler.__class__):
         return scheduler.allocate(ctx, cells=cells)
     return scheduler.allocate(ctx)
 
 
 @functools.cache
-def _accepts_cells(cls: type) -> bool:
+def _accepts_cells(cls: Any) -> bool:
     try:
         return "cells" in inspect.signature(cls.allocate).parameters
     except (TypeError, ValueError):  # pragma: no cover - builtins / C extensions
@@ -521,7 +521,7 @@ class SchedulingCore:
 
     def _init_stats(self) -> None:
         n_u = self.sim.info.n_ues
-        self.stats = {
+        self.stats: dict[str, Any] = {
             "served_bits": np.zeros(n_u),
             "present_slots": np.zeros(n_u),
             "tx": 0,
@@ -825,7 +825,7 @@ class SchedulingCore:
                 if extra_observer is not None and extra_observer is not sim.scheduler:
                     extra_observer.observe(report)
                 inv = {d.cell: d.invalid for d in dec}
-                data = StepData(hol_delay_s=np.asarray(sim.traffic.hol_delay_s(sim.t_s)), invalid=inv)  # type: ignore[attr-defined]
+                data = StepData(hol_delay_s=np.asarray(sim.traffic.hol_delay_s(sim.t_s)), invalid=inv)
                 for i, v in enumerate(self._act_views):
                     if dl_on:
                         r, vv = self.rewards.compute(report, self.last_report, ctx, v, data)
@@ -838,7 +838,7 @@ class SchedulingCore:
                     ul_rep = report.extra["ul_report"]
                     last_ul = self.last_report.extra.get("ul_report") if self.last_report is not None else None
                     ul_inv = {d.cell: d.invalid for d in ul_dec}
-                    ul_data = StepData(hol_delay_s=np.asarray(sim.ul.traffic.hol_delay_s(sim.t_s)), invalid=ul_inv)  # type: ignore[attr-defined]
+                    ul_data = StepData(hol_delay_s=np.asarray(sim.ul.traffic.hol_delay_s(sim.t_s)), invalid=ul_inv)
                     for i, v in enumerate(self._act_views):
                         r, _ = self.ul_rewards.compute(ul_rep, last_ul, ul_ctx, v, ul_data)
                         rew[i] += r

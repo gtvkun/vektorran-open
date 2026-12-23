@@ -131,7 +131,7 @@ def capabilities_of(cls: type, kind: str | None = None) -> frozenset[str]:
     if caps is not None:
         return caps
     out = set()
-    for cap in OPTIONAL_KEYWORDS.get(kind or getattr(cls, "kind", ""), ()):
+    for cap in OPTIONAL_KEYWORDS.get(str(kind or getattr(cls, "kind", "")), ()):
         method, _, kw = cap.partition(".")
         fn = getattr(cls, method, None)
         if callable(fn) and signature_accepts(fn, kw):

@@ -95,7 +95,11 @@ class UlUeFeatures(UeFeatures):
             raise ValueError(f"ul_ue_features: unknown columns {sorted(unknown)} (available: {', '.join(allf)})")
         self._cols = [allf.index(c) for c in self.params.columns] if self.params.columns else None
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         parts = [ue_feature_matrix(ctx, v, self.params.csi_age_ref_slots), ul_feature_matrix(ctx, v)]
         if self.params.relative:

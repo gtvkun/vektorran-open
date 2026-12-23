@@ -77,6 +77,8 @@ class FLS(ProportionalFair):
         fls_coeffs: list[float] | None = Field(None, description="Filter taps h(0..N) (None = fls-deadline).")
         max_frames: int = Field(64, ge=1, le=4096, description="Max cohort depth (frames) tracked per UE.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self._init(info.n_ues)
@@ -85,7 +87,7 @@ class FLS(ProportionalFair):
         self._cohort = np.zeros((n_u, self.params.max_frames))  # [U,J] bits by arrival age (frames)
         # PT: [U,J] bits por idade de chegada (quadros)
         self._quota = np.zeros(n_u)
-        self._frame = None
+        self._frame: int | None = None
         self._buf_ref = np.zeros(n_u)
         self._taken = np.zeros(n_u)
 

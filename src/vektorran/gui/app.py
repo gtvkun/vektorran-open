@@ -126,7 +126,8 @@ def tree_html(tree: dict[str, list[str]], descr: dict[str, str]) -> str:
 
 def _cdf_figure(title: str, xlabel: str, height: int = 300) -> Any:
     f = figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=xlabel, y_axis_label="CDF")
-    f.y_range.start, f.y_range.end = 0, 1.02
+    y_range: Any = f.y_range  # a DataRange1d at run time / PT: um DataRange1d em tempo de execução
+    y_range.start, y_range.end = 0, 1.02
     return f
 
 
@@ -566,6 +567,7 @@ class VektorApp:
                 _alert("**Validation errors**\n\n" + "\n\n".join(f"- {e}" for e in errors), "danger")
             ]
             return child, False
+        assert cfg is not None, "validate_child returns a config when there are no errors"
         self.ed_msgs.objects = [
             _alert(
                 f"Valid: {cfg.name} ({' → '.join(cfg.lineage)}), {cfg.carrier.n_rb} RBs, "
@@ -712,7 +714,7 @@ class VektorApp:
         self.b_run = _w(pn.widgets.Button, "Run", button_type="primary")
         self.b_cancel = _w(pn.widgets.Button, "Cancel", button_type="danger", disabled=True)
         self.b_run.on_click(lambda e: self._run_start())
-        self.b_cancel.on_click(lambda e: self.job and self.job.cancel())
+        self.b_cancel.on_click(lambda e: self._run_cancel())
         self.run_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width")
         self.run_status = pn.pane.Markdown("idle")
         self.run_summary = pn.Column(sizing_mode="stretch_width")
@@ -756,6 +758,11 @@ class VektorApp:
             ),
             sizing_mode="stretch_width",
         )
+
+    def _run_cancel(self) -> None:
+        """Cancel the running job, if any. PT-BR: Cancela o job em execução, se houver."""
+        if self.job:
+            self.job.cancel()
 
     def _run_start(self) -> None:
         if self.job is not None and not self.job.done:
@@ -837,7 +844,7 @@ class VektorApp:
         b = _w(pn.widgets.Button, "Compare", button_type="primary")
         bc = _w(pn.widgets.Button, "Cancel", button_type="danger")
         b.on_click(lambda e: self._cmp_start())
-        bc.on_click(lambda e: self.cmp_task and self.cmp_task.cancel())
+        bc.on_click(lambda e: self._cmp_cancel())
         self.cmp_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width")
         self.cmp_status = pn.pane.Markdown("")
         self.cmp_table = pn.Column(sizing_mode="stretch_width")
@@ -866,6 +873,11 @@ class VektorApp:
             self.cmp_plots,
             sizing_mode="stretch_width",
         )
+
+    def _cmp_cancel(self) -> None:
+        """Cancel the running comparison, if any. PT-BR: Cancela a comparação em execução, se houver."""
+        if self.cmp_task:
+            self.cmp_task.cancel()
 
     def _cmp_start(self) -> None:
         if self.cmp_task is not None and self.cmp_task.running:
@@ -1052,7 +1064,8 @@ def build_app(workspace: str | Path | None = None) -> Any:
     """
     pn.extension("tabulator", "codeeditor", notifications=True, sizing_mode="stretch_width")
     app = VektorApp(workspace)
-    app.root.vektor_app = app  # type: ignore[attr-defined]  # access from tests / notebooks
+    root: Any = app.root  # access from tests / notebooks / PT: acesso por testes / notebooks
+    root.vektor_app = app  # access from tests / notebooks
     return app.root
 
 

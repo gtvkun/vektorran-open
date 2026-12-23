@@ -45,6 +45,8 @@ class SectorSimple(Component):
             8.0, description="Maximum directional gain G_max.", json_schema_extra={"unit": "dBi"}
         )
 
+    params: Params
+
     def gain_db(self, theta_deg: np.ndarray, phi_deg: np.ndarray, orientation_deg: np.ndarray) -> np.ndarray:
         p = self.params
         alpha = np.asarray(orientation_deg, dtype=float)[:, 0][:, None]

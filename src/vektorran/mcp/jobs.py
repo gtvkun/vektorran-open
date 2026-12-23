@@ -5,6 +5,7 @@ PT-BR: Jobs assíncronos de simulação do servidor MCP (um job = uma chamada de
 
 from __future__ import annotations
 
+import functools
 import json
 import secrets
 import threading
@@ -115,7 +116,7 @@ class JobManager:
         self.jobs[job.run_id] = job
         for i, sj in enumerate(study_jobs):
             fut = self.executor.submit(execute_job, sj)
-            fut.add_done_callback(lambda f, i=i: self._done(job, i, f))
+            fut.add_done_callback(functools.partial(self._done, job, i))
             job.futures.append(fut)
         return job
 

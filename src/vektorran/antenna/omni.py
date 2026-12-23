@@ -28,5 +28,7 @@ class Omni(Component):
     class Params(ParamsModel):
         gain_dbi: float = Field(0.0, description="Constant gain.", json_schema_extra={"unit": "dBi"})
 
+    params: Params
+
     def gain_db(self, theta_deg: np.ndarray, phi_deg: np.ndarray, orientation_deg: np.ndarray) -> np.ndarray:
         return np.full(np.shape(phi_deg), self.params.gain_dbi)

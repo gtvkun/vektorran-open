@@ -80,6 +80,8 @@ class TypeIPrecoder(Component):
     class Params(ParamsModel):
         pass
 
+    params: Params
+
     def weights(self, H: np.ndarray, csi: Any, ues: Any = None, layers: Any = None) -> np.ndarray:
         assert self.info is not None, "reset(info) must be called first"
         cb = codebook_for(self.info.ports)
@@ -87,7 +89,7 @@ class TypeIPrecoder(Component):
         nu = np.minimum(nu, cb.max_rank)
         k, t = u.size, cb.n_ports
         pmi_all = getattr(csi, "pmi", None)
-        pmi = np.zeros(k, dtype=np.int64) if pmi_all is None else np.asarray(pmi_all)[u].astype(np.int64)
+        pmi: np.ndarray = np.zeros(k, dtype=np.int64) if pmi_all is None else np.asarray(pmi_all)[u].astype(np.int64)
         ri_all = getattr(csi, "ri", None)
         ri = nu.copy() if ri_all is None else np.clip(np.asarray(ri_all)[u].astype(np.int64), 1, cb.max_rank)
         if pmi.ndim == 2:  # sub-band PMI -> per RB / PT: PMI de sub-banda -> por RB
@@ -126,6 +128,8 @@ class SvdPrecoder(Component):
         granularity: Literal["rb", "wideband"] = Field(
             "rb", description="One SVD per RB, or the eigenvectors of the wideband covariance Σ_b H_bᴴH_b."
         )
+
+    params: Params
 
     def weights(self, H: np.ndarray, csi: Any, ues: Any = None, layers: Any = None) -> np.ndarray:
         H = np.asarray(H)
@@ -171,6 +175,8 @@ class ZfPrecoder(_MuBase):
     class Params(ParamsModel):
         pass
 
+    params: Params
+
 
 @register(
     "precoder",
@@ -189,6 +195,8 @@ class RzfPrecoder(_MuBase):
 
     class Params(ParamsModel):
         alpha: float = Field(0.1, ge=0, le=100, description="Regularization relative to the mean channel power.")
+
+    params: Params
 
     def reset(self, info: Any) -> None:
         super().reset(info)

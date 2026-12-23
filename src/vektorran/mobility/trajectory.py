@@ -119,7 +119,9 @@ class Trajectory(Component):
             "trajectory", description="Start position: the trace at t = 0 (init_position hook) or the deployment."
         )
 
-    def __init__(self, params=None, **overrides) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def __init__(self, params=None, **overrides) -> None:
         super().__init__(params, **overrides)
         self._traj: dict[int, Array] = {}
         if self.params.path is not None:

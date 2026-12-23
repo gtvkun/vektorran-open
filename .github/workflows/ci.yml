@@ -5,11 +5,12 @@
 # test     core install `.[dev]` on Linux/Windows x Python 3.10-3.13 (+ macOS 3.12): the "light core" stays light
 # full     every runtime extra (`.[dev,all]`, CPU torch): the RL/GUI/MCP/ONNX/optim tests actually run, with coverage
 # package  sdist + wheel, twine check, install the wheel in a clean venv and smoke-test it (catalog, sim, csi_predictor/nn)
-# mypy     informative only (continue-on-error) until the typing baseline is clean
+# mypy     blocking: zero errors on src/vektorran (core install, pinned mypy/numpy/pydantic: their stubs and
+#          plugin decide the result)
 # slow     `-m slow` with all extras; nightly and on demand (the calibration/validation campaigns under
 #          tests/calibration and tests/validation also need VEKTORRAN_SLOW=1 and stay local)
 # PT: lint (ruff); test (núcleo em Linux/Windows x 3.10-3.13 + macOS); full (todas as extras, com cobertura);
-# PT: package (build, twine check e teste do wheel num venv limpo); mypy (informativo); slow (noturno / sob demanda;
+# PT: package (build, twine check e teste do wheel num venv limpo); mypy (bloqueante, versões fixadas); slow (noturno / sob demanda;
 # PT: as campanhas de calibração/validação também exigem VEKTORRAN_SLOW=1 e ficam locais).
 name: CI
 
@@ -180,9 +181,8 @@ jobs:
 
   mypy:
     if: github.event_name != 'schedule'
-    name: mypy (informative)
+    name: mypy
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -190,10 +190,13 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev]"
-      - name: "mypy (does not fail the build) / PT: mypy (não reprova o build)"
+      # pinned: numpy stubs and the pydantic plugin change the result between releases; bump them together
+      # PT: fixadas: os stubs do numpy e o plugin do pydantic mudam o resultado entre versões; atualize-as juntas
+      - run: pip install -e ".[dev]" "mypy==2.4.1" "numpy==2.5.4" "pydantic==2.14.4"
+      - name: "mypy (fails the build on any error) / PT: mypy (reprova o build com qualquer erro)"
         run: |
-          mypy src/vektorran | tee mypy.txt || true
+          set -o pipefail
+          mypy src/vektorran | tee mypy.txt
           echo "## mypy: $(tail -n 1 mypy.txt)" >> "$GITHUB_STEP_SUMMARY"
 
   slow:

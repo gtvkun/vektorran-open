@@ -91,6 +91,8 @@ class OnnxScheduler(ProportionalFair):
             None, description="UE slot assignment 'sorted' / 'persistent' (None = sidecar, else 'sorted')."
         )
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         p = self.params
@@ -123,8 +125,10 @@ class OnnxScheduler(ProportionalFair):
             raise ValueError(f"onnx scheduler: ue_slots must be 'sorted' or 'persistent', got {self.ue_slots!r}")
         on, op = _spec(p.observation if p.observation is not None else meta.get("observation"), "ue_features")
         an, ap = _spec(p.action if p.action is not None else meta.get("action"), "scores")
-        self.obs = registry.create("observation", on, {**op, "u_max": self.u_max})
-        self.act = registry.create("action", an, {**ap, "u_max": self.u_max})
+        # RL components take the optional ``view`` keyword, outside the Observation/Action Protocols
+        # PT: componentes de RL recebem a palavra-chave opcional ``view``, fora dos Protocols Observation/Action
+        self.obs: Any = registry.create("observation", on, {**op, "u_max": self.u_max})
+        self.act: Any = registry.create("action", an, {**ap, "u_max": self.u_max})
         for c in (self.obs, self.act):
             if self.layout is not None:
                 c.bind(self.layout)
@@ -137,7 +141,9 @@ class OnnxScheduler(ProportionalFair):
         if self._sess is not None:
             self.act.observe(report)
 
-    def allocate(self, ctx: SlotContext) -> Allocation:
+    # mypy: no ``cells`` keyword on purpose: allocate_cells() reads the signature and runs a full allocate
+    # PT: mypy: sem a palavra-chave ``cells`` de propósito: allocate_cells() lê a assinatura e roda um allocate completo
+    def allocate(self, ctx: SlotContext) -> Allocation:  # type: ignore[override]
         if self._sess is None:
             return super().allocate(ctx)
         info = ctx.info

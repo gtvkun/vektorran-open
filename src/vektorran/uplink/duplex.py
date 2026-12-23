@@ -37,6 +37,7 @@ import numpy as np
 from pydantic import Field, field_validator
 
 from vektorran.core.component import Component, ParamsModel
+from vektorran.core.interfaces import SystemInfo
 from vektorran.core.registry import register
 
 
@@ -113,8 +114,10 @@ class Tdd(Component):
                 raise ValueError("pattern must contain only D, U and S")
             return v
 
-    def reset(self, info: object) -> None:
-        super().reset(info)  # type: ignore[arg-type]
+    params: Params
+
+    def reset(self, info: SystemInfo) -> None:
+        super().reset(info)
         pat = self.params.pattern
         sp = self.params.special
         self._dl = np.array([c == "D" or (c == "S" and sp == "dl") for c in pat], dtype=bool)

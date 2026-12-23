@@ -87,7 +87,7 @@ class BenchSpec:
         if parallel:
             from vektorran.rl.parallel import VektorRanParallelEnv
 
-            kw = {k: self.extra[k] for k in ("reward_scope", "rho", "neighbor_obs") if k in self.extra}
+            kw: dict[str, Any] = {k: self.extra[k] for k in ("reward_scope", "rho", "neighbor_obs") if k in self.extra}
             kw.update(kwargs)
             kw.setdefault("agent_cells", self.rl.get("agent_cells", "all"))
             return VektorRanParallelEnv(self.source or self.name, **kw)

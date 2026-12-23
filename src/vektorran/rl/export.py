@@ -46,6 +46,9 @@ def _module(model: Any, action_space: Any) -> Any:
     policy.set_training_mode(False)
 
     class SB3Actor(torch.nn.Module):
+        low: torch.Tensor
+        high: torch.Tensor
+
         def __init__(self) -> None:
             super().__init__()
             self.policy = policy

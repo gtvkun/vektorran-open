@@ -129,6 +129,8 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             True, description="No OLLA up-step at the top MCS and no down-step at MCS 0 (last MCS of decide)."
         )
 
+    params: Params
+
     # ------------------------------------------------------------------ setup / configuração
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

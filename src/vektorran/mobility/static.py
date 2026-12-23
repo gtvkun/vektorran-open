@@ -50,6 +50,8 @@ class Static(Component):
             json_schema_extra={"unit": "km/h"},
         )
 
+    params: Params
+
     def init_velocity(self, ue_pos_m: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         n = np.asarray(ue_pos_m).shape[0]
         if not self.params.virtual_velocity:

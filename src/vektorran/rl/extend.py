@@ -108,6 +108,8 @@ class PerUeObservation(RlComponent):
         clip: bool = Field(True, description="Clip to [0, 1] (False: your values must already be in range).")
         csi_age_ref_slots: float = Field(10.0, gt=0, description="CSI age normalization of the built-in columns.")
 
+    params: Params
+
     @property
     def features(self) -> tuple[str, ...]:
         """All column names (built-in first, then :attr:`FEATURES`).
@@ -147,7 +149,11 @@ class PerUeObservation(RlComponent):
         """
         raise NotImplementedError("implement ue_features(ctx, last_report, view)")
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         parts = []
         if self.params.base_columns:

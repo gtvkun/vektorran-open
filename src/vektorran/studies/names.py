@@ -162,7 +162,7 @@ def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, An
     params de componente são verificados contra os ``Params`` do componente (do componente selecionado pelas mesmas
     substituições, se ele mudar).
     """
-    chosen: dict[str, str] = {}
+    chosen: dict[str, str | None] = {}
     for k, v in overrides.items():
         cp = _component_path(k)
         if cp is not None:

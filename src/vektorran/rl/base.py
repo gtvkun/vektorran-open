@@ -48,6 +48,8 @@ class RlComponent(Component):
         u_max: int | None = Field(None, ge=1, description="UE slots per agent cell (None = 2·U/C, at least 4).")
         cell: int = Field(0, ge=0, description="Cell used when no view is given.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self.u_max = int(self.params.u_max or auto_u_max(info))

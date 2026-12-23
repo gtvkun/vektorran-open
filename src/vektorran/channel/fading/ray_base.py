@@ -162,10 +162,12 @@ class RayFadingBase(Component):
     PT-BR: Base dos componentes de desvanecimento baseados em raios (ver a docstring do módulo).
     """
 
+    params: RayFadingParams
+
     Params = RayFadingParams
 
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
         self._seed: int | None = None
         self._version: Any = object()
@@ -211,6 +213,16 @@ class RayFadingBase(Component):
         PT-BR: Chamado após uma (re)seleção com as linhas dos enlaces novos.
         """
 
+    @property
+    def _hseed(self) -> int:
+        """Per-run hash seed, drawn from ``rng`` on the first channel call.
+
+        PT-BR: Semente de hash da execução, sorteada do ``rng`` na primeira chamada de canal.
+        """
+        seed = self._seed
+        assert seed is not None, "hash seed not drawn yet"
+        return seed
+
     # ------------------------------------------------------------------ geometry / geometria
     def _velocity(self, links: Any, n_u: int) -> np.ndarray:
         v = getattr(links, "ue_vel_mps", None)
@@ -219,7 +231,7 @@ class RayFadingBase(Component):
         if sp is None:
             return v
         nrm = np.linalg.norm(v, axis=1)
-        head = np.radians(360.0 * hash_uniform(self._seed, _SALT_UE_HEADING, np.arange(n_u)))  # type: ignore[arg-type]
+        head = np.radians(360.0 * hash_uniform(self._hseed, _SALT_UE_HEADING, np.arange(n_u)))
         d = np.column_stack([np.cos(head), np.sin(head), np.zeros(n_u)])
         d = np.where(nrm[:, None] > 0, v / np.maximum(nrm, 1e-12)[:, None], d)
         return d * (sp / 3.6)
@@ -233,16 +245,16 @@ class RayFadingBase(Component):
         d3d = np.maximum(np.asarray(links.d3d_m, dtype=float)[cells, ues], 1e-3)
         d2d = np.asarray(links.d2d_m, dtype=float)[cells, ues]
         upos = getattr(links, "ue_pos_m", None)
-        if upos is None and lay_ok:
-            upos = lay.ue_pos_m  # type: ignore[union-attr]
+        if upos is None and lay is not None and lay_ok:
+            upos = lay.ue_pos_m
         upos = np.zeros((n_u, 3)) + np.array([0.0, 0.0, 1.5]) if upos is None else np.asarray(upos, dtype=float)
         h_ut = upos[ues, 2] if upos.shape[1] > 2 else np.full(cells.size, 1.5)
         h_bs = h_ut - d3d * np.cos(np.radians(th))
-        if lay_ok:
-            orient = np.asarray(lay.cell_orientation_deg(), dtype=float)  # type: ignore[union-attr]
-            sites = np.asarray(lay.cell_site, dtype=np.int64)  # type: ignore[union-attr]
-            indoor = np.asarray(lay.ue_indoor, dtype=bool)  # type: ignore[union-attr]
-            fl = lay.ue_floor  # type: ignore[union-attr]
+        if lay is not None and lay_ok:
+            orient = np.asarray(lay.cell_orientation_deg(), dtype=float)
+            sites = np.asarray(lay.cell_site, dtype=np.int64)
+            indoor = np.asarray(lay.ue_indoor, dtype=bool)
+            fl = lay.ue_floor
             floor = np.zeros(n_u, dtype=np.int64) if fl is None else np.asarray(fl, dtype=np.int64)
         else:
             az = np.asarray(links.phi_deg, dtype=float)[:, 0] - np.asarray(links.az_rel_deg, dtype=float)[:, 0]
@@ -252,7 +264,7 @@ class RayFadingBase(Component):
             floor = np.zeros(n_u, dtype=np.int64)
         vel = self._velocity(links, n_u)
         if self.params.ue_bearing == "random":
-            bear = 360.0 * hash_uniform(self._seed, _SALT_UE_BEARING, np.arange(n_u))  # type: ignore[arg-type]
+            bear = 360.0 * hash_uniform(self._hseed, _SALT_UE_BEARING, np.arange(n_u))
         else:
             bear = np.zeros(n_u)
         ue_or = np.column_stack([bear, np.zeros(n_u), np.zeros(n_u)])
@@ -514,7 +526,7 @@ class RayFadingBase(Component):
         st, changed = self._step(links, t_s, rng, "siso")
         cached = self._cache.get("siso_out")
         if not changed and cached is not None:
-            return cached[1]  # type: ignore[no-any-return]
+            return cached[1]
         info = self.info
         assert info is not None and self._geo is not None
         n_c, n_u = self._shape
@@ -546,7 +558,7 @@ class RayFadingBase(Component):
         st, changed = self._step(links, t_s, rng, "mimo")
         cached = self._cache.get("mimo_out")
         if not changed and cached is not None:
-            return cached[1]  # type: ignore[no-any-return]
+            return cached[1]
         assert self.info is not None and self._geo is not None
         tx, rx = self._array_models("mimo")
         h = st.response()  # [K, R·T, B]

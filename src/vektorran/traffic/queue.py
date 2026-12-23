@@ -73,7 +73,7 @@ class _Grow:
 
     def __init__(self, dtypes: dict[str, type], cap: int = 256):
         self.n = 0
-        self.cols = {k: np.zeros(cap, dtype=d) for k, d in dtypes.items()}
+        self.cols: dict[str, np.ndarray] = {k: np.zeros(cap, dtype=d) for k, d in dtypes.items()}
 
     def append(self, **vals: np.ndarray) -> None:
         m = len(next(iter(vals.values())))
@@ -284,7 +284,7 @@ class PacketQueue:
                 grp = np.cumsum(first) - 1
         rank = np.arange(ue.size) - start[grp]
         n_new = np.bincount(ue, minlength=self.n_ue)
-        need = int((self.count + n_new).max())
+        need = int(np.max(self.count + n_new))
         if need > self.cap:
             self._grow(need)
         pos = (self.head[ue] + self.count[ue] + rank) % self.cap

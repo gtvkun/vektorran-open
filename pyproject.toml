@@ -137,4 +137,36 @@ ignore = ["RUF001", "RUF002", "RUF003", "B008", "RUF012"]
 
 [tool.mypy]
 python_version = "3.10"
+# the pydantic plugin types the config/params models (field defaults, ``default_factory``)
+# PT: o plugin do pydantic tipa os modelos de config/params (defaults dos campos, ``default_factory``)
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# third-party libraries without type information (or optional extras absent from the core install)
+# PT: bibliotecas de terceiros sem informação de tipos (ou extras opcionais ausentes da instalação núcleo)
+[[tool.mypy.overrides]]
+module = [
+  "bokeh.*",
+  "cvxpy.*",
+  "gymnasium.*",
+  "h5netcdf.*",
+  "highspy.*",
+  "matplotlib.*",
+  "mcp.*",
+  "onnx.*",
+  "onnxruntime.*",
+  "pandas.*",
+  "panel.*",
+  "pettingzoo.*",
+  "pyarrow.*",
+  "sb3_contrib.*",
+  "scipy.*",
+  "sionna.*",
+  "stable_baselines3.*",
+  "torch.*",
+  "torch_geometric.*",
+  "xarray.*",
+  "yaml.*",
+]
 ignore_missing_imports = true

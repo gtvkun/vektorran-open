@@ -87,7 +87,11 @@ class UeFeaturesCsi(UeFeatures):
         s = (self.u_max, len(self.features))
         return (s[0] * s[1],) if self.params.flatten else s
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         x = np.asarray(super().observe(ctx, last_report, view=v)).reshape(self.u_max, -1)
         extra = csi_prediction_columns(ctx, v.safe, self.params.csi_age_ref_slots)

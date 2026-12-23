@@ -88,7 +88,7 @@ from vektorran.core.component import Component, ParamsModel, check_capabilities
 from vektorran.core.interfaces import INTERFACE_VERSION, KINDS, required_methods
 
 Status = Literal["validated", "tested", "experimental"]
-T = TypeVar("T", bound=type)
+T = TypeVar("T", bound="type[Component]")
 
 #: Modules with the built-in components, derived from the generated index (kept for
 #: compatibility; the registry imports them lazily, one at a time).
@@ -418,10 +418,10 @@ class Registry:
                     )
             with self._lock:
                 self._check_free(kind, name, cls, new_card)
-                cls.kind = kind  # type: ignore[attr-defined]
-                cls.name = name  # type: ignore[attr-defined]
-                cls.card = new_card  # type: ignore[attr-defined]
-                self._insert(kind, name, cls, new_card)  # type: ignore[arg-type]
+                cls.kind = kind
+                cls.name = name
+                cls.card = new_card
+                self._insert(kind, name, cls, new_card)
             return cls
 
         return deco
@@ -481,7 +481,7 @@ class Registry:
             if self._components.get(card.kind, {}).get(card.name) is cls:
                 return
             self._check_free(card.kind, card.name, cls, card)
-            self._insert(card.kind, card.name, cls, card)  # type: ignore[arg-type]
+            self._insert(card.kind, card.name, cls, card)
 
     def unregister(self, kind: str, name: str) -> None:
         """Remove ``(kind, name)`` and its aliases (a built-in comes back on the next lookup).
@@ -511,7 +511,7 @@ class Registry:
                 "regenerate it with `python scripts/gen_cards.py`"
             )
         self._adopt(cls)
-        return cls  # type: ignore[no-any-return]
+        return cls
 
     def _entry_points(self) -> dict[str, list[importlib.metadata.EntryPoint]]:
         """Installed ``vektorran.<kind>`` entry points (metadata only, nothing imported), without the
@@ -627,7 +627,11 @@ class Registry:
         if kind not in self._components:
             return name
         cls = self._find(kind, name)
-        return name if cls is None else str(_card_of(cls).name)  # type: ignore[union-attr]
+        if cls is None:
+            return name
+        card = _card_of(cls)
+        assert card is not None, "a registered class carries its own card"
+        return str(card.name)
 
     def get(self, kind: str, name: str) -> type[Component]:
         """Return the registered class for ``(kind, name)`` (aliases accepted).

@@ -129,11 +129,13 @@ class ConsistentLosMixin(Component):
     PT-BR: Adiciona :meth:`latent`, :meth:`sample` e :meth:`soft_los` (ver a docstring do módulo).
     """
 
+    params: LosParams
+
     _scenario: str | None = None  # fixed scenario of the subclass (None = resolve from info)
     # PT: cenário fixo da subclasse (None = resolver a partir de info)
     _warned = False
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
         self._seed: int | None = None
         self._bank: CorrelatedFieldBank | None = None
@@ -144,13 +146,14 @@ class ConsistentLosMixin(Component):
         return _scn.resolve(sc, self.info)
 
     def los_dcor_m(self) -> float:
-        d = self.params.dcor_m  # type: ignore[attr-defined]
+        d = self.params.dcor_m
         return float(d) if d is not None else LOS_DCOR_M.get(self.los_scenario(), 50.0)
 
     def _base_seed(self, rng: np.random.Generator) -> int:
-        if getattr(self, "_seed", None) is None:
-            self._seed = int(rng.integers(0, 2**63 - 1))
-        return self._seed  # type: ignore[return-value]
+        seed = getattr(self, "_seed", None)
+        if seed is None:
+            seed = self._seed = int(rng.integers(0, 2**63 - 1))
+        return int(seed)
 
     def _n_ues(self) -> int | None:
         if self.layout is not None:
@@ -172,7 +175,7 @@ class ConsistentLosMixin(Component):
             if lay.area_polygon_m is not None:
                 pts.append(np.asarray(lay.area_polygon_m, dtype=float)[:, :2])
         allp = np.concatenate(pts)
-        m = self.params.margin_m  # type: ignore[attr-defined]
+        m = self.params.margin_m
         lo, hi = allp.min(axis=0) - m, allp.max(axis=0) + m
         return float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])
 
@@ -191,7 +194,7 @@ class ConsistentLosMixin(Component):
         PT-BR: G [C,U'] (células co-localizadas iguais), ou ``None`` quando o modo de sorteio é ``rng`` ou faltam as
         identidades/posições de UE necessárias.
         """
-        mode = self.params.draw  # type: ignore[attr-defined]
+        mode = self.params.draw
         n_c, n_u = shape
         if mode == "rng":
             return None
@@ -217,7 +220,7 @@ class ConsistentLosMixin(Component):
         pos = np.asarray(ue_pos_m, dtype=float)
         if getattr(self, "_bank", None) is None:
             p = self.params
-            self._bank = CorrelatedFieldBank(self._bbox(pos), seed=seed, method=p.field_method)  # type: ignore[attr-defined]
+            self._bank = CorrelatedFieldBank(self._bbox(pos), seed=seed, method=p.field_method)
         uniq, inv = np.unique(sites, return_inverse=True)
         dcor = self.los_dcor_m()
         assert self._bank is not None
@@ -241,7 +244,7 @@ class ConsistentLosMixin(Component):
         from vektorran.channel.los.tr38901 import sample_site_shared
 
         prob = np.asarray(prob, dtype=float)
-        g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)  # type: ignore[arg-type]
+        g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)
         if g is None:
             return sample_site_shared(prob, rng, cell_site)
         return (g + los_quantile(prob)) > 0.0
@@ -263,7 +266,7 @@ class ConsistentLosMixin(Component):
         hash/spatial.
         """
         prob = np.asarray(prob, dtype=float)
-        g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)  # type: ignore[arg-type]
+        g = self.latent(prob.shape, rng, cell_site, ue_idx, ue_pos_m)
         if g is None:
             raise ValueError("soft_los needs draw='hash' or 'spatial' and the UE identities")
         if fc_hz is None:
@@ -271,4 +274,4 @@ class ConsistentLosMixin(Component):
         lam = SPEED_OF_LIGHT_MPS / float(fc_hz)
         p = self.params
         x = np.clip(g + los_quantile(prob), -1e6, 1e6)
-        return 0.5 + np.arctan(p.soft_los_c * x / lam**p.soft_los_lambda_power) / np.pi  # type: ignore[attr-defined]
+        return 0.5 + np.arctan(p.soft_los_c * x / lam**p.soft_los_lambda_power) / np.pi

@@ -55,7 +55,7 @@ class ParallelVecEnv(VecEnv):
         self.agents: list[str] = list(penv.possible_agents)
         a0 = self.agents[0]
         super().__init__(len(self.agents), penv.observation_space(a0), penv.action_space(a0))
-        self._seeds = iter(seeds) if seeds is not None else None
+        self._seed_iter = iter(seeds) if seeds is not None else None
         self._actions: np.ndarray | None = None
         self._ret = np.zeros(self.num_envs)
         self._len = 0
@@ -65,10 +65,10 @@ class ParallelVecEnv(VecEnv):
 
     # ------------------------------------------------------------------ helpers / auxiliares
     def _next_seed(self) -> int | None:
-        if self._seeds is None:
+        if self._seed_iter is None:
             return None
         try:
-            return int(next(self._seeds))
+            return int(next(self._seed_iter))
         except StopIteration:
             return None
 
@@ -145,9 +145,9 @@ class ParallelVecEnv(VecEnv):
     def env_is_wrapped(self, wrapper_class: type, indices: Any = None) -> list[bool]:
         return [False] * len(self._idx(indices))
 
-    def seed(self, seed: int | None = None) -> Sequence[int | None]:  # type: ignore[override]
+    def seed(self, seed: int | None = None) -> Sequence[int | None]:
         if seed is not None:
-            self._seeds = iter(range(int(seed), int(seed) + 10**6))
+            self._seed_iter = iter(range(int(seed), int(seed) + 10**6))
         return [seed] * self.num_envs
 
     def _idx(self, indices: Any) -> list[int]:

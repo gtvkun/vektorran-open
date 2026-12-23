@@ -162,6 +162,8 @@ class MetricScheduler(Component):
             True, description="Never give a new-data RB to a UE whose estimate there is 0 bits (e.g. CQI 0)."
         )
 
+    params: Params
+
     # ------------------------------------------------------------------ hooks
     def metric(self, ctx: SlotContext) -> np.ndarray:
         """Priority [U,B] (or broadcastable, e.g. [U,1]); larger wins.
@@ -244,13 +246,14 @@ class MetricScheduler(Component):
                 sel = free[np.argsort(-np.asarray(bits[u, free]), kind="stable")[:n]]
             owner[c, sel] = u
             retx_mask[u] = True
+            assert alloc.modcod is not None and alloc.harq_proc is not None and alloc.tb_id is not None
             alloc.tbs_bits[u] = r.tbs_bits[k]
             alloc.mcs[u] = r.mcs[k]
-            alloc.modcod[u] = r.modcod[k]  # type: ignore[index]
+            alloc.modcod[u] = r.modcod[k]
             alloc.layers[u] = r.layers[k]
             alloc.is_retx[u] = True
-            alloc.harq_proc[u] = r.proc[k]  # type: ignore[index]
-            alloc.tb_id[u] = r.tb_id[k]  # type: ignore[index]
+            alloc.harq_proc[u] = r.proc[k]
+            alloc.tb_id[u] = r.tb_id[k]
 
     def assign_new(self, ctx: SlotContext, owner: np.ndarray, elig: np.ndarray, retx_mask: np.ndarray) -> None:
         """Fill the free entries of ``owner`` [C,B] (in place) with new-data UEs among ``elig``

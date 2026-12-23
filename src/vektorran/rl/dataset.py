@@ -53,7 +53,7 @@ import json
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -71,7 +71,7 @@ def random_valid_action(env: Any, rng: np.random.Generator) -> Any:
     if not masks:
         space.seed(int(rng.integers(2**31 - 1)))
         return space.sample()
-    out = []
+    out: list[Any] = []
     for m in masks:
         m = np.asarray(m, dtype=bool)
         if m.ndim == 1:  # Discrete
@@ -191,7 +191,7 @@ def record_dataset(
     if path.suffix != ".npz":
         path = path.with_suffix(".npz")
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, **arrays)  # type: ignore[arg-type]
+    np.savez_compressed(path, **cast(dict[str, Any], arrays))
     return path
 
 

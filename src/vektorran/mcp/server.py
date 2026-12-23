@@ -14,6 +14,7 @@ a parte em inglês das docstrings.
 
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 from typing import Any
@@ -47,9 +48,9 @@ def _server_class() -> Any:
 
         return MCPServer
     except ImportError:  # SDK 1.x
-        from mcp.server.fastmcp import FastMCP
-
-        return FastMCP
+        # imported by name: the 2.x SDK, if installed, keeps the module but not the 1.x class
+        # PT: importado pelo nome: o SDK 2.x, se instalado, mantém o módulo mas não a classe da 1.x
+        return importlib.import_module("mcp.server.fastmcp").FastMCP
 
 
 def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
@@ -59,7 +60,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
     """
     t = tools or VektorTools(**tool_kw)
     srv = _server_class()(name="vektorran", instructions=INSTRUCTIONS)
-    srv.vektor_tools = t  # type: ignore[attr-defined]
+    srv.vektor_tools = t
 
     # ------------------------------------------------------------------ tools / ferramentas
     @srv.tool()

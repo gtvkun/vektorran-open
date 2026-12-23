@@ -90,7 +90,8 @@ def write_curveset(directory: str | Path, meta: dict[str, Any], arrays: dict[str
     if missing:
         raise CurvesetError(f"missing arrays: {missing}")
     npz = d / "curves.npz"
-    np.savez_compressed(npz, **{k: np.asarray(arrays[k]) for k in _ARRAYS})
+    payload: dict[str, Any] = {k: np.asarray(arrays[k]) for k in _ARRAYS}
+    np.savez_compressed(npz, **payload)
     meta = dict(meta)
     meta["format_version"] = FORMAT_VERSION
     meta["sha256"] = sha256_file(npz)
@@ -277,7 +278,7 @@ class CurveSet:
     def snr_at_bler(
         self,
         modcod: np.ndarray,
-        n_re: np.ndarray,
+        n_re: np.ndarray | int,
         target: float = 0.1,
         *,
         size_interp: bool = False,

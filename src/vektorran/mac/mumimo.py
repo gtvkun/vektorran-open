@@ -37,7 +37,7 @@ No caminho SISO (``info.mimo`` False) ou com uma única porta na BS o wrapper é
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from pydantic import Field
@@ -47,6 +47,13 @@ from vektorran.core import registry
 from vektorran.core.component import Component, ParamsModel
 from vektorran.core.interfaces import Allocation, SlotContext
 from vektorran.core.registry import register
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.core.interfaces import Scheduler
+
+    class _SchedulerComponent(Component, Scheduler):
+        """Static type of the base scheduler. PT-BR: Tipo estático do escalonador base."""
+
 
 __all__ = ["SusMuMimo"]
 
@@ -85,10 +92,14 @@ class SusMuMimo(Component):
             1.0, ge=0, le=20, description="Extra SINR back-off of paired UEs.", json_schema_extra={"unit": "dB"}
         )
 
+    params: Params
+
     def __init__(self, params: Any = None, **kw: Any):
         super().__init__(params, **kw)
         b = dict(self.params.base)
-        self.base = registry.create("scheduler", b.get("name", "proportional_fair"), b.get("params", {}))
+        self.base = cast(
+            "_SchedulerComponent", registry.create("scheduler", b.get("name", "proportional_fair"), b.get("params", {}))
+        )
 
     def bind(self, layout: Any) -> None:
         super().bind(layout)
@@ -104,7 +115,7 @@ class SusMuMimo(Component):
 
     # ------------------------------------------------------------------ main / principal
     def allocate(self, ctx: SlotContext) -> Allocation:
-        alloc = self.base.allocate(ctx)  # type: ignore[attr-defined]
+        alloc = self.base.allocate(ctx)
         info = ctx.info
         p = self.params
         if not getattr(info, "mimo", False) or info.n_tx < 2 or p.max_users < 2 or ctx.csi.pmi is None:

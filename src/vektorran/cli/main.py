@@ -175,8 +175,8 @@ def catalog_cmd(
     from rich.table import Table
 
     t = Table(header_style="bold", title=f"{len(cards)} component(s)")
-    for c in ("kind", "name", "status", "version", "summary"):
-        t.add_column(c, overflow="fold")
+    for col in ("kind", "name", "status", "version", "summary"):
+        t.add_column(col, overflow="fold")
     for c in cards:
         st = f"[{STATUS_STYLE[c.status]}]{c.status}[/]"
         extra = f" [dim](needs [{c.requires_extra}])[/]" if c.requires_extra and not c.available else ""
@@ -311,8 +311,8 @@ def scenarios_cmd(
     from vektorran.core.config import find_scenario
 
     files: dict[str, Path] = {n: find_scenario(n) for n in _scenario_names()}
-    for d in directory or []:
-        for p in sorted(Path(d).glob("*.y*ml")):
+    for folder in directory or []:
+        for p in sorted(Path(folder).glob("*.y*ml")):
             files.setdefault(p.stem, p)
     info: dict[str, dict[str, Any]] = {}
     for n, p in files.items():
@@ -1093,9 +1093,12 @@ def _localize_help(tapp: typer.Typer, lang: str) -> None:
         if cmd.help is None and cmd.callback is not None:
             cmd.help = _pick_help(cmd.callback.__doc__, lang)
     for grp in tapp.registered_groups:
+        sub = grp.typer_instance
+        if sub is None:
+            continue
         if lang == "pt" and grp.name in _GROUP_HELP_PT:
-            grp.typer_instance.info.help = _GROUP_HELP_PT[grp.name]
-        _localize_help(grp.typer_instance, lang)
+            sub.info.help = _GROUP_HELP_PT[grp.name]
+        _localize_help(sub, lang)
 
 
 _localize_help(app, _help_lang())

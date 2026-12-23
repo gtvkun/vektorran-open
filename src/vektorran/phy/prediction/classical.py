@@ -113,6 +113,8 @@ class LinearPredictor(CsiPredictorBase):
         damping: float = Field(1.0, ge=0.0, le=1.0, description="Slope factor d.")
         max_steps: float = Field(2.0, ge=0.0, le=16.0, description="Horizon clamp (report steps).")
 
+    params: Params
+
     min_history = 2
 
     def _forecast(self, ue: np.ndarray, t_target: np.ndarray) -> np.ndarray:
@@ -137,6 +139,8 @@ class _YwBase(CsiPredictorBase):
         demean: Literal["auto", "window", "none"] = Field(
             "auto", description="Remove the history mean ('auto': for real features, not for complex coefficients)."
         )
+
+    params: Params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -194,6 +198,8 @@ class ArPredictor(_YwBase):
             "ls", description="Fit: least squares / covariance method ('ls') or Yule-Walker ('yw')."
         )
         coeffs: list[float] | None = Field(None, description="Fixed AR coefficients a_1..a_p (None: fit online).")
+
+    params: Params
 
     def coefficients(self, ue: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """AR coefficients [K,p] and removed means [K,F] of ``ue``.
@@ -307,6 +313,8 @@ class KalmanPredictor(CsiPredictorBase):
         r_meas: float = Field(0.1, ge=0.0, description="Report (measurement / quantization) noise variance.")
         pooling: Literal["ue", "all"] = Field("ue", description="Online estimates per UE or pooled over UEs.")
         min_fit: int = Field(12, ge=3, le=1024, description="Reports before a per-UE estimate.")
+
+    params: Params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

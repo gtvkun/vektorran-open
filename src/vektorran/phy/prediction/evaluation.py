@@ -30,11 +30,14 @@ import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
 from vektorran.phy.prediction.dataset import CsiRun, replay
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.phy.csi_predict import PredictiveCsi
 
 __all__ = ["coefficient_nmse", "jakes_process", "make_predictor", "offline_nmse", "system_eval"]
 
@@ -118,8 +121,8 @@ def offline_nmse(
                         sums[i, 4] += float((q > t).sum())
 
             replay(run, pred, cb)
-            for i, h in enumerate(hs):
-                key = (label, speed, int(h))
+            for i, h_slots in enumerate(hs):
+                key = (label, speed, int(h_slots))
                 acc[key] = acc.get(key, np.zeros(5)) + sums[i]
     rows = []
     for (label, speed, h), s in sorted(acc.items(), key=lambda kv: (kv[0][1], kv[0][0], kv[0][2])):
@@ -257,7 +260,7 @@ def _sys_job(args: tuple[Any, ...]) -> dict[str, Any]:
         "p5_ue_tput_mbps": float(s.get("p5_ue_tput_mbps", float("nan"))),
         "mean_cell_tput_mbps": float(s.get("mean_cell_tput_mbps", float("nan"))),
     }
-    row.update({k: float(v) for k, v in sim.csi.stats().items()})  # type: ignore[attr-defined]
+    row.update({k: float(v) for k, v in cast("PredictiveCsi", sim.csi).stats().items()})
     return row
 
 

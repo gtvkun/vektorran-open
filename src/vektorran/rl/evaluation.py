@@ -169,8 +169,9 @@ def run_episode(env: Any, policy: Any, seed: int, times: list[float] | None = No
         if sched:
             obs, _, term, trunc, _ = base.step_scheduler(policy)
         else:
+            assert act is not None
             t0 = time.perf_counter()
-            a = act(obs)  # type: ignore[misc]
+            a = act(obs)
             if times is not None:
                 times.append((time.perf_counter() - t0) * 1e6)
             obs, _, term, trunc, _ = env.step(a)

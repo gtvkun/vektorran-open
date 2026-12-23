@@ -79,6 +79,8 @@ class Ppp(Component):
         min_d2d_m: float = Field(0.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
         wrap_around: bool = Field(False, description="Toroidal wrap-around (9 offsets).")
 
+    params: Params
+
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
         lx, ly = p.area_x_m, p.area_y_m
@@ -103,7 +105,9 @@ class Ppp(Component):
         n_u = int(rng.poisson(p.ue_density_per_km2 * lx * ly / 1e6)) if p.ue_density_per_km2 else n_c * p.ue_per_cell
         ue_xy = rng.uniform(lo, hi, (n_u, 2))
         for _ in range(_MAX_ROUNDS):
-            bad = np.flatnonzero(nearest_site_distance(ue_xy, sites, wrap)[0] < p.min_d2d_m) if n_u else []
+            bad: np.ndarray | list[int] = (
+                np.flatnonzero(nearest_site_distance(ue_xy, sites, wrap)[0] < p.min_d2d_m) if n_u else []
+            )
             if len(bad) == 0:
                 break
             ue_xy[bad] = rng.uniform(lo, hi, (len(bad), 2))

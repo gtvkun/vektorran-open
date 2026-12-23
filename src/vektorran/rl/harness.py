@@ -264,11 +264,11 @@ def _write(r: BenchReport, out: Path) -> None:
                 w.writeheader()
                 w.writerows(rows)
     with open(out / "per_seed.csv", "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(["policy", "seed", *r.metrics])
+        cw = csv.writer(fh)
+        cw.writerow(["policy", "seed", *r.metrics])
         for pol, mets in r.per_seed.items():
             for i, s in enumerate(r.seeds):
-                w.writerow([pol, s, *[mets.get(m, [np.nan] * len(r.seeds))[i] for m in r.metrics]])
+                cw.writerow([pol, s, *[mets.get(m, [np.nan] * len(r.seeds))[i] for m in r.metrics]])
     _figure(r, out / "paired.png")
     r.files = {k: str(out / k) for k in ("report.md", "paired.csv", "summary.csv", "per_seed.csv", "paired.png")}
 
@@ -405,7 +405,14 @@ def evaluate_on_bench(
     env_kw: dict[str, Any] = {}
     if episode_slots is not None:
         env_kw = {"episode_slots": int(episode_slots), "warmup_slots": min(int(episode_slots), 50)}
-    cache = None if cache_dir is False else Path(cache_dir) if cache_dir else default_cache_dir()
+    # ``True`` (allowed by the annotation) means the default folder, as ``None``
+    # PT: ``True`` (permitido pela anotação) significa a pasta padrão, como ``None``
+    if cache_dir is False:
+        cache = None
+    elif isinstance(cache_dir, (str, Path)) and cache_dir:
+        cache = Path(cache_dir)
+    else:
+        cache = default_cache_dir()
     if env_kw and cache is not None:
         cache = cache / f"short_{env_kw['episode_slots']}"
     agent_env = spec.make_env(parallel=False, **{**_agent_env_kwargs(env_config, pol), **env_kw})

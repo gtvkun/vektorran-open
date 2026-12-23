@@ -79,8 +79,10 @@ class _LogNormalBase(Component):
         )
         per_floor_independent: bool = Field(True, description="Independent fields per floor (Tab. 7.5-6 note 3).")
 
+    params: Params
+
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
         self._seed: int | None = None
 
@@ -93,9 +95,10 @@ class _LogNormalBase(Component):
         return _scn.resolve(self.params.scenario, self.info)
 
     def _base_seed(self, rng: np.random.Generator) -> int:
-        if getattr(self, "_seed", None) is None:
-            self._seed = int(rng.integers(0, 2**63 - 1))
-        return self._seed  # type: ignore[return-value]
+        seed = getattr(self, "_seed", None)
+        if seed is None:
+            seed = self._seed = int(rng.integers(0, 2**63 - 1))
+        return int(seed)
 
     # ------------------------------------------------------------------ σ
     def _o2i_applies(self) -> bool:
@@ -267,7 +270,9 @@ class SpatialShadowing(_LogNormalBase):
         )
         n_sinusoids: int = Field(1000, ge=100, description="Sinusoids per field (method sos).")
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def reset(self, info) -> None:
         super().reset(info)
         self.bank: CorrelatedFieldBank | None = None
 

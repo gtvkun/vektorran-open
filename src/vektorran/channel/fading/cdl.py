@@ -134,7 +134,9 @@ class CdlFading(RayFadingBase):
             "los", description="Translate the mean angles to the link LOS directions, or use the table angles."
         )
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def reset(self, info) -> None:
         super().reset(info)
         self._models: dict[str, CdlModel] = {}
         self._scaled: dict[str, dict[str, np.ndarray]] = {}
@@ -179,7 +181,7 @@ class CdlFading(RayFadingBase):
             p_all = np.concatenate([pw.ravel(), [m.los_power]])
             mu = float(mean_angle_deg(a_all, p_all))
             as_m = float(angular_spread_deg(a_all, p_all))
-            sc = 1.0 if desired[d] is None or as_m <= 0 else desired[d] / as_m  # type: ignore[operator]
+            sc = 1.0 if (want := desired[d]) is None or as_m <= 0 else want / as_m
             out[d] = sc * wrap_deg(ang[d] - mu)
             out["los_" + d] = sc * wrap_deg(los_a - mu)
             out["mean_" + d] = np.array([mu])
@@ -222,7 +224,7 @@ class CdlFading(RayFadingBase):
             mu[st == s], sg[st == s] = m, g
         if p.ds_source == "median":
             return 10.0**mu
-        z = hash_normal(self._seed, _SALT_DS, geo.sites + 1, geo.ues)  # type: ignore[arg-type]
+        z = hash_normal(self._hseed, _SALT_DS, geo.sites + 1, geo.ues)
         return 10.0 ** (mu + sg * z)
 
     def _signature(self, geo: LinkGeometry) -> np.ndarray:
@@ -246,7 +248,7 @@ class CdlFading(RayFadingBase):
         # PT: acoplamento aleatório (passo 2): offsets de AOA, ZOA e ZOD permutados em relação à ordem natural de AOD
         perms = {}
         for j, d in enumerate(("aoa", "zoa", "zod")):
-            u = hash_uniform(self._seed, _SALT_PERM, j, key[:, None, None].astype(np.uint64), n_idx[None, :, None],
+            u = hash_uniform(self._hseed, _SALT_PERM, j, key[:, None, None].astype(np.uint64), n_idx[None, :, None],
                              m_idx[None, None, :])  # fmt: skip
             perms[d] = np.argsort(u, axis=-1)
         targets = {"aod": geo.aod_los, "aoa": geo.aoa_los, "zod": geo.zod_los, "zoa": geo.zoa_los}
@@ -282,7 +284,7 @@ class CdlFading(RayFadingBase):
             ang[d] = wrap_deg(ang[d])
         r_idx = np.arange(n_r, dtype=np.uint64)[None, :, None]
         q_idx = np.arange(4, dtype=np.uint64)[None, None, :]
-        u = hash_uniform(self._seed, _SALT_PHASE, key[:, None, None].astype(np.uint64), r_idx, q_idx)
+        u = hash_uniform(self._hseed, _SALT_PHASE, key[:, None, None].astype(np.uint64), r_idx, q_idx)
         phases = (2.0 * u - 1.0) * np.pi
         los = np.zeros(n_r, dtype=bool)
         los[0] = True

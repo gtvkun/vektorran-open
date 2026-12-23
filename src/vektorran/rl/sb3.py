@@ -107,7 +107,7 @@ def load_model(path: str | Path, algo: str | None = None, env: Any = None, **kwa
     algo = algo or infer_algo(path)
     if algo is None:
         raise ValueError(f"cannot infer the algorithm of {path}; pass algo= (one of {', '.join(ALGOS)})")
-    cls = algo_class(algo)
+    cls: Any = algo_class(algo)
     # Try the checkpoint as saved first; fall back to the sequential-format copy only when this
     # PyTorch release cannot read the zip members directly. Releases that reject the sequential
     # format under ``weights_only=True`` read the original file.

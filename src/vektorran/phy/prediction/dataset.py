@@ -45,9 +45,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.phy.csi_predict import PredictiveCsi
 
 __all__ = ["FORMAT", "CsiRun", "generate_dataset", "load_csi_dataset", "replay", "run_file_name"]
 
@@ -125,9 +128,9 @@ def _job(args: tuple[Any, ...]) -> str:
     sim = Simulator(cfg)
     sim.reset()
     sim.run()
-    csi_c = sim.csi
-    rec = csi_c.export_record()  # type: ignore[attr-defined]
-    base_c = csi_c.base  # type: ignore[attr-defined]
+    csi_c = cast("PredictiveCsi", sim.csi)
+    rec = csi_c.export_record()
+    base_c = csi_c.base
     info = sim.info
     meta = {
         "format": FORMAT,

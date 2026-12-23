@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from pydantic import Field
@@ -77,7 +77,7 @@ class RewardTerm(RlComponent):
         raise NotImplementedError
 
 
-_CARD = {"status": "tested", "author": "VektorRAN contributors"}
+_CARD: dict[str, Any] = {"status": "tested", "author": "VektorRAN contributors"}
 
 
 @register(
@@ -88,7 +88,7 @@ _CARD = {"status": "tested", "author": "VektorRAN contributors"}
     **_CARD,
 )
 class ThroughputReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         u = self._ues(report, view)
         info = ctx.info if ctx is not None else self.info
         assert info is not None
@@ -114,7 +114,9 @@ class PfUtilityReward(RewardTerm):
     class Params(RewardTerm.Params):
         eps_bps: float = Field(1e4, gt=0, description="ε added to R̄.", json_schema_extra={"unit": "bit/s"})
 
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    params: Params
+
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         if ctx is None:
             return 0.0
         u = self._ues(report, view)
@@ -136,12 +138,14 @@ class AlphaUtilityReward(RewardTerm):
         alpha: float = Field(2.0, ge=0, description="Fairness exponent α.")
         eps_mbps: float = Field(1e-2, gt=0, description="ε added to R̄ (Mbit/s).")
 
+    params: Params
+
     def _u(self, x: np.ndarray) -> np.ndarray:
         a = self.params.alpha
         x = x / 1e6 + self.params.eps_mbps
         return np.log(x) if abs(a - 1.0) < 1e-12 else x ** (1.0 - a) / (1.0 - a)
 
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         if ctx is None:
             return 0.0
         u = self._ues(report, view)
@@ -158,7 +162,7 @@ class AlphaUtilityReward(RewardTerm):
     **_CARD,
 )
 class JainReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         x = np.asarray(report.ue["avg_tput_bps"], dtype=float)[self._ues(report, view)]
         if x.size == 0 or not np.any(x > 0):
             return 0.0
@@ -182,7 +186,7 @@ def _violation(report: SlotReport, ctx: SlotContext | None, data: StepData | Non
     **_CARD,
 )
 class DelayViolationReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         r = _violation(report, ctx, data, self._ues(report, view))
         return -float(np.mean(r > 1.0)) if r.size else 0.0
 
@@ -195,7 +199,7 @@ class DelayViolationReward(RewardTerm):
     **_CARD,
 )
 class DelayNormReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         r = _violation(report, ctx, data, self._ues(report, view))
         return -float(np.mean(np.minimum(r, 2.0) / 2.0)) if r.size else 0.0
 
@@ -216,7 +220,7 @@ def _lost_bits(report: SlotReport, u: np.ndarray) -> float:
     **_CARD,
 )
 class DropsReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         u = self._ues(report, view)
         lost = _lost_bits(report, u)
         served = float(np.asarray(report.ue["served_bits"])[u].sum())
@@ -231,7 +235,7 @@ class DropsReward(RewardTerm):
     **_CARD,
 )
 class GbrDeficitReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         if ctx is None:
             return 0.0
         u = self._ues(report, view)
@@ -251,7 +255,7 @@ class GbrDeficitReward(RewardTerm):
     **_CARD,
 )
 class BlerReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         u = self._ues(report, view)
         s = np.asarray(report.ue["scheduled"], dtype=bool)[u]
         if not s.any():
@@ -267,7 +271,7 @@ class BlerReward(RewardTerm):
     **_CARD,
 )
 class RbUsageReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         c = self._cell(view)
         used = float(np.asarray(report.cell["rb_used"])[c])
         return -used / float(np.asarray(report.allocation.rb_owner).shape[1])
@@ -281,7 +285,7 @@ class RbUsageReward(RewardTerm):
     **_CARD,
 )
 class InvalidReward(RewardTerm):
-    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:  # type: ignore[override]
+    def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         n = data.invalid.get(self._cell(view), 0) if data is not None else 0
         return -float(n) / float(np.asarray(report.allocation.rb_owner).shape[1])
 
@@ -308,7 +312,7 @@ class RewardSet:
         spec = dict(spec or {"terms": {"pf_utility": 1.0}})
         if "terms" not in spec:
             spec = {"terms": spec}
-        self.clip: tuple[float, float] | None = tuple(spec["clip"]) if spec.get("clip") else None  # type: ignore[assignment]
+        self.clip: tuple[float, float] | None = tuple(spec["clip"]) if spec.get("clip") else None
         self.scale = float(spec.get("scale", 1.0))
         self.names: list[str] = []
         self.weights: list[float] = []
@@ -320,7 +324,7 @@ class RewardSet:
                 w = w.get("weight", 1.0)
             self.names.append(str(name))
             self.weights.append(float(w))
-            self.terms.append(registry.create("reward", str(name), params))  # type: ignore[arg-type]
+            self.terms.append(cast(RewardTerm, registry.create("reward", str(name), params)))
         self.w = np.asarray(self.weights, dtype=float)
 
     def reset(self, info: Any) -> None:
@@ -331,7 +335,7 @@ class RewardSet:
         self,
         report: SlotReport,
         prev: SlotReport | None,
-        ctx: SlotContext,
+        ctx: SlotContext | None,
         view: CellView,
         data: StepData,
     ) -> tuple[float, np.ndarray]:

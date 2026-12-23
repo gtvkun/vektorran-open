@@ -81,6 +81,8 @@ class Explicit(Component):
                 raise ValueError("wrap_offsets_m must be a non-empty list of [dx, dy]")
             return self
 
+    params: Params
+
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
         cell = np.asarray(p.cell_pos_m, dtype=float)
@@ -88,9 +90,9 @@ class Explicit(Component):
         if p.cell_site is not None:
             site = np.asarray(p.cell_site, dtype=np.int32)
         else:
-            _, site = np.unique(np.round(cell[:, :2], 6), axis=0, return_inverse=True)
-            site = site.ravel().astype(np.int32)
-        n_s = int(site.max()) + 1
+            _, inv = np.unique(np.round(cell[:, :2], 6), axis=0, return_inverse=True)
+            site = inv.ravel().astype(np.int32)
+        n_s = int(np.max(site)) + 1
         site_pos = np.zeros((n_s, 3))
         site_pos[site] = cell
         n_u = ue.shape[0]

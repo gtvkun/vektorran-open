@@ -102,6 +102,8 @@ class AlphaFair(MetricScheduler):
         alpha: float = Field(1.0, ge=0, le=100, description="Fairness exponent α of the utility.")
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
 
+    params: Params
+
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
         w = (avg_slot(ctx) + p.eps) ** (-p.alpha)
@@ -128,6 +130,8 @@ class BlindEqualThroughput(MetricScheduler):
 
     class Params(MetricScheduler.Params):
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
+
+    params: Params
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         return (1.0 / (avg_slot(ctx) + self.params.eps))[:, None]

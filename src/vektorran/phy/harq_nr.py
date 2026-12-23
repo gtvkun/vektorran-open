@@ -172,6 +172,8 @@ class NrHarq(Component):
                 raise ValueError("rv_sequence must be a non-empty sequence of values in {0,1,2,3}")
             return v
 
+    params: Params
+
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

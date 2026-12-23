@@ -216,6 +216,8 @@ class MilpSlotScheduler(MetricScheduler):
         solver: str = Field("HIGHS", description="CVXPY solver name.")
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bit/s) in the PF weight.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         require_cvxpy()

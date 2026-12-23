@@ -70,7 +70,7 @@ def _rhombus(rng: np.random.Generator, origin: Array, az_deg: Array, big_r: floa
 
     PT-BR: Pontos uniformes no losango O, O+R∠(az−60°), O+R∠az, O+R∠(az+60°) (§4.6).
     """
-    n = origin.shape[0]
+    n = int(origin.shape[0])
     u, v = rng.random(n), rng.random(n)
     a1, a3 = np.radians(az_deg - 60.0), np.radians(az_deg + 60.0)
     p1 = big_r * np.column_stack([np.cos(a1), np.sin(a1)])
@@ -83,7 +83,7 @@ def _in_hexagon(rng: np.random.Generator, origin: Array, big_r: float) -> Array:
 
     PT-BR: Pontos uniformes nos hexágonos "pointy-top" centrados em ``origin`` (um de 3 losangos).
     """
-    k = rng.integers(0, 3, origin.shape[0])
+    k = rng.integers(0, 3, int(origin.shape[0]))
     return _rhombus(rng, origin, 30.0 + 120.0 * k, big_r)
 
 
@@ -146,6 +146,8 @@ class Hex38901(Component):
 
     class Params(_HexParams):
         pass
+
+    params: _HexParams
 
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
@@ -249,6 +251,8 @@ class Uma(Hex38901):
     class Params(_HexParams):
         pass
 
+    params: Params
+
 
 @register(
     "deployment",
@@ -271,6 +275,8 @@ class Umi(Hex38901):
         )
         h_bs_m: float = Field(10.0, ge=1, le=150, description="BS antenna height.", json_schema_extra={"unit": "m"})
         min_d2d_m: float = Field(10.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
+
+    params: Params
 
 
 class _RmaParams(_HexParams):
@@ -307,6 +313,8 @@ class Rma(Hex38901):
     class Params(_RmaParams):
         pass
 
+    params: Params
+
 
 @register(
     "deployment",
@@ -333,6 +341,8 @@ class Imt2020DenseUrban(Hex38901):
             0.2, ge=0, le=1, description="Fraction of indoor UEs in high-loss buildings (M.2412-0 Tab. 5b: 20 %)."
         )
 
+    params: Params
+
 
 @register(
     "deployment",
@@ -351,6 +361,8 @@ class Imt2020Rural(Hex38901):
 
     class Params(_RmaParams):
         pass
+
+    params: Params
 
 
 # ----------------------------------------------------------------------------- InH
@@ -400,6 +412,8 @@ class InhOffice(Component):
         )
         d2d_in_max_m: float = Field(0.0, ge=0, description="Unused for InH.", json_schema_extra={"unit": "m"})
 
+    params: Params
+
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
         sx, sy = np.meshgrid(np.asarray(INH_SITE_X_M), np.asarray(INH_SITE_Y_M))
@@ -438,7 +452,7 @@ class InhOffice(Component):
             area_polygon_m=room,
         )
 
-    def _reject(self, rng: np.random.Generator, draw, n: int, sites: Array) -> Array:  # type: ignore[no-untyped-def]
+    def _reject(self, rng: np.random.Generator, draw, n: int, sites: Array) -> Array:
         xy = draw(n)
         for _ in range(_MAX_REJECTION_ROUNDS):
             bad = np.flatnonzero(nearest_site_distance(xy, sites)[0] < self.params.min_d2d_m)

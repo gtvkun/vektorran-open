@@ -207,7 +207,9 @@ class LspCoupledShadowing(_LogNormalBase):
             "of the 2016 calibration campaigns; differs only in the UMa/UMi O2I column). Calibration only.",
         )
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def reset(self, info) -> None:
         super().reset(info)
         self.generator: LspGenerator | None = None
 

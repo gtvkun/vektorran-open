@@ -20,7 +20,7 @@ agregadas / por UE (:meth:`autocov`), todas vetorizadas sobre os UEs.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 from pydantic import Field
@@ -60,9 +60,11 @@ class CsiPredictorBase(Component):
     class Params(ParamsModel):
         history: int = Field(32, ge=2, le=1024, description="Reports kept per UE (ring buffer).")
 
+    params: Params
+
     #: Reports needed before :meth:`_forecast` is used (fewer: last value).
     # PT: Reports necessários antes de usar :meth:`_forecast` (menos: último valor).
-    min_history: ClassVar[int] = 1
+    min_history: int = 1
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

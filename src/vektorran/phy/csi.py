@@ -49,6 +49,8 @@ class IdealCsi(Component):
             1, ge=1, le=320, description="Report periodicity.", json_schema_extra={"unit": "slot"}
         )
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         p = self.params

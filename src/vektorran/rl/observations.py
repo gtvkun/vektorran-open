@@ -205,6 +205,8 @@ class UeFeatures(RlComponent):
         columns: list[str] | None = Field(None, description="Keep only these columns (None = all).")
         slot_type: bool = Field(False, description="Append the duplex slot type column (D/F=1, S=0.5, U=0).")
 
+    params: Params
+
     def _all(self) -> tuple[str, ...]:
         p = self.params
         return UE_FEATURES + (REL_FEATURES if p.relative else ()) + (("slot_type",) if p.slot_type else ())
@@ -233,7 +235,11 @@ class UeFeatures(RlComponent):
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().Box(0.0, 1.0, self.shape(), dtype=np.float32)
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         x = ue_feature_matrix(ctx, v, self.params.csi_age_ref_slots)
         if self.params.relative:
@@ -265,13 +271,19 @@ class UeRbTensor(RlComponent):
     class Params(RlComponent.Params):
         broadcast_ue: bool = Field(False, description="Append the per-UE features to every RB.")
 
+    params: Params
+
     def n_channels(self) -> int:
         return 3 + (len(UE_FEATURES) if self.params.broadcast_ue else 0)
 
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().Box(0.0, 1.0, (self.u_max, info.n_rb, self.n_channels()), dtype=np.float32)
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         info = ctx.info
         nu, nb = ctx.n_ues, info.n_rb
@@ -322,6 +334,8 @@ class GraphObservation(RlComponent):
     class Params(RlComponent.Params):
         k: int = Field(3, ge=1, description="Interfering cells per UE (graph_k).")
 
+    params: Params
+
     def space(self, info: SystemInfo) -> Any:
         sp = gym_spaces()
         um, nb, nc, k = self.u_max, info.n_rb, info.n_cells, min(self.params.k, max(info.n_cells - 1, 1))
@@ -344,7 +358,11 @@ class GraphObservation(RlComponent):
             }
         )
 
-    def observe(self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None) -> Any:
+    # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
+    # PT: mypy: o kind Observation define observe(ctx, last_report), não Component.observe(report)
+    def observe(  # type: ignore[override]
+        self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
+    ) -> Any:
         v = self.view_of(ctx, view)
         info = ctx.info
         nu, nb, nc = ctx.n_ues, info.n_rb, info.n_cells

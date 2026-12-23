@@ -285,7 +285,7 @@ class TypeICodebook:
         return w, idx
 
     # ------------------------------------------------------------------ helpers / auxiliares
-    def convert(self, pmi: np.ndarray, from_rank: np.ndarray, to_rank: np.ndarray) -> np.ndarray:
+    def convert(self, pmi: np.ndarray, from_rank: np.ndarray | int, to_rank: np.ndarray | int) -> np.ndarray:
         """Map PMIs reported for ``from_rank`` to the closest PMI of ``to_rank`` (same beam
         (i11, i12), i13 = 0, i2 clipped) — used when a transmission rank differs from the RI.
 

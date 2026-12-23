@@ -92,11 +92,11 @@ def hex_site_axial(n_rings: int) -> tuple[Array, Array]:
         for r in range(max(-n_rings, -q - n_rings), min(n_rings, -q + n_rings) + 1):
             qs.append(q)
             rs.append(r)
-    q, r = np.asarray(qs, dtype=np.int64), np.asarray(rs, dtype=np.int64)
-    xy = axial_to_xy(q, r, 1.0)
+    qa, ra = np.asarray(qs, dtype=np.int64), np.asarray(rs, dtype=np.int64)
+    xy = axial_to_xy(qa, ra, 1.0)
     ang = np.round(np.mod(np.degrees(np.arctan2(xy[:, 1], xy[:, 0])), 360.0), 9) % 360.0
-    order = np.lexsort((ang, hex_ring(q, r)))
-    return q[order], r[order]
+    order = np.lexsort((ang, hex_ring(qa, ra)))
+    return qa[order], ra[order]
 
 
 def hex_site_positions(n_rings: int, isd_m: float) -> Array:

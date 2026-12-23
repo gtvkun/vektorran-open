@@ -130,7 +130,7 @@ class SetSACPolicy(SACPolicy):
         super().__init__(*args, **kwargs)
 
     def make_actor(self, features_extractor: Any = None) -> Any:
-        actor = super().make_actor(features_extractor)
+        actor: Any = super().make_actor(features_extractor)  # heads replaced below / PT: cabeças trocadas abaixo
         if actor.use_sde:
             raise ValueError("SetSACPolicy does not support gSDE")
         n_feat = _check(self.observation_space, self.action_space, self.n_ues)

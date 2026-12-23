@@ -202,6 +202,8 @@ class _ElementParams(ParamsModel):
 
 
 class _ElementBase(Component):
+    params: _ElementParams
+
     def _lcs(self, theta_deg: Array, phi_deg: Array, orientation_deg: Array) -> tuple[Array, Array, Array]:
         o = np.asarray(orientation_deg, dtype=float).reshape(-1, 3)
         th = np.asarray(theta_deg, dtype=float)
@@ -244,6 +246,8 @@ class Tr38901Element(_ElementBase):
 
     class Params(_ElementParams):
         pass
+
+    params: Params
 
     def gain_db(self, theta_deg: Array, phi_deg: Array, orientation_deg: Array) -> Array:
         th_p, ph_p, _ = self._lcs(theta_deg, phi_deg, orientation_deg)
@@ -328,7 +332,9 @@ class Tr38901Panel(_ElementBase):
                 raise ValueError("pol_slants_deg must have p entries")
             return self
 
-    def __init__(self, params=None, **overrides) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def __init__(self, params=None, **overrides) -> None:
         super().__init__(params, **overrides)
         p = self.params
         d_gh = p.d_gh if p.d_gh is not None else p.n * p.d_h

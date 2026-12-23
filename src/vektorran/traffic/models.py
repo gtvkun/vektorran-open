@@ -178,6 +178,8 @@ class PacketTraffic(Component):
     PT-BR: Base dos componentes de tráfego com fila de pacotes (ver a docstring do módulo).
     """
 
+    params: _QueueParams
+
     MODEL: ClassVar[str] = ""
     Params: ClassVar[type[ParamsModel]] = _QueueParams
 
@@ -240,7 +242,7 @@ class PacketTraffic(Component):
         self.queue = PacketQueue(n, slot_s, p.queue_capacity, pdb_s=pdb_ran_ms / 1e3, full_buffer=fb)
         self._max_bits = None if p.max_queue_bytes is None else np.full(n, 8.0 * p.max_queue_bytes)
 
-    def _ue_rng(self, u: int) -> np.random.Generator:
+    def _ue_rng(self, u: int | np.integer) -> np.random.Generator:
         assert self._entropy is not None
         return np.random.Generator(np.random.PCG64(np.random.SeedSequence(self._entropy, spawn_key=(int(u),))))
 
@@ -398,6 +400,8 @@ class CbrTraffic(PacketTraffic):
             None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
         )
 
+    params: Params
+
 
 @register(
     "traffic",
@@ -436,6 +440,8 @@ class Ftp3Traffic(PacketTraffic):
         pdb_ms: float | None = Field(
             None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
         )
+
+    params: Params
 
 
 @register(
@@ -478,6 +484,8 @@ class VoipTraffic(PacketTraffic):
             None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
         )
 
+    params: Params
+
 
 @register(
     "traffic",
@@ -518,6 +526,8 @@ class NgmnVideoTraffic(PacketTraffic):
             None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
         )
 
+    params: Params
+
 
 @register(
     "traffic",
@@ -553,11 +563,13 @@ class XrTraffic(PacketTraffic):
             10.0, gt=0, description="RAN PDB (TR 38.838: 10 ms VR/AR, 15 ms CG).", json_schema_extra={"unit": "ms"}
         )
 
+    params: Params
+
 
 # ============================================================================ mixture / mistura
 _MODELS = ("full_buffer", "cbr", "ftp3", "voip", "video_ngmn", "xr")
 _DEFAULT_5QI = {"full_buffer": 9, "cbr": 9, "ftp3": 9, "voip": 1, "video_ngmn": 6, "xr": 89}
-_MODEL_PARAMS = {
+_MODEL_PARAMS: dict[str, type[ParamsModel]] = {
     "cbr": CbrTraffic.Params,
     "ftp3": Ftp3Traffic.Params,
     "voip": VoipTraffic.Params,
@@ -669,6 +681,8 @@ class MixTraffic(PacketTraffic):
             if self.assignment == "count" and any(g.count is None for g in self.groups):
                 raise ValueError("assignment=count needs a count in every group")
             return self
+
+    params: Params
 
     def _groups(self) -> list[_GroupSpec]:
         return [

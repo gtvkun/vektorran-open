@@ -42,6 +42,8 @@ class ProportionalFair(MetricScheduler):
         beta: float = Field(1.0, ge=0, description="Exponent of the average throughput.")
         eps_bps: float = Field(1e-9, gt=0, description="Added to R̄ to avoid division by zero.")
 
+    params: Params
+
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
         rate = ctx.rate_rb_bps

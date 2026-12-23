@@ -62,7 +62,7 @@ def stack_space(space: spaces.Space, n: int) -> spaces.Space:
         return spaces.Box(
             np.broadcast_to(space.low, (n, *space.shape)),
             np.broadcast_to(space.high, (n, *space.shape)),
-            dtype=space.dtype,  # type: ignore[arg-type]
+            dtype=space.dtype,
         )
     if isinstance(space, spaces.Discrete):
         return spaces.MultiDiscrete(np.full(n, space.n, dtype=np.int64))
@@ -98,7 +98,7 @@ class VektorRanEnv(gym.Env):
     PT-BR: Ambiente de escalonamento de agente único (uma ou várias células centralizadas).
     """
 
-    metadata = {"render_modes": []}
+    metadata: dict[str, Any] = {"render_modes": []}
 
     def __init__(self, scenario: Any = "drl_small", **kwargs: Any):
         super().__init__()

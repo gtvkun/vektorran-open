@@ -29,6 +29,7 @@ Tudo aqui é puro e vetorizado (broadcasting do NumPy); o ``round`` da norma é 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -66,7 +67,7 @@ _NAN = np.nan
 # ----------------------------------------------------------------------------- CQI tables
 # rows: (Qm, R*1024); row 0 = out of range.
 # PT: tabelas CQI — linhas: (Qm, R*1024); linha 0 = fora da faixa.
-_CQI_RAW = {
+_CQI_RAW: dict[int, list[tuple[int, float]]] = {
     1: [(2, 78), (2, 120), (2, 193), (2, 308), (2, 449), (2, 602), (4, 378), (4, 490), (4, 616),
         (6, 466), (6, 567), (6, 666), (6, 772), (6, 873), (6, 948)],
     2: [(2, 78), (2, 193), (2, 449), (4, 378), (4, 490), (4, 616), (6, 466), (6, 567), (6, 666),
@@ -78,7 +79,7 @@ _CQI_RAW = {
 # ----------------------------------------------------------------------------- MCS tables
 # valid rows (Qm, R*1024), then the Qm of the reserved rows.
 # PT: tabelas MCS — linhas válidas (Qm, R*1024), depois o Qm das linhas reservadas.
-_MCS_RAW = {
+_MCS_RAW: dict[int, tuple[list[tuple[int, float]], list[int]]] = {
     1: (
         [(2, 120), (2, 157), (2, 193), (2, 251), (2, 308), (2, 379), (2, 449), (2, 526), (2, 602),
          (2, 679), (4, 340), (4, 378), (4, 434), (4, 490), (4, 553), (4, 616), (4, 658), (6, 438),
@@ -103,8 +104,10 @@ _MCS_RAW = {
 }  # fmt: skip
 
 
-def _table(rows: list[tuple[float, float]], head: list[tuple[float, float]], tail_qm: list[int]) -> np.ndarray:
-    arr = [(q, r, q * r / 1024.0) for q, r in head + rows]
+def _table(
+    rows: Sequence[tuple[float, float]], head: Sequence[tuple[float, float]], tail_qm: Sequence[int]
+) -> np.ndarray:
+    arr = [(q, r, q * r / 1024.0) for q, r in [*head, *rows]]
     arr += [(q, _NAN, _NAN) for q in tail_qm]
     return np.array(arr, dtype=np.float64)
 
@@ -165,7 +168,7 @@ CQI_TO_MODCOD: dict[int, np.ndarray] = {t: _map(v) for t, v in CQI_TABLES.items(
 # DFT-s-OFDM, 64QAM) com q = 2 (tp-pi2BPSK não configurado): linhas 0..27 válidas, 28..31 reservadas (Qm q, 2,
 # 4, 6). Todo par (Qm, R) já está no conjunto unificado de modcods (é a tabela 1 sem (6, 438)), então as curvas
 # de BLER das tabelas de DL valem. O PUSCH CP-OFDM usa as tabelas 1..3 (TS 38.214 §6.1.4.1).
-_MCS_UL_TP = (
+_MCS_UL_TP: tuple[list[tuple[int, float]], list[int]] = (
     [(2, 120), (2, 157), (2, 193), (2, 251), (2, 308), (2, 379), (2, 449), (2, 526), (2, 602),
      (2, 679), (4, 340), (4, 378), (4, 434), (4, 490), (4, 553), (4, 616), (4, 658), (6, 466),
      (6, 517), (6, 567), (6, 616), (6, 666), (6, 719), (6, 772), (6, 822), (6, 873), (6, 910),

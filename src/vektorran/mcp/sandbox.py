@@ -406,6 +406,8 @@ def _windows_job(proc: subprocess.Popen, memory_bytes: int, cpu_s: float) -> Any
     PT-BR: Coloca ``proc`` num Job Object: limites de memória e tempo de CPU, sem processos filhos, morto ao
     fechar.
     """
+    if sys.platform != "win32":  # only called on Windows / PT: só chamada no Windows
+        raise OSError("Job Objects exist only on Windows")
     import ctypes
     from ctypes import wintypes
 
@@ -458,7 +460,9 @@ def _windows_job(proc: subprocess.Popen, memory_bytes: int, cpu_s: float) -> Any
     if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
         k32.CloseHandle(job)
         raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
-    if not k32.AssignProcessToJobObject(job, int(proc._handle)):  # type: ignore[attr-defined]
+    # mypy: Popen._handle is a private Windows attribute, absent from the stubs (unchecked on other platforms)
+    # PT: mypy: Popen._handle é um atributo privado do Windows, ausente dos stubs (não verificado em outras plataformas)
+    if not k32.AssignProcessToJobObject(job, int(proc._handle)):  # type: ignore[attr-defined, unused-ignore]
         k32.CloseHandle(job)
         raise OSError(ctypes.get_last_error(), "AssignProcessToJobObject failed")
     return (k32, job)
@@ -786,6 +790,8 @@ def _python_roots() -> list[str]:
 
 
 def _set_limits(cpu_s: float, memory_bytes: int) -> None:  # pragma: no cover - runs in the subprocess
+    if sys.platform == "win32":  # Windows: Job Object set by the parent / PT: Windows: Job Object definido pelo pai
+        return
     try:
         import resource
     except ImportError:  # Windows: Job Object set by the parent
@@ -914,7 +920,7 @@ def _child(argv: list[str]) -> int:  # pragma: no cover - runs in the subprocess
     out = open(spec["result"], "w", encoding="utf-8")  # opened before the guard
     # PT: aberto antes da guarda
     try:
-        sys.stdin = None  # type: ignore[assignment]
+        sys.stdin = None
         _set_limits(spec["cpu_s"], spec["memory_bytes"])
         _wait_for_job()
         _preimport(spec["op"])
@@ -930,10 +936,11 @@ def _child(argv: list[str]) -> int:  # pragma: no cover - runs in the subprocess
     except BaseException as exc:  # report everything to the parent
         # PT: relatar tudo ao pai
         code = 1
-        if isinstance(getattr(exc, "code", None), str):  # ToolError
+        exc_code = getattr(exc, "code", None)
+        if isinstance(exc_code, str):  # ToolError
             # PT: ToolError / StudyError: manter o erro estruturado
             msg = getattr(exc, "message", None) or str(exc)
-            result = {"error": {"code": exc.code, "message": msg, "details": getattr(exc, "details", {}) or {}}}
+            result = {"error": {"code": exc_code, "message": msg, "details": getattr(exc, "details", {}) or {}}}
         else:
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "results": []}
     out.write(json.dumps(result, default=str))

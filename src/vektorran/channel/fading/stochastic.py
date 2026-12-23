@@ -209,7 +209,9 @@ class Stochastic38901Fading(RayFadingBase):
             "of the 2016 calibration campaigns; UMa/UMi O2I only). Must match shadowing/lsp_coupled. Calibration only.",
         )
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def reset(self, info) -> None:
         super().reset(info)
         self._pairs = _Pairs()
         self._gen: LspGenerator | None = None
@@ -260,7 +262,7 @@ class Stochastic38901Fading(RayFadingBase):
                     pts.append(np.asarray(lay.cell_pos_m, dtype=float)[:, :2])
                 allp = np.concatenate(pts)
                 lo, hi = allp.min(axis=0) - 200.0, allp.max(axis=0) + 200.0
-                seed = int(hash_uniform(self._seed, _SALT["lsp"])[0] * 2**62)  # type: ignore[arg-type]
+                seed = int(hash_uniform(self._hseed, _SALT["lsp"])[0] * 2**62)
                 bbox = (lo[0], lo[1], hi[0], hi[1])
                 gen = LspGenerator(
                     self.scenario,
@@ -289,10 +291,10 @@ class Stochastic38901Fading(RayFadingBase):
         if not self.params.spatial_consistency:
             f = hash_normal if normal else hash_uniform
             return f(
-                self._seed, _SALT[var], sub, keys[:, None].astype(np.uint64), np.arange(n, dtype=np.uint64)[None, :]
-            )  # type: ignore[arg-type]
+                self._hseed, _SALT[var], sub, keys[:, None].astype(np.uint64), np.arange(n, dtype=np.uint64)[None, :]
+            )
         if self._ssp_bank is None:
-            seed = int(hash_uniform(self._seed, _SALT[var] + 1000)[0] * 2**62)  # type: ignore[arg-type]
+            seed = int(hash_uniform(self._hseed, _SALT[var] + 1000)[0] * 2**62)
             self._ssp_bank = CorrelatedFieldBank((-1.0, -1.0, 1.0, 1.0), seed=seed, method="sos",
                                                  n_sinusoids=self.params.ssp_sinusoids)  # fmt: skip
         out = np.empty((keys.size, n))
@@ -413,7 +415,7 @@ class Stochastic38901Fading(RayFadingBase):
         np.put_along_axis(rest_mask, top2, False, axis=1)
         rest = np.argsort(np.where(rest_mask, np.arange(n_max)[None, :], n_max + np.arange(n_max)[None, :]), axis=1)
         slot = np.concatenate([top2, rest[:, : n_max - 2]], axis=1)
-        mirror = np.where(hash_uniform(self._seed, _SALT["mirror"], keys[:, None].astype(np.uint64),  # type: ignore[arg-type]
+        mirror = np.where(hash_uniform(self._hseed, _SALT["mirror"], keys[:, None].astype(np.uint64),
                                        np.arange(n_max, dtype=np.uint64)[None, :]) < 0.5, -1.0, 1.0)  # fmt: skip
         d3d0 = geo.d3d
         bs_xy = geo.ue_xy - geo.d2d[:, None] * np.column_stack([np.cos(np.radians(geo.aod_los)),
@@ -462,7 +464,7 @@ class Stochastic38901Fading(RayFadingBase):
         qq = np.arange(M_RAYS, dtype=np.uint64)[None, None, :]
         perm = {}
         for j, d in enumerate(("aoa", "zoa", "zod")):
-            u = hash_uniform(self._seed, _SALT["perm"], j, keys[:, None, None], cl, qq)  # type: ignore[arg-type]
+            u = hash_uniform(self._hseed, _SALT["perm"], j, keys[:, None, None], cl, qq)
             perm[d] = np.argsort(grp[None] * 2.0 + u, axis=2)
         alpha = _ALPHA_POS
         ray = {
@@ -489,16 +491,17 @@ class Stochastic38901Fading(RayFadingBase):
         power[:, 1:] = np.repeat(g("p") * scale[:, None] / M_RAYS, M_RAYS, axis=1)
         # ---- step 9: XPR, step 10: phases
         # PT: ---- passo 9: XPR, passo 10: fases
-        xn = hash_normal(self._seed, _SALT["xpr"], keys[:, None, None], cl, qq)  # type: ignore[arg-type]
+        xn = hash_normal(self._hseed, _SALT["xpr"], keys[:, None, None], cl, qq)
         x_db = P["xpr_mu"][pr][:, None, None] + P["xpr_sigma"][pr][:, None, None] * xn
         inv_xpr = np.empty((k, n_r))
         inv_xpr[:, 0] = 0.0
         inv_xpr[:, 1:] = (10.0 ** (-x_db / 20.0)).reshape(k, -1)
-        u = hash_uniform(self._seed, _SALT["phase"], keys[:, None, None, None], cl[..., None], qq[..., None],  # type: ignore[arg-type]
+        u = hash_uniform(self._hseed, _SALT["phase"], keys[:, None, None, None], cl[..., None], qq[..., None],
                          np.arange(4, dtype=np.uint64)[None, None, None, :])  # fmt: skip
         phases = np.empty((k, n_r, 4))
         phases[:, 1:] = ((2.0 * u - 1.0) * np.pi).reshape(k, -1, 4)
-        lam = SPEED_OF_LIGHT / self.info.fc_hz  # type: ignore[union-attr]
+        assert self.info is not None
+        lam = SPEED_OF_LIGHT / self.info.fc_hz
         phases[:, 0, :] = (-2.0 * np.pi * P["d3d0"][pr] / lam)[:, None]  # eq. 7.5-29
         # ---- delays per path (eq. 7.5-26/27); relative to the pair's reference delay
         # PT: ---- atrasos por caminho (eq. 7.5-26/27); relativos ao atraso de referência do par

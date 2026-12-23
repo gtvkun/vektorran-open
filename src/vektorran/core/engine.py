@@ -76,7 +76,7 @@ import dataclasses
 import warnings
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import scipy.sparse as sp
@@ -88,13 +88,29 @@ from vektorran.core.events import EventQueue
 from vektorran.core.interfaces import (
     Allocation,
     AllocationError,
+    Antenna,
+    Association,
+    Csi,
+    Deployment,
+    Duplex,
+    Fading,
     FadingOutput,
+    Harq,
     HoEvents,
     Layout,
+    LinkAbstraction,
+    LinkAdaptation,
+    Los,
+    Metric,
+    Mobility,
+    Pathloss,
+    Scheduler,
+    Shadowing,
     SinrMeasurement,
     SlotContext,
     SlotReport,
     SystemInfo,
+    Traffic,
 )
 from vektorran.core.results import Results, ResultsRecorder, build_provenance
 from vektorran.core.rng import RngStreams
@@ -310,24 +326,30 @@ class Simulator:
         for path, kind, spec in cfg.components():
             comps[path] = self._make(kind, spec)
         self.components = comps
-        self.deployment = comps["deployment"]
-        self.mobility = comps["mobility"]
-        self.los_model = comps["channel.los"]
-        self.pathloss = comps["channel.pathloss"]
-        self.shadowing = comps["channel.shadowing"]
-        self.fading = comps["channel.fading"]
-        self.antenna = comps["antenna"]
-        self.csi = comps["phy.csi"]
-        self.link = comps["phy.link_abstraction"]
-        self.la = comps["phy.link_adaptation"]
-        self.harq = comps["phy.harq"]
-        self.scheduler = comps["mac.scheduler"]
-        self.traffic = comps["traffic"]
-        self.association = comps["rrm.association"]
-        self.handover = comps.get("rrm.handover")
-        self.metrics = [c for p, c in comps.items() if p.startswith("metrics[")]
+        # the registry builds plain ``Component`` objects; each slot is typed by the Protocol of its kind
+        # (``core.interfaces``), which the catalog contract tests check at run time
+        # PT: o registro constrói objetos ``Component``; cada posição é tipada pelo Protocol do seu kind
+        # (``core.interfaces``), que os testes de contrato do catálogo verificam em tempo de execução
+        self.deployment = cast(Deployment, comps["deployment"])
+        self.mobility = cast(Mobility, comps["mobility"])
+        self.los_model = cast(Los, comps["channel.los"])
+        self.pathloss = cast(Pathloss, comps["channel.pathloss"])
+        self.shadowing = cast(Shadowing, comps["channel.shadowing"])
+        self.fading = cast(Fading, comps["channel.fading"])
+        self.antenna = cast(Antenna, comps["antenna"])
+        self.csi = cast(Csi, comps["phy.csi"])
+        self.link = cast(LinkAbstraction, comps["phy.link_abstraction"])
+        self.la = cast(LinkAdaptation, comps["phy.link_adaptation"])
+        self.harq = cast(Harq, comps["phy.harq"])
+        self.scheduler = cast(Scheduler, comps["mac.scheduler"])
+        self.traffic = cast(Traffic, comps["traffic"])
+        self.association = cast(Association, comps["rrm.association"])
+        #: optional; besides the Protocol, the engine reads ``serving`` / ``interrupted`` (``handover.md``)
+        # PT: opcional; além do Protocol, o motor lê ``serving`` / ``interrupted`` (``handover.md``)
+        self.handover: Any = cast(Any, comps.get("rrm.handover"))
+        self.metrics = cast(list[Metric], [c for p, c in comps.items() if p.startswith("metrics[")])
 
-        layout: Layout = self.deployment.place(self.rng["deployment"])  # type: ignore[attr-defined]
+        layout: Layout = self.deployment.place(self.rng["deployment"])
         _check_layout(layout)
         self.layout = layout
         car, phy = cfg.carrier, cfg.phy
@@ -390,7 +412,7 @@ class Simulator:
         # v1.4 uplink: link ul/both (UL path) and the optional duplex pattern
         # PT: v1.4 uplink: link ul/both (caminho UL) e o padrão de duplexação opcional
         self.link_mode = cfg.link
-        self.duplex = comps.get("uplink.duplex")
+        self.duplex = cast("Duplex | None", comps.get("uplink.duplex"))
         # TDD-aware DL HARQ/CSI timing (uplink.md §8.1); after reset, a no-op with FDD / no duplex
         # PT: temporização de HARQ/CSI de DL ciente do TDD (uplink.md §8.1); após o reset; nada muda com FDD
         from vektorran.uplink.duplex import attach_duplex
@@ -424,7 +446,7 @@ class Simulator:
         self.ues = UeState(
             pos_m=ue_pos,
             vel_mps=np.array(
-                self.mobility.init_velocity(ue_pos, self.rng["mobility"]),  # type: ignore[attr-defined]
+                self.mobility.init_velocity(ue_pos, self.rng["mobility"]),
                 dtype=float,
             ),
             indoor=np.asarray(layout.ue_indoor, dtype=bool),
@@ -432,19 +454,20 @@ class Simulator:
         )
         # optional v1.1 keywords, passed only to components that accept them
         # PT: palavras-chave opcionais da v1.1, passadas só aos componentes que as aceitam
-        self._pl_kw = {k for k in ("ue_idx", "cell_site") if accepts(self.pathloss.compute, k)}  # type: ignore[attr-defined]
-        self._csi_rng = accepts(self.csi.measure, "rng")  # type: ignore[attr-defined]
+        self._pl_kw = {k for k in ("ue_idx", "cell_site") if accepts(self.pathloss.compute, k)}
+        self._csi_rng = accepts(self.csi.measure, "rng")
         tb = self.ul.tb if self.link_mode == "ul" else self._tb
+        assert tb is not None, "a TB pipeline exists for every link mode"
         self._harq_modcod = tb.harq_modcod
         self._traffic_tx_slot = tb.traffic_tx_slot
         self._la_reset = getattr(self.la, "reset_offset", None)
         self._los_kw = (
-            {k for k in ("ue_idx", "ue_pos_m") if accepts(self.los_model.sample, k)}  # type: ignore[attr-defined]
+            {k for k in ("ue_idx", "ue_pos_m") if accepts(self.los_model.sample, k)}
             if hasattr(self.los_model, "sample")
             else set()
         )
-        self._ho_rng = self.handover is not None and accepts(self.handover.start, "rng")  # type: ignore[attr-defined]
-        self._ho_step_rng = self.handover is not None and accepts(self.handover.step, "rng")  # type: ignore[attr-defined]
+        self._ho_rng = self.handover is not None and accepts(self.handover.start, "rng")
+        self._ho_step_rng = self.handover is not None and accepts(self.handover.step, "rng")
         self._csi_invalidate = getattr(self.csi, "invalidate", None)
         self._rx_cache: dict[str, Any] = {}
         self._rxp: RxPower | None = None
@@ -464,13 +487,13 @@ class Simulator:
         self._init_links()
         rsrp = self.rsrp_dbm()
         self._set_serving(
-            self.association.associate(rsrp, self.sinr_wb_matrix_db(), self.cell_bias_db, self.rng["association"])  # type: ignore[attr-defined]
+            self.association.associate(rsrp, self.sinr_wb_matrix_db(), self.cell_bias_db, self.rng["association"])
         )
         if self.handover is not None:
             if self._ho_rng:
-                self.handover.start(self.ues.serving_cell.copy(), rsrp, rng=self.rng["handover"])  # type: ignore[attr-defined]
+                self.handover.start(self.ues.serving_cell.copy(), rsrp, rng=self.rng["handover"])
             else:
-                self.handover.start(self.ues.serving_cell.copy(), rsrp)  # type: ignore[attr-defined]
+                self.handover.start(self.ues.serving_cell.copy(), rsrp)
 
         self.recorder: ResultsRecorder | None = None
         if cfg.results.record:
@@ -535,7 +558,7 @@ class Simulator:
         indoor = ues.indoor[cols]
         d2d_in = lay.ue_d2d_in_m[cols] if lay.ue_d2d_in_m is not None else None
         d2d_out = d2d - d2d_in[None, :] if d2d_in is not None else d2d
-        p_los = np.asarray(self.los_model.p_los(d2d_out, cells.height_m, pos[:, 2], indoor), dtype=float)  # type: ignore[attr-defined]
+        p_los = np.asarray(self.los_model.p_los(d2d_out, cells.height_m, pos[:, 2], indoor), dtype=float)
         rng_ch = self.rng["channel"]
         pl_kw: dict[str, Any] = {}
         if "ue_idx" in self._pl_kw:
@@ -548,7 +571,7 @@ class Simulator:
                 los_kw["ue_idx"] = cols
             if "ue_pos_m" in self._los_kw:
                 los_kw["ue_pos_m"] = pos
-            los = np.asarray(self.los_model.sample(p_los, rng_ch, cells.site, **los_kw), dtype=bool)  # type: ignore[attr-defined]
+            los = np.asarray(self.los_model.sample(p_los, rng_ch, cells.site, **los_kw), dtype=bool)
         else:  # one U(0,1) per (site, UE): co-sited cells share the LOS state
             # PT: um U(0,1) por (sítio, UE): células co-localizadas compartilham o estado LOS
             u = rng_ch.random((info.n_sites, cols.size))
@@ -557,7 +580,7 @@ class Simulator:
         if ue_idx is not None:
             self._warn_los_redraw(p_los)
         pl = np.asarray(
-            self.pathloss.compute(  # type: ignore[attr-defined]
+            self.pathloss.compute(
                 d2d,
                 d3d,
                 cells.height_m,
@@ -574,7 +597,7 @@ class Simulator:
             dtype=float,
         )
         sf = np.asarray(
-            self.shadowing.sample(  # type: ignore[attr-defined]
+            self.shadowing.sample(
                 pos,
                 los,
                 self.rng["shadowing"],
@@ -585,7 +608,7 @@ class Simulator:
             ),
             dtype=float,
         )
-        g = np.asarray(self.antenna.gain_db(theta, phi, self.cell_orientation_deg), dtype=float)  # type: ignore[attr-defined]
+        g = np.asarray(self.antenna.gain_db(theta, phi, self.cell_orientation_deg), dtype=float)
         coupling = g - pl + sf
         rx_dbm = (cells.tx_power_dbm - 10.0 * np.log10(info.n_rb))[:, None] + coupling
         for name, val in (
@@ -710,7 +733,7 @@ class Simulator:
         # 1. mobility  /  2. large scale for UEs that moved enough
         # PT: 1. mobilidade  /  2. grande escala para os UEs que se moveram o suficiente
         if slot > 0:
-            new_pos, new_vel = self.mobility.update(ues.pos_m, ues.vel_mps, T, self.rng["mobility"])  # type: ignore[attr-defined]
+            new_pos, new_vel = self.mobility.update(ues.pos_m, ues.vel_mps, T, self.rng["mobility"])
             if new_pos is not ues.pos_m:
                 new_pos = np.asarray(new_pos, dtype=float)
                 self.moved_m += np.hypot(*(new_pos[:, :2] - ues.pos_m[:, :2]).T)
@@ -727,26 +750,24 @@ class Simulator:
                     mark(due)
                 if self.handover is None:
                     self._set_serving(
-                        self.association.associate(  # type: ignore[attr-defined]
-                            self.rsrp_dbm(), None, self.cell_bias_db, self.rng["association"]
-                        )
+                        self.association.associate(self.rsrp_dbm(), None, self.cell_bias_db, self.rng["association"])
                     )
                 self._update_geometry_sinr()
         if self.handover is not None:
             rsrp = self.rsrp_dbm()
             if self._ho_step_rng:
-                self._ho_events = self.handover.step(slot, rsrp, self.wideband_sinr_db, rng=self.rng["handover"])  # type: ignore[attr-defined]
+                self._ho_events = self.handover.step(slot, rsrp, self.wideband_sinr_db, rng=self.rng["handover"])
             else:
-                self._ho_events = self.handover.step(slot, rsrp, self.wideband_sinr_db)  # type: ignore[attr-defined]
-            self._set_serving(self.handover.serving)  # type: ignore[attr-defined]
-            self.eligible_base = ~np.asarray(self.handover.interrupted, dtype=bool)  # type: ignore[attr-defined]
+                self._ho_events = self.handover.step(slot, rsrp, self.wideband_sinr_db)
+            self._set_serving(self.handover.serving)
+            self.eligible_base = ~np.asarray(self.handover.interrupted, dtype=bool)
 
         # 3. fading (MIMO path: channel matrices; the SISO-equivalent gains feed RxPower)
         # PT: 3. desvanecimento (caminho MIMO: matrizes de canal; os ganhos SISO equivalentes alimentam o RxPower)
         if self._mimo is not None:
             fo = self._mimo.update_channel(self.fading, self.links, self.t_s, self.rng["fading"])
         else:
-            fo = self.fading.channel(self.links, self.t_s, self.rng["fading"])  # type: ignore[attr-defined]
+            fo = self.fading.channel(self.links, self.t_s, self.rng["fading"])
         if self.link_mode == "ul":
             ctx = self.ul.begin(slot, self.t_s, fo)
             self._ctx = ctx
@@ -756,7 +777,7 @@ class Simulator:
 
         # 4. traffic
         # PT: 4. tráfego
-        self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])  # type: ignore[attr-defined]
+        self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])
 
         # 5. CSI (measurement with the previous slot's load or full load) -> LA estimates
         # PT: 5. CSI (medição com a carga do slot anterior ou plena carga) -> estimativas da LA
@@ -776,12 +797,14 @@ class Simulator:
         else:
             m = SinrMeasurement(slot=slot, sinr_rb_lin=self._sinr_rb(active), interference=kind)
         if self._csi_rng:
-            self.csi.measure(slot, m, rng=self.rng["csi"])  # type: ignore[attr-defined]
+            # mypy: optional keyword, checked by accepts(); not in the Csi Protocol
+            # PT: mypy: palavra-chave opcional, verificada por accepts(); fora do Protocol Csi
+            self.csi.measure(slot, m, rng=self.rng["csi"])  # type: ignore[call-arg]
         else:
-            self.csi.measure(slot, m)  # type: ignore[attr-defined]
-        csi = self.csi.available(slot)  # type: ignore[attr-defined]
+            self.csi.measure(slot, m)
+        csi = self.csi.available(slot)
         ri = np.asarray(csi.ri) if csi.ri is not None else np.ones(info.n_ues)
-        est = self.la.rb_estimates(csi, np.minimum(np.maximum(ri, 1), info.max_layers))  # type: ignore[attr-defined]
+        est = self.la.rb_estimates(csi, np.minimum(np.maximum(ri, 1), info.max_layers))
         bits = est.bits
         rate = bits / T
 
@@ -798,15 +821,15 @@ class Simulator:
             rate_rb_bps=rate,
             avg_tput_bps=self.avg_tput_bps,
             wideband_sinr_db=self.wideband_sinr_db,
-            buffer_bits=np.asarray(self.traffic.buffer_bits()),  # type: ignore[attr-defined]
-            hol_delay_s=np.asarray(self.traffic.hol_delay_s(self.t_s)),  # type: ignore[attr-defined]
-            deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(self.t_s)),  # type: ignore[attr-defined]
-            qos=self.traffic.qos(),  # type: ignore[attr-defined]
-            harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),  # type: ignore[attr-defined]
+            buffer_bits=np.asarray(self.traffic.buffer_bits()),
+            hol_delay_s=np.asarray(self.traffic.hol_delay_s(self.t_s)),
+            deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(self.t_s)),
+            qos=self.traffic.qos(),
+            harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),
             retx=pending_retx(self.harq, slot, self.eligible_base),
             rng=self.rng["scheduler"],
-            link_adaptation=self.la,  # type: ignore[arg-type]
-            link_abstraction=self.link,  # type: ignore[arg-type]
+            link_adaptation=self.la,
+            link_abstraction=self.link,
         )
         if self.ul is not None:  # link: both
             self.ul_ctx = self.ul.begin(slot, self.t_s, fo)
@@ -829,7 +852,7 @@ class Simulator:
 
         PT-BR: v1.4: o DL pode transmitir no ``slot`` (default: o atual) — False só nos slots UL de um padrão TDD.
         """
-        return self.duplex is None or bool(self.duplex.dl_active(self.slot if slot is None else slot))  # type: ignore[attr-defined]
+        return self.duplex is None or bool(self.duplex.dl_active(self.slot if slot is None else slot))
 
     def end_slot(self, alloc: Allocation, ul_allocation: Allocation | None = None) -> SlotReport:
         """Steps 7–10 for the given allocation; advances time by one slot. v1.4: with ``link: ul``
@@ -892,7 +915,7 @@ class Simulator:
                 serv,
                 out,
                 alloc,
-                np.asarray(self.traffic.buffer_bits()),  # type: ignore[attr-defined]
+                np.asarray(self.traffic.buffer_bits()),
                 self.wideband_sinr_db,
                 self.avg_tput_bps,
                 qos_group(ctx.qos, n_u),
@@ -922,7 +945,7 @@ class Simulator:
         for path, c in self.components.items():
             c.observe(ul_rep if ul_rep is not None and path.startswith("uplink.") else report)
         for m in self.metrics:
-            m.on_slot(report)  # type: ignore[attr-defined]
+            m.on_slot(report)
         if self.recorder is not None:
             self.recorder.on_slot(report)
         for obs in self._observers:
@@ -963,7 +986,7 @@ class Simulator:
         elif not self.dl_active():
             alloc = Allocation.empty(self.info.n_cells, self.info.n_ues, self.info.n_rb)
         else:
-            alloc = self.scheduler.allocate(ctx)  # type: ignore[attr-defined]
+            alloc = self.scheduler.allocate(ctx)
         if self.link_mode == "both":
             if ul_action is not None and self.ul_ctx is not None:
                 self.ul_ctx.action = ul_action
@@ -986,7 +1009,7 @@ class Simulator:
     def summary(self) -> dict[str, float]:
         out: dict[str, float] = {"n_slots": float(self.slot)}
         for m in self.metrics:
-            out.update(m.summary())  # type: ignore[attr-defined]
+            out.update(m.summary())
         return out
 
     def provenance(self) -> dict[str, Any]:

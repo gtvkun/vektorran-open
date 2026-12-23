@@ -90,7 +90,9 @@ class BlockFading(Component):
             json_schema_extra={"unit": "dB"},
         )
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    params: Params
+
+    def reset(self, info) -> None:
         super().reset(info)
         self._g: np.ndarray | None = None
         self._blk: np.ndarray | None = None

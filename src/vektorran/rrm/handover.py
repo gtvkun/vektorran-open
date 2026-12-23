@@ -148,7 +148,7 @@ class _Events:
     def __init__(self) -> None:
         self.parts: list[tuple[Array, Array, Array, Array, Array, str]] = []
 
-    def add(self, ue: Array, src: Array, tgt: Array, t_trig: Array | int, t_exec: Array | int, kind: str) -> None:
+    def add(self, ue: Array, src: Array, tgt: Array | int, t_trig: Array | int, t_exec: Array | int, kind: str) -> None:
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:
             return
@@ -317,6 +317,8 @@ class A3Handover(Component):
             if self.q_in_db < self.q_out_db:
                 raise ValueError("q_in_db must be >= q_out_db")
             return self
+
+    params: Params
 
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def reset(self, info: SystemInfo) -> None:

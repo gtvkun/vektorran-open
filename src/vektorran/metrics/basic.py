@@ -52,6 +52,8 @@ class ThroughputMetric(_UeAccumulator):
     class Params(ParamsModel):
         percentiles: list[float] = Field([5.0, 50.0, 95.0], description="UE throughput percentiles.")
 
+    params: Params
+
     def summary(self) -> dict[str, float]:
         t = self.ue_tput_bps() / 1e6
         out = {"mean_ue_tput_mbps": float(t.mean()) if t.size else 0.0}

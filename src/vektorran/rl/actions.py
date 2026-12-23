@@ -104,6 +104,8 @@ class ScoresAction(ActionBase):
         score_map: Literal["pf_mult", "raw", "softmax_share"] = Field("pf_mult", description="Score → metric map.")
         kappa: float = Field(3.0, ge=0, description="Gain κ of exp(κ·a) / softmax(κ·a).")
 
+    params: Params
+
     def shape(self, info: SystemInfo) -> tuple[int, ...]:
         return (self.u_max,) if self.params.score_shape == "ue" else (self.u_max, info.n_rb)
 
@@ -185,6 +187,8 @@ class ScoresAction(ActionBase):
 class RbDiscreteAction(ActionBase):
     class Params(ActionBase.Params):
         invalid_policy: Literal["fallback", "empty"] = Field("fallback", description="Treatment of invalid choices.")
+
+    params: Params
 
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().MultiDiscrete(np.full(info.n_rb, self.u_max + 1, dtype=np.int64))
@@ -268,6 +272,8 @@ class RuleChoiceAction(ActionBase):
             description="Scheduler names (or {name, params}) to choose from.",
         )
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self.labels, self.rules = _make_rules(list(self.params.rules), info, self.layout)
@@ -319,6 +325,8 @@ class MetricWeightsAction(ActionBase):
         normalized: bool = Field(
             True, description="Symmetric Box(-1, 1) remapped to [low, high] (False: Box(low, high), w = a)."
         )
+
+    params: Params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -403,6 +411,8 @@ class LaOffsetAction(ActionBase):
     class Params(ActionBase.Params):
         max_offset_db: float = Field(3.0, gt=0, description="Δ: offset for a = ±1.", json_schema_extra={"unit": "dB"})
 
+    params: Params
+
     def space(self, info: SystemInfo) -> Any:
         return gym_spaces().Box(-1.0, 1.0, (self.u_max,), dtype=np.float32)
 
@@ -445,6 +455,8 @@ class HierarchicalAction(ActionBase):
         )
         n_high: int = Field(10, ge=1, description="Slots between high-level decisions.")
         kappa: float = Field(3.0, ge=0, description="Gain κ of the low-level modulation.")
+
+    params: Params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

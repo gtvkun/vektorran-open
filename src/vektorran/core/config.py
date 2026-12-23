@@ -118,7 +118,7 @@ def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
     n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
     if n is None:
-        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))  # type: ignore[call-overload]
+        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))
     if n is not None:
         return int(n)
     return max(1, math.floor(0.9 * bandwidth_mhz * 1e6 / (12 * scs_khz * 1e3)))
@@ -187,7 +187,9 @@ class SimulationConfig(_Section):
         if self.numerology is None and self.scs_khz is None:
             self.numerology = 0
         if self.numerology is None:
-            mu = math.log2(float(self.scs_khz) / 15.0)  # type: ignore[arg-type]
+            scs = self.scs_khz
+            assert scs is not None  # both None was handled above / PT: os dois None foram tratados acima
+            mu = math.log2(float(scs) / 15.0)
             if not mu.is_integer() or not 0 <= mu <= 6:
                 raise ValueError(f"scs_khz={self.scs_khz} is not 15*2^mu")
             self.numerology = int(mu)
@@ -369,7 +371,7 @@ class UplinkConfig(_Section):
             for key in ("duplex", "power_control", "bsr", "csi"):
                 v = data.get(key)
                 if isinstance(v, Mapping) and "name" not in v:
-                    default = cls.model_fields[key].default_factory()  # type: ignore[misc]
+                    default = cls.model_fields[key].get_default(call_default_factory=True)
                     data[key] = {"name": default.name, "params": {**default.params, **dict(v.get("params") or {})}}
         return data
 
@@ -560,7 +562,7 @@ def _validate_spec(spec: ComponentSpec, kind: str, where: str) -> None:
         p = cls.Params.model_validate(spec.params)
     except Exception as exc:
         raise ValueError(f"{where} ({kind}/{spec.name}) invalid params: {exc}") from None
-    spec.name = cls.name  # type: ignore[attr-defined]  # aliases (e.g. "pf") -> canonical name
+    spec.name = cls.name  # aliases (e.g. "pf") -> canonical name
     spec.params = p.model_dump(mode="json")
 
 
@@ -849,7 +851,7 @@ def _already_loaded(entry: str) -> bool:
 
     if _is_file_plugin(entry):
         return any(
-            getattr(m, "__file__", None) and Path(m.__file__).resolve() == Path(entry).resolve()  # type: ignore[arg-type]
+            (f := getattr(m, "__file__", None)) and Path(f).resolve() == Path(entry).resolve()
             for k, m in list(sys.modules.items())
             if k.startswith("vektorran_plugin_")
         )

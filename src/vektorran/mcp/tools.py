@@ -28,7 +28,7 @@ import math
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -41,7 +41,7 @@ from vektorran.core.config import (
     list_scenarios,
     load_scenario,
 )
-from vektorran.core.interfaces import KINDS
+from vektorran.core.interfaces import KINDS, Deployment
 from vektorran.mcp.config import Limits, Workspace, check_name
 from vektorran.mcp.jobs import Job, JobManager
 from vektorran.mcp.sandbox import (
@@ -113,6 +113,8 @@ def tool(fn: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
         except Exception as exc:  # pragma: no cover - last resort, keep the server alive
             return _err("internal", f"{type(exc).__name__}: {exc}")
 
+    # mypy: a plain function attribute, unknown to the functools.wraps result type
+    # PT: mypy: um atributo comum de função, desconhecido pelo tipo de retorno de functools.wraps
     wrapper.is_tool = True  # type: ignore[attr-defined]
     return wrapper
 
@@ -313,9 +315,8 @@ class VektorTools:
             n = int(slots or cfg.simulation.n_slots)
             if n > lim.max_slots_per_run:
                 raise ToolError("budget_exceeded", f"{n} slots > max_slots_per_run={lim.max_slots_per_run}")
-            layout = registry.create("deployment", cfg.deployment.name, cfg.deployment.params).place(  # type: ignore[attr-defined]
-                RngStreams(cfg.simulation.seed)["deployment"]
-            )
+            dep = cast(Deployment, registry.create("deployment", cfg.deployment.name, cfg.deployment.params))
+            layout = dep.place(RngStreams(cfg.simulation.seed)["deployment"])
             c, u = int(layout.n_cells), int(layout.n_ues)
             if u > lim.max_ues or c > lim.max_cells:
                 raise ToolError(
@@ -438,7 +439,7 @@ class VektorTools:
             raise ToolError("budget_exceeded", f"{seeds} seeds > max_seeds={self.limits.max_seeds}")
         run_id = self.jobs.new_id(tool_name)
         folder = self.ws.runs / run_id
-        payload = {
+        payload: dict[str, Any] = {
             "raw": scenario_ref if isinstance(scenario_ref, Mapping) else str(scenario_ref),
             "variants": [dataclasses.asdict(v) for v in variants],
             "seeds": seeds,
@@ -528,7 +529,13 @@ class VektorTools:
                 continue
             if query and query.lower() not in (c.name + " " + c.summary).lower():
                 continue
-            item = {"name": c.name, "kind": c.kind, "summary": c.summary, "status": c.status, "version": c.version}
+            item: dict[str, Any] = {
+                "name": c.name,
+                "kind": c.kind,
+                "summary": c.summary,
+                "status": c.status,
+                "version": c.version,
+            }
             if not c.class_path.startswith("vektorran."):
                 item["untrusted"] = True
             if c.requires_extra:

@@ -26,6 +26,7 @@ Consequências:
 from __future__ import annotations
 
 import hashlib
+from typing import cast
 
 import numpy as np
 
@@ -59,7 +60,8 @@ class RngStreams:
 
     def __init__(self, seed: int | None):
         if seed is None:
-            seed = int(np.random.SeedSequence().entropy % (2**63))  # type: ignore[operator]
+            entropy = np.random.SeedSequence().entropy  # an int when drawn from the OS / PT: um int quando vem do SO
+            seed = int(cast(int, entropy) % (2**63))
         self.seed = int(seed)
         self._cache: dict[tuple[str, int], np.random.Generator] = {}
 

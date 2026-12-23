@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -55,12 +55,16 @@ from vektorran.core import registry
 from vektorran.core.component import accepts
 from vektorran.core.interfaces import (
     Allocation,
+    Bsr,
+    Csi,
+    Duplex,
     FadingOutput,
     RetxList,
     SinrMeasurement,
     SlotContext,
     SlotReport,
     UlInfo,
+    UlPowerControl,
 )
 from vektorran.core.tb_pipeline import (
     TbPipeline,
@@ -201,10 +205,10 @@ class UplinkPath:
         self.mode = mode
         self.cfg = ucfg
         comps = sim.components
-        self.duplex = comps.get("uplink.duplex")
-        self.pc = comps["uplink.power_control"]
-        self.bsr = comps["uplink.bsr"]
-        self.csi = comps["uplink.csi"]
+        self.duplex = cast("Duplex | None", comps.get("uplink.duplex"))
+        self.pc = cast(UlPowerControl, comps["uplink.power_control"])
+        self.bsr = cast(Bsr, comps["uplink.bsr"])
+        self.csi = cast(Csi, comps["uplink.csi"])
         made: dict[str, Any] = {}
         for up, dl, kind in self.SHARED:
             c = comps.get(up)
@@ -269,14 +273,14 @@ class UplinkPath:
         self._cache: dict[str, Any] = {}
         self.ctx: SlotContext | None = None
         self.active = True
-        self._csi_rng = accepts(self.csi.measure, "rng")  # type: ignore[attr-defined]
+        self._csi_rng = accepts(self.csi.measure, "rng")
         #: TB → HARQ → abstraction → ACK pipeline on the UL component instances (shared with the DL)
         # PT: pipeline TB → HARQ → abstração → ACK sobre as instâncias dos componentes de UL (compartilhado com o DL)
         self.tb = TbPipeline(self.harq, self.link, self.la, self.traffic, self.info.n_re_per_rb)
 
     # ------------------------------------------------------------------ helpers / auxiliares
     def ul_active(self, slot: int) -> bool:
-        return True if self.duplex is None else bool(self.duplex.ul_active(slot))  # type: ignore[attr-defined]
+        return True if self.duplex is None else bool(self.duplex.ul_active(slot))
 
     def on_serving_change(self, ue: np.ndarray) -> None:
         """Handover side effects on the UL (``link: both`` only flushes the separate UL HARQ;
@@ -326,17 +330,17 @@ class UplinkPath:
 
         # UE buffers and what the gNB knows of them
         # PT: buffers dos UEs e o que o gNB sabe deles
-        self.traffic.arrive(slot, t_s, T, sim.rng["ul_traffic"])  # type: ignore[attr-defined]
-        ue_buf = np.asarray(self.traffic.buffer_bits(), dtype=float)  # type: ignore[attr-defined]
-        self.bsr.update(slot, ue_buf)  # type: ignore[attr-defined]
-        known = np.array(self.bsr.known_bits(slot), dtype=float)  # type: ignore[attr-defined]
+        self.traffic.arrive(slot, t_s, T, sim.rng["ul_traffic"])
+        ue_buf = np.asarray(self.traffic.buffer_bits(), dtype=float)
+        self.bsr.update(slot, ue_buf)
+        known = np.array(self.bsr.known_bits(slot), dtype=float)
 
         # power control: open-loop PSD and the per-PRB headroom (PH of a 1-PRB PUSCH)
         # PT: controle de potência: PSD de malha aberta e o headroom por PRB (PH de um PUSCH de 1 PRB)
         pl = self.pathloss_db()
         ones = np.ones(n_u)
-        psd = np.asarray(self.pc.psd_dbm(pl), dtype=float)  # type: ignore[attr-defined]
-        ph1 = np.asarray(self.pc.headroom_db(pl, ones), dtype=float)  # type: ignore[attr-defined]
+        psd = np.asarray(self.pc.psd_dbm(pl), dtype=float)
+        ph1 = np.asarray(self.pc.headroom_db(pl, ones), dtype=float)
         self.pl_db, self.psd_req_dbm, self.ph1_db = pl, psd, ph1
         self.psd_ref_dbm = psd + np.minimum(ph1, 0.0)  # a 1-PRB transmission is capped at P_CMAX too
         # PT: uma transmissão de 1 PRB também é limitada a P_CMAX
@@ -349,11 +353,13 @@ class UplinkPath:
             sinr = s / (self.i_meas_mw[serv] + self.noise_rb_mw)
             m = SinrMeasurement(slot=slot, sinr_rb_lin=sinr, interference="previous_slot")
             if self._csi_rng:
-                self.csi.measure(slot, m, rng=sim.rng["ul_csi"])  # type: ignore[attr-defined]
+                # mypy: optional keyword, checked by accepts(); not in the Csi Protocol
+                # PT: mypy: palavra-chave opcional, verificada por accepts(); fora do Protocol Csi
+                self.csi.measure(slot, m, rng=sim.rng["ul_csi"])  # type: ignore[call-arg]
             else:
-                self.csi.measure(slot, m)  # type: ignore[attr-defined]
-        csi = self.csi.available(slot)  # type: ignore[attr-defined]
-        est = self.la.rb_estimates(csi, np.ones(n_u, dtype=np.int64))  # type: ignore[attr-defined]
+                self.csi.measure(slot, m)
+        csi = self.csi.available(slot)
+        est = self.la.rb_estimates(csi, np.ones(n_u, dtype=np.int64))
         bits = np.broadcast_to(np.asarray(est.bits, dtype=float), (n_u, n_b))
 
         # PHR-aware cap: a power-limited UE can fill only m_max PRBs at its full PSD
@@ -391,14 +397,14 @@ class UplinkPath:
             avg_tput_bps=self.avg_tput_bps,
             wideband_sinr_db=self.wb_sinr_db,
             buffer_bits=need,
-            hol_delay_s=np.asarray(self.traffic.hol_delay_s(t_s)),  # type: ignore[attr-defined]
-            deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(t_s)),  # type: ignore[attr-defined]
-            qos=self.traffic.qos(),  # type: ignore[attr-defined]
-            harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),  # type: ignore[attr-defined]
+            hol_delay_s=np.asarray(self.traffic.hol_delay_s(t_s)),
+            deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(t_s)),
+            qos=self.traffic.qos(),
+            harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),
             retx=retx,
             rng=sim.rng["ul_scheduler"],
-            link_adaptation=self.la,  # type: ignore[arg-type]
-            link_abstraction=self.link,  # type: ignore[arg-type]
+            link_adaptation=self.la,
+            link_abstraction=self.link,
             link="ul",
             ul=UlInfo(phr_db=quantize_phr(ph1), bsr_bits=known),
         )
@@ -413,11 +419,11 @@ class UplinkPath:
         assert self.ctx is not None
         if not self.active:
             return Allocation.empty(self.info.n_cells, self.info.n_ues, self.info.n_rb)
-        return self.scheduler.allocate(self.ctx)  # type: ignore[attr-defined]
+        return self.scheduler.allocate(self.ctx)
 
     # ------------------------------------------------------------------ end
     def _power(self, n_rb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        p_tx = np.asarray(self.pc.tx_power_dbm(self.pl_db, n_rb), dtype=float)  # type: ignore[attr-defined]
+        p_tx = np.asarray(self.pc.tx_power_dbm(self.pl_db, n_rb), dtype=float)
         psd = p_tx - 10.0 * np.log10(np.maximum(n_rb, 1))
         return p_tx, psd
 
@@ -445,7 +451,7 @@ class UplinkPath:
         alloc.layers = np.array(alloc.layers, copy=True)
         scale = np.where(sel, 10.0 ** (-drop_db / 10.0), 1.0)
         csi2 = dataclasses.replace(csi, sinr_rb_lin=np.asarray(csi.sinr_rb_lin, dtype=float) * scale[:, None])
-        dec = self.la.decide(csi2, mask & sel[:, None], sel.astype(np.int8))  # type: ignore[attr-defined]
+        dec = self.la.decide(csi2, mask & sel[:, None], sel.astype(np.int8))
         alloc.mcs = np.where(sel, dec.mcs, alloc.mcs).astype(np.int16)
         alloc.tbs_bits = np.where(sel, dec.tbs_bits, alloc.tbs_bits).astype(np.int64)
         alloc.modcod = np.where(sel, dec.modcod, alloc.modcod).astype(np.int32)
@@ -522,14 +528,14 @@ class UplinkPath:
             mask,
             lambda k: (sinr_rb[k][..., None], mask[k][..., None]),
             sim.rng["ul_link"],
-            on_new=lambda new: self.bsr.granted(np.flatnonzero(new), alloc.tbs_bits[new]),  # type: ignore[attr-defined]
-            on_effective=self.pc.tpc,  # type: ignore[attr-defined]
+            on_new=lambda new: self.bsr.granted(np.flatnonzero(new), alloc.tbs_bits[new]),
+            on_effective=self.pc.tpc,
         )
         ev, served = out.events, out.served
         if self.active:
             self.avg_tput_bps = ewma_throughput(self.avg_tput_bps, alloc.tbs_bits, served, sim.config.mac, T)
 
-        phr = np.asarray(self.pc.headroom_db(self.pl_db, n_rb), dtype=float)  # type: ignore[attr-defined]
+        phr = np.asarray(self.pc.headroom_db(self.pl_db, n_rb), dtype=float)
         i_cell = i_meas.mean(axis=1)
         report = SlotReport(
             slot=slot,
@@ -539,7 +545,7 @@ class UplinkPath:
                     serv,
                     out,
                     alloc,
-                    np.asarray(self.traffic.buffer_bits()),  # type: ignore[attr-defined]
+                    np.asarray(self.traffic.buffer_bits()),
                     self.wb_sinr_db,
                     self.avg_tput_bps,
                     qos_group(ctx.qos, n_u),

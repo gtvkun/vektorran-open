@@ -171,9 +171,13 @@ class _MobilityBase(Component):
     PT-BR: Maquinaria comum: sorteios de rapidez/direção, fronteiras, contabilidade de distância.
     """
 
+    params: _MobilityParams
+    _hex_key: int | None
+    _hex_cache: tuple[int, float, Array] | None
+
     Params = _MobilityParams
 
-    def __init__(self, params=None, **overrides) -> None:  # type: ignore[no-untyped-def]
+    def __init__(self, params=None, **overrides) -> None:
         super().__init__(params, **overrides)
         self.moved_since_ls: Array = np.zeros(0)
         self._n: int = -1
@@ -399,6 +403,8 @@ class Linear(_MobilityBase):
     class Params(_MobilityParams):
         pass
 
+    params: Params
+
 
 # ============================================================================ random walk
 @register(
@@ -423,6 +429,8 @@ class RandomWalk(_MobilityBase):
     class Params(_MobilityParams):
         epoch_time_s: float = Field(1.0, gt=0, description="(Mean) leg duration.", json_schema_extra={"unit": "s"})
         epoch_dist: Literal["fixed", "exponential"] = Field("fixed", description="Leg duration distribution.")
+
+    params: Params
 
     def _durations(self, rng: np.random.Generator, n: int) -> Array:
         p = self.params
@@ -474,6 +482,8 @@ class RandomDirection(_MobilityBase):
         reentry: Literal["cosine", "uniform"] = Field(
             "cosine", description="Distribution of the new direction around the inward normal."
         )
+
+    params: Params
 
     def _init_state(self, rng: np.random.Generator, n: int) -> None:
         self.pause_s = np.full(n, -1.0)  # < 0: moving / PT: < 0: em movimento
@@ -564,6 +574,8 @@ class GaussMarkov(_MobilityBase):
             description="Edge zone where φ̄ points to the centroid (0 = off).",
             json_schema_extra={"unit": "m"},
         )
+
+    params: Params
 
     def init_velocity(self, ue_pos_m: Array, rng: np.random.Generator) -> Array:
         n = np.asarray(ue_pos_m).shape[0]

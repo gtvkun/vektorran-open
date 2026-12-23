@@ -985,7 +985,7 @@ class RunJob:
 
         t0 = time.perf_counter()
         try:
-            sim = Simulator(self.scenario, seed=self.seed, overrides=self.overrides)  # type: ignore[arg-type]
+            sim = Simulator(self.scenario, seed=self.seed, overrides=self.overrides)
             self.sim = sim
             n = int(self.n_slots_req or sim.config.simulation.n_slots)
             info = sim.info
@@ -1010,8 +1010,8 @@ class RunJob:
                 nack = float(1.0 - np.asarray(ue["ack"], dtype=bool)[sched].mean()) if sched.any() else float("nan")
                 with self._lock:
                     self._bits += np.asarray(ue["served_bits"], dtype=float)
-                    self._eff_sum[ok] += eff[ok]  # type: ignore[index]
-                    self._eff_n[ok] += 1  # type: ignore[index]
+                    self._eff_sum[ok] += eff[ok]
+                    self._eff_n[ok] += 1
                     self._cell_tput.append(np.asarray(rep.cell["served_bits"], dtype=float) / dt / 1e6)
                     self._nack.append(nack)
                     self._wb = np.asarray(ue["wideband_sinr_db"], dtype=float).copy()
@@ -1275,13 +1275,14 @@ def load_results(path: str | Path) -> dict[str, Any]:
         last: Exception | None = None
         for engine in (None, "scipy", "h5netcdf", "netcdf4"):
             try:
-                with xr.open_dataset(nc, engine=engine) as f:  # type: ignore[arg-type]
+                with xr.open_dataset(nc, engine=engine) as f:
                     ds = f.load()
                 break
             except Exception as exc:
                 last = exc
         if ds is None and last is not None:
             raise last
+        assert ds is not None
         if "summary" in ds.attrs:
             summary = json.loads(ds.attrs["summary"])
         if "provenance" in ds.attrs:

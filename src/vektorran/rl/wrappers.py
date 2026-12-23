@@ -44,7 +44,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, SupportsFloat
 
 import gymnasium as gym
 import numpy as np
@@ -276,12 +276,13 @@ class RunningObsNorm(gym.Wrapper):
     ):
         super().__init__(env)
         space = env.observation_space
+        boxes: dict[str | None, Any]
         if isinstance(space, spaces.Box):
             self._keys: list[str | None] = [None]
             boxes = {None: space}
         elif isinstance(space, spaces.Dict) and all(isinstance(s, spaces.Box) for s in space.spaces.values()):
             self._keys = list(space.spaces)
-            boxes = dict(space.spaces)
+            boxes = {k: s for k, s in space.spaces.items()}
         else:
             raise TypeError(f"RunningObsNorm needs a Box or a Dict of Box observation space, got {space}")
         self.rms = {k: RunningMeanStd(tuple(b.shape)) for k, b in boxes.items()}
@@ -324,7 +325,7 @@ class RunningObsNorm(gym.Wrapper):
         obs, info = self.env.reset(**kwargs)
         return self._process(obs, info), info
 
-    def step(self, action: Any) -> tuple[Any, float, bool, bool, dict]:
+    def step(self, action: Any) -> tuple[Any, SupportsFloat, bool, bool, dict]:
         obs, r, term, trunc, info = self.env.step(action)
         return self._process(obs, info), r, term, trunc, info
 
@@ -408,9 +409,10 @@ class FlattenDictAction(gym.ActionWrapper):
         space = env.action_space
         if not (isinstance(space, spaces.Dict) and all(isinstance(s, spaces.Box) for s in space.spaces.values())):
             raise TypeError(f"FlattenDictAction needs a Dict of Box action space, got {space}")
-        self._parts = [(k, s.shape, int(np.prod(s.shape))) for k, s in space.spaces.items()]
-        low = np.concatenate([np.asarray(s.low, dtype=np.float32).reshape(-1) for s in space.spaces.values()])
-        high = np.concatenate([np.asarray(s.high, dtype=np.float32).reshape(-1) for s in space.spaces.values()])
+        boxes: dict[str, Any] = dict(space.spaces)  # every value is a Box (checked above) / PT: todo valor é Box
+        self._parts = [(k, s.shape, int(np.prod(s.shape))) for k, s in boxes.items()]
+        low = np.concatenate([np.asarray(s.low, dtype=np.float32).reshape(-1) for s in boxes.values()])
+        high = np.concatenate([np.asarray(s.high, dtype=np.float32).reshape(-1) for s in boxes.values()])
         self.action_space = spaces.Box(low, high, dtype=np.float32)
 
     def action(self, action: Any) -> dict[str, np.ndarray]:

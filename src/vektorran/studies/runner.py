@@ -47,7 +47,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import Executor, ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -234,14 +234,14 @@ def make_jobs(
     for v in variants:
         cfg = cfgs[v.label]
         for s in seeds_:
-            out = None
+            out: str | None = None
             if out_dir is not None:
-                out = Path(out_dir)
+                folder = Path(out_dir)
                 if not single_v:
-                    out = out / _safe(v.label)
+                    folder = folder / _safe(v.label)
                 if not single_s:
-                    out = out / f"seed_{s}"
-                out = str(out.resolve())
+                    folder = folder / f"seed_{s}"
+                out = str(folder.resolve())
             jobs.append(
                 {
                     "label": v.label,
@@ -308,17 +308,17 @@ def run_jobs(jobs: Sequence[Mapping[str, Any]], workers: int = 1, progress: Prog
     n = len(jobs)
     if workers <= 1 or n <= 1:
         for i, j in enumerate(jobs):
-            out[i] = execute_job(j)
+            res = out[i] = execute_job(j)
             if progress:
-                progress(i + 1, n, out[i])  # type: ignore[arg-type]
-        return out  # type: ignore[return-value]
+                progress(i + 1, n, res)
+        return cast(list[dict], out)  # every slot filled / PT: toda posição preenchida
     with make_executor(min(workers, n)) as ex:
         futs = {ex.submit(execute_job, dict(j)): i for i, j in enumerate(jobs)}
         for done, f in enumerate(as_completed(futs), 1):
-            out[futs[f]] = f.result()
+            res = out[futs[f]] = f.result()
             if progress:
-                progress(done, n, out[futs[f]])  # type: ignore[arg-type]
-    return out  # type: ignore[return-value]
+                progress(done, n, res)
+    return cast(list[dict], out)  # every slot filled / PT: toda posição preenchida
 
 
 # ============================================================================ results / resultados

@@ -121,6 +121,8 @@ class CqiCsi(Component):
         cqi_before_first_report: int = Field(1, ge=0, le=15, description="CQI assumed before the first report.")
         include_sinr: bool = Field(False, description="Also deliver per-RB SINR (research; always on in 'perfect').")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         p = self.params

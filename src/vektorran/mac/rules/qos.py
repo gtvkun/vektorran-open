@@ -51,6 +51,8 @@ class DelayRule(MetricScheduler):
         rate_tc_slots: float = Field(100.0, ge=1, description="EWMA constant of d̄ (mean expected rate).")
         min_pdb_s: float = Field(1e-4, gt=0, description="Lower clip of τ (avoids division by zero).")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self._dbar: np.ndarray | None = None
@@ -117,6 +119,8 @@ class MLWDF(DelayRule):
 
     class Params(DelayRule.Params):
         rt_only: bool = Field(True, description="Apply the delay weight only to RT UEs (others: PF).")
+
+    params: Params
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
@@ -200,6 +204,8 @@ class ExpRule(DelayRule):
         eta: float = Field(0.5, ge=0, description="Exponent η of the mean weighted delay.")
         rt_only: bool = Field(False, description="Apply the exponential weight only to RT UEs.")
 
+    params: Params
+
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
         a = p.a_coeff / self.pdb(ctx)
@@ -244,6 +250,8 @@ class LogRule(DelayRule):
         a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / τ_u (Sadiq et al. 2009).")
         c: float = Field(1.1, gt=1.0, description="Constant c (> 1 keeps the log positive).")
         rt_only: bool = Field(False, description="Apply the log weight only to RT UEs.")
+
+    params: Params
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params

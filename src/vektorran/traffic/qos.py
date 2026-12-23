@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 
@@ -115,7 +116,9 @@ def lookup(five_qi: int) -> Qos5qi:
         raise KeyError(f"unknown 5QI {five_qi}; standardized: {sorted(QOS_TABLE)}") from None
 
 
-def ms_to_slots(ms: float | np.ndarray, numerology: int, rounding: str = "ceil") -> np.ndarray:
+def ms_to_slots(
+    ms: float | np.ndarray, numerology: int, rounding: Literal["ceil", "floor", "round"] = "ceil"
+) -> np.ndarray:
     """Duration in ms → number of slots (:func:`vektorran.phy.numerology.ms_to_slots`).
 
     ``ceil`` for deadlines/discard timers, ``floor`` for averaging windows; at least 1 slot.
@@ -124,7 +127,7 @@ def ms_to_slots(ms: float | np.ndarray, numerology: int, rounding: str = "ceil")
 
     ``ceil`` para prazos/discard timers, ``floor`` para janelas de média; pelo menos 1 slot.
     """
-    return np.maximum(_ms_to_slots(ms, numerology, rounding), 1).astype(np.int64)  # type: ignore[arg-type]
+    return np.maximum(_ms_to_slots(ms, numerology, rounding), 1).astype(np.int64)
 
 
 def build_qos_arrays(
@@ -163,6 +166,4 @@ def mdbv_bytes(five_qi: np.ndarray) -> np.ndarray:
 
     PT-BR: [U] MDBV default em bytes (``nan`` onde não definido).
     """
-    return np.array(
-        [math.nan if lookup(int(q)).mdbv_bytes is None else float(lookup(int(q)).mdbv_bytes) for q in five_qi]  # type: ignore[arg-type]
-    )
+    return np.array([math.nan if (b := lookup(int(q)).mdbv_bytes) is None else float(b) for q in five_qi])

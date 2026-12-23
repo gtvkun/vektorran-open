@@ -94,20 +94,20 @@ def miesm_rows_multi(
     (a MI por valor e o mínimo/máximo por grupo são calculados uma vez em vez de uma vez por chamada).
     """
     vals = np.maximum(np.asarray(vals, dtype=np.float64), 0.0)
-    qms = [int(q) for q in np.asarray(qms).reshape(-1)]
+    qm_list = [int(q) for q in np.asarray(qms).reshape(-1)]
     sdb = lin2db_safe(vals / alpha1)
-    mi = {q: bicm_mi(sdb, q) for q in dict.fromkeys(qms)}
+    mi = {q: bicm_mi(sdb, q) for q in dict.fromkeys(qm_list)}
     out: list[np.ndarray] = []
     for rows, n_rows in groupings:
         rows = np.asarray(rows, dtype=np.int64)
-        res = np.full((n_rows, len(qms)), np.nan)
+        res = np.full((n_rows, len(qm_list)), np.nan)
         if rows.size == 0:
             out.append(res)
             continue
         cnt, has, mn, mx = _group_stats(vals, rows, n_rows)
         safe_cnt = np.maximum(cnt, 1)
         done: dict[int, np.ndarray] = {}
-        for j, q in enumerate(qms):
+        for j, q in enumerate(qm_list):
             if q not in done:
                 mean_mi = np.bincount(rows, weights=mi[q], minlength=n_rows) / safe_cnt
                 eff = alpha2 * 10.0 ** (bicm_mi_inverse_db(mean_mi[has], q) / 10.0)

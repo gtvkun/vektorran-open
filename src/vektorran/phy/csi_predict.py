@@ -45,7 +45,7 @@ datasets (:meth:`export_record`). Ambos precisam do caminho SISO (SINR por RB de
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from pydantic import Field
@@ -54,6 +54,16 @@ from vektorran.core import registry
 from vektorran.core.component import Component, ParamsModel
 from vektorran.core.interfaces import CsiReport, Layout, SinrMeasurement, SystemInfo
 from vektorran.core.registry import register
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.core.interfaces import Csi, CsiPredictor
+
+    class _CsiComponent(Component, Csi):
+        """Static type of the wrapped CSI model. PT-BR: Tipo estático do modelo de CSI envolvido."""
+
+    class _PredictorComponent(Component, CsiPredictor):
+        """Static type of the predictor. PT-BR: Tipo estático do preditor."""
+
 
 __all__ = ["FIELDS", "PredictedCsiReport", "PredictiveCsi"]
 
@@ -129,13 +139,17 @@ class PredictiveCsi(Component):
         track_truth: bool = Field(False, description="Accumulate prediction-error statistics vs the fresh report.")
         record: bool = Field(False, description="Keep delivered reports and per-slot truth (dataset generation).")
 
+    params: Params
+
     def __init__(self, params: Any = None, **overrides: Any):
         super().__init__(params, **overrides)
         b, p = self.params.base, self.params.predictor
-        self.base = registry.create("csi", b.get("name", "cqi"), b.get("params") or {})
-        self.predictor = registry.create("csi_predictor", p.get("name", "none"), p.get("params") or {})
+        self.base = cast("_CsiComponent", registry.create("csi", b.get("name", "cqi"), b.get("params") or {}))
+        self.predictor = cast(
+            "_PredictorComponent", registry.create("csi_predictor", p.get("name", "none"), p.get("params") or {})
+        )
         self.bypass = type(self.predictor).name == "none"
-        self._base_rng = _accepts_rng(self.base.measure)  # type: ignore[attr-defined]
+        self._base_rng = _accepts_rng(self.base.measure)
 
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def bind(self, layout: Layout) -> None:
@@ -163,9 +177,11 @@ class PredictiveCsi(Component):
     # ------------------------------------------------------------------ measurement / medição
     def measure(self, slot: int, meas: SinrMeasurement, rng: Any = None) -> None:
         if self._base_rng:
-            self.base.measure(slot, meas, rng=rng)  # type: ignore[attr-defined]
+            # mypy: optional keyword, checked by _accepts_rng(); not in the Csi Protocol
+            # PT: mypy: palavra-chave opcional, verificada por _accepts_rng(); fora do Protocol Csi
+            self.base.measure(slot, meas, rng=rng)  # type: ignore[call-arg]
         else:
-            self.base.measure(slot, meas)  # type: ignore[attr-defined]
+            self.base.measure(slot, meas)
         if self.params.track_truth or self.params.record:
             assert self.info is not None
             s = np.asarray(meas.sinr_rb_lin, dtype=np.float64)
@@ -195,7 +211,7 @@ class PredictiveCsi(Component):
         if callable(fn):
             fn(ue)
         ue = np.asarray(ue, dtype=np.int64)
-        self.predictor.forget(ue)  # type: ignore[attr-defined]
+        self.predictor.forget(ue)
         self._t_rep[ue] = -1
 
     # ------------------------------------------------------------------ features / features
@@ -206,8 +222,9 @@ class PredictiveCsi(Component):
             "cqi_sb": rep.cqi_sb,
             "sinr_rb_db": rep.sinr_rb_lin,
         }
-        want = self.params.fields or list(FIELDS)
-        lay, c = [], 0
+        want: list[str] = list(self.params.fields or FIELDS)
+        lay: list[tuple[str, int, int]] = []
+        c = 0
         for f in FIELDS:
             v = avail[f]
             if f in want and v is not None:
@@ -299,7 +316,7 @@ class PredictiveCsi(Component):
 
     # ------------------------------------------------------------------ delivery / entrega
     def available(self, slot: int) -> CsiReport:
-        rep = self.base.available(slot)  # type: ignore[attr-defined]
+        rep = self.base.available(slot)
         p = self.params
         if self.bypass and not (p.track_truth or p.record):
             return rep
@@ -312,7 +329,7 @@ class PredictiveCsi(Component):
         if new.any():
             ue_new = np.flatnonzero(new)
             if not self.bypass:
-                self.predictor.update(ue_new, t_meas[new], x_rep[new])  # type: ignore[attr-defined]
+                self.predictor.update(ue_new, t_meas[new], x_rep[new])
             if p.record:
                 self._events.append((slot, ue_new, t_meas[new], x_rep[new].astype(np.float32)))
             self._t_rep[new] = t_meas[new]
@@ -323,7 +340,7 @@ class PredictiveCsi(Component):
             t_target = slot + p.extra_horizon_slots
             x_hat = x_rep.copy()
             if ue_v.size:
-                x_hat[ue_v] = np.real_if_close(self.predictor.predict(ue_v, t_target))  # type: ignore[attr-defined]
+                x_hat[ue_v] = np.real_if_close(self.predictor.predict(ue_v, t_target))
             horizon = np.where(valid, t_target - t_meas, -1)
             out = self._write_back(rep, x_hat, horizon)
             x_hat = self._report_features(out)  # as delivered (rounded CQI) / PT: como entregue (CQI arredondado)

@@ -114,6 +114,8 @@ class MaxRsrp(Component):
         max_ues_per_cell: int | None = Field(None, ge=1, description="Admission limit per cell (None = no limit).")
         tie_tol_db: float = Field(1e-9, ge=0, description="Scores within this of the best are ties (random pick).")
 
+    params: Params
+
     def bias_db(self, n_cells: int) -> Array:
         """Component bias per cell [C] (explicit list + CRE for small cells).
 

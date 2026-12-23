@@ -100,6 +100,8 @@ class FractionalPowerControl(Component):
             3.0, ge=0.0, description="Closed loop: error above this gives +3 dB.", json_schema_extra={"unit": "dB"}
         )
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         n = info.n_ues

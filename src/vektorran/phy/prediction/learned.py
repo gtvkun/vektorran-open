@@ -193,6 +193,8 @@ class NnPredictor(CsiPredictorBase):
             64, ge=0, le=1024, description="Horizon clamp.", json_schema_extra={"unit": "slot"}
         )
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         self._net, self.meta = load_model(self.params.model)
         super().reset(info)

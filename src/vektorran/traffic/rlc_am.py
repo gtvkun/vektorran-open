@@ -62,7 +62,7 @@ STATUS PDU não ocupa recursos de uplink.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -72,6 +72,15 @@ from vektorran.core.component import Component, ParamsModel
 from vektorran.core.interfaces import Layout, QosArrays, SlotReport, SystemInfo
 from vektorran.core.registry import register
 from vektorran.traffic.queue import PacketQueue
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.core.interfaces import Traffic
+
+    class _TrafficComponent(Component, Traffic):
+        """Static type of the wrapped model: a component that implements the Traffic Protocol.
+
+        PT-BR: Tipo estático do modelo envolvido: um componente que implementa o Protocol Traffic.
+        """
 
 
 class InnerTraffic(BaseModel):
@@ -141,10 +150,12 @@ class RlcAmTraffic(Component):
             description="Traffic groups of a 'mix' inner model that use RLC AM (None: every UE).",
         )
 
+    params: Params
+
     def __init__(self, params: Any = None, **overrides: Any):
         super().__init__(params, **overrides)
         spec = self.params.inner
-        self.inner = registry.create("traffic", spec.name, dict(spec.params))
+        self.inner = cast("_TrafficComponent", registry.create("traffic", spec.name, dict(spec.params)))
         self._tx_slot = _accepts_tx_slot(self.inner)
 
     # ------------------------------------------------------------------ lifecycle / ciclo de vida

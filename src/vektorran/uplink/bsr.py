@@ -144,6 +144,8 @@ class PeriodicBsr(Component):
         )
         quantization: Literal["short", "none"] = Field("short", description="Short BSR table or exact value.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         n = info.n_ues

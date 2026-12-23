@@ -65,6 +65,8 @@ class ScoreScheduler(ProportionalFair):
         clip: bool = Field(True, description="Clip scores to [-1, 1] (tanh actor domain).")
         score_key: str = Field("scores", description="Key of the scores in ctx.extra.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self.scores: np.ndarray | None = None
@@ -146,6 +148,8 @@ class WeightedRuleScheduler(ProportionalFair):
         )
         buffer_cap_bits: float = Field(1e12, gt=0, description="Cap of infinite (full-buffer) queues.")
         weights_key: str = Field("weights", description="Key of the weights in ctx.extra.")
+
+    params: Params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

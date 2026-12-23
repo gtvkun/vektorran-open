@@ -94,7 +94,7 @@ def breakpoint_uma_umi_m(h_bs_m: Array, h_ut_m: Array, fc_ghz: float, h_e_m: Arr
     return 4.0 * (np.asarray(h_bs_m) - h_e_m) * (np.asarray(h_ut_m) - h_e_m) * fc_ghz * 1e9 / C_MPS
 
 
-def breakpoint_rma_m(h_bs_m: Array, h_ut_m: Array, fc_ghz: float) -> Array:
+def breakpoint_rma_m(h_bs_m: Array | float, h_ut_m: Array | float, fc_ghz: float) -> Array:
     """d_BP = 2π h_BS h_UT fc / c (eq. P-3, fc in Hz).
 
     PT-BR: d_BP = 2π h_BS h_UT fc / c (eq. P-3, fc em Hz).
@@ -241,6 +241,9 @@ class _Tr38901Pathloss(Component):
     PT-BR: Tratamento comum de saturação / O2I / sigma; as subclasses implementam ``_pl_b`` e ``_sigma``.
     """
 
+    params: _PathlossParams
+    _seed: int | None
+
     Params = _PathlossParams
     allow_high_loss = True
     sigma_o2i_db = 7.0
@@ -297,18 +300,19 @@ class _Tr38901Pathloss(Component):
         """
         if rng is None:
             return None
-        if getattr(self, "_seed", None) is None:
-            self._seed = int(rng.integers(0, 2**63 - 1))
+        seed = getattr(self, "_seed", None)
+        if seed is None:
+            seed = self._seed = int(rng.integers(0, 2**63 - 1))
         n_c, n_u = shape
         if cell_site is None:
             lay = self.layout
             cell_site = lay.cell_site if lay is not None and np.shape(lay.cell_site) == (n_c,) else np.arange(n_c)
         idx = np.arange(n_u) if ue_idx is None else np.asarray(ue_idx)
-        return _LinkKeys(self._seed, np.asarray(cell_site), idx)
+        return _LinkKeys(seed, np.asarray(cell_site), idx)
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
-        self._seed: int | None = None
+        self._seed = None
 
     def _clamp(self, d2d: Array, d3d: Array, h_bs: Array, h_ut: Array) -> tuple[Array, Array]:
         dmin = self.params.d2d_min_m
@@ -380,6 +384,8 @@ class PathlossUma(_Tr38901Pathloss):
     class Params(_PathlossParams):
         pass
 
+    params: Params
+
     nlos_optional = False
 
     def _h_e(self, d2d: Array, h_ut: Array, keys: _LinkKeys | None) -> Array | float:
@@ -449,6 +455,8 @@ class PathlossUmi(_Tr38901Pathloss):
     class Params(_PathlossParams):
         pass
 
+    params: Params
+
     nlos_optional = False
 
     def _pl_b(
@@ -506,6 +514,8 @@ class PathlossRma(_Tr38901Pathloss):
             20.0, ge=5, le=50, description="Average street width W.", json_schema_extra={"unit": "m"}
         )
 
+    params: Params
+
     allow_high_loss = False
     sigma_o2i_db = 8.0
 
@@ -548,6 +558,8 @@ class PathlossInhOffice(_Tr38901Pathloss):
 
     class Params(_InhParams):
         pass
+
+    params: Params
 
     nlos_optional = False
 
@@ -634,6 +646,8 @@ class PathlossTr38901(Component):
             20.0, ge=5, le=50, description="RMa street width.", json_schema_extra={"unit": "m"}
         )
 
+    params: Params
+
     def _build(self, info: object) -> _Tr38901Pathloss:
         p = self.params
         sc = _scn.resolve(p.scenario, info)
@@ -652,12 +666,12 @@ class PathlossTr38901(Component):
             kw.update(h_building_m=p.h_building_m, street_width_m=p.street_width_m)
         return cls(kw)
 
-    def bind(self, layout) -> None:  # type: ignore[no-untyped-def]
+    def bind(self, layout) -> None:
         super().bind(layout)
         self.model: _Tr38901Pathloss = self._build(self.info)
         self.model.bind(layout)
 
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
         self.model = self._build(info)
         if self.layout is not None:
@@ -668,8 +682,8 @@ class PathlossTr38901(Component):
     def scenario(self) -> str:
         return _scn.resolve(self.params.scenario, self.info)
 
-    def compute(self, *args, **kwargs) -> Array:  # type: ignore[no-untyped-def]
+    def compute(self, *args, **kwargs) -> Array:
         return self.model.compute(*args, **kwargs)
 
-    def sigma_sf_db(self, *args, **kwargs) -> Array:  # type: ignore[no-untyped-def]
+    def sigma_sf_db(self, *args, **kwargs) -> Array:
         return self.model.sigma_sf_db(*args, **kwargs)

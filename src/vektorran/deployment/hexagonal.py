@@ -68,6 +68,8 @@ class HexSimple(Component):
             35.0, ge=0, description="Minimum 2D BS-UE distance.", json_schema_extra={"unit": "m"}
         )
 
+    params: Params
+
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
         sites = hex_site_positions(p.n_rings, p.isd_m)

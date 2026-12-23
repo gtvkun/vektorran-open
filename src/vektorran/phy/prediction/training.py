@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -192,7 +192,11 @@ def train_predictor(
     stem = out.with_suffix("")
     if arch == "ar":
         a = fit_ar(runs, order, cols[0] if cols else 0)
-        meta = {"arch": "ar", "spec": {"name": "ar", "params": {"order": order, "coeffs": a}}, "features": feats}
+        meta: dict[str, Any] = {
+            "arch": "ar",
+            "spec": {"name": "ar", "params": {"order": order, "coeffs": a}},
+            "features": feats,
+        }
         Path(f"{stem}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         log(f"AR({order}) coefficients: {np.round(a, 4).tolist()}")
         return meta
@@ -204,11 +208,11 @@ def train_predictor(
     cache = Path(f"{stem}.pairs.npz")
     if cache.exists():
         with np.load(cache) as z:
-            pairs = {k: z[k] for k in z.files}
+            pairs: dict[str, Any] = {k: z[k] for k in z.files}
         log(f"pairs: cached {cache.name} ({pairs['y'].size} samples)")
     else:
         pairs = build_pairs(runs, window, history, h_max, max_samples=max_samples, columns=cols, seed=seed)
-        np.savez_compressed(cache, **pairs)
+        np.savez_compressed(cache, **cast(dict[str, Any], pairs))
         log(f"pairs: built {pairs['y'].size} samples")
     period = float(runs[0].meta.get("period_slots", 10))
     last = pairs["xw"][:, -1]
@@ -221,7 +225,7 @@ def train_predictor(
     # PT: validação = execuções da maior semente (realizações de desvanecimento não vistas), senão 10 % aleatórios
     run_seed = np.asarray([int(r.meta.get("seed", 0)) for r in runs])
     if np.unique(run_seed).size > 1:
-        val = run_seed[pairs["run"]] == run_seed.max()
+        val = run_seed[pairs["run"]] == np.max(run_seed)
     else:
         val = np.random.default_rng(seed).random(target.shape[0]) < 0.1
     xt, yt = torch.from_numpy(tok[~val]), torch.from_numpy(target[~val])
@@ -272,7 +276,7 @@ def train_predictor(
     # validation: MSE relative to the last-value baseline (target = 0)
     # PT: validação: MSE relativo ao baseline do último valor (alvo = 0)
     base_mse = float((target[val] ** 2).mean()) if val.any() else float("nan")
-    meta: dict[str, Any] = {
+    meta = {
         "arch": arch,
         "window": window,
         "history": history,

@@ -214,7 +214,7 @@ class Results:
 def _to_netcdf(ds: xr.Dataset, path: Path) -> None:
     for engine in ("netcdf4", "h5netcdf", "scipy"):
         try:
-            ds.to_netcdf(path, engine=engine)  # type: ignore[call-overload]
+            ds.to_netcdf(path, engine=engine)
             return
         except (ImportError, ValueError):
             continue

@@ -136,9 +136,9 @@ class _Bank:
         if found.any():
             src = pos[found]
             D[found], Z[found], zl[found] = self.D[src], self.Z[src], self.zl[src]
-            if R is not None and r_fd is not None:
-                R[found] = self.R[src]  # type: ignore[index]
-                r_fd[found] = self.R_fd[src]  # type: ignore[index]
+            if R is not None and r_fd is not None and self.R is not None and self.R_fd is not None:
+                R[found] = self.R[src]
+                r_fd[found] = self.R_fd[src]
         if new.any():
             lid = keys[new].astype(np.uint64)
             D[new] = zx_directions(seed, lid, self.n_taps, self.n_sin)
@@ -263,8 +263,10 @@ class TdlFading(Component):
             "auto", description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U)."
         )
 
+    params: Params
+
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
-    def reset(self, info) -> None:  # type: ignore[no-untyped-def]
+    def reset(self, info) -> None:
         super().reset(info)
         self._seed: int | None = None
         self._banks: dict[str, _Bank] = {}
@@ -309,10 +311,11 @@ class TdlFading(Component):
         lay = self.layout
         n_c = int(cells.max()) + 1 if cells.size else 0
         site = np.asarray(lay.cell_site)[cells] if lay is not None and len(lay.cell_site) >= n_c else cells
-        z = hash_normal(self._seed, _SALT_DS, np.asarray(site, dtype=np.int64) + 1, ues)  # type: ignore[arg-type]
+        z = hash_normal(self._hseed, _SALT_DS, np.asarray(site, dtype=np.int64) + 1, ues)
         lg = np.empty(state.shape)
+        assert self.info is not None
         for s in np.unique(state):
-            mu, sg = ds_lognormal_params(self.scenario, _STATES[int(s)], self.info.fc_ghz)  # type: ignore[union-attr]
+            mu, sg = ds_lognormal_params(self.scenario, _STATES[int(s)], self.info.fc_ghz)
             m = state == s
             lg[m] = mu + sg * z[m]
         return np.round(lg / p.ds_quant_dex).astype(np.int64)
@@ -322,7 +325,8 @@ class TdlFading(Component):
         if p.ds_source == "fixed":
             return p.ds_desired_ns * 1e-9
         if p.ds_source == "median":
-            mu, _ = ds_lognormal_params(self.scenario, _STATES[code], self.info.fc_ghz)  # type: ignore[union-attr]
+            assert self.info is not None
+            mu, _ = ds_lognormal_params(self.scenario, _STATES[code], self.info.fc_ghz)
             return 10.0**mu
         return 10.0 ** (code * p.ds_quant_dex)
 
@@ -388,13 +392,13 @@ class TdlFading(Component):
             if bank is None:
                 bank = self._banks[name] = _Bank(self._profile(name), self.params.n_sinusoids)
             bank.rebuild(
-                self._seed,
+                self._hseed,
                 link_id[m],
                 cells[m],
                 ues[m],
                 codes[m],
                 fd_u[ues[m]],
-                t,  # type: ignore[arg-type]
+                t,
                 self._dt,
                 self.params.los_doppler_ratio,
             )
@@ -402,6 +406,16 @@ class TdlFading(Component):
             if name not in seen:
                 del self._banks[name]
         self._sel_shape = (n_c, n_u)
+
+    @property
+    def _hseed(self) -> int:
+        """Per-run hash seed, drawn from ``rng`` on the first channel call.
+
+        PT-BR: Semente de hash da execução, sorteada do ``rng`` na primeira chamada de canal.
+        """
+        seed = self._seed
+        assert seed is not None, "hash seed not drawn yet"
+        return seed
 
     # ------------------------------------------------------------------ channel / canal
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:

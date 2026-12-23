@@ -5,6 +5,8 @@ PT-BR: Entradas sintéticas pequenas (interfaces v1) para testes de contrato e t
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 
 from vektorran.core import registry
@@ -13,6 +15,8 @@ from vektorran.core.interfaces import (
     CsiReport,
     HarqEvents,
     Layout,
+    LinkAbstraction,
+    LinkAdaptation,
     QosArrays,
     RetxList,
     SlotContext,
@@ -99,7 +103,7 @@ def make_csi(info: SystemInfo, sinr_lin: np.ndarray) -> CsiReport:
     )
 
 
-def phy_pair(info: SystemInfo) -> tuple[object, object]:
+def phy_pair(info: SystemInfo) -> tuple[LinkAdaptation, LinkAbstraction]:
     """Reference (link_adaptation, link_abstraction) instances, reset to ``info``.
 
     PT-BR: Instâncias de referência (link_adaptation, link_abstraction), reiniciadas para ``info``.
@@ -108,7 +112,7 @@ def phy_pair(info: SystemInfo) -> tuple[object, object]:
     link = registry.create("link_abstraction", "shannon")
     la.reset(info)
     link.reset(info)
-    return la, link
+    return cast(LinkAdaptation, la), cast(LinkAbstraction, link)
 
 
 def make_context(
@@ -140,7 +144,7 @@ def make_context(
     buffer_bits = np.asarray(buffer_bits, dtype=float)
     la, link = phy_pair(info)
     csi = make_csi(info, 10 ** (sinr_db / 10))
-    est = la.rb_estimates(csi, np.ones(n_u, dtype=np.int8))  # type: ignore[attr-defined]
+    est = la.rb_estimates(csi, np.ones(n_u, dtype=np.int8))
     return SlotContext(
         slot=slot,
         t_s=slot * info.slot_duration_s,
@@ -161,8 +165,8 @@ def make_context(
         harq_free=np.ones(n_u, dtype=bool) if harq_free is None else np.asarray(harq_free, dtype=bool),
         retx=retx if retx is not None else RetxList.empty(n_b),
         rng=np.random.default_rng(seed + 1),
-        link_adaptation=la,  # type: ignore[arg-type]
-        link_abstraction=link,  # type: ignore[arg-type]
+        link_adaptation=la,
+        link_abstraction=link,
     )
 
 

@@ -29,7 +29,7 @@ from __future__ import annotations
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
@@ -59,6 +59,9 @@ from vektorran.testing.fixtures import (
     make_positions,
     make_retx,
 )
+
+if TYPE_CHECKING:  # pragma: no cover
+    from vektorran.mac.base import MetricScheduler
 
 Severity = Literal["required", "recommended"]
 
@@ -137,7 +140,7 @@ def run_contracts(
     if params is not None:
         param_sets = [params]
     else:
-        param_sets = [{}] + [dict(e) for e in (card.examples if card else [])]
+        param_sets = [{}, *(dict(e) for e in (card.examples if card else []))]
     results: list[ContractResult] = []
     for ps in param_sets:
         env = ContractEnv(cls, ps)
@@ -450,10 +453,18 @@ def csi_report_shapes_deterministic(env: ContractEnv) -> None:
     assert all(_close(x, y) for x, y in zip(*outs, strict=True))
 
 
+def scheduler_fixture(name: str, params: dict[str, Any] | None = None) -> MetricScheduler:
+    """Catalog scheduler used as a test fixture (a :class:`~vektorran.mac.base.MetricScheduler`).
+
+    PT-BR: Escalonador do catálogo usado como fixture de teste (um :class:`~vektorran.mac.base.MetricScheduler`).
+    """
+    return cast("MetricScheduler", registry.create("scheduler", name, params))
+
+
 # ============================================================================ link abstraction / abstração de enlace
 def _alloc_from_ctx(env: ContractEnv, seed: int = 0) -> tuple[Any, Allocation, np.ndarray]:
     ctx = make_context(env.info, seed=seed, p_empty=0.0)
-    sched = registry.create("scheduler", "round_robin", {"buffer_aware": False})
+    sched = scheduler_fixture("round_robin", {"buffer_aware": False})
     sched.reset(env.info)
     alloc = sched.allocate(ctx)
     return ctx, alloc, alloc.ue_rb_mask(ctx.serving_cell)
@@ -482,6 +493,7 @@ def bler_range_monotonic_and_decode(env: ContractEnv) -> None:
     _, alloc, mask = _alloc_from_ctx(env)
     k = np.flatnonzero(alloc.layers > 0)
     n_re = mask[k].sum(axis=1) * env.info.n_re_per_rb
+    assert alloc.tbs_bits is not None and alloc.modcod is not None
     prev = None
     for s_db in np.linspace(-10, 40, 11):
         b = np.asarray(
@@ -743,7 +755,7 @@ def handover_state(env: ContractEnv) -> None:
 @contract("metric")
 def metric_summary(env: ContractEnv) -> None:
     m = env.make()
-    sched = registry.create("scheduler", "round_robin")
+    sched = scheduler_fixture("round_robin")
     sched.reset(env.info)
     for slot in range(5):
         ctx = make_context(env.info, seed=slot, slot=slot)
@@ -871,7 +883,7 @@ def action_materializes(env: ContractEnv) -> None:
 @contract("reward")
 def reward_is_finite(env: ContractEnv) -> None:
     r = env.make()
-    sched = registry.create("scheduler", "proportional_fair")
+    sched = scheduler_fixture("proportional_fair")
     sched.reset(env.info)
     prev = None
     for slot in range(3):

@@ -149,7 +149,8 @@ def inspect_env(
     act = _actor(env, policy)
     obs, _ = env.reset(seed=seed)
     weights = _weights(core)
-    rows, all_obs, problems = [], [np.asarray(obs, dtype=np.float64)], []
+    rows, all_obs = [], [np.asarray(obs, dtype=np.float64)]
+    problems: list[str] = []
     space = env.observation_space
     for t in range(steps):
         o2, r, term, trunc, info = env.step(act(obs))
@@ -274,6 +275,7 @@ def reward_decomposition(
             if sched is not None:
                 obs, r, term, trunc, info = env.unwrapped.step_scheduler(sched)
             else:
+                assert act is not None
                 obs, r, term, trunc, info = env.step(act(obs))
             ret += float(r)
             for k, v in info.get("reward_terms", {}).items():

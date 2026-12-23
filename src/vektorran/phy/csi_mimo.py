@@ -152,6 +152,8 @@ class MimoCsi(CqiCsi):
             json_schema_extra={"unit": "bit/s/Hz"},
         )  # fmt: skip
 
+    params: Params
+
     def _pmi_width(self) -> int:
         return self.n_subbands if (self.params.pmi_subband and self.subband_size) else 1
 
@@ -216,7 +218,8 @@ class MimoCsi(CqiCsi):
         pmi_out: np.ndarray = best_pmi
         sb_on = self.params.pmi_subband and self.subband_size
         if sb_on:
-            sb, _ = subband_index(n_b, int(self.subband_size))  # type: ignore[arg-type]
+            assert self.subband_size is not None
+            sb, _ = subband_index(n_b, int(self.subband_size))
             pmi_out = np.zeros((n_u, self.n_subbands), dtype=np.int64)
         for nu in np.unique(ri):
             sel = np.flatnonzero(ri == nu)

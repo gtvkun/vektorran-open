@@ -121,6 +121,8 @@ class EsmAbstraction(Component):
         )
         zero_below: float = Field(1e-5, ge=0, lt=1e-2, description="BLER values below this are set to 0.")
 
+    params: Params
+
     def __init__(self, params: Any = None, **overrides: Any) -> None:
         super().__init__(params, **overrides)
         self.curves: CurveSet = load_curveset(self.params.curveset)
@@ -234,3 +236,5 @@ class EesmAbstraction(EsmAbstraction):
 
     class Params(EsmAbstraction.Params):
         esm: Literal["miesm", "eesm", "mean", "min"] = Field("eesm", description="Effective SINR mapping.")
+
+    params: Params

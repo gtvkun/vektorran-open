@@ -38,7 +38,7 @@ import numpy as np
 
 from vektorran.core import registry
 from vektorran.core.component import Component
-from vektorran.testing.contracts import ContractEnv, assert_contracts
+from vektorran.testing.contracts import ContractEnv, assert_contracts, scheduler_fixture
 from vektorran.testing.fixtures import fake_report, make_context
 
 __all__ = [
@@ -90,7 +90,7 @@ def check_reward(
     r = env.make()
     rng = np.random.default_rng(0)
     for name in ("proportional_fair", "round_robin", "max_ci"):
-        sched = registry.create("scheduler", name)
+        sched = scheduler_fixture(name)
         sched.reset(env.info)
         prev = None
         for slot in range(n):
@@ -117,7 +117,7 @@ def check_neutral_is_pf(action: str | type[Component], params: dict[str, Any] | 
     """
     env = _env(_cls("action", action), params)
     a = env.make()
-    pf = registry.create("scheduler", "proportional_fair")
+    pf = scheduler_fixture("proportional_fair")
     pf.reset(env.info)
     cell = int(getattr(a.params, "cell", 0))
     for s in range(n):

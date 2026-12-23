@@ -57,7 +57,8 @@ def _empty() -> Events:
 def _concat(parts: list[Events]) -> Events:
     if not parts:
         return _empty()
-    return tuple(np.concatenate([p[i] for p in parts]) for i in range(4))  # type: ignore[return-value]
+    ue, t, size, kind = (np.concatenate([p[i] for p in parts]) for i in range(4))
+    return ue, t, size, kind
 
 
 def truncated_pareto(rng: np.random.Generator, n: int, k: float, alpha: float, x_max: float) -> np.ndarray:

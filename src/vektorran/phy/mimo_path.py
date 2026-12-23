@@ -72,7 +72,7 @@ _MAX_PHASE = 0.05  # rad, Doppler phase drift between spatial-signature updates
 # PT: rad, deriva de fase Doppler entre atualizações da assinatura espacial
 
 
-def port_layout_for(n_tx: int, cfg: Any) -> PortLayout:
+def port_layout_for(n_tx: int, cfg: Any) -> PortLayout | None:
     """Antenna-port layout of an ``n_tx``-port gNB from the ``phy.mimo`` config (codebook ``N1, N2, O1, O2``).
 
     PT-BR: Layout de portas de antena de um gNB com ``n_tx`` portas a partir da config ``phy.mimo`` (``N1, N2, O1, O2``
@@ -188,7 +188,7 @@ class LinkChannels:
             self._have = np.zeros(shape[0], dtype=bool)
             self.shape = shape
         else:
-            self.shape = H.shape  # type: ignore[assignment]
+            self.shape = H.shape
 
     @property
     def n_b(self) -> int:
@@ -252,6 +252,7 @@ class SpatialFallback:
         ports = info.ports
         # fixed Kronecker square roots: C_t = I_P ⊗ C_h ⊗ C_v (co-pol), C_r exponential
         # PT: raízes de Kronecker fixas: C_t = I_P ⊗ C_h ⊗ C_v (co-pol), C_r exponencial
+        ct: np.ndarray
         if ports is None or t == 1:
             ct = np.eye(t)
         else:
@@ -420,6 +421,7 @@ class SpatialFallback:
 
         def rows(idx: np.ndarray) -> np.ndarray:
             G = self._signature_rows(idx)  # [n,B or 1,R,T], ‖G_b‖²_F = RT
+            assert G is not None
             sg = np.sqrt(g[idx]).astype(np.float32)[:, :, None, None]  # keep complex64 / PT: mantém complex64
             h = sg * G if G.shape[1] == n_b else sg * G[:, :1]
             if h.shape[1] != n_b:

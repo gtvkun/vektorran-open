@@ -45,6 +45,8 @@ class HandoverMetric(Component):
     class Params(ParamsModel):
         n_ue_groups: int = Field(1, ge=1, le=64, description="Report the HO rate per UE group u mod n_ue_groups.")
 
+    params: Params
+
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
         self.n_slots = 0

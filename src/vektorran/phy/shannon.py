@@ -85,6 +85,8 @@ class ShannonAbstraction(Component):
     class Params(ParamsModel):
         tolerance: float = Field(1e-9, ge=0, description="Relative rate tolerance before outage.")
 
+    params: Params
+
     def effective_sinr(self, sinr_layer_lin: np.ndarray, mask: np.ndarray, modcod: np.ndarray) -> np.ndarray:
         eff = capacity_mean_sinr(sinr_layer_lin, mask)
         has = mask.reshape(mask.shape[0], -1).any(axis=1)
@@ -138,6 +140,8 @@ class ShannonLinkAdaptation(LinkAdaptationBase):
         )
         overhead: float = Field(0.0, ge=0, lt=1, description="Fraction of REs lost to overhead.")
         backoff_db: float = Field(0.0, ge=0, description="SINR back-off.", json_schema_extra={"unit": "dB"})
+
+    params: Params
 
     def _adj(self, csi: CsiReport) -> np.ndarray:
         """γ_adj [U,B] (linear); keeps broadcast (frequency-flat) views cheap.

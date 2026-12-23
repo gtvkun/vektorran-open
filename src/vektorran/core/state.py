@@ -131,7 +131,7 @@ class LinkState:
 
     @property
     def shape(self) -> tuple[int, int]:
-        return self.d2d_m.shape  # type: ignore[return-value]
+        return self.d2d_m.shape
 
     def rx_rb_dbm(self) -> Array:
         return mw2dbm(self.rx_rb_mw)

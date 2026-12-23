@@ -119,7 +119,7 @@ class ElementArray:
     def _gain_lin(self, th_p: np.ndarray, ph_p: np.ndarray) -> np.ndarray:
         if self.pattern == "isotropic":
             return np.ones(np.shape(th_p))
-        return 10.0 ** (element_pattern_db(th_p, ph_p, **self.kw) / 10.0)  # type: ignore[arg-type]
+        return 10.0 ** (element_pattern_db(th_p, ph_p, **self.kw) / 10.0)
 
     def field(self, theta: np.ndarray, phi: np.ndarray, orient: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         th_p, ph_p, psi = self._lcs(theta, phi, orient)

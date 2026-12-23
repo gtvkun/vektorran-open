@@ -37,6 +37,8 @@ class FreeSpace(Component):
             1.0, gt=0, description="Distances are clamped to this value.", json_schema_extra={"unit": "m"}
         )
 
+    params: Params
+
     def compute(
         self,
         d2d_m: np.ndarray,

@@ -148,9 +148,9 @@ class Materializer(MetricScheduler):
         own = [d for d in decisions if d.rule is None]
         if not own:
             return out
-        cells = np.array([d.cell for d in own], dtype=np.int64)
+        own_cells = np.array([d.cell for d in own], dtype=np.int64)
         cm = np.zeros(n_c, dtype=bool)
-        cm[cells] = True
+        cm[own_cells] = True
         ue_h = cm[serving]
         owner = np.full((n_c, n_b), -1, dtype=np.int32)
         alloc = Allocation.empty(n_c, n_u, n_b)
@@ -201,7 +201,7 @@ class Materializer(MetricScheduler):
             self._complete_with_offset(ctx, alloc, retx_mask, offs)
         else:
             self.complete(ctx, alloc, retx_mask)
-        merge_rows(out, alloc, cells, serving)
+        merge_rows(out, alloc, own_cells, serving)
         return out
 
     def _complete_with_offset(

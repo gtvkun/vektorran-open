@@ -103,7 +103,7 @@ def sample_site_shared(prob: Array, rng: np.random.Generator, cell_site: Array |
     else:
         _, site_idx = np.unique(np.asarray(cell_site), return_inverse=True)
         site_idx = site_idx.ravel()
-    u = rng.random((int(site_idx.max()) + 1 if n_c else 0, n_u))
+    u = rng.random((int(np.max(site_idx)) + 1 if n_c else 0, n_u))
     return u[site_idx] < prob
 
 
@@ -199,6 +199,8 @@ class LosInhOffice(_LosBase):
     class Params(LosParams):
         variant: Literal["mixed", "open"] = Field("mixed", description="Office type (Tab. 7.4.2-1).")
 
+    params: Params
+
     def p_los(self, d2d_m: Array, h_bs_m: Array, h_ut_m: Array, indoor: Array) -> Array:
         return p_los_inh_open(d2d_m) if self.params.variant == "open" else p_los_inh_mixed(d2d_m)
 
@@ -222,6 +224,8 @@ class LosTr38901(_LosBase):
     class Params(LosParams):
         scenario: _scn.Scenario | None = Field(None, description="Override SystemInfo.scenario (None = use it).")
         variant: Literal["mixed", "open"] = Field("mixed", description="InH office type (Tab. 7.4.2-1).")
+
+    params: Params
 
     def p_los(self, d2d_m: Array, h_bs_m: Array, h_ut_m: Array, indoor: Array) -> Array:
         sc = _scn.resolve(self.params.scenario, self.info)
