@@ -22,6 +22,16 @@ release is in the release notes page of the documentation.
   instead of ~1.2 s; a `Registry` class backs the module-level functions.
 
 ### Added
+- Reconfigurable intelligent surfaces (interfaces v1.8, docs/specs/ris.md): optional scenario section `ris:`
+  (explicit or per-cell panels), new kind `ris_control` (`random`, `aligned`, `codebook`, `external`), far-field
+  cascaded BS→RIS→UE path (Tang et al. 2021) added in power to the TR 38.901 link plus Rician small-scale mixing;
+  scenarios without `ris:` are bit-exact. RL action `ris_phase` (scheduling action + RIS phases/beam), catalog
+  scenarios `6g_ris_uma` and `6g_ris_drl`, tutorial 13.
+- Non-terrestrial networks (`vektorran.ntn`, docs/specs/ntn.md): beam-grid deployment (`ntn_beams`), Bessel
+  satellite antenna (`ntn_satellite`), TR 38.811 LOS/pathloss/shadowing (`ntn_38811`), NTN-TDL fading
+  (`ntn_tdl`), Earth-moving beams (`ntn_earth_moving`), K_offset HARQ with feedback disabling (`harq/nr_ntn`),
+  K_offset-delayed CSI (`csi/ntn_delayed`); scenarios `ntn_leo600` and `ntn_geo`; reduced TR 38.821 §6.1.1
+  calibration (`vektorran.ntn.calibration`); tutorial 14.
 - Optional `interface_version` and `capabilities` fields on component cards, checked at
   registration and used by the engine to decide which optional keywords a method accepts.
 - A one-time warning when mobility re-draws the LOS state independently (LOS model without

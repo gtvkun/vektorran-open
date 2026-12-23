@@ -70,6 +70,15 @@ from vektorran.testing.contracts.radio import (
     precoder_unit_columns,
     shadowing_shape_deterministic,
 )
+
+# BEGIN RIS (v1.8) / PT: INÍCIO RIS (v1.8)
+from vektorran.testing.contracts.ris import (
+    ris_control_deterministic,
+    ris_control_idle_when_unchanged,
+    ris_control_shapes_finite,
+)
+
+# END RIS / PT: FIM RIS
 from vektorran.testing.contracts.system import (
     action_materializes,
     association_picks_dominant_cell,
@@ -127,6 +136,9 @@ __all__ = [
     "pathloss_shape_finite_positive",
     "precoder_unit_columns",
     "reward_is_finite",
+    "ris_control_deterministic",
+    "ris_control_idle_when_unchanged",
+    "ris_control_shapes_finite",
     "run_contracts",
     "scheduler_buffer_aware",
     "scheduler_deterministic",

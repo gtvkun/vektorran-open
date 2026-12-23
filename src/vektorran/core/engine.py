@@ -472,6 +472,14 @@ class Simulator:
         self._rxp: RxPower | None = None
         self.noise_rb_mw = float(10.0 ** (info.noise_power_rb_dbm / 10.0))
         self.cell_bias_db = np.full(info.n_cells, cfg.rrm.cell_bias_db)
+        # ---- BEGIN RIS (v1.8, docs/specs/ris.md): optional; ``None`` keeps the default path untouched
+        # PT: ---- INÍCIO RIS (v1.8, docs/specs/ris.md): opcional; ``None`` mantém o caminho padrão intacto
+        self.ris: Any = None
+        if cfg.ris is not None:
+            from vektorran.ris.path import RisPath
+
+            self.ris = RisPath(self, cfg.ris)
+        # ---- END RIS / PT: ---- FIM RIS
 
         self.slot = 0
         self.t_s = 0.0
@@ -607,6 +615,8 @@ class Simulator:
         )
         g = np.asarray(self.antenna.gain_db(theta, phi, self.cell_orientation_deg), dtype=float)
         coupling = g - pl + sf
+        if self.ris is not None:  # v1.8 RIS: + cascaded path / PT: v1.8 RIS: + caminho em cascata
+            coupling = self.ris.combine(cols, coupling)
         rx_dbm = (cells.tx_power_dbm - 10.0 * np.log10(info.n_rb))[:, None] + coupling
         for name, val in (
             ("d2d_m", d2d),
@@ -748,6 +758,8 @@ class Simulator:
                         self.association.associate(self.rsrp_dbm(), None, self.cell_bias_db, self.rng["association"])
                     )
                 self._update_geometry_sinr()
+        if self.ris is not None:  # v1.8 RIS: phase reconfiguration / PT: v1.8 RIS: reconfiguração de fase
+            self.ris.begin_slot(slot)
         if self.handover is not None:
             rsrp = self.rsrp_dbm()
             if self._ho_step_rng:
@@ -763,6 +775,8 @@ class Simulator:
             fo = self._mimo.update_channel(self.fading, self.links, self.t_s, self.rng["fading"])
         else:
             fo = self.fading.channel(self.links, self.t_s, self.rng["fading"])
+            if self.ris is not None:  # v1.8 RIS: small scale (SISO) / PT: v1.8 RIS: pequena escala (SISO)
+                fo = self.ris.fading(fo)
         if self.link_mode == "ul":
             ctx = self.ul.begin(slot, self.t_s, fo)
             self._ctx = ctx

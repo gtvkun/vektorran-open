@@ -47,6 +47,8 @@ plugins:
             10. Build your DRL scheduler: 10. Criar seu escalonador DRL
             11. Uplink (PUSCH) and TDD: 11. Uplink (PUSCH) e TDD
             12. CSI prediction: 12. Predição de CSI
+            13. RIS: 13. RIS
+            14. Non-terrestrial networks (NTN): 14. Redes não terrestres (NTN)
             How-to guides: Guias práticos
             Add a component: Adicionar um componente
             Plugin packages: Pacotes de plugin
@@ -95,6 +97,8 @@ nav:
       - 10. Build your DRL scheduler: tutorials/10-drl-from-scratch.md
       - 11. Uplink (PUSCH) and TDD: tutorials/11-uplink.md
       - 12. CSI prediction: tutorials/12-csi-prediction.md
+      - 13. RIS: tutorials/13-ris.md
+      - 14. Non-terrestrial networks (NTN): tutorials/14-ntn.md
   - How-to guides:
       - Overview: howto/index.md
       - Add a component: howto/add-component.md
@@ -128,10 +132,14 @@ nav:
           - 3gpp_uma_tdd: catalog/scenario__3gpp_uma_tdd.md
           - 3gpp_uma_ul: catalog/scenario__3gpp_uma_ul.md
           - 3gpp_umi: catalog/scenario__3gpp_umi.md
+          - 6g_ris_drl: catalog/scenario__6g_ris_drl.md
+          - 6g_ris_uma: catalog/scenario__6g_ris_uma.md
           - drl_fullbuffer: catalog/scenario__drl_fullbuffer.md
           - drl_small: catalog/scenario__drl_small.md
           - minimal: catalog/scenario__minimal.md
           - minimal_dense: catalog/scenario__minimal_dense.md
+          - ntn_geo: catalog/scenario__ntn_geo.md
+          - ntn_leo600: catalog/scenario__ntn_leo600.md
           - qos_mix: catalog/scenario__qos_mix.md
       - Components:
           - deployment:
@@ -141,6 +149,7 @@ nav:
               - imt2020_dense_urban: catalog/deployment__imt2020_dense_urban.md
               - imt2020_rural: catalog/deployment__imt2020_rural.md
               - inh_office: catalog/deployment__inh_office.md
+              - ntn_beams: catalog/deployment__ntn_beams.md
               - ppp: catalog/deployment__ppp.md
               - rma: catalog/deployment__rma.md
               - uma: catalog/deployment__uma.md
@@ -148,6 +157,7 @@ nav:
           - mobility:
               - gauss_markov: catalog/mobility__gauss_markov.md
               - linear: catalog/mobility__linear.md
+              - ntn_earth_moving: catalog/mobility__ntn_earth_moving.md
               - random_direction: catalog/mobility__random_direction.md
               - random_walk: catalog/mobility__random_walk.md
               - static: catalog/mobility__static.md
@@ -155,6 +165,7 @@ nav:
           - los:
               - always_los: catalog/los__always_los.md
               - inh_office: catalog/los__inh_office.md
+              - ntn_38811: catalog/los__ntn_38811.md
               - rma: catalog/los__rma.md
               - tr38901: catalog/los__tr38901.md
               - uma: catalog/los__uma.md
@@ -163,6 +174,7 @@ nav:
               - free_space: catalog/pathloss__free_space.md
               - inh_office: catalog/pathloss__inh_office.md
               - inh_office_optional: catalog/pathloss__inh_office_optional.md
+              - ntn_38811: catalog/pathloss__ntn_38811.md
               - rma: catalog/pathloss__rma.md
               - tr38901: catalog/pathloss__tr38901.md
               - uma: catalog/pathloss__uma.md
@@ -173,14 +185,17 @@ nav:
               - iid: catalog/shadowing__iid.md
               - lsp_coupled: catalog/shadowing__lsp_coupled.md
               - none: catalog/shadowing__none.md
+              - ntn_38811: catalog/shadowing__ntn_38811.md
               - spatial: catalog/shadowing__spatial.md
           - fading:
               - block: catalog/fading__block.md
               - cdl: catalog/fading__cdl.md
               - flat: catalog/fading__flat.md
+              - ntn_tdl: catalog/fading__ntn_tdl.md
               - stochastic_38901: catalog/fading__stochastic_38901.md
               - tdl: catalog/fading__tdl.md
           - antenna:
+              - ntn_satellite: catalog/antenna__ntn_satellite.md
               - omni: catalog/antenna__omni.md
               - sector_simple: catalog/antenna__sector_simple.md
               - tr38901_element: catalog/antenna__tr38901_element.md
@@ -194,6 +209,7 @@ nav:
               - cqi: catalog/csi__cqi.md
               - ideal: catalog/csi__ideal.md
               - mimo: catalog/csi__mimo.md
+              - ntn_delayed: catalog/csi__ntn_delayed.md
               - predictive: catalog/csi__predictive.md
           - csi_predictor:
               - ar: catalog/csi_predictor__ar.md
@@ -213,6 +229,7 @@ nav:
           - harq:
               - none: catalog/harq__none.md
               - nr: catalog/harq__nr.md
+              - nr_ntn: catalog/harq__nr_ntn.md
           - scheduler:
               - alpha_fair: catalog/scheduler__alpha_fair.md
               - bet: catalog/scheduler__bet.md
@@ -262,6 +279,7 @@ nav:
               - la_offset: catalog/action__la_offset.md
               - metric_weights: catalog/action__metric_weights.md
               - rb_discrete: catalog/action__rb_discrete.md
+              - ris_phase: catalog/action__ris_phase.md
               - rule_choice: catalog/action__rule_choice.md
               - scores: catalog/action__scores.md
           - reward:
@@ -284,6 +302,11 @@ nav:
           - bsr:
               - ideal: catalog/bsr__ideal.md
               - periodic: catalog/bsr__periodic.md
+          - ris_control:
+              - aligned: catalog/ris_control__aligned.md
+              - codebook: catalog/ris_control__codebook.md
+              - external: catalog/ris_control__external.md
+              - random: catalog/ris_control__random.md
   # END catalog
   - Specs:
       - antenna: specs/antenna.md
@@ -295,8 +318,10 @@ nav:
       - link_abstraction: specs/link_abstraction.md
       - llm_mcp: specs/llm_mcp.md
       - mobility: specs/mobility.md
+      - ntn: specs/ntn.md
       - pathloss_los: specs/pathloss_los.md
       - phy_tables: specs/phy_tables.md
+      - ris: specs/ris.md
       - rl: specs/rl.md
       - rrm: specs/rrm.md
       - schedulers: specs/schedulers.md

@@ -1,0 +1,62 @@
+# NTN downlink, one LEO-600 satellite (TR 38.821 Table 6.1.1.1-1 set-1, S-band 2 GHz, 30 MHz at 15 kHz,
+# 160 PRB): 19 Earth-fixed beams in a hexagonal UV grid (Table 6.1.1.1-6 spacing), satellite at the
+# nadir of the central beam, 5 handheld UEs per beam (0 dBi, NF 7 dB, Table 6.1.1.1-3).
+# Channel: TR 38.811 §6.6 suburban/rural LOS probability, FSPL + clutter + gas, shadow fading per
+# elevation, NTN-TDL-C (LOS) / NTN-TDL-A (NLOS) fading; Bessel satellite pattern (TR 38.811 §6.4.1).
+# Timing: K_offset from the RTT of the transparent payload (feeder at 10° elevation): HARQ-ACK at
+# K1 + K_offset and CSI aged by K_offset (TS 38.213 §9.2.3, TS 38.300 §16.14.2), 32 HARQ processes.
+# For Earth-moving beams: --set mobility.name=ntn_earth_moving simulation.ls_update_distance_m=50
+name: ntn_leo600
+description: NTN LEO-600 set-1 S-band, 19 beams, 95 handheld UEs, 2 GHz / 30 MHz / mu=0, K_offset HARQ/CSI, PF.
+simulation:
+  n_slots: 500
+  numerology: 0
+  seed: 1
+carrier:
+  fc_ghz: 2.0
+  bandwidth_mhz: 30
+  ue_noise_figure_db: 7
+deployment:
+  name: ntn_beams
+  params:
+    orbit: leo600
+    param_set: set1
+    band: s
+    elevation_deg: 90
+    n_tiers: 2
+    ue_per_beam: 5
+    bandwidth_mhz: 30
+mobility:
+  name: static
+  params: {virtual_velocity: true, speed_kmh: 3.0}
+channel:
+  los: {name: ntn_38811, params: {scenario: suburban_rural}}
+  pathloss: {name: ntn_38811, params: {scenario: suburban_rural}}
+  shadowing: {name: ntn_38811, params: {scenario: suburban_rural}}
+  fading:
+    name: ntn_tdl
+    params: {profile_los: C, profile_nlos: A, ds_desired_ns: 100, top_k_cells: 4}
+antenna:
+  name: ntn_satellite
+  params: {orbit: leo600, param_set: set1, ue_antenna: handheld}
+phy:
+  csi:
+    name: ntn_delayed
+    params:
+      base: {name: cqi, params: {period_slots: 10}}
+  link_abstraction: miesm
+  link_adaptation:
+    name: olla
+    params: {bler_target: 0.1}
+  harq:
+    name: nr_ntn
+    params: {n_processes: 32, k1_slots: 2, max_tx: 4, combining: ir}
+mac:
+  scheduler: proportional_fair
+  tc_slots: 100
+traffic: full_buffer
+rrm:
+  association: max_rx_power
+metrics: [throughput, sinr, jain, bler]
+results:
+  record: false

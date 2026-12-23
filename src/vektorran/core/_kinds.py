@@ -36,4 +36,5 @@ KIND_NAMES: tuple[str, ...] = (
     "ul_power_control",
     "duplex",
     "bsr",
+    "ris_control",  # v1.8 (docs/specs/ris.md)
 )

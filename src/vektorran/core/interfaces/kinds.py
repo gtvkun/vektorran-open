@@ -28,6 +28,7 @@ from vektorran.core.interfaces.protocols import (
     Pathloss,
     Precoder,
     Reward,
+    RisControl,
     Scheduler,
     Shadowing,
     Traffic,
@@ -62,6 +63,8 @@ KIND_PROTOCOLS: dict[str, type] = {
     "ul_power_control": UlPowerControl,
     "duplex": Duplex,
     "bsr": Bsr,
+    # v1.8 RIS (docs/specs/ris.md) / PT: v1.8 RIS (docs/specs/ris.md)
+    "ris_control": RisControl,
 }
 
 KINDS: tuple[str, ...] = tuple(KIND_PROTOCOLS)

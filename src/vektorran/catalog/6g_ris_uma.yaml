@@ -1,0 +1,30 @@
+# RIS-assisted Urban Macro (6G study item style), downlink SISO, docs/specs/ris.md.
+# The TR 38.901 UMa of 3gpp_uma with 7 sites x 3 sectors (wrap-around), 3.5 GHz / 20 MHz / mu=1,
+# 10 UEs per sector, 20 % indoor (the RIS path does not reach indoor UEs: ris.indoor_loss_db unset).
+# One 32x32 RIS (lambda/2 spacing, 1.4 m x 1.4 m) per sector, 120 m from the BS, 40 deg off the boresight,
+# 5 m high, in the main beam of the BS panel; normal bisecting the directions to the BS and to the
+# cell edge. Far-field cascaded path of Tang et al. (IEEE TWC 2021) added in power to the direct link;
+# deterministic (LOS-LOS) RIS path in the small scale. Phases: coherent per-UE alignment for the UEs of
+# each controller cell (an upper bound: ideal CSI and time sharing). Compare with --set ris=null (no RIS),
+# --set ris.control=random or ris.control=codebook, and --set ris.phase_bits=1.
+extends: 3gpp_uma
+name: 6g_ris_uma
+description: RIS-assisted UMa, 21 cells, 210 UEs, 3.5 GHz / 20 MHz, one 32x32 RIS per sector, aligned phases, PF.
+simulation:
+  n_slots: 1000
+deployment:
+  params:
+    n_rings: 1
+    indoor_ratio: 0.2
+ris:
+  auto:
+    cells: all
+    distance_m: 120
+    angle_deg: 40
+    height_m: 5
+    face_distance_m: 300
+    n_h: 32
+    n_v: 32
+  control: aligned
+  reflection_amplitude: 1.0
+  small_scale: rician

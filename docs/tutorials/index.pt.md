@@ -20,6 +20,8 @@ bater exatamente com a mesma versão e a mesma semente.
 | 10 | [Criar seu escalonador DRL do zero](10-drl-from-scratch.md) | `vektor new drl-scheduler` | ~2 min (execução rápida); horas para um treino de verdade |
 | 11 | [Uplink (PUSCH): controle de potência e TDD](11-uplink.md) | `examples/11_uplink.py` | ~20 min (varredura de 13 pontos, 2 processos) |
 | 12 | [Predição de CSI (AR, Kalman, GRU)](12-csi-prediction.md) | `examples/12_csi_prediction.py`, `vektor csi` | ~40 min (dataset + grade de avaliação, 2 processos) |
+| 13 | [Superfícies inteligentes reconfiguráveis (RIS)](13-ris.md) | `6g_ris_uma`, `6g_ris_drl` | ~1 min (6 execuções de 300 slots) |
+| 14 | [Redes não terrestres (NTN)](14-ntn.md) | `ntn_leo600`, `ntn_geo` | ~2 min |
 
 Rode cada script a partir da raiz do repositório (`python examples/...`) depois de
 `pip install -e ".[dev]"`. Os gráficos precisam do matplotlib (`pip install matplotlib`).

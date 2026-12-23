@@ -376,6 +376,93 @@ class UplinkConfig(_Section):
         return data
 
 
+# ---------------------------------------------------------------- BEGIN RIS (v1.8, docs/specs/ris.md)
+# PT: ---------------------------------------------------------- INÍCIO RIS (v1.8, docs/specs/ris.md)
+class RisPanelConfig(_Section):
+    """One reconfigurable intelligent surface (RIS) panel: N_h × N_v reflecting elements on a plane
+    (``docs/specs/ris.md`` §2).
+
+    PT-BR: Um painel de superfície inteligente reconfigurável (RIS): N_h × N_v elementos refletores num plano
+    (``docs/specs/ris.md`` §2).
+    """
+
+    position_m: list[float] = Field(
+        ..., min_length=3, max_length=3, description="Centre of the panel [x, y, z] (m, GCS)."
+    )
+    azimuth_deg: float = Field(0.0, description="GCS azimuth of the panel normal (deg, from +x, counter-clockwise).")
+    tilt_deg: float = Field(0.0, ge=-90, le=90, description="Downward tilt of the normal (deg, 0 = horizontal).")
+    n_h: int = Field(16, ge=1, le=512, description="Elements along the horizontal panel axis.")
+    n_v: int = Field(16, ge=1, le=512, description="Elements along the vertical panel axis.")
+    spacing_h_wl: float = Field(0.5, gt=0, le=2.0, description="Horizontal element spacing d_x (wavelengths).")
+    spacing_v_wl: float = Field(0.5, gt=0, le=2.0, description="Vertical element spacing d_y (wavelengths).")
+    cell: int | None = Field(
+        None, ge=0, description="Controller cell (None = the cell with the strongest BS→RIS link)."
+    )
+
+
+class RisAutoPlacement(_Section):
+    """One RIS panel per listed cell, placed relative to the cell boresight (``docs/specs/ris.md`` §2.2).
+
+    PT-BR: Um painel RIS por célula listada, posicionado em relação à direção de apontamento da célula
+    (``docs/specs/ris.md`` §2.2).
+    """
+
+    cells: list[int] | Literal["all"] = Field("all", description="Cells that get a panel ('all' = every cell).")
+    distance_m: float = Field(150.0, gt=0, description="Horizontal BS→RIS distance (m).")
+    angle_deg: float = Field(40.0, description="Panel direction seen from the BS, relative to the boresight (deg).")
+    height_m: float = Field(10.0, gt=0, description="Height of the panel centre (m).")
+    face_distance_m: float = Field(
+        300.0,
+        ge=0,
+        description="The normal bisects the directions to the BS and to the boresight point at this distance (m).",
+    )
+    n_h: int = Field(16, ge=1, le=512, description="Elements along the horizontal panel axis.")
+    n_v: int = Field(16, ge=1, le=512, description="Elements along the vertical panel axis.")
+    spacing_h_wl: float = Field(0.5, gt=0, le=2.0, description="Horizontal element spacing (wavelengths).")
+    spacing_v_wl: float = Field(0.5, gt=0, le=2.0, description="Vertical element spacing (wavelengths).")
+
+
+class RisConfig(_Section):
+    """RIS section (interfaces v1.8, ``docs/specs/ris.md``): panels, phase-control policy (kind
+    ``ris_control``) and the cascaded-path model. ``None`` (default) = no RIS: the engine runs the
+    unchanged (bit-exact) path.
+
+    PT-BR: Seção RIS (interfaces v1.8, ``docs/specs/ris.md``): painéis, política de controle de fase (kind
+    ``ris_control``) e o modelo do caminho em cascata. ``None`` (padrão) = sem RIS: o motor roda o caminho
+    inalterado (idêntico bit a bit).
+    """
+
+    panels: list[RisPanelConfig] = Field(default_factory=list, description="Explicit panels.")
+    auto: RisAutoPlacement | None = Field(None, description="Panels generated per cell (added after `panels`).")
+    control: ComponentSpec = _spec("aligned")
+    reflection_amplitude: float = Field(1.0, gt=0, le=1.0, description="Element reflection amplitude A (Γ = A e^{jθ}).")
+    element_pattern_q: float = Field(1.0, ge=0, description="Element power pattern F(θ) = cos^q θ (front half-space).")
+    element_gain_db: float | None = Field(
+        None, description="Element gain G (dBi); None = 4π d_x d_y / λ² (physical-optics aperture)."
+    )
+    phase_bits: int | None = Field(None, ge=1, le=8, description="Phase quantization (bits); None = continuous.")
+    hop_excess: Literal["none", "umi_los"] = Field(
+        "none", description="Extra loss of each hop over free space: none, or TR 38.901 UMi-LOS minus FSPL."
+    )
+    indoor_loss_db: float | None = Field(
+        None, ge=0, description="Penetration loss of the RIS→UE hop for indoor UEs (dB); None = no RIS path indoors."
+    )
+    small_scale: Literal["rician", "shared"] = Field(
+        "rician", description="RIS path small scale: Rician with K (rician_k_db), or the direct link's fading."
+    )
+    rician_k_db: float | None = Field(None, description="Rician K of the RIS path (dB); None = K→∞ (deterministic).")
+
+    @model_validator(mode="after")
+    def _some_panel(self) -> RisConfig:
+        if not self.panels and self.auto is None:
+            raise ValueError("ris: give at least one panel (ris.panels) or ris.auto")
+        return self
+
+
+# ---------------------------------------------------------------- END RIS
+# PT: ---------------------------------------------------------- FIM RIS
+
+
 DEFAULT_UE_FIELDS = ["served_bits", "n_rb", "sinr_eff_db", "wideband_sinr_db", "serving_cell"]
 DEFAULT_CELL_FIELDS = ["rb_used", "served_bits"]
 
@@ -418,6 +505,8 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     ("uplink.harq", "harq"),
     ("uplink.scheduler", "scheduler"),
     ("uplink.traffic", "traffic"),
+    # v1.8 RIS (only when ScenarioConfig.ris is set) / PT: v1.8 RIS (só quando ScenarioConfig.ris está definido)
+    ("ris.control", "ris_control"),
 )
 
 
@@ -458,6 +547,9 @@ class ScenarioConfig(_Section):
     uplink: UplinkConfig | None = Field(
         None, description="v1.4: uplink section; filled with defaults when link is ul or both."
     )
+    # BEGIN RIS (v1.8) / PT: INÍCIO RIS (v1.8)
+    ris: RisConfig | None = Field(None, description="v1.8: reconfigurable intelligent surfaces (docs/specs/ris.md).")
+    # END RIS / PT: FIM RIS
     rl: dict[str, Any] = Field(
         default_factory=dict,
         description=(
@@ -538,6 +630,8 @@ class ScenarioConfig(_Section):
             # PT: chaves da v1.4 só quando usadas
             d.pop("link", None)
             d.pop("uplink", None)
+        if d.get("ris") is None:  # v1.8 key only when used / PT: chave da v1.8 só quando usada
+            d.pop("ris", None)
         return d
 
     def to_yaml(self) -> str:

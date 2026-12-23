@@ -1,0 +1,18 @@
+# NTN downlink, one GEO satellite (TR 38.821 Table 6.1.1.1-1 set-1, S-band): 7 beams seen at 45°
+# elevation, 5 handheld UEs per beam. The ~540 ms RTT (K_offset ≈ 540 slots) makes HARQ feedback
+# useless within a run, so it is disabled on every process (TR 38.821 §6.2.1.1): one transmission per
+# TB, residual errors left to the upper layers, no OLLA feedback.
+extends: ntn_leo600
+name: ntn_geo
+description: NTN GEO set-1 S-band, 7 beams at 45° elevation, 35 handheld UEs, HARQ feedback disabled, PF.
+deployment:
+  params:
+    orbit: geo
+    elevation_deg: 45
+    n_tiers: 1
+antenna:
+  params: {orbit: geo}
+phy:
+  harq:
+    name: nr_ntn
+    params: {n_processes: 16, k1_slots: 2, max_tx: 1, combining: ir, feedback_disabled: all}

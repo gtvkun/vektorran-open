@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.7)
+# Interfaces v1 (v1.8)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.7"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.8"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces/` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -29,6 +29,8 @@ runs both links through one shared TB pipeline (`vektorran.core.tb_pipeline`).
 v1.7 (additive, see [Changes in v1.7](#changes-in-v17)) lets a component card declare the minimum
 `interface_version` it needs and the optional keywords it takes (`capabilities`), and makes the
 registry lazy (one source of truth for the built-ins, `Registry` class).
+v1.8 (additive, see [Changes in v1.8](#changes-in-v18)) adds reconfigurable intelligent surfaces: the kind
+`ris_control` and the optional scenario section `ris:` (spec [ris](specs/ris.md)).
 
 ## Conventions
 
@@ -131,6 +133,7 @@ and `LargeScalePolicy.due()` are the hooks.
 | `ul_power_control` | `psd_dbm(pl_db [U]) -> [U]`; `tx_power_dbm(pl_db, n_rb [U]) -> [U]` (NaN if `n_rb = 0`, ≤ P_CMAX); `headroom_db(pl_db, n_rb) -> [U]`; `tpc(ue [K], sinr_db [K])` (v1.4) | dBm per PRB, dBm, dB | [uplink](specs/uplink.md) | `fractional` |
 | `duplex` | `slot_type(slot) -> "D" \| "U" \| "S" \| "F"`; `dl_active(slot)`; `ul_active(slot)` (v1.4) | | [uplink](specs/uplink.md) | `fdd`, `tdd` |
 | `bsr` | `update(slot, buffer_bits [U])`; `known_bits(slot) -> [U]`; `granted(ue [K], bits [K])` (v1.4) | bits (`inf` = unbounded) | [uplink](specs/uplink.md) | `ideal`, `periodic` |
+| `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radians; `None` = keep | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
 
 ### `MetricScheduler` (base of most schedulers)
 
@@ -288,3 +291,15 @@ components that declare nothing behave exactly as in v1.6, and every catalog sce
 | Built-in index | The `@register` decorators are the single source of truth. `scripts/gen_cards.py` writes `vektorran/core/_builtin_index.py` (`kind/name → module:Class`, aliases); the built-ins are no longer `vektorran.<kind>` entry points of VektorRAN itself (external packages are unchanged). `BUILTIN_MODULES` is derived from the index. Built-in names and aliases are reserved even before their module is imported. |
 | Lazy loading | `get` / `create` / `canonical_name` import only the module of the component asked for; entry points are read from the metadata and imported only for a name that is not built in (the group of that kind first), or by `catalog` / `aliases` / `load_plugins`, which load everything. `import vektorran` no longer imports the engine (PEP 562 `__getattr__`). |
 | `Registry` | `vektorran.core.registry.Registry(builtins=, builtin_aliases=, entry_points=)` holds the state; the module functions use the default instance (`default_registry()`). An isolated `Registry()` resolves the built-ins and the entry points without touching the default one. |
+
+## Changes in v1.8
+
+Reconfigurable intelligent surfaces (spec [ris](specs/ris.md)). Additive: a scenario without a `ris:` section runs
+exactly as in v1.7 (bit-exact; no module of `vektorran.ris` is imported).
+
+| Area | Addition |
+|---|---|
+| Config | `ScenarioConfig.ris` (`RisConfig`, default `None`): `panels` (`RisPanelConfig`: `position_m`, `azimuth_deg`, `tilt_deg`, `n_h`, `n_v`, `spacing_h_wl`, `spacing_v_wl`, `cell`), `auto` (`RisAutoPlacement`, one panel per cell), `control` (component of kind `ris_control`, default `aligned`), `reflection_amplitude`, `element_pattern_q`, `element_gain_db`, `phase_bits`, `hop_excess`, `indoor_loss_db`, `small_scale`, `rician_k_db`. `resolved()` omits `ris` when unused. |
+| Kind | `ris_control` (`RisControl` Protocol): `configure(slot, view, rng)`; built-ins `random`, `aligned`, `codebook`, `external`; contracts `ris_control_shapes_finite`, `ris_control_deterministic`, `ris_control_idle_when_unchanged`. |
+| Engine | `Simulator.ris` (`vektorran.ris.path.RisPath` or `None`). Hooks: the cascaded power is added to `links.coupling_db` / `links.rx_rb_mw` in `update_large_scale`; `ris.begin_slot(slot)` before the handover step (re-configuration, only the changed UE columns, `links.version` bumped); `ris.fading(fo)` on the SISO fading output. New RNG stream `ris`. |
+| RL | Action `ris_phase` (`Dict(sched, ris)`), needs `ris.control: external`; catalog scenarios `6g_ris_uma`, `6g_ris_drl`. |

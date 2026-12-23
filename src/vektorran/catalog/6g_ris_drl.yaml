@@ -1,0 +1,26 @@
+# DRL benchmark with an agent-controlled RIS (docs/specs/ris.md §6, tutorial 13-ris).
+# drl_small (21 cells, 84 UEs, TDL, CQI+OLLA+HARQ, FTP3 over RLC AM) with one 16x16 RIS in cell 0,
+# 120 m from the BS, controlled from outside (ris.control: external). The RL environment's default
+# action `ris_phase` gives the agent of cell 0 the PF-modulating scores *and* the 256 RIS phases
+# (theta = pi * a), applied at the next slot.
+extends: drl_small
+name: 6g_ris_drl
+description: RL scenario with an agent-controlled 16x16 RIS in cell 0 (action ris_phase = scores + RIS phases).
+deployment:
+  params:
+    indoor_ratio: 0.2
+ris:
+  auto:
+    cells: [0]
+    distance_m: 120
+    angle_deg: 40
+    height_m: 5
+    n_h: 16
+    n_v: 16
+  control: external
+rl:
+  action:
+    name: ris_phase
+    params:
+      inner: {name: scores, params: {score_map: pf_mult, kappa: 3.0}}
+      mode: phases

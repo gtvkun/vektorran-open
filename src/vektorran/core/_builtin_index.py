@@ -17,6 +17,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "imt2020_dense_urban": "vektorran.deployment.tr38901:Imt2020DenseUrban",
         "imt2020_rural": "vektorran.deployment.tr38901:Imt2020Rural",
         "inh_office": "vektorran.deployment.tr38901:InhOffice",
+        "ntn_beams": "vektorran.ntn.deployment:NtnBeams",
         "ppp": "vektorran.deployment.ppp:Ppp",
         "rma": "vektorran.deployment.tr38901:Rma",
         "uma": "vektorran.deployment.tr38901:Uma",
@@ -25,6 +26,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "mobility": {
         "gauss_markov": "vektorran.mobility.models:GaussMarkov",
         "linear": "vektorran.mobility.models:Linear",
+        "ntn_earth_moving": "vektorran.ntn.mobility:NtnEarthMoving",
         "random_direction": "vektorran.mobility.models:RandomDirection",
         "random_walk": "vektorran.mobility.models:RandomWalk",
         "static": "vektorran.mobility.static:Static",
@@ -33,6 +35,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "los": {
         "always_los": "vektorran.channel.los.simple:AlwaysLos",
         "inh_office": "vektorran.channel.los.tr38901:LosInhOffice",
+        "ntn_38811": "vektorran.ntn.channel:NtnLos",
         "rma": "vektorran.channel.los.tr38901:LosRma",
         "tr38901": "vektorran.channel.los.tr38901:LosTr38901",
         "uma": "vektorran.channel.los.tr38901:LosUma",
@@ -42,6 +45,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "free_space": "vektorran.channel.pathloss.free_space:FreeSpace",
         "inh_office": "vektorran.channel.pathloss.tr38901:PathlossInhOffice",
         "inh_office_optional": "vektorran.channel.pathloss.tr38901:PathlossInhOfficeOptional",
+        "ntn_38811": "vektorran.ntn.channel:NtnPathloss",
         "rma": "vektorran.channel.pathloss.tr38901:PathlossRma",
         "tr38901": "vektorran.channel.pathloss.tr38901:PathlossTr38901",
         "uma": "vektorran.channel.pathloss.tr38901:PathlossUma",
@@ -53,16 +57,19 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "iid": "vektorran.channel.shadowing.lognormal:IidShadowing",
         "lsp_coupled": "vektorran.channel.shadowing.lsp:LspCoupledShadowing",
         "none": "vektorran.channel.shadowing.none:NoShadowing",
+        "ntn_38811": "vektorran.ntn.channel:NtnShadowing",
         "spatial": "vektorran.channel.shadowing.lognormal:SpatialShadowing",
     },
     "fading": {
         "block": "vektorran.channel.fading.block:BlockFading",
         "cdl": "vektorran.channel.fading.cdl:CdlFading",
         "flat": "vektorran.channel.fading.flat:FlatFading",
+        "ntn_tdl": "vektorran.ntn.fading:NtnTdlFading",
         "stochastic_38901": "vektorran.channel.fading.stochastic:Stochastic38901Fading",
         "tdl": "vektorran.channel.fading.tdl:TdlFading",
     },
     "antenna": {
+        "ntn_satellite": "vektorran.ntn.antenna:NtnSatelliteAntenna",
         "omni": "vektorran.antenna.omni:Omni",
         "sector_simple": "vektorran.antenna.sector:SectorSimple",
         "tr38901_element": "vektorran.antenna.tr38901:Tr38901Element",
@@ -78,6 +85,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "cqi": "vektorran.phy.csi_3gpp:CqiCsi",
         "ideal": "vektorran.phy.csi:IdealCsi",
         "mimo": "vektorran.phy.csi_mimo:MimoCsi",
+        "ntn_delayed": "vektorran.ntn.timing:NtnDelayedCsi",
         "predictive": "vektorran.phy.csi_predict:PredictiveCsi",
     },
     "csi_predictor": {
@@ -101,6 +109,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "harq": {
         "none": "vektorran.phy.harq:NoHarq",
         "nr": "vektorran.phy.harq_nr:NrHarq",
+        "nr_ntn": "vektorran.ntn.timing:NrNtnHarq",
     },
     "scheduler": {
         "alpha_fair": "vektorran.mac.rules.channel:AlphaFair",
@@ -157,6 +166,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "la_offset": "vektorran.rl.actions:LaOffsetAction",
         "metric_weights": "vektorran.rl.actions:MetricWeightsAction",
         "rb_discrete": "vektorran.rl.actions:RbDiscreteAction",
+        "ris_phase": "vektorran.ris.rl_action:RisPhaseAction",
         "rule_choice": "vektorran.rl.actions:RuleChoiceAction",
         "scores": "vektorran.rl.actions:ScoresAction",
     },
@@ -183,6 +193,12 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "bsr": {
         "ideal": "vektorran.uplink.bsr:IdealBsr",
         "periodic": "vektorran.uplink.bsr:PeriodicBsr",
+    },
+    "ris_control": {
+        "aligned": "vektorran.ris.control:AlignedRis",
+        "codebook": "vektorran.ris.control:CodebookRis",
+        "external": "vektorran.ris.control:ExternalRis",
+        "random": "vektorran.ris.control:RandomRis",
     },
 }
 ALIASES: dict[str, dict[str, str]] = {

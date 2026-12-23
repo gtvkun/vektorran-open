@@ -683,3 +683,28 @@ class Bsr(Protocol):
         PT-BR: Lado do gNB: grants de dados novos do slot (decremento do buffer conhecido).
         """
         ...
+
+
+# ---------------------------------------------------------------- BEGIN RIS (v1.8, docs/specs/ris.md)
+# PT: ---------------------------------------------------------- INÍCIO RIS (v1.8, docs/specs/ris.md)
+@runtime_checkable
+class RisControl(Protocol):
+    """kind ``ris_control`` (v1.8, ``ris.md`` §4): phase configuration of the RIS panels.
+
+    PT-BR: kind ``ris_control`` (v1.8, ``ris.md`` §4): configuração de fase dos painéis RIS.
+    """
+
+    def configure(self, slot: int, view: Any, rng: Generator) -> list[Array] | None:
+        """Phases of every panel for ``slot`` given a ``vektorran.ris.geometry.RisView``: one array per
+        panel, ``[N_p]`` (one configuration seen by every UE) or ``[U, N_p]`` (per-UE configuration,
+        ideal time sharing), in radians; ``None`` = keep the current phases.
+
+        PT-BR: Fases de todo painel para o ``slot`` dada uma ``vektorran.ris.geometry.RisView``: um array por
+        painel, ``[N_p]`` (uma configuração vista por todo UE) ou ``[U, N_p]`` (configuração por UE, compartilhamento
+        de tempo ideal), em radianos; ``None`` = mantém as fases atuais.
+        """
+        ...
+
+
+# ---------------------------------------------------------------- END RIS
+# PT: ---------------------------------------------------------- FIM RIS

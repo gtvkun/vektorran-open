@@ -20,6 +20,8 @@ exactly with the same version and seed.
 | 10 | [Build your DRL scheduler from scratch](10-drl-from-scratch.md) | `vektor new drl-scheduler` | ~2 min (quick run); hours for a real training |
 | 11 | [Uplink (PUSCH): power control and TDD](11-uplink.md) | `examples/11_uplink.py` | ~20 min (13-point sweep, 2 processes) |
 | 12 | [CSI prediction (AR, Kalman, GRU)](12-csi-prediction.md) | `examples/12_csi_prediction.py`, `vektor csi` | ~40 min (dataset + evaluation grid, 2 processes) |
+| 13 | [Reconfigurable intelligent surfaces (RIS)](13-ris.md) | `6g_ris_uma`, `6g_ris_drl` | ~1 min (6 runs of 300 slots) |
+| 14 | [Non-terrestrial networks (NTN)](14-ntn.md) | `ntn_leo600`, `ntn_geo` | ~2 min |
 
 Run every script from the repository root (`python examples/...`) after
 `pip install -e ".[dev]"`. Plots need matplotlib (`pip install matplotlib`).

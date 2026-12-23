@@ -25,6 +25,7 @@ version, incompatible changes the major one. v1.5: :class:`Allocation` contract 
 (``docs/INTERFACES.md``, "Changes in v1.5"). v1.6: UL-only context fields grouped in :class:`UlInfo`
 (``SlotContext.ul``); MIMO/UL paths moved to ``phy.mimo_path`` / ``uplink.path`` ("Changes in v1.6").
 v1.7: component cards declare ``interface_version`` and ``capabilities``; lazy registry ("Changes in v1.7").
+v1.8: kind ``ris_control`` and the optional scenario section ``ris`` (``docs/specs/ris.md``, "Changes in v1.8").
 
 Package layout: :mod:`~vektorran.core.interfaces.static` (port layout, system info, layout),
 :mod:`~vektorran.core.interfaces.phy` (channel / PHY data), :mod:`~vektorran.core.interfaces.mac` (allocation, slot
@@ -107,6 +108,7 @@ from vektorran.core.interfaces.protocols import (
     Pathloss,
     Precoder,
     Reward,
+    RisControl,
     Scheduler,
     Shadowing,
     Traffic,
@@ -155,6 +157,7 @@ __all__ = [
     "RbEstimate",
     "RetxList",
     "Reward",
+    "RisControl",
     "Scheduler",
     "Shadowing",
     "SinrMeasurement",
