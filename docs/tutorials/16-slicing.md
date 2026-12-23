@@ -67,8 +67,8 @@ for name, ov in cases.items():
 |---|---:|---|---:|---|---:|
 | no slicing | 244.2 | 1.55 / 6.00 | 15.1 % | — | — |
 | `static` 70/30 | 203.6 | 1.80 / 5.50 | 14.5 % | 0.48 / 0.10 | 0.88 |
-| `rrm_policy` | 215.1 | 2.42 / 4.50 | 12.2 % | 0.54 / 0.16 | 0.86 |
-| `sla_dynamic` | 223.7 | 2.01 / 5.50 | 14.4 % | 0.55 / 0.16 | 0.88 |
+| `rrm_policy` | 221.4 | 1.71 / 5.00 | 12.6 % | 0.54 / 0.17 | 0.88 |
+| `sla_dynamic` | 224.6 | 1.96 / 5.50 | 14.2 % | 0.55 / 0.16 | 0.89 |
 
 The hard 70/30 split wastes the URLLC PRBs that the URLLC slice does not need: it uses 10 % of the PRBs out of 30 %,
 and the sum throughput drops by 17 %. `rrm_policy` and `sla_dynamic` lend those PRBs to eMBB and keep only the
@@ -108,14 +108,15 @@ for k in (1, 4, 9):
 
 | UEs of *b* per cell | *a* / *b* without slicing [Mbit/s] | static 50/50 | `rrm_policy` (min 0.5 / 0.3) |
 |---|---|---|---|
-| 1 | 124.5 / 97.3 | 120.0 / 102.3 | 174.3 / 54.0 |
-| 4 | 41.7 / 163.4 | 85.7 / 105.1 | 122.0 / 60.6 |
-| 9 | 19.9 / 198.5 | 89.6 / 110.9 | 127.5 / 64.0 |
+| 1 | 124.5 / 97.3 | 120.0 / 102.3 | 152.4 / 72.0 |
+| 4 | 41.7 / 163.4 | 85.7 / 105.1 | 105.5 / 80.8 |
+| 9 | 19.9 / 198.5 | 89.6 / 110.9 | 110.3 / 85.3 |
 
 Without slicing, proportional fair gives tenant *a* about `1/(k+1)` of the PRBs, so *a* loses 84 % of its
 throughput when *b* grows from 1 to 9 UEs per cell. With slicing, *a* keeps its PRBs. The small changes come from
-the UE positions, which differ between the runs. With `rrm_policy`, the 20 % of PRBs outside both minimums go to
-*a* first, because equal priorities are served in configuration order. Set `priority` to change that.
+the UE positions, which differ between the runs. With `rrm_policy`, the 20 % of PRBs outside both minimums are split
+between the two tenants by `weight` (1:1 here), because they have the same priority. Set `priority` or `weight` to
+change that.
 
 ## 4. An agent chooses the shares
 
@@ -133,7 +134,7 @@ obs, _ = core.reset(seed=0)
 for t in range(40):
     a = np.array([0.5, -0.5], dtype=np.float32)             # softmax([1, -1]): 88 % eMBB, 12 % URLLC
     obs, rew, done, info = core.step([a])
-print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] of the 24 PRB
+print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] of the 24 PRB (URLLC idle: min_ratio applies only to active slices)
 ```
 
 The reward terms are summed over the `decision_period` of 5 slots, so `slice_sla` lies in [0, 5] here.
@@ -167,7 +168,8 @@ class QueueShare(SliceAllocatorBase):
     def budgets(self, slot, state, rng):
         q = np.minimum(state.demand_bits, 1e9) + 1.0
         quota = quota_from_shares(q / q.sum(axis=1, keepdims=True), state.n_rb)
-        return SliceBudget(quota=quota, cap=self._caps(state, quota), dedicated=np.zeros_like(quota))
+        quota = self.feasible(state, quota)   # min / max / dedicated ratios
+        return SliceBudget(quota=quota, cap=self._caps(state, quota), dedicated=self._dedicated(state, quota))
 ```
 
 Then `vektor test slice_allocator queue_share` runs the contracts `slice_budget_valid` and

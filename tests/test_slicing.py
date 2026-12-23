@@ -11,7 +11,7 @@ import pytest
 from vektorran.core import registry
 from vektorran.core.config import load_scenario
 from vektorran.core.engine import Simulator
-from vektorran.slicing.allocators import _water_fill
+from vektorran.slicing.allocators import SliceAllocatorBase, _water_fill
 from vektorran.slicing.model import SliceBudget, SliceState, SliceTable, quota_from_shares
 from vektorran.slicing.scheduler import SlicedScheduler
 from vektorran.testing import assert_contracts
@@ -36,7 +36,10 @@ def _slices(*slices: dict, allocator: object = "static", **kw: object) -> dict:
 
 
 def _ues_of_cells(sim: Simulator, k: int) -> list[int]:
-    """The first ``k`` UEs (by index) of every cell. PT-BR: Os primeiros ``k`` UEs (por índice) de toda célula."""
+    """The first ``k`` UEs (by index) of every cell.
+
+    PT-BR: Os primeiros ``k`` UEs (por índice) de toda célula.
+    """
     serv = sim.ues.serving_cell
     out: list[int] = []
     for c in range(sim.info.n_cells):
@@ -94,7 +97,9 @@ def test_quota_from_shares_rounding():
         norm = sh / np.maximum(sh.sum(axis=1, keepdims=True), 1.0)
         assert np.all(np.abs(q - norm * 51) < 1.0 + 1e-9)
     assert np.array_equal(quota_from_shares(np.array([[0.5, 0.5]]), 24), [[12, 12]])
-    assert np.array_equal(quota_from_shares(np.array([[np.nan, -1.0]]), 24), [[0, 0]])
+    for bad in ([[np.nan, 0.5]], [[-1.0, 0.5]], [[np.inf, 0.0]]):
+        with pytest.raises(ValueError, match="finite"):
+            quota_from_shares(np.array(bad), 24)
 
 
 def test_water_fill():
@@ -156,7 +161,9 @@ def test_sla_dynamic_priority_under_overload_and_gbr():
     # GBR in PRBs: embb 3 UE · 5e5 · 1e-3 / 100 = 15, urllc 3 · 1e6 · 1e-3 / 100 = 30 → overload of 20 PRB
     # PT: GBR em PRBs: embb 15, urllc 30 → sobrecarga de 20 PRB
     b = a.budgets(0, _state(t), np.random.default_rng(0))
-    assert b.quota.tolist() == [[0, 20]]  # higher priority first / PT: maior prioridade primeiro
+    # every slice keeps its min_ratio PRBs (2), the rest goes to the higher priority first
+    # PT: toda fatia mantém os seus PRBs de min_ratio (2), o resto vai primeiro para a maior prioridade
+    assert b.quota.tolist() == [[2, 18]]
     # light GBR: both get their target, the rest is shared by weight / EWMA share
     # PT: GBR leve: as duas recebem a meta, o resto é dividido por peso / fração EWMA
     st = _state(t, n_ues=np.array([[1, 1]]), n_active=np.array([[1, 1]]), share_ewma=np.array([[0.8, 0.2]]))
@@ -218,9 +225,8 @@ def test_slice_mapping_precedence():
     ctx.qos.group = np.array([2, 2, 1, 0, 2, 1], dtype=np.int32)
     assert s.slice_of(ctx).tolist() == [0, 1, 2, 2, 0, 3]
     bad = SlicedScheduler(slices=[{"name": "a", "groups": ["zzz"]}])
-    bad.reset(info)
     with pytest.raises(ValueError, match="unknown traffic group"):
-        bad.slice_of(ctx)
+        bad.reset(info)
 
 
 def test_inner_scheduler_must_be_metric():
@@ -392,8 +398,10 @@ def test_rl_slice_shares_command_the_agent_cell():
     obs, rew, _, info = core.step([act])
     sched = core.sim.scheduler
     sh = core.action.shares(act)
-    q = quota_from_shares(sh[None, :], core.sim.info.n_rb)[0]
-    assert np.array_equal(sched.budget.quota[0], q)
+    q = quota_from_shares(sh[None, :], core.sim.info.n_rb)
+    # projected onto the RRM-policy bounds of the slices (min 0.3 each) / PT: projetada nos limites (mín 0,3 cada)
+    q = SliceAllocatorBase.feasible(sched.last_state, np.broadcast_to(q, sched.budget.quota.shape))[0]
+    assert np.array_equal(sched.budget.quota[0], q) and sched.budget.quota[0].tolist() == [17, 7]
     # the other cells keep the initial (equal) shares / PT: as outras células mantêm as frações iniciais (iguais)
     eq = quota_from_shares(np.array([[0.5, 0.5]]), core.sim.info.n_rb)[0]
     assert all(np.array_equal(sched.budget.quota[c], eq) for c in range(1, core.sim.info.n_cells))
@@ -425,3 +433,253 @@ def test_rl_slicing_needs_external_allocator():
         )
     with pytest.raises(ValueError, match="slicing"):
         SchedulingCore("drl_small", action="slice_shares", warmup_slots=1, overrides={"deployment.params.n_rings": 0})
+
+
+# ============================================ critic fixes / PT: correções da revisão
+@pytest.mark.parametrize(
+    "bad, msg",
+    [
+        ({"slices": [{"name": "a", "ues": [0, 1]}, {"name": "b", "ues": [1, 2]}]}, "UE 1 is listed"),
+        ({"slices": [{"name": "a", "ues": [-1]}]}, ">= 0"),
+        ({"slices": [{"name": "a", "share": 0.8, "max_ratio": 0.5}, {"name": "b"}]}, "outside"),
+        ({"slices": [{"name": "a", "share": 0.1, "min_ratio": 0.5}, {"name": "b"}]}, "outside"),
+        ({"slices": [{"name": "a", "type": "URLLC", "sst": 1}]}, "does not match"),
+        ({"slices": [{"name": "a", "type": "custom"}]}, "explicit sst"),
+        ({"slices": [{"name": "a", "sd": "00000A"}, {"name": "b", "sd": "00000a"}]}, "duplicate S-NSSAI"),
+        ({"slices": [{"name": "a b"}]}, "pattern"),
+        ({"slices": [{"name": "a", "scheduler": "mu_sus"}]}, "cannot schedule inside a slice"),
+        ({"slices": [{"name": "a", "scheduler": "sliced"}]}, "cannot schedule inside a slice"),
+        (
+            {"slices": [{"name": "a"}, {"name": "b"}], "allocator": {"name": "external", "params": {"initial": [1]}}},
+            "initial needs 2",
+        ),
+        (
+            {
+                "slices": [{"name": "a"}, {"name": "b"}],
+                "allocator": {"name": "external", "params": {"initial": [-1, 2]}},
+            },
+            ">= 0",
+        ),
+    ],
+)
+def test_config_rejects_more(bad, msg):
+    with pytest.raises(ValueError, match=msg):
+        load_scenario("minimal", {"slicing": bad})
+
+
+def test_config_scheduler_of_slices_and_snssai():
+    with pytest.raises(ValueError, match="cannot schedule inside a slice"):
+        load_scenario("minimal", {"mac.scheduler": "mu_sus", "slicing": {"slices": [{"name": "a"}]}})
+    cfg = load_scenario(
+        "minimal", {"slicing": {"slices": [{"name": "a"}, {"name": "b"}, {"name": "u", "type": "URLLC"}]}}
+    )
+    t = SliceTable.from_configs(cfg.slicing.slices)
+    # two eMBB slices get distinct SDs; the URLLC one keeps SST 2 alone / PT: duas eMBB recebem SDs distintos
+    assert [t.snssai(s) for s in range(3)] == ["1-000001", "1-000002", "2"]
+    assert load_scenario("minimal", {"slicing": {"slices": [{"name": "m", "type": "MIoT"}]}}).slicing.slices[0].sst == 3
+    with pytest.warns(UserWarning, match="only the downlink"):
+        load_scenario("minimal", {"link": "both", "slicing": {"slices": [{"name": "a"}]}})
+
+
+def test_reset_checks_ue_range_and_groups():
+    with pytest.raises(ValueError, match="out of range"):
+        Simulator("minimal", overrides={"slicing": {"slices": [{"name": "a", "ues": [10**6]}, {"name": "b"}]}})
+    with pytest.raises(ValueError, match="unknown traffic group"):
+        Simulator("minimal", overrides={"slicing": {"slices": [{"name": "a", "groups": ["zzz"]}, {"name": "b"}]}})
+
+
+def test_explicit_empty_slice_and_unmatched_mapping_warning():
+    _sim, reps = _run(_slices({"name": "urllc", "ues": []}, {"name": "embb"}), n=3)
+    assert np.all(reps[-1].extra["slicing"].ue_slice == 1)  # ues: [] is an empty slice / PT: fatia vazia
+    with pytest.warns(UserWarning, match="matches no UE"):
+        _run(_slices({"name": "embb"}, {"name": "urllc", "five_qi": [200]}), n=2)
+
+
+def test_static_and_external_respect_rrm_bounds():
+    sl = ({"name": "a", "min_ratio": 0.5, "dedicated_ratio": 0.3}, {"name": "b", "max_ratio": 0.2})
+    for alloc in ({"name": "external", "params": {"initial": [0.0, 1.0], "share_unused": True}}, "static"):
+        sim, reps = _run(_slices(*sl, allocator=alloc), n=3)
+        n = sim.info.n_rb
+        st = reps[-1].extra["slicing"]
+        assert np.all(st.quota[:, 0] >= int(0.5 * n)) and np.all(st.quota[:, 1] <= int(0.2 * n))
+        assert np.all(st.cap[:, 1] <= int(0.2 * n)) and np.all(st.dedicated[:, 0] >= int(0.3 * n))
+        assert np.all(st.prb[:, 1] <= int(0.2 * n))
+
+
+def test_external_set_shares_validation():
+    a = registry.create("slice_allocator", "external")
+    a.reset(make_info(n_cells=2))
+    for cell, sh in ((5, [0.5, 0.5]), (0, [np.nan, 0.5]), (0, [-0.1, 1.0]), (0, [[0.5, 0.5]])):
+        with pytest.raises(ValueError):
+            a.set_shares(cell, sh)
+
+
+def _stale_retx(sim: Simulator, age: int) -> int:
+    r = sim.harq.pending_retx(sim.slot)
+    return int(np.sum(sim.slot - np.asarray(r.t_first_tx) > age))
+
+
+@pytest.mark.parametrize("mode", ["adaptive", "non_adaptive"])
+def test_retx_larger_than_the_slice_quota_is_served(mode):
+    """A 6-PRB retransmission of a slice whose hard quota is now 2 PRBs is served this slot (B1 regression):
+    adaptive — the slice borrows PRBs of the other slice; non-adaptive — on its original PRBs.
+
+    PT-BR: Uma retransmissão de 6 PRBs de uma fatia cuja cota rígida agora é 2 PRBs é servida neste slot (regressão
+    B1): adaptativa — a fatia toma PRBs emprestados da outra; não adaptativa — nos seus PRBs originais.
+    """
+    from vektorran.core.interfaces.phy import RetxList
+
+    info = make_info(n_cells=1, n_ues=4, n_rb=10)
+    rbs = np.zeros((1, 10), dtype=bool)
+    rbs[0, :6] = True  # inside the region of slice a / PT: dentro da região da fatia a
+    one = lambda v: np.array([v], dtype=np.int64)  # noqa: E731
+    retx = RetxList(one(2), one(0), one(7), one(3000), one(5), one(0), one(1), one(6), rbs, one(1), one(1), one(-20))
+    ctx = make_context(info, seed=3, p_empty=0.0, retx=retx)
+    sched = SlicedScheduler(
+        slices=[{"name": "a", "ues": [0, 1], "share": 0.8}, {"name": "b", "ues": [2, 3], "share": 0.2}],
+        retx_mode=mode,
+    )
+    sched.reset(info)
+    alloc = sched.allocate(ctx)
+    assert alloc.is_retx[2] and int(np.sum(alloc.rb_owner[0] == 2)) == 6
+    if mode == "non_adaptive":
+        assert np.all(alloc.rb_owner[0, :6] == 2)
+    # the KPI budget is the effective one / PT: o orçamento do KPI é o efetivo
+    assert sched._rec["budget"].quota[0, 1] >= 6 or mode == "non_adaptive"
+
+
+def test_retx_never_starve_after_share_change():
+    """Integration: shrink a slice under load and back; no retransmission is left pending for long.
+
+    PT-BR: Integração: encolhe uma fatia sob carga e volta; nenhuma retransmissão fica pendente por muito tempo.
+    """
+    ov = {
+        "slicing": {
+            "slices": [{"name": "a", "ues": list(range(0, 84, 2))}, {"name": "b"}],
+            "allocator": {"name": "external", "params": {"share_unused": False, "initial": [0.9, 0.1]}},
+        },
+    }
+    sim = Simulator("drl_small", overrides=ov)
+    sc = sim.scheduler
+    sim.run(30)
+    sc.allocator.set_shares(None, [0.05, 0.95])
+    sim.run(60)
+    sc.allocator.set_shares(None, [0.9, 0.1])
+    sim.run(100)
+    assert _stale_retx(sim, 60) == 0
+
+
+def test_zero_ue_slice_restriction_is_exact():
+    """With every UE in one slice (no stand-in UE), the slice scheduler on its region equals the plain scheduler
+    restricted to those PRBs (M4 regression).
+
+    PT-BR: Com todo UE numa fatia (sem UE substituto), o escalonador da fatia na sua região é igual ao escalonador
+    simples restrito a esses PRBs (regressão M4).
+    """
+    info = make_info(n_cells=1, n_ues=4, n_rb=8)
+    for seed in range(40):
+        buf = np.random.default_rng(seed).uniform(50, 3000, 4)
+        ctx = make_context(info, seed=seed, p_empty=0.0, buffer_bits=buf)
+        sched = SlicedScheduler(slices=[{"name": "a", "share": 0.5}, {"name": "b", "ues": [], "share": 0.5}])
+        sched.reset(info)
+        own = sched.allocate(ctx).rb_owner
+        pf = registry.create("scheduler", "proportional_fair")
+        pf.reset(info)
+        pf.rb_allowed = np.r_[np.ones(4, bool), np.zeros(4, bool)][None, :]
+        assert np.array_equal(own, pf.allocate(ctx).rb_owner)
+
+
+def test_equal_priority_pool_split_by_weight():
+    ev = list(range(0, 105, 2))
+    _sim, reps = _run(
+        _slices({"name": "a", "ues": ev, "weight": 3.0}, {"name": "b", "weight": 1.0}, allocator="rrm_policy"), n=5
+    )
+    st = reps[-1].extra["slicing"]
+    both = st.active.all(axis=1)
+    ratio = st.prb[both, 0].sum() / max(st.prb[both, 1].sum(), 1)
+    assert 2.5 < ratio < 3.5
+
+
+def test_allocator_stream_and_direct_sliced_scheduler():
+    sim = Simulator("minimal", overrides={**BASE, **_slices({"name": "a"})})
+    assert sim.scheduler._alloc_rng is sim.rng.get("slicing")
+    direct = Simulator(
+        "slicing_embb_urllc",
+        overrides={
+            "simulation.n_slots": 5,
+            "deployment.params.n_rings": 0,
+            "slicing": None,
+            "mac.scheduler": {
+                "name": "sliced",
+                "params": {"slices": [{"name": "e"}, {"name": "u", "groups": ["urllc"]}]},
+            },
+        },
+    )
+    direct.run(5)
+    assert direct.scheduler.params.group_names == ["embb", "urllc"]
+
+
+def test_slice_sla_weights_validated():
+    with pytest.raises(ValueError, match=">= 0"):
+        registry.create("reward", "slice_sla", {"weights": [1.0, -1.0]})
+
+
+def test_rl_rejects_non_slice_action_on_slicing():
+    pytest.importorskip("gymnasium")
+    from vektorran.rl.core import SchedulingCore
+
+    with pytest.raises(ValueError, match="slice budgets"):
+        SchedulingCore("drl_slicing", action="scores", warmup_slots=1, overrides={"deployment.params.n_rings": 0})
+
+
+def test_rl_sliced_scheduler_runs_once_per_slot():
+    """With agent and non-agent cells the slice schedulers' post_allocate runs once per slot.
+
+    PT-BR: Com células agente e não agente o post_allocate dos escalonadores das fatias roda uma vez por slot.
+    """
+    core = _core(decision_period=1)
+    core.reset(seed=1)
+    sched = core.sim.scheduler
+    assert core.sim.info.n_cells > len(core.agent_cells)
+    calls: list[int] = []
+    inner = sched.schedulers[0]
+    orig = inner.post_allocate
+    inner.post_allocate = lambda ctx, alloc: (calls.append(int(ctx.slot)), orig(ctx, alloc))[1]
+    for _ in range(4):
+        core.step([core.action.neutral()])
+    assert len(calls) == 4 and len(set(calls)) == 4
+
+
+def test_period_slots_with_handover():
+    ov = {
+        "simulation.n_slots": 800,
+        "deployment.params.ue_per_cell": 2,
+        "mobility.params.speed_groups_kmh": [300.0, 400.0, 500.0],
+        "slicing": {
+            "slices": [{"name": "a", "ues": list(range(0, 114, 2)), "min_ratio": 0.4}, {"name": "b", "min_ratio": 0.4}],
+            "allocator": "sla_dynamic",
+            "period_slots": 7,
+        },
+    }
+    sim = Simulator("3gpp_uma_mobility", overrides=ov)
+    serv0 = sim.ues.serving_cell.copy()
+    decided: list[int] = []
+    reps: list = []
+    sim.add_observer(lambda r: (reps.append(r.extra["slicing"]), decided.append(sim.scheduler._budget_slot)))
+    sim.run(800)
+    assert np.any(sim.ues.serving_cell != serv0)  # handovers happened / PT: houve handovers
+    assert all(d % 7 == 0 for d in decided)
+    assert all(np.all(st.prb <= st.cap) for st in reps)
+    assert _stale_retx(sim, 100) == 0
+
+
+def test_study_jobs_with_and_without_slicing():
+    from vektorran.studies.runner import Variant, make_jobs
+
+    jobs, _, _ = make_jobs("minimal", [Variant("pf", {"mac.scheduler": "proportional_fair"})], [1], 5)
+    assert "slicing" not in jobs[0]["config"]
+    jobs, _, _ = make_jobs(
+        "minimal", [Variant("pf", {"mac.scheduler": "proportional_fair"})], [1], 5, _slices({"name": "a"})
+    )
+    assert jobs[0]["config"]["slicing"]["slices"][0]["name"] == "a"
+    assert load_scenario(jobs[0]["config"]).slicing is not None

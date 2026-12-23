@@ -48,11 +48,19 @@ class SlicingMetric(Component):
     """
 
     def reset(self, info: SystemInfo) -> None:
+        """Clear the accumulators.
+
+        PT-BR: Zera os acumuladores.
+        """
         super().reset(info)
         self.n_slots = 0
         self.names: list[str] = []
 
     def _init(self, n_s: int, names: list[str]) -> None:
+        """Allocate the accumulators for the slices of the first report.
+
+        PT-BR: Cria os acumuladores para as fatias do primeiro relatório.
+        """
         self.names = list(names)
         z = np.zeros(n_s)
         self.bits, self.prb, self.quota = z.copy(), z.copy(), z.copy()
@@ -60,6 +68,10 @@ class SlicingMetric(Component):
         self.guar_sum, self.guar_n = z.copy(), z.copy()
 
     def on_slot(self, report: SlotReport) -> None:
+        """Accumulate the per-slice KPIs of one slot.
+
+        PT-BR: Acumula os KPIs por fatia de um slot.
+        """
         st = report.extra.get("slicing")
         if st is None:
             return
@@ -78,6 +90,10 @@ class SlicingMetric(Component):
         self.guar_n += np.isfinite(g).sum(axis=0)
 
     def summary(self) -> dict[str, float]:
+        """Per-slice summary keys (see the card).
+
+        PT-BR: Chaves de resumo por fatia (ver a ficha).
+        """
         out = {"slicing_slots": float(self.n_slots)}
         if not self.names or self.info is None:
             return out
@@ -86,6 +102,10 @@ class SlicingMetric(Component):
         tot = max(self.n_slots, 1) * info.n_cells * info.n_rb
 
         def ratio(a: np.ndarray, b: np.ndarray, empty: float) -> np.ndarray:
+            """Safe ratio (nan when the denominator is 0).
+
+            PT-BR: Razão segura (nan quando o denominador é 0).
+            """
             return np.where(b > 0, a / np.maximum(b, 1e-300), empty)
 
         tput = self.bits / dur / 1e6

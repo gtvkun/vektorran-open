@@ -67,8 +67,8 @@ for name, ov in cases.items():
 |---|---:|---|---:|---|---:|
 | sem fatiamento | 244,2 | 1,55 / 6,00 | 15,1 % | — | — |
 | `static` 70/30 | 203,6 | 1,80 / 5,50 | 14,5 % | 0,48 / 0,10 | 0,88 |
-| `rrm_policy` | 215,1 | 2,42 / 4,50 | 12,2 % | 0,54 / 0,16 | 0,86 |
-| `sla_dynamic` | 223,7 | 2,01 / 5,50 | 14,4 % | 0,55 / 0,16 | 0,88 |
+| `rrm_policy` | 221,4 | 1,71 / 5,00 | 12,6 % | 0,54 / 0,17 | 0,88 |
+| `sla_dynamic` | 224,6 | 1,96 / 5,50 | 14,2 % | 0,55 / 0,16 | 0,89 |
 
 A divisão rígida 70/30 desperdiça os PRBs de URLLC de que a fatia URLLC não precisa: ela usa 10 % dos PRBs de 30 %, e a
 vazão total cai 17 %. `rrm_policy` e `sla_dynamic` emprestam esses PRBs ao eMBB e deixam ociosos só os 10 %
@@ -108,14 +108,15 @@ for k in (1, 4, 9):
 
 | UEs de *b* por célula | *a* / *b* sem fatiamento [Mbit/s] | estático 50/50 | `rrm_policy` (mín 0,5 / 0,3) |
 |---|---|---|---|
-| 1 | 124,5 / 97,3 | 120,0 / 102,3 | 174,3 / 54,0 |
-| 4 | 41,7 / 163,4 | 85,7 / 105,1 | 122,0 / 60,6 |
-| 9 | 19,9 / 198,5 | 89,6 / 110,9 | 127,5 / 64,0 |
+| 1 | 124,5 / 97,3 | 120,0 / 102,3 | 152,4 / 72,0 |
+| 4 | 41,7 / 163,4 | 85,7 / 105,1 | 105,5 / 80,8 |
+| 9 | 19,9 / 198,5 | 89,6 / 110,9 | 110,3 / 85,3 |
 
 Sem fatiamento, o proportional fair dá ao tenant *a* cerca de `1/(k+1)` dos PRBs, então *a* perde 84 % da sua vazão
 quando *b* cresce de 1 para 9 UEs por célula. Com fatiamento, *a* mantém os seus PRBs. As pequenas variações vêm das
-posições dos UEs, que diferem entre as execuções. Com `rrm_policy`, os 20 % de PRBs fora dos dois mínimos vão
-primeiro para *a*, porque prioridades iguais são atendidas na ordem da configuração. Use `priority` para mudar isso.
+posições dos UEs, que diferem entre as execuções. Com `rrm_policy`, os 20 % de PRBs fora dos dois mínimos são divididos
+entre os dois tenants por `weight` (1:1 aqui), porque eles têm a mesma prioridade. Use `priority` ou `weight` para
+mudar isso.
 
 ## 4. Um agente escolhe as frações
 
@@ -133,7 +134,7 @@ obs, _ = core.reset(seed=0)
 for t in range(40):
     a = np.array([0.5, -0.5], dtype=np.float32)             # softmax([1, -1]): 88 % eMBB, 12 % URLLC
     obs, rew, done, info = core.step([a])
-print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] dos 24 PRB
+print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] dos 24 PRB (URLLC ociosa: min_ratio vale só para fatias ativas)
 ```
 
 Os termos da recompensa são somados sobre o `decision_period` de 5 slots, então `slice_sla` fica em [0, 5] aqui.
@@ -167,7 +168,8 @@ class QueueShare(SliceAllocatorBase):
     def budgets(self, slot, state, rng):
         q = np.minimum(state.demand_bits, 1e9) + 1.0
         quota = quota_from_shares(q / q.sum(axis=1, keepdims=True), state.n_rb)
-        return SliceBudget(quota=quota, cap=self._caps(state, quota), dedicated=np.zeros_like(quota))
+        quota = self.feasible(state, quota)   # razões mín / máx / dedicada
+        return SliceBudget(quota=quota, cap=self._caps(state, quota), dedicated=self._dedicated(state, quota))
 ```
 
 Depois, `vektor test slice_allocator queue_share` roda os contratos `slice_budget_valid` e

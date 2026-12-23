@@ -244,7 +244,10 @@ class MilpSlotScheduler(MetricScheduler):
         fallback = np.zeros(ctx.n_ues, dtype=bool)
         for c in range(ctx.info.n_cells):
             ues = np.flatnonzero(elig & (ctx.serving_cell == c))
-            free = np.flatnonzero(owner[c] < 0)
+            free_mask = owner[c] < 0
+            if self.rb_allowed is not None:  # slice restriction / PT: restrição de fatia
+                free_mask &= np.asarray(self.rb_allowed[c], dtype=bool)
+            free = np.flatnonzero(free_mask)
             if ues.size == 0 or free.size == 0:
                 continue
             w = w_all[ues]

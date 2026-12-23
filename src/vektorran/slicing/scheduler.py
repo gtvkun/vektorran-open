@@ -2,23 +2,27 @@
 
 Level 1 — a ``slice_allocator`` gives every slice a PRB budget per cell (``quota``, ``cap``, ``dedicated``),
 re-decided every ``period_slots`` slots. Level 2 — one instance of an intra-slice scheduler per slice (any
-:class:`~vektorran.mac.base.MetricScheduler`: PF, RR, M-LWDF, FLS, MILP, ...) fills the PRBs of its slice
-through its own ``assign_new``. Per slot and cell:
+:class:`~vektorran.mac.base.MetricScheduler` with the standard pipeline: PF, RR, M-LWDF, FLS, MILP, ...) fills the
+PRBs of its slice through its own ``assign_new``. Per slot, for all cells at once:
 
-1. **regions**: slice ``s`` owns the contiguous PRBs ``[Σ_{k<s} quota_k, Σ_{k≤s} quota_k)`` (configuration
+0. non-adaptive retransmissions on their original PRBs;
+1. retransmission room: a slice whose pending retransmissions need more PRBs than its quota borrows them for this
+   slot (free PRBs, then the other slices' quota above their own need, dedicated PRBs last), so no HARQ process
+   waits forever;
+2. **regions**: slice ``s`` owns the contiguous PRBs ``[Σ_{k<s} quota_k, Σ_{k≤s} quota_k)`` (configuration
    order); PRBs beyond ``Σ quota`` belong to no slice;
-2. **phase 1 (guaranteed)**: per slice, HARQ retransmissions of its UEs first (inside the region), then new
-   data by the slice's scheduler restricted to the region;
-3. **phase 2 (sharing)**: the PRBs still free — minus the unused *dedicated* PRBs of each slice — form a pool;
-   slices by decreasing priority take up to ``cap − used`` PRBs of it (lowest PRB index first), retransmissions
-   first, for UEs whose buffer is not yet covered;
-4. ``complete`` (link adaptation) on the final RB sets, then every slice scheduler's ``post_allocate``.
+3. **guaranteed phase**: per slice, adaptive retransmissions of its UEs first (inside the region), then new data
+   by the slice's scheduler restricted to the region;
+4. **sharing phase**: the PRBs still free — minus the unused *dedicated* PRBs of each slice — form a pool; slices
+   by decreasing priority take up to ``cap − used`` PRBs of it (equal priorities first split it by ``weight``),
+   retransmissions first, for UEs whose buffer is not yet covered; waiting retransmissions then get free
+   unreserved PRBs within their slice's cap;
+5. ``complete`` (link adaptation) on the final RB sets, then every slice scheduler's ``post_allocate``.
 
-The restriction is exact: PRBs outside the allowed set are shown to the slice scheduler as owned by a UE it may
-not schedule, so its metric passes, trimming and re-assignment work unchanged inside the region. Hence a slice
-never holds more than ``cap`` PRBs, holds at most ``quota`` PRBs of the guaranteed phase, and with
-``cap = dedicated = quota`` (hard partition) exactly ``min(quota, what its UEs can use)``. The allocation goes
-through the engine's usual :func:`~vektorran.core.engine.validate_allocation`.
+The restriction uses :attr:`~vektorran.mac.base.MetricScheduler.rb_allowed`: the metric is ``−∞`` outside the
+allowed PRBs, so metric passes, trimming and re-assignment work unchanged inside the region. The allocation of a
+slot is computed once and cached; a call with ``cells`` returns its rows. The allocation goes through the engine's
+usual :func:`~vektorran.core.engine.validate_allocation`.
 
 UE → slice mapping (each slot, so traffic groups assigned at run time are honoured): explicit ``ues``, then
 traffic ``groups``, then ``five_qi``, else the default slice (``default_slice``; by default the
@@ -29,24 +33,28 @@ PT-BR: Escalonador fatiado de dois níveis ``scheduler/sliced`` (``docs/specs/sl
 
 Nível 1 — um ``slice_allocator`` dá a toda fatia um orçamento de PRBs por célula (``quota``, ``cap``,
 ``dedicated``), redecidido a cada ``period_slots`` slots. Nível 2 — uma instância de escalonador intra-fatia por
-fatia (qualquer :class:`~vektorran.mac.base.MetricScheduler`: PF, RR, M-LWDF, FLS, MILP, ...) preenche os PRBs da
-sua fatia pelo seu próprio ``assign_new``. Por slot e célula:
+fatia (qualquer :class:`~vektorran.mac.base.MetricScheduler` com o pipeline padrão: PF, RR, M-LWDF, FLS, MILP, ...)
+preenche os PRBs da sua fatia pelo seu próprio ``assign_new``. Por slot, para todas as células de uma vez:
 
-1. **regiões**: a fatia ``s`` possui os PRBs contíguos ``[Σ_{k<s} quota_k, Σ_{k≤s} quota_k)`` (ordem da
+0. retransmissões não adaptativas nos seus PRBs originais;
+1. espaço para retransmissões: uma fatia cujas retransmissões pendentes precisam de mais PRBs que a sua cota os toma
+   emprestados neste slot (PRBs livres, depois a cota das outras fatias acima da necessidade delas, PRBs dedicados
+   por último), então nenhum processo HARQ espera para sempre;
+2. **regiões**: a fatia ``s`` possui os PRBs contíguos ``[Σ_{k<s} quota_k, Σ_{k≤s} quota_k)`` (ordem da
    configuração); PRBs além de ``Σ quota`` não pertencem a nenhuma fatia;
-2. **fase 1 (garantida)**: por fatia, as retransmissões HARQ dos seus UEs primeiro (dentro da região), depois os
-   dados novos pelo escalonador da fatia restrito à região;
-3. **fase 2 (compartilhamento)**: os PRBs ainda livres — menos os PRBs *dedicados* não usados de cada fatia —
-   formam um pool; as fatias, por prioridade decrescente, tomam até ``cap − used`` PRBs dele (menor índice de PRB
-   primeiro), retransmissões primeiro, para UEs cujo buffer ainda não está coberto;
-4. ``complete`` (adaptação de enlace) sobre os conjuntos finais de RBs, depois o ``post_allocate`` de todo
+3. **fase garantida**: por fatia, as retransmissões adaptativas dos seus UEs primeiro (dentro da região), depois
+   os dados novos pelo escalonador da fatia restrito à região;
+4. **fase de compartilhamento**: os PRBs ainda livres — menos os PRBs *dedicados* não usados de cada fatia —
+   formam um pool; as fatias, por prioridade decrescente, tomam até ``cap − used`` PRBs dele (prioridades iguais
+   primeiro o dividem por ``weight``), retransmissões primeiro, para UEs cujo buffer ainda não está coberto; as
+   retransmissões esperando recebem então PRBs livres não reservados dentro do teto da sua fatia;
+5. ``complete`` (adaptação de enlace) sobre os conjuntos finais de RBs, depois o ``post_allocate`` de todo
    escalonador de fatia.
 
-A restrição é exata: os PRBs fora do conjunto permitido aparecem para o escalonador da fatia como pertencentes a
-um UE que ele não pode escalonar, então as suas passadas por métrica, o corte e a reatribuição funcionam inalterados
-dentro da região. Logo uma fatia nunca tem mais que ``cap`` PRBs, tem no máximo ``quota`` PRBs na fase garantida e,
-com ``cap = dedicated = quota`` (partição rígida), exatamente ``min(quota, o que os seus UEs conseguem usar)``. A
-alocação passa pela :func:`~vektorran.core.engine.validate_allocation` usual do motor.
+A restrição usa :attr:`~vektorran.mac.base.MetricScheduler.rb_allowed`: a métrica é ``−∞`` fora dos PRBs
+permitidos, então as passadas por métrica, o corte e a reatribuição funcionam inalterados dentro da região. A
+alocação de um slot é calculada uma vez e guardada; uma chamada com ``cells`` devolve as suas linhas. A alocação
+passa pela :func:`~vektorran.core.engine.validate_allocation` usual do motor.
 
 Mapeamento UE → fatia (a cada slot, para respeitar grupos de tráfego atribuídos em tempo de execução): ``ues``
 explícitos, depois ``groups`` de tráfego, depois ``five_qi``, senão a fatia padrão (``default_slice``; por padrão a
@@ -56,6 +64,7 @@ slot em ``report.extra["slicing"]`` (:class:`~vektorran.slicing.model.SliceSlotS
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import numpy as np
@@ -165,6 +174,10 @@ class SlicedScheduler(MetricScheduler):
 
         @model_validator(mode="after")
         def _slicing(self) -> SlicedScheduler.Params:
+            """Validate the slicing keys as a ``slicing:`` section.
+
+            PT-BR: Valida as chaves de fatiamento como uma seção ``slicing:``.
+            """
             from vektorran.core.config import SlicingConfig
 
             SlicingConfig.model_validate(
@@ -180,6 +193,12 @@ class SlicedScheduler(MetricScheduler):
     params: Params
 
     def __init__(self, params: Any = None, **kw: Any):
+        """Build the slice table, one scheduler per slice and the allocator (``ValueError`` for a scheduler
+        that cannot run inside a slice).
+
+        PT-BR: Constrói a tabela de fatias, um escalonador por fatia e o alocador (``ValueError`` para um escalonador
+        que não pode rodar dentro de uma fatia).
+        """
         super().__init__(params, **kw)
         from vektorran.core.config import SliceConfig
 
@@ -204,6 +223,18 @@ class SlicedScheduler(MetricScheduler):
         a = dict(p.allocator)
         self.allocator: Any = registry.create("slice_allocator", a.get("name", "static"), a.get("params") or {})
         self._own_allocator = True
+        self._alloc_rng: np.random.Generator | None = None
+        self._own_rng = True
+
+    def use_rng(self, rng: np.random.Generator) -> None:
+        """Random stream of the allocator decisions (the engine passes its ``"slicing"`` stream, independent of
+        the scheduler stream ``ctx.rng``); without it a fixed stream is used.
+
+        PT-BR: Stream aleatório das decisões do alocador (o motor passa o seu stream ``"slicing"``, independente do
+        stream do escalonador ``ctx.rng``); sem ele, um stream fixo é usado.
+        """
+        self._alloc_rng = rng
+        self._own_rng = False
 
     def use_allocator(self, allocator: Any) -> None:
         """Use an allocator owned by someone else (the engine's ``slicing.allocator`` component, bound,
@@ -217,10 +248,18 @@ class SlicedScheduler(MetricScheduler):
 
     @property
     def n_slices(self) -> int:
+        """Number of slices.
+
+        PT-BR: Número de fatias.
+        """
         return self.table.n
 
     # ------------------------------------------------------------------ lifecycle / ciclo de vida
     def bind(self, layout: Any) -> None:
+        """Bind the wrapper, the slice schedulers and an owned allocator.
+
+        PT-BR: Liga o wrapper, os escalonadores das fatias e um alocador próprio.
+        """
         super().bind(layout)
         for s in self.schedulers:
             s.bind(layout)
@@ -228,7 +267,25 @@ class SlicedScheduler(MetricScheduler):
             self.allocator.bind(layout)
 
     def reset(self, info: SystemInfo) -> None:
+        """Reset the slice schedulers, an owned allocator and the slice EWMAs; check the UE indices and the
+        traffic groups of the mapping against the system (``ValueError``).
+
+        PT-BR: Reinicia os escalonadores das fatias, um alocador próprio e as EWMAs das fatias; verifica os índices de
+        UE e os grupos de tráfego do mapeamento contra o sistema (``ValueError``).
+        """
         super().reset(info)
+        n_u = int(info.n_ues)
+        names = self.params.group_names
+        for c in self.slice_configs:
+            if c.ues and max(c.ues) >= n_u:
+                raise ValueError(f"slice {c.name!r}: UE index {max(c.ues)} out of range [0, {n_u})")
+            for g in c.groups or ():
+                if isinstance(g, str) and (names is None or g not in names):
+                    raise ValueError(
+                        f"slice {c.name!r}: unknown traffic group {g!r} (groups of the traffic model: {names})"
+                    )
+                if isinstance(g, int) and names is not None and g >= len(names):
+                    raise ValueError(f"slice {c.name!r}: traffic group index {g} out of range [0, {len(names)})")
         for s in self.schedulers:
             s.reset(info)
         if self._own_allocator:
@@ -242,8 +299,18 @@ class SlicedScheduler(MetricScheduler):
         self.last_stats: SliceSlotStats | None = None
         self.last_state: SliceState | None = None
         self._rec: dict[str, Any] | None = None
+        self._cache: tuple[Any, int, Allocation] | None = None
+        if self._alloc_rng is None or self._own_rng:  # standalone use: a fixed stream / PT: uso avulso: stream fixo
+            self._alloc_rng = np.random.default_rng(np.random.SeedSequence(0, spawn_key=(0x51C3,)))
+            self._own_rng = True
+        self._checked_mapping = False
 
     def observe(self, report: SlotReport) -> None:
+        """Forward the report to the slice schedulers (and an owned allocator), then publish the slice KPIs.
+
+        PT-BR: Repassa o relatório aos escalonadores das fatias (e a um alocador próprio) e publica os KPIs das
+        fatias.
+        """
         for s in self.schedulers:
             s.observe(report)
         if self._own_allocator:
@@ -274,9 +341,22 @@ class SlicedScheduler(MetricScheduler):
                 if u.size and (int(np.min(u)) < 0 or int(np.max(u)) >= n_u):
                     raise ValueError(f"slice {c.name!r}: UE index out of range [0, {n_u})")
                 out[u] = s
+        if not getattr(self, "_checked_mapping", True):  # warn once about mappings that match no UE / PT: avisa uma vez
+            self._checked_mapping = True
+            for s, c in enumerate(self.slice_configs):
+                if (c.groups or c.five_qi) and not np.any(out == s):
+                    warnings.warn(
+                        f"slicing: the groups/five_qi mapping of slice {c.name!r} matches no UE in slot {ctx.slot}",
+                        UserWarning,
+                        stacklevel=2,
+                    )
         return out
 
     def _group_ids(self, groups: list[str | int]) -> list[int]:
+        """Traffic group indices of names or indices.
+
+        PT-BR: Índices de grupos de tráfego a partir de nomes ou índices.
+        """
         names = self.params.group_names
         ids = []
         for g in groups:
@@ -336,13 +416,18 @@ class SlicedScheduler(MetricScheduler):
         return np.asarray(ctx.eligible_base, dtype=bool) & ((np.asarray(ctx.buffer_bits) > 0) | has_retx)
 
     def _budget_for(self, ctx: SlotContext, sl: np.ndarray) -> SliceBudget:
+        """The current budget, re-decided when due (period, new command of the allocator).
+
+        PT-BR: O orçamento atual, redecidido quando devido (período, novo comando do alocador).
+        """
         slot = int(ctx.slot)
         changed = bool(getattr(self.allocator, "changed", False))
         due = self.budget is None or changed or (slot != self._budget_slot and slot >= self._next_decision)
         st = self.state(ctx, sl)
         self.last_state = st
         if due:
-            b = self.allocator.budgets(slot, st, ctx.rng)
+            assert self._alloc_rng is not None
+            b = self.allocator.budgets(slot, st, self._alloc_rng)
             self.budget = b.check(ctx.info.n_rb, (ctx.info.n_cells, self.n_slices))
             self._budget_slot = slot
             self._next_decision = slot + self.params.period_slots
@@ -351,55 +436,102 @@ class SlicedScheduler(MetricScheduler):
 
     # ------------------------------------------------------------------ level 2 / nível 2
     def allocate(self, ctx: SlotContext, cells: np.ndarray | None = None) -> Allocation:
+        """Allocation of the slot (module docstring). The full allocation of a slot is computed once and
+        cached: a call with ``cells`` (RL non-agent / agent cells) returns its rows of that allocation, so the
+        budget, the slice schedulers and their ``post_allocate`` run once per slot.
+
+        PT-BR: Alocação do slot (docstring do módulo). A alocação completa de um slot é calculada uma vez e guardada:
+        uma chamada com ``cells`` (células não agente / agente de RL) devolve as suas linhas dessa alocação, então o
+        orçamento, os escalonadores das fatias e o seu ``post_allocate`` rodam uma vez por slot.
+        """
+        cache = self._cache
+        fresh = (
+            cache is not None
+            and cache[0] is ctx
+            and cache[1] == int(ctx.slot)
+            and not bool(getattr(self.allocator, "changed", False))
+        )
+        if not fresh:
+            cache = (ctx, int(ctx.slot), self._allocate_all(ctx))
+            self._cache = cache
+        assert cache is not None
+        full = cache[2]
+        if cells is None:
+            return full
+        return _rows(full, cells, np.asarray(ctx.serving_cell, dtype=np.int64))
+
+    def _allocate_all(self, ctx: SlotContext) -> Allocation:
+        """Full allocation of the slot, every cell (module docstring, steps 0–4).
+
+        PT-BR: Alocação completa do slot, todas as células (docstring do módulo, passos 0–4).
+        """
         info = ctx.info
         n_c, n_u, n_b, n_s = info.n_cells, ctx.n_ues, info.n_rb, self.n_slices
         sl = self.slice_of(ctx)
-        budget = self._budget_for(ctx, sl)
         serv = np.asarray(ctx.serving_cell, dtype=np.int64)
-        ue_in = np.ones(n_u, dtype=bool) if cells is None else cell_mask(cells, n_c)[serv]
         owner = np.full((n_c, n_b), -1, dtype=np.int32)
         alloc = Allocation.empty(n_c, n_u, n_b)
         retx_mask = np.zeros(n_u, dtype=bool)
-        member = [(sl == s) & ue_in for s in range(n_s)]
+        member = [sl == s for s in range(n_s)]
+        everyone = np.ones(n_u, dtype=bool)  # [U] / PT: [U] todos os UEs
+        all_rbs = np.ones((n_c, n_b), dtype=bool)
+        adaptive = self.params.retx_mode != "non_adaptive"
+        # 0. non-adaptive retransmissions keep their PRBs (TS 38.214 §5.1.3.1), wherever they are
+        # PT: 0. retransmissões não adaptativas mantêm os seus PRBs (TS 38.214 §5.1.3.1), onde estiverem
+        if not adaptive:
+            self._place_retx_in(ctx, owner, alloc, retx_mask, everyone, all_rbs)
+        budget = self._retx_budget(ctx, sl, self._budget_for(ctx, sl)) if adaptive else self._budget_for(ctx, sl)
         elig = [np.asarray(self.schedulers[s].eligible(ctx), dtype=bool) & member[s] for s in range(n_s)]
         # 1. regions and the guaranteed phase / PT: 1. regiões e a fase garantida
         hi = np.cumsum(budget.quota, axis=1)
         lo = hi - budget.quota
         b_idx = np.arange(n_b)[None, None, :]
         region = (b_idx >= lo.T[:, :, None]) & (b_idx < hi.T[:, :, None])  # [S,C,B]
+        # PT: [S,C,B] região de cada fatia
         for s in range(n_s):
             if not member[s].any():
                 continue
-            self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], region[s])
+            if adaptive:
+                self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], region[s])
             e = elig[s] & ~retx_mask
             if e.any():
                 self._run(s, ctx, owner, e, retx_mask, region[s])
         # 2. sharing of the PRBs left unused / PT: 2. compartilhamento dos PRBs não usados
         used = self._used(owner, sl, n_c, n_s)
+        reserved = np.zeros((n_c, n_b), dtype=bool)
+        keep = np.maximum(budget.dedicated - used, 0)  # [C,S] unused dedicated PRBs / PT: dedicados não usados
+        for s in range(n_s):
+            for c in np.flatnonzero(keep[:, s] > 0):
+                free = np.flatnonzero(region[s, c] & (owner[c] < 0))
+                reserved[c, free[free.size - min(int(keep[c, s]), free.size) :]] = True
         if np.any(budget.cap > used):
-            reserved = np.zeros((n_c, n_b), dtype=bool)
-            keep = np.maximum(budget.dedicated - used, 0)  # [C,S]
-            for s in range(n_s):
-                for c in np.flatnonzero(keep[:, s] > 0):
-                    free = np.flatnonzero(region[s, c] & (owner[c] < 0))
-                    reserved[c, free[free.size - min(int(keep[c, s]), free.size) :]] = True
-            bits = np.asarray(ctx.bits_per_rb, dtype=float)
-            buf = np.asarray(ctx.buffer_bits, dtype=float)
+            has = np.stack([np.bincount(serv[member[s]], minlength=n_c) > 0 for s in range(n_s)], axis=1)  # [C,S]
+            # PT: [C,S] a fatia tem UEs na célula
+            order = self.table.sharing_order()
+            prio = self.table.priority[order]
+            for p in np.unique(prio)[::-1]:
+                grp = [int(s) for s in order[prio == p]]
+                if len(grp) > 1:  # equal priority: split the pool by weight / PT: mesma prioridade: divide por peso
+                    self._share_by_weight(ctx, owner, alloc, retx_mask, grp, member, elig, budget, used, has, reserved)
+                    used = self._used(owner, sl, n_c, n_s)
+                for s in grp:  # then what is left, in configuration order / PT: depois o resto, na ordem da config
+                    room = np.where(has[:, s], budget.cap[:, s] - used[:, s], 0)
+                    if np.any(room > 0):
+                        pool = (owner < 0) & ~reserved
+                        self._share_step(ctx, owner, alloc, retx_mask, s, member, elig, pool, room)
+                        used[:, s] = self._used(owner, sl, n_c, n_s)[:, s]
+        # 3. retransmissions still waiting: free unreserved PRBs within each slice's cap
+        # PT: 3. retransmissões ainda esperando: PRBs livres não reservados dentro do teto de cada fatia
+        if adaptive and ctx.retx.size:
+            used = self._used(owner, sl, n_c, n_s)
             for s in self.table.sharing_order():
-                room = np.where(np.bincount(serv[member[s]], minlength=n_c) > 0, budget.cap[:, s] - used[:, s], 0)
-                if not np.any(room > 0):
-                    continue
-                pool = (owner < 0) & ~reserved
-                allowed = pool & (np.cumsum(pool, axis=1) <= room[:, None])
-                if not allowed.any():
-                    continue
-                self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], allowed)
-                held = np.where(owner[serv] == np.arange(n_u)[:, None], bits, 0.0).sum(axis=1)
-                e = elig[s] & ~retx_mask & (held < buf)
-                if e.any():
-                    self._run(s, ctx, owner, e, retx_mask, allowed)
-                used[:, s] = self._used(owner, sl, n_c, n_s)[:, s]
-        # 3. link adaptation, hooks / PT: 3. adaptação de enlace, hooks
+                room = budget.cap[:, s] - used[:, s]
+                if np.any(room > 0):
+                    pool = (owner < 0) & ~reserved
+                    allowed = pool & (np.cumsum(pool, axis=1) <= room[:, None])
+                    self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], allowed)
+                    used[:, s] = self._used(owner, sl, n_c, n_s)[:, s]
+        # 4. link adaptation, hooks / PT: 4. adaptação de enlace, hooks
         alloc.rb_owner = owner
         self.complete(ctx, alloc, retx_mask)
         for inner in self.schedulers:
@@ -414,8 +546,138 @@ class SlicedScheduler(MetricScheduler):
         }
         return alloc
 
+    def _retx_budget(self, ctx: SlotContext, sl: np.ndarray, budget: SliceBudget) -> SliceBudget:
+        """Budget of the slot with room for the pending adaptive retransmissions: a slice whose retransmissions
+        need more PRBs than its quota gets the missing PRBs from the unassigned ones, then from the other slices'
+        quota above ``max(dedicated, their own retransmission need)``, then — a transient loan, HARQ processes are
+        bounded — from their dedicated PRBs above their own retransmission need (largest surplus first); its cap is
+        raised to the new quota if needed. The decided budget itself is not changed.
+
+        PT-BR: Orçamento do slot com espaço para as retransmissões adaptativas pendentes: uma fatia cujas
+        retransmissões precisam de mais PRBs que a sua cota recebe os PRBs que faltam dos não atribuídos, depois da
+        cota das outras fatias acima de ``max(dedicated, a sua própria necessidade de retx)``, depois — um empréstimo
+        transitório, os processos HARQ são limitados — dos seus PRBs dedicados acima da sua própria necessidade de
+        retx (maior sobra primeiro); o seu teto sobe para a nova cota se preciso. O orçamento decidido em si não muda.
+        """
+        r = ctx.retx
+        if not self.params.retx_priority or r.size == 0:
+            return budget
+        n_c, n_s, n_b = ctx.info.n_cells, self.n_slices, ctx.info.n_rb
+        ue = np.asarray(r.ue, dtype=np.int64)
+        ok = np.asarray(ctx.eligible_base, dtype=bool)[ue]
+        if not ok.any():
+            return budget
+        serv = np.asarray(ctx.serving_cell, dtype=np.int64)[ue[ok]]
+        need = np.bincount(
+            serv * n_s + sl[ue[ok]], weights=np.asarray(r.n_rb, dtype=float)[ok], minlength=n_c * n_s
+        ).reshape(n_c, n_s)
+        # up to max(floor(max_ratio·n_rb), cap): a TB never spans more PRBs, so the oldest retx always fits
+        # PT: até max(floor(max_ratio·n_rb), cap): um TB nunca ocupa mais PRBs, então a retx mais antiga sempre cabe
+        mx = np.floor(self.table.max_ratio * n_b + 1e-9).astype(np.int64)[None, :]
+        need = np.minimum(need, np.minimum(np.maximum(mx, budget.cap), n_b)).astype(np.int64)
+        if not np.any(need > budget.quota):
+            return budget
+        q, ded = budget.quota.copy(), budget.dedicated
+        for c in np.flatnonzero(np.any(need > q, axis=1)):
+            for s in self.table.sharing_order():
+                deficit = int(need[c, s] - q[c, s])
+                if deficit <= 0:
+                    continue
+                take = min(deficit, n_b - int(q[c].sum()))
+                q[c, s] += take
+                deficit -= take
+                for floor in (np.maximum(ded[c], need[c]), need[c]):  # non-dedicated PRBs first / PT: não dedicados 1º
+                    while deficit > 0:
+                        surplus = q[c] - floor
+                        surplus[s] = -1
+                        k = int(np.argmax(surplus))
+                        if surplus[k] <= 0:
+                            break
+                        t = min(deficit, int(surplus[k]))
+                        q[c, k] -= t
+                        q[c, s] += t
+                        deficit -= t
+        return SliceBudget(quota=q, cap=np.maximum(budget.cap, q), dedicated=np.minimum(ded, q))
+
+    def _share_step(
+        self,
+        ctx: SlotContext,
+        owner: np.ndarray,
+        alloc: Allocation,
+        retx_mask: np.ndarray,
+        s: int,
+        member: list[np.ndarray],
+        elig: list[np.ndarray],
+        pool: np.ndarray,
+        room: np.ndarray,
+    ) -> None:
+        """Slice ``s`` takes up to ``room`` [C] PRBs of ``pool`` [C,B] (lowest index first): retransmissions,
+        then new data for its UEs whose buffer is not yet covered.
+
+        PT-BR: A fatia ``s`` toma até ``room`` [C] PRBs do ``pool`` [C,B] (menor índice primeiro): retransmissões,
+        depois dados novos para os seus UEs cujo buffer ainda não está coberto.
+        """
+        allowed = pool & (np.cumsum(pool, axis=1) <= np.asarray(room)[:, None])
+        if not allowed.any():
+            return
+        if self.params.retx_mode != "non_adaptive":
+            self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], allowed)
+        n_u = ctx.n_ues
+        serv = np.asarray(ctx.serving_cell, dtype=np.int64)
+        bits = np.asarray(ctx.bits_per_rb, dtype=float)
+        held = np.where(owner[serv] == np.arange(n_u)[:, None], bits, 0.0).sum(axis=1)
+        e = elig[s] & ~retx_mask & (held < np.asarray(ctx.buffer_bits, dtype=float))
+        if e.any():
+            self._run(s, ctx, owner, e, retx_mask, allowed)
+
+    def _share_by_weight(
+        self,
+        ctx: SlotContext,
+        owner: np.ndarray,
+        alloc: Allocation,
+        retx_mask: np.ndarray,
+        grp: list[int],
+        member: list[np.ndarray],
+        elig: list[np.ndarray],
+        budget: SliceBudget,
+        used: np.ndarray,
+        has: np.ndarray,
+        reserved: np.ndarray,
+    ) -> None:
+        """Equal-priority slices ``grp``: split the free pool of every cell in proportion to ``weight`` (integer
+        water-filling capped by each slice's room ``cap − used``), each slice on its own consecutive pool PRBs.
+
+        PT-BR: Fatias de mesma prioridade ``grp``: divide o pool livre de toda célula em proporção a ``weight``
+        (enchimento inteiro limitado pelo espaço ``cap − used`` de cada fatia), cada fatia nos seus próprios PRBs
+        consecutivos do pool.
+        """
+        from vektorran.slicing.allocators import _water_fill
+
+        n_c = owner.shape[0]
+        pool = (owner < 0) & ~reserved
+        size = pool.sum(axis=1)
+        rank = np.cumsum(pool, axis=1)  # 1-based rank of a pool PRB / PT: posição (base 1) de um PRB do pool
+        g = np.asarray(grp, dtype=np.int64)
+        rooms = np.where(has[:, g], np.maximum(budget.cap[:, g] - used[:, g], 0), 0)  # [C,G]
+        # PT: [C,G] espaço de cada fatia do grupo
+        portion = np.zeros_like(rooms)
+        w = self.table.weight[g]
+        for c in range(n_c):
+            if size[c] > 0 and rooms[c].sum() > 0:
+                portion[c] = _water_fill(np.zeros(g.size), rooms[c], w, int(size[c]))
+        start = np.cumsum(portion, axis=1) - portion
+        for j, s in enumerate(grp):
+            if not np.any(portion[:, j] > 0):
+                continue
+            mine = pool & (rank > start[:, j : j + 1]) & (rank <= (start[:, j] + portion[:, j])[:, None])
+            self._share_step(ctx, owner, alloc, retx_mask, s, member, elig, mine, portion[:, j])
+
     @staticmethod
     def _used(owner: np.ndarray, sl: np.ndarray, n_c: int, n_s: int) -> np.ndarray:
+        """PRBs ``[C,S]`` held by each slice in ``owner``.
+
+        PT-BR: PRBs ``[C,S]`` ocupados por cada fatia em ``owner``.
+        """
         c, _ = np.nonzero(owner >= 0)
         u = owner[owner >= 0]
         return np.bincount(c * n_s + sl[u], minlength=n_c * n_s).reshape(n_c, n_s).astype(np.int64)
@@ -439,11 +701,12 @@ class SlicedScheduler(MetricScheduler):
             sched.assign_new(ctx, owner, elig, retx_mask)
             return
         o = owner.copy()
-        stand_in = np.flatnonzero(~elig)
-        if stand_in.size:  # a UE the slice scheduler may not schedule / PT: um UE que ele não pode escalonar
-            o[blocked] = stand_in[0]
-        sched.assign_new(ctx, o, elig, retx_mask)
-        owner[...] = np.where(blocked, owner, o)
+        sched.rb_allowed = allowed
+        try:
+            sched.assign_new(ctx, o, elig, retx_mask)
+        finally:
+            sched.rb_allowed = None
+        owner[...] = np.where(blocked, owner, o)  # safety net / PT: rede de segurança
 
     def _place_retx_in(
         self,
@@ -538,6 +801,30 @@ class SlicedScheduler(MetricScheduler):
         )
         report.extra["slicing"] = stats
         self.last_stats = stats
+
+
+#: Per-UE fields of an :class:`Allocation` copied by :func:`_rows`.
+# PT: Campos por UE de uma :class:`Allocation` copiados por :func:`_rows`.
+_UE_FIELDS = ("mcs", "layers", "tbs_bits", "is_retx", "modcod", "harq_proc", "tb_id")
+
+
+def _rows(full: Allocation, cells: Any, serving: np.ndarray) -> Allocation:
+    """Allocation with the rows of ``cells`` (mask [C] or indices) and of the UEs they serve copied from ``full``;
+    the other cells and UEs are empty.
+
+    PT-BR: Alocação com as linhas de ``cells`` (máscara [C] ou índices) e dos UEs que elas servem copiadas de ``full``;
+    as outras células e UEs ficam vazios.
+    """
+    n_c, n_b = full.rb_owner.shape
+    cm = cell_mask(cells, n_c)
+    um = cm[serving]
+    out = Allocation.empty(n_c, serving.shape[0], n_b)
+    out.rb_owner[cm] = full.rb_owner[cm]
+    for f in _UE_FIELDS:
+        d, src = getattr(out, f), getattr(full, f)
+        if d is not None and src is not None:
+            d[um] = src[um]
+    return out
 
 
 def sliced_of(sim: Any) -> SlicedScheduler | None:

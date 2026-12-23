@@ -196,6 +196,19 @@ def _safe(label: str) -> str:
 
 
 # ============================================================================ jobs
+def _job_config(cfg: Any) -> dict[str, Any]:
+    """JSON config of a job; the optional sections left unset (``slicing``) are omitted, so a worker that
+    predates them still reads the config.
+
+    PT-BR: Config JSON de um job; as seções opcionais não definidas (``slicing``) são omitidas, então um worker
+    anterior a elas ainda lê a config.
+    """
+    d: dict[str, Any] = cfg.model_dump(mode="json")
+    if d.get("slicing", 0) is None:
+        d.pop("slicing")
+    return d
+
+
 def make_jobs(
     scenario: Any,
     variants: Sequence[Variant],
@@ -246,7 +259,7 @@ def make_jobs(
                 {
                     "label": v.label,
                     "seed": int(s),
-                    "config": cfg.model_dump(mode="json"),
+                    "config": _job_config(cfg),
                     "slots": int(slots or cfg.simulation.n_slots),
                     "plugins": plugins,
                     "out_dir": out,

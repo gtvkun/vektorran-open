@@ -41,24 +41,38 @@ def traffic_group_names(traffic: Any) -> list[str] | None:
     return None
 
 
-def wrap_scheduler(cfg: Any, comps: Mapping[str, Any]) -> Any:
-    """``scheduler/sliced`` for ``cfg.slicing`` (see module docstring).
+def wrap_scheduler(cfg: Any, comps: Mapping[str, Any], rng: Any = None) -> Any:
+    """``scheduler/sliced`` for ``cfg.slicing`` (see module docstring). With ``mac.scheduler: sliced`` given
+    directly (no ``slicing:`` section) the configured scheduler is kept and only receives the traffic group names
+    and the random stream. ``rng`` (:class:`~vektorran.core.rng.RngStreams`, optional) gives the allocator its own
+    ``"slicing"`` stream.
 
-    PT-BR: ``scheduler/sliced`` para ``cfg.slicing`` (ver a docstring do módulo).
+    PT-BR: ``scheduler/sliced`` para ``cfg.slicing`` (ver a docstring do módulo). Com ``mac.scheduler: sliced`` dado
+    diretamente (sem seção ``slicing:``) o escalonador configurado é mantido e só recebe os nomes dos grupos de
+    tráfego e o stream aleatório. ``rng`` (:class:`~vektorran.core.rng.RngStreams`, opcional) dá ao alocador o seu
+    próprio stream ``"slicing"``.
     """
+    names = traffic_group_names(comps.get("traffic"))
     sl = cfg.slicing
-    base = cfg.mac.scheduler
-    params: dict[str, Any] = {
-        "slices": [s.model_dump(mode="json", exclude_none=True) for s in sl.slices],
-        "allocator": sl.allocator.model_dump(mode="json"),
-        "period_slots": sl.period_slots,
-        "default_slice": sl.default_slice,
-        "default_scheduler": base.model_dump(mode="json"),
-        "group_names": traffic_group_names(comps.get("traffic")),
-    }
-    params.update({k: base.params[k] for k in _INHERITED if k in base.params})
-    sched = registry.create("scheduler", "sliced", params)
-    allocator = comps.get("slicing.allocator")
-    if allocator is not None:
-        sched.use_allocator(allocator)  # type: ignore[attr-defined]
+    if sl is None:
+        sched = comps["mac.scheduler"]
+        if getattr(sched.params, "group_names", None) is None:
+            sched.params = sched.params.model_copy(update={"group_names": names})
+    else:
+        base = cfg.mac.scheduler
+        params: dict[str, Any] = {
+            "slices": [s.model_dump(mode="json", exclude_none=True) for s in sl.slices],
+            "allocator": sl.allocator.model_dump(mode="json"),
+            "period_slots": sl.period_slots,
+            "default_slice": sl.default_slice,
+            "default_scheduler": base.model_dump(mode="json"),
+            "group_names": names,
+        }
+        params.update({k: base.params[k] for k in _INHERITED if k in base.params})
+        sched = registry.create("scheduler", "sliced", params)
+        allocator = comps.get("slicing.allocator")
+        if allocator is not None:
+            sched.use_allocator(allocator)  # type: ignore[attr-defined]
+    if rng is not None:
+        sched.use_rng(rng.get("slicing"))
     return sched

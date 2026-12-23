@@ -50,15 +50,29 @@ def _state(env: ContractEnv, seed: int, slot: int = 0) -> Any:
 
 @contract("slice_allocator")
 def slice_budget_valid(env: ContractEnv) -> None:
-    """Integer budgets [C,S] with 0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb and Σ quota ≤ n_rb per cell.
+    """Integer budgets [C,S] with 0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb and Σ quota ≤ n_rb per cell, inside the
+    RRM-policy bounds: cap ≤ floor(max_ratio·n_rb), dedicated ≥ floor(dedicated_ratio·n_rb) and, for active
+    slices, quota ≥ min(floor(min_ratio·n_rb), demand in PRBs).
 
-    PT-BR: Orçamentos inteiros [C,S] com 0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb e Σ quota ≤ n_rb por célula.
+    PT-BR: Orçamentos inteiros [C,S] com 0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb e Σ quota ≤ n_rb por célula, dentro dos
+    limites da política de RRM: cap ≤ floor(max_ratio·n_rb), dedicated ≥ floor(dedicated_ratio·n_rb) e, para fatias
+    ativas, quota ≥ min(floor(min_ratio·n_rb), demanda em PRBs).
     """
+    from vektorran.slicing.model import ratio_prbs
+
     a = env.make()
     for k in range(4):
         st = _state(env, seed=k, slot=k)
         b = a.budgets(k, st, env.rng(k))
         b.check(st.n_rb, (st.n_cells, st.n_slices))
+        t = st.table
+        mx = np.maximum(ratio_prbs(t.max_ratio, st.n_rb), ratio_prbs(t.min_ratio, st.n_rb))
+        assert np.all(b.cap <= mx[None, :]), f"cap {b.cap.tolist()} above floor(max_ratio·n_rb) {mx.tolist()}"
+        dd = ratio_prbs(t.dedicated_ratio, st.n_rb)
+        assert np.all(b.dedicated >= dd[None, :]), f"dedicated {b.dedicated.tolist()} below {dd.tolist()}"
+        lo = np.minimum(ratio_prbs(t.min_ratio, st.n_rb)[None, :], st.demand_prbs())
+        act = st.n_active > 0
+        assert np.all(b.quota[act] >= lo[act]), "an active slice got less than min(min_ratio PRBs, demand)"
 
 
 @contract("slice_allocator")

@@ -32,7 +32,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from vektorran.core.interfaces import Allocation, SlotContext, SlotReport, SystemInfo
 from vektorran.core.registry import register
@@ -64,6 +64,10 @@ _REFS = ["docs/specs/slicing.md §6", "3GPP TS 28.541 V17, RRMPolicyRatio (secti
 
 
 def _clip01(x: Any) -> np.ndarray:
+    """Clip to [0, 1] (nan → 0, +inf → 1).
+
+    PT-BR: Limita a [0, 1] (nan → 0, +inf → 1).
+    """
     return np.clip(np.nan_to_num(np.asarray(x, dtype=float), nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
 
 
@@ -79,6 +83,10 @@ class _SliceRl(RlComponent):
     params: Params
 
     def reset(self, info: SystemInfo) -> None:
+        """Reset with a stand-in sliced scheduler (replaced by the simulator's in ``attach``).
+
+        PT-BR: Reinicia com um escalonador fatiado substituto (trocado pelo do simulador em ``attach``).
+        """
         super().reset(info)
         n_s = self.params.n_slices
         slices = [{"name": f"s{k}", "ues": list(range(k, info.n_ues, n_s)) or None} for k in range(n_s)]
@@ -90,6 +98,10 @@ class _SliceRl(RlComponent):
         self._attached = False
 
     def attach(self, sim: Any) -> None:
+        """Use the sliced scheduler of ``sim`` (``ValueError`` without slicing).
+
+        PT-BR: Usa o escalonador fatiado de ``sim`` (``ValueError`` sem fatiamento).
+        """
         super().attach(sim)
         s = sliced_of(sim)
         if s is None:
@@ -99,6 +111,10 @@ class _SliceRl(RlComponent):
 
     @property
     def n_slices(self) -> int:
+        """Number of slices.
+
+        PT-BR: Número de fatias.
+        """
         return self.slicer.n_slices
 
 
@@ -128,23 +144,50 @@ class SliceSharesAction(ActionBase, _SliceRl):
 
     class Params(_SliceRl.Params):
         mapping: Literal["softmax", "linear"] = Field("softmax", description="Action → shares map.")
-        kappa: float = Field(2.0, gt=0, description="Gain κ of softmax(κ·a).")
+        kappa: float = Field(
+            2.0,
+            gt=0,
+            description=(
+                "Gain κ of softmax(κ·a); with a ∈ [−1, 1] a share is at least 1 / (1 + (S − 1)·e^{2κ}) "
+                "(S = 2, κ = 2: 1.8 %) and at most 1 / (1 + (S − 1)·e^{−2κ})."
+            ),
+        )
 
     params: Params
 
+    #: The RL core accepts this action on slicing scenarios (it commands the slice budgets).
+    # PT: O núcleo de RL aceita esta ação em cenários fatiados (ela comanda os orçamentos das fatias).
+    slice_aware = True
+
     def reset(self, info: SystemInfo) -> None:
+        """Reset with a stand-in sliced scheduler (replaced by the simulator's in ``attach``).
+
+        PT-BR: Reinicia com um escalonador fatiado substituto (trocado pelo do simulador em ``attach``).
+        """
         super().reset(info)
         self._rule = _CellsRule(self)
 
     def attach(self, sim: Any) -> None:
+        """Use the sliced scheduler of ``sim`` (``ValueError`` without slicing).
+
+        PT-BR: Usa o escalonador fatiado de ``sim`` (``ValueError`` sem fatiamento).
+        """
         super().attach(sim)
         if not hasattr(self.slicer.allocator, "set_shares"):
             raise ValueError("action slice_shares needs slicing.allocator: external (agent-controlled shares)")
 
     def space(self, info: SystemInfo) -> Any:
+        """Gymnasium space of one agent cell.
+
+        PT-BR: Espaço Gymnasium de uma célula agente.
+        """
         return gym_spaces().Box(-1.0, 1.0, (self.n_slices,), dtype=np.float32)
 
     def neutral(self) -> Any:
+        """The equal-shares action (zeros).
+
+        PT-BR: A ação de frações iguais (zeros).
+        """
         return np.zeros(self.n_slices, dtype=np.float32)
 
     def shares(self, action: Any) -> np.ndarray:
@@ -162,6 +205,10 @@ class SliceSharesAction(ActionBase, _SliceRl):
         return z / z.sum()
 
     def from_allocation(self, alloc: Allocation, ctx: SlotContext, view: CellView, scheduler: str = "") -> Any:
+        """Action whose shares match the PRBs held by each slice in ``alloc`` (cell of ``view``).
+
+        PT-BR: Ação cujas frações casam com os PRBs de cada fatia em ``alloc`` (célula de ``view``).
+        """
         sl = self.slicer.slice_of(ctx)
         own = np.asarray(alloc.rb_owner)[view.cell]
         cnt = np.bincount(sl[own[own >= 0]], minlength=self.n_slices).astype(float)
@@ -176,6 +223,10 @@ class SliceSharesAction(ActionBase, _SliceRl):
         return np.clip(a, -1.0, 1.0).astype(np.float32)
 
     def to_scheduler(self, action: Any, ctx: SlotContext, *, view: CellView | None = None) -> Decision:
+        """Command the shares of the cell and return a rule decision (the sliced scheduler allocates the cell).
+
+        PT-BR: Comanda as frações da célula e devolve uma decisão por regra (o escalonador fatiado aloca a célula).
+        """
         v = self.view_of(ctx, view)
         self.slicer.allocator.set_shares(v.cell, self.shares(action))
         self._rule.add(int(ctx.slot), v.cell)
@@ -190,17 +241,29 @@ class _CellsRule:
     """
 
     def __init__(self, action: SliceSharesAction):
+        """Rule bound to ``action``.
+
+        PT-BR: Regra ligada à ``action``.
+        """
         self.action = action
         self.slot = -1
         self.cells: list[int] = []
 
     def add(self, slot: int, cell: int) -> None:
+        """Register ``cell`` as an agent cell of ``slot``.
+
+        PT-BR: Registra ``cell`` como célula agente do ``slot``.
+        """
         if slot != self.slot:
             self.slot, self.cells = slot, []
         if cell not in self.cells:
             self.cells.append(cell)
 
     def allocate(self, ctx: SlotContext) -> Allocation:
+        """Rows of the agent cells of the slot in the sliced scheduler's allocation.
+
+        PT-BR: Linhas das células agente do slot na alocação do escalonador fatiado.
+        """
         cells = self.cells if self.slot == int(ctx.slot) and self.cells else list(range(ctx.info.n_cells))
         return self.action.slicer.allocate(ctx, cells=np.asarray(cells, dtype=np.int64))
 
@@ -228,6 +291,10 @@ class SliceFeatures(_SliceRl):
     """
 
     def space(self, info: SystemInfo) -> Any:
+        """Gymnasium space of one agent cell.
+
+        PT-BR: Espaço Gymnasium de uma célula agente.
+        """
         return gym_spaces().Box(0.0, 1.0, (self.n_slices, len(SLICE_FEATURES)), dtype=np.float32)
 
     # mypy: the Observation kind defines observe(ctx, last_report), not Component.observe(report)
@@ -235,6 +302,10 @@ class SliceFeatures(_SliceRl):
     def observe(  # type: ignore[override]
         self, ctx: SlotContext, last_report: SlotReport | None, *, view: CellView | None = None
     ) -> Any:
+        """Per-slice features ``[S, 8]`` of the agent cell.
+
+        PT-BR: Features por fatia ``[S, 8]`` da célula agente.
+        """
         c = self.view_of(ctx, view).cell
         sc = self.slicer
         st = sc.state(ctx)
@@ -271,7 +342,9 @@ class SliceFeatures(_SliceRl):
     summary="Weighted fraction of the active slices of the cell that met their SLA in the slot (∈[0,1]).",
     description=(
         "Σ_s w_s·1[active_s ∧ ¬violated_s] / Σ_s w_s·1[active_s] from report.extra['slicing'] (1 when no slice "
-        "is active, 0 without slicing data). mode: violation gives −Σ_s w_s·1[violated_s] / Σ_s w_s·1[active_s]."
+        "is active, 0 without slicing data). mode: violation gives −Σ_s w_s·1[violated_s] / Σ_s w_s·1[active_s]. "
+        "The delay check uses the HOL delay seen at scheduling time, so a violation is reported in the slot "
+        "where the late packet was waiting, before it is served."
     ),
     references=_REFS,
     status="experimental",
@@ -286,7 +359,18 @@ class SliceSlaReward(RewardTerm):
 
     class Params(RewardTerm.Params):
         mode: Literal["satisfaction", "violation"] = Field("satisfaction", description="Reward form.")
-        weights: list[float] | None = Field(None, description="Weights [S] (None = SliceConfig.weight).")
+        weights: list[float] | None = Field(None, description="Weights [S] ≥ 0 (None = SliceConfig.weight).")
+
+        @field_validator("weights")
+        @classmethod
+        def _nonneg(cls, v: list[float] | None) -> list[float] | None:
+            """Weights finite and >= 0.
+
+            PT-BR: Pesos finitos e >= 0.
+            """
+            if v is not None and any(not np.isfinite(x) or x < 0 for x in v):
+                raise ValueError("slice_sla weights must be finite and >= 0")
+            return v
 
     params: Params
 
@@ -299,6 +383,10 @@ class SliceSlaReward(RewardTerm):
         view: CellView | None = None,
         data: StepData | None = None,
     ) -> float:
+        """SLA reward of the cell (see the card).
+
+        PT-BR: Recompensa de SLA da célula (ver a ficha).
+        """
         st = report.extra.get("slicing")
         if st is None:
             return 0.0

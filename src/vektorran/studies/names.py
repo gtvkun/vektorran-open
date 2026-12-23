@@ -152,6 +152,16 @@ def normalize_overrides(overrides: Mapping[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+def _optional_sections() -> set[str]:
+    """Root keys of :class:`~vektorran.core.config.ScenarioConfig` that ``resolved()`` omits when unset.
+
+    PT-BR: Chaves raiz de :class:`~vektorran.core.config.ScenarioConfig` que ``resolved()`` omite quando não definidas.
+    """
+    from vektorran.core.config import ScenarioConfig
+
+    return {k for k, f in ScenarioConfig.model_fields.items() if f.default is None}
+
+
 def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, Any]) -> None:
     """Raise :class:`StudyError` (with suggestions) for override keys that do not exist in the
     resolved scenario. Component params are checked against the component's ``Params`` (of the
@@ -189,6 +199,9 @@ def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, An
                 # PT: listas / seções None não podem ser verificadas além disso
             if part not in node:
                 if prefix in _PATH_KIND or (prefix and node.get("name") is not None and "params" in node):
+                    break
+                if i == 0 and part in _optional_sections():  # unset optional section (e.g. slicing)
+                    # PT: seção opcional não definida (p.ex. slicing)
                     break
                 raise StudyError(
                     f"unknown config key {dotted!r}: no {part!r} under {prefix or 'the scenario root'}."

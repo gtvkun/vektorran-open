@@ -10,9 +10,11 @@
   weight-over-average rule of NVS) and `external` (agent-controlled); contracts `slice_budget_valid`,
   `slice_budget_deterministic`.
 - Two-level scheduler `scheduler/sliced`: per-cell contiguous PRB regions from the allocator, one intra-slice
-  metric scheduler per slice, retransmissions inside the slice budget, sharing of unused PRBs by priority up to
-  each slice's cap (unused dedicated PRBs stay idle). One slice with every PRB is bit-exact with the plain
-  scheduler.
+  metric scheduler per slice, retransmissions inside the slice budget (with a per-slot PRB loan so that no HARQ
+  process starves), sharing of unused PRBs by priority and weight up to each slice's cap (unused dedicated PRBs
+  stay idle). One slice with every PRB is bit-exact with the plain scheduler.
+- `MetricScheduler.rb_allowed`: optional `[C,B]` mask of the PRBs that `_assign_new` (and the MILP scheduler)
+  may give (default `None`: unchanged).
 - Per-slice KPIs: `report.extra["slicing"]` (`SliceSlotStats`) and metric `slicing` (throughput, PRB
   utilization, quota utilization, HOL delay, SLA violation rate, isolation ratio).
 - RL: action `slice_shares` (continuous shares per slice per agent cell, for DDPG/TD3/SAC), observation
@@ -58,7 +60,9 @@ not edit `INTERFACE_VERSION` nor `docs/INTERFACES.md`. Suggested "Changes in v1.
 |---|---|
 | Config | `ScenarioConfig.slicing` (`SlicingConfig`: `slices` [`SliceConfig`], `allocator` (kind `slice_allocator`, default `static`), `period_slots`, `default_slice`); `resolved()` omits it when unused; rejected with `link: ul` or `mac.scheduler: sliced` |
 | Kind | `slice_allocator`: `budgets(slot, state: SliceState, rng) -> SliceBudget` (`quota`, `cap`, `dedicated` [C,S] int, `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb`) |
-| Engine | `Simulator.reset` wraps `mac.scheduler` into `scheduler/sliced` when `slicing:` is set (`vektorran.slicing.hook.wrap_scheduler`) |
+| Engine | `Simulator.reset` wraps `mac.scheduler` into `scheduler/sliced` when `slicing:` is set, or completes a direct `mac.scheduler: sliced` (`vektorran.slicing.hook.wrap_scheduler`); new random stream `"slicing"` |
+| MAC | `MetricScheduler.rb_allowed` (`[C,B]` bool or `None`) restricts `_assign_new` / MILP to a PRB set |
+| RL | the RL core rejects a scheduling action without `slice_aware = True` on a slicing scenario |
 | Report | `report.extra["slicing"]`: `SliceSlotStats` (written by `scheduler/sliced.observe`) |
 | RL | action `slice_shares`, observation `slice_features`, reward `slice_sla`; catalog `slicing_embb_urllc`, `drl_slicing` |
 
@@ -71,7 +75,14 @@ If the integrator bumps to 1.9, the cards of the new components may add `interfa
 - `src/vektorran/core/config.py`: `SLICE_SST`, `SliceConfig`, `SlicingConfig` (between the RIS block and
   `DEFAULT_UE_FIELDS`), `COMPONENT_FIELDS` += `("slicing.allocator", "slice_allocator")`, field
   `ScenarioConfig.slicing`, checks in `_resolve`, `resolved()` pop.
-- `src/vektorran/core/engine.py`: 5 lines in `Simulator.reset` right after the component loop.
+- `src/vektorran/core/engine.py`: 5 lines in `Simulator.reset` right after the component loop (also run for a
+  direct `mac.scheduler: sliced`).
+- `src/vektorran/mac/base.py`: class attribute `rb_allowed = None` and 2 lines in `_assign_new` (metric masked to
+  `-inf` outside the allowed PRBs). `src/vektorran/mac/optim/milp.py`: the `free` mask honours it.
+- `src/vektorran/rl/core.py`: `_setup_components` raises for a non-slice action on a slicing scenario.
+- `src/vektorran/studies/runner.py`: `_job_config` drops `slicing: null` from job configs;
+  `src/vektorran/studies/names.py`: override paths under an unset optional root section (e.g. `slicing`) are
+  accepted.
 - `src/vektorran/testing/contracts/__init__.py`: import/export of the two slicing contracts.
 - `src/vektorran/core/_builtin_index.py`: regenerated (re-run `gen_cards.py` after merging other WPs).
 
@@ -89,12 +100,14 @@ If the integrator bumps to 1.9, the cards of the new components may add `interfa
 - Regions are contiguous PRB blocks in configuration order (no frequency-selective region choice between slices).
 - Intra-slice schedulers must be metric schedulers that do not override `allocate` (`mu_sus`, `onnx` rejected);
   no MU-MIMO pairing inside slices.
-- A retransmission that does not fit the slice budget waits; non-adaptive retransmissions are placed only when
-  their original PRBs lie in the allowed set.
+- A retransmission larger than its slice's quota borrows PRBs for that slot (from free PRBs, then from other
+  slices, dedicated PRBs last); the KPIs show the effective budget. Non-adaptive retransmissions keep their
+  original PRBs wherever these lie.
 - SLA checks use the framework EWMA throughput and the HOL delay at scheduling time (not packet delays); EWMAs
   need a warm-up.
-- In an RL scenario with slicing, a scheduling action other than `slice_shares` (e.g. `scores`) bypasses the
-  slice budgets on the agent cells.
+- Slicing together with carrier aggregation: see the note after the merge with `main` below.
+- An RB kept by a metric pass and trimmed later is not re-offered by the base `MetricScheduler`; inside a small
+  region this leaves a PRB idle in rare slots (same behaviour as the plain scheduler restricted to those PRBs).
 - TS 28.541 / TS 23.003 section numbers are marked "to be confirmed" in the docs and cards.
 
 ## Open questions
@@ -102,8 +115,5 @@ If the integrator bumps to 1.9, the cards of the new components may add `interfa
 - Should `report.extra["slicing"]` become a first-class `SlotReport` field (and a results-recorder field) in
   v1.9?
 - Should the regions be chosen channel-aware (e.g. best sub-bands per slice) as an allocator option?
-- `studies/runner.make_jobs` serializes configs with `model_dump(mode="json")`, which now carries
-  `slicing: null` (as it already carries `ris: null`). A sandbox child running an older VektorRAN rejects that
-  key. This only happens when the parent and the child import different code. It did happen on this branch,
-  because the editable install points to the main checkout: `tests/test_llm.py` had 2 failures there. Using
-  `cfg.resolved()` in `make_jobs` would avoid it.
+- S-NSSAI: when several slices share an SST without `sd`, `sd` is auto-assigned from the slice position
+  (`000001`, ...). Is a hard error preferred?

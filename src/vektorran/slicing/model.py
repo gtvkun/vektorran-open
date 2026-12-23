@@ -41,15 +41,17 @@ def ratio_prbs(ratio: np.ndarray, n_rb: int) -> np.ndarray:
 def quota_from_shares(shares: np.ndarray, n_rb: int) -> np.ndarray:
     """Integer PRB quotas ``[C,S]`` from shares ``[C,S]`` (largest-remainder / Hamilton method per cell).
 
-    Negative or non-finite shares count as 0; a row summing to more than 1 is normalized. Each row
-    sums to ``floor(min(Σ shares, 1)·n_rb)`` and every quota is within 1 PRB of ``share·n_rb``.
+    Shares must be finite and ``>= 0`` (``ValueError`` otherwise); a row summing to more than 1 is normalized.
+    Each row sums to ``floor(min(Σ shares, 1)·n_rb)`` and every quota is within 1 PRB of ``share·n_rb``.
 
     PT-BR: Cotas inteiras de PRB ``[C,S]`` a partir de frações ``[C,S]`` (método do maior resto / Hamilton por
-    célula). Frações negativas ou não finitas contam como 0; uma linha que soma mais que 1 é normalizada. Cada linha
-    soma ``floor(min(Σ frações, 1)·n_rb)`` e toda cota fica a menos de 1 PRB de ``fração·n_rb``.
+    célula). As frações devem ser finitas e ``>= 0`` (``ValueError`` caso contrário); uma linha que soma mais que 1 é
+    normalizada. Cada linha soma ``floor(min(Σ frações, 1)·n_rb)`` e toda cota fica a menos de 1 PRB de
+    ``fração·n_rb``.
     """
-    s = np.atleast_2d(np.nan_to_num(np.asarray(shares, dtype=float), nan=0.0, posinf=0.0, neginf=0.0))
-    s = np.maximum(s, 0.0)
+    s = np.atleast_2d(np.asarray(shares, dtype=float))
+    if not np.all(np.isfinite(s)) or np.any(s < 0):
+        raise ValueError(f"slice shares must be finite and >= 0, got {s.tolist()}")
     tot = s.sum(axis=1, keepdims=True)
     s = np.where(tot > 1.0, s / np.where(tot > 0, tot, 1.0), s)
     target = np.floor(np.minimum(tot[:, 0], 1.0) * n_rb + 1e-9).astype(np.int64)
@@ -86,6 +88,10 @@ class SliceTable:
 
     @property
     def n(self) -> int:
+        """Number of slices.
+
+        PT-BR: Número de fatias.
+        """
         return len(self.names)
 
     @classmethod
@@ -99,6 +105,10 @@ class SliceTable:
         cs = [s if isinstance(s, SliceConfig) else SliceConfig.model_validate(s) for s in slices]
 
         def arr(key: str, none: float) -> np.ndarray:
+            """Array [S] of a SliceConfig field (``none`` where unset).
+
+            PT-BR: Array [S] de um campo de SliceConfig (``none`` onde não dado).
+            """
             return np.array([none if getattr(s, key) is None else float(getattr(s, key)) for s in cs], dtype=float)
 
         delay = arr("max_delay_ms", np.inf) / 1e3
@@ -139,9 +149,11 @@ class SliceTable:
         return sh
 
     def sharing_order(self) -> np.ndarray:
-        """Slice indices by decreasing priority (stable: configuration order on ties).
+        """Slice indices by decreasing priority (stable: configuration order on ties; the sliced scheduler first
+        splits the shared PRBs between equal-priority slices by ``weight``).
 
-        PT-BR: Índices das fatias por prioridade decrescente (estável: ordem de configuração nos empates).
+        PT-BR: Índices das fatias por prioridade decrescente (estável: ordem de configuração nos empates; o
+        escalonador fatiado primeiro divide os PRBs compartilhados entre fatias de mesma prioridade por ``weight``).
         """
         return np.argsort(-self.priority, kind="stable")
 
@@ -167,10 +179,18 @@ class SliceState:
 
     @property
     def n_cells(self) -> int:
+        """Number of cells.
+
+        PT-BR: Número de células.
+        """
         return int(self.n_ues.shape[0])
 
     @property
     def n_slices(self) -> int:
+        """Number of slices.
+
+        PT-BR: Número de fatias.
+        """
         return int(self.n_ues.shape[1])
 
     def demand_prbs(self) -> np.ndarray:
@@ -214,18 +234,28 @@ class SliceBudget:
     dedicated: np.ndarray
 
     @classmethod
-    def fixed(cls, quota: np.ndarray, share_unused: bool, n_rb: int, cap: np.ndarray | None = None) -> SliceBudget:
+    def fixed(
+        cls,
+        quota: np.ndarray,
+        share_unused: bool,
+        n_rb: int,
+        cap: np.ndarray | None = None,
+        dedicated: np.ndarray | None = None,
+    ) -> SliceBudget:
         """Budget of fixed quotas: with ``share_unused`` the slices may use the PRBs left over (up to ``cap``,
-        default ``n_rb``), otherwise the quotas are hard (``cap = dedicated = quota``).
+        default ``n_rb``) and keep ``dedicated`` (default 0) PRBs reserved; otherwise the quotas are hard
+        (``cap = dedicated = quota``).
 
         PT-BR: Orçamento de cotas fixas: com ``share_unused`` as fatias podem usar os PRBs que sobram (até ``cap``,
-        padrão ``n_rb``), senão as cotas são rígidas (``cap = dedicated = quota``).
+        padrão ``n_rb``) e mantêm ``dedicated`` (padrão 0) PRBs reservados; senão as cotas são rígidas
+        (``cap = dedicated = quota``).
         """
         q = np.asarray(quota, dtype=np.int64)
         if not share_unused:
             return cls(quota=q, cap=q.copy(), dedicated=q.copy())
         c = np.full_like(q, n_rb) if cap is None else np.maximum(np.asarray(cap, dtype=np.int64), q)
-        return cls(quota=q, cap=c, dedicated=np.zeros_like(q))
+        d = np.zeros_like(q) if dedicated is None else np.minimum(np.asarray(dedicated, dtype=np.int64), q)
+        return cls(quota=q, cap=c, dedicated=d)
 
     def check(self, n_rb: int, shape: tuple[int, int] | None = None) -> SliceBudget:
         """Validate the invariants (raises ``ValueError``) and return ``self`` as int64 arrays.
@@ -263,7 +293,7 @@ class SliceSlotStats:
 
     slot: int
     names: list[str]
-    ue_slice: np.ndarray  # [U]
+    ue_slice: np.ndarray  # [U] slice of every UE / PT: [U] fatia de todo UE
     quota: np.ndarray
     cap: np.ndarray
     dedicated: np.ndarray
