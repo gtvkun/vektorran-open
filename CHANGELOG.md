@@ -56,6 +56,13 @@ release is in the release notes page of the documentation.
   configs 1 and 2); results in docs/validation.md §2. `validation/calibrate_full.py`: InH and 60/70 GHz in the
   default campaign list, `--report VARIANT` (pass/fail matrix), about 2× faster drops, new drop cache layout
   (older caches are ignored); fast tests and slow regression tests for 60/70 GHz and InH.
+- `table_version: "2016"` of `shadowing/lsp_coupled` and `fading/stochastic_38901` now also carries the
+  InH-Office column of 3GPP TR 38.900 V14.0.0 (2016-06): LSP statistics, frequency-dependent K-factor, ZSD,
+  cross-correlations, cluster count / r_τ / XPR / cluster ASD/ASA/ZSA, ZSA/ZSD correlation distance 3 m. The
+  default `"v17"` is unchanged. `lognormal_params` and `zsd_params` take an optional `version`; new
+  `k_factor_db(scenario, fc_ghz, version)`; `lsp_dcor_m` takes an optional `version`.
+- InH calibration: with `--variant 2016_sf_indep` InH coupling gain, SIR, DS, ASD and ASA pass C-3 at
+  6/30/70 GHz and ZSD at 6/30 GHz; ZSA stays 0.04–0.07 dex low (open). docs/validation.md §2.1 item 7.
 
 ### Changed
 - macOS is no longer a supported platform and is no longer tested in CI (Linux and Windows only).
@@ -83,8 +90,9 @@ release is in the release notes page of the documentation.
   (docs/specs/beam_management.md §11).
 - Carrier aggregation, slicing and beam management cannot be combined with one another yet, and carrier
   aggregation and beam management also reject `ris:` (all rejected at validation).
-- TR 38.901 §7.8.2: InH angle spreads (and, narrowly, InH SIR and σ1) do not pass; checking them needs the InH
-  parameters of TR 38.900 V14.0.0. Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
+- TR 38.901 §7.8.2: with the default V17 tables the InH angle spreads do not pass; the TR 38.900 V14.0.0 InH
+  set (`2016_sf_indep`) explains DS/ASD/ASA/ZSD, but InH ZSA stays 0.04–0.07 dex low (cause not identified) and
+  the config-2 σ2 and σ1/σ2 miss KS. Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
 - Link-abstraction validation does not cover code rates below 1/5 (the Sionna 2.2.1 LDPC encoder rejects them)
   nor sizes of 32 PRB or more.
 
