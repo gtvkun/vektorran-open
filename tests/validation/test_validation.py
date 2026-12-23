@@ -468,6 +468,23 @@ def test_full_calibration_6ghz_2016_variant_spreads(scen: str) -> None:
         assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
 
 
+@pytest.mark.slow
+def test_full_calibration_inh_2016_variant_spreads() -> None:
+    """InH 6 GHz config 1 with the TR 38.900 V14.0.0 InH-Office column and an independent
+    coupling-gain SF: DS/ASD/ASA/ZSD/ZSA meet the C-3 percentile rule (1.5x margin for 3 drops;
+    ZSA misses only KS, docs/validation.md §2.1 item 7).
+
+    PT-BR: InH 6 GHz configuração 1 com a coluna InH-Office da TR 38.900 V14.0.0 e SF do ganho de
+    acoplamento independente: DS/ASD/ASA/ZSD/ZSA cumprem a regra de percentis da C-3 (margem 1,5x
+    para 3 drops; ZSA falha só no KS, docs/validation.md §2.1 item 7)."""
+    ref = cf.load_full_reference()
+    assert ref is not None
+    r = cf.run_campaign("inh", 6.0, 1, drops=3, seed=1, variant="2016_sf_indep")
+    for m in ("ds_log10_s", "asd_log10_deg", "asa_log10_deg", "zsd_log10_deg", "zsa_log10_deg"):
+        c = cf.compare_metric(m, r[m], ref[("inh", 6.0, 1, m)])
+        assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
+
+
 @pytest.mark.skipif(_ref_dir("s3_hex21_uma_fullbuffer") is None, reason="private reference data absent")
 def test_cached_uma_pathloss_same_state_exact() -> None:
     """UMa (TR 38.901) pathloss: on every link where both simulators drew the same LOS state the
