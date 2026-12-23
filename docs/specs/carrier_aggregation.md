@@ -60,7 +60,7 @@ carriers:
       bandwidth_mhz: 20      # default 20
       n_rb: null             # null = TS 38.101-1/-2 table for (bandwidth, SCS)
       numerology: null       # must equal simulation.numerology (null = the same)
-      bs_tx_power_dbm: null  # null = carrier.bs_tx_power_dbm (or the deployment's per-cell powers)
+      bs_tx_power_dbm: null  # [-30, 80] dBm, power_split: per_cc only; null = the cell power (see below)
       ue_noise_figure_db: null
       fading: null           # null = the PCell's spec (a new instance); same for the keys below
       csi: null
@@ -71,14 +71,36 @@ carriers:
   policy: independent        # independent | cross_cc_pf
   max_ccs_per_ue: null       # serving cells per CA-capable UE (null = every CC)
   capable_fraction: 1.0      # fraction of CA-capable UEs; the others use the PCell only
+  power_split: per_cc        # per_cc | shared (BS power over the CCs, see below)
 ```
 
-Validation: a CC with another numerology is rejected (one slot grid, §10); component specs are validated against
-their kinds like every other section; `n_rb` is derived when omitted. `resolved()` omits `carriers` when unused.
+Validation:
 
-UE capability. `round(capable_fraction·U)` UEs are CA-capable, chosen by a random permutation (stream `ca`; no
-draw when all or none are capable). A capable UE is configured with `min(max_ccs_per_ue, K)` serving cells: the
-PCell and the first SCells of the list. The others have the PCell only.
+- a CC with another numerology is rejected (one slot grid, §10);
+- CC names (given or the default `scell<k>`) must be unique;
+- the channels `[f_c − BW/2, f_c + BW/2]` of any two CCs, PCell included, must not overlap (adjacent channels
+  are allowed);
+- `n_rb` is derived when omitted and may not exceed the N_RB of TS 38.101-1/-2 Table 5.3.2-1 for (bandwidth, SCS,
+  FR). A bandwidth/SCS pair outside that table gives a warning; `n_rb` is then estimated (90 % occupancy) and
+  bounded by `⌊BW/(12·SCS)⌋`;
+- `bs_tx_power_dbm` must lie in [−30, 80] dBm and is rejected with `power_split: shared`;
+- `max_ccs_per_ue < K` gives a warning: the SCells with index `≥ max_ccs_per_ue` serve no UE but are still
+  simulated (channel, CSI, empty allocations), which costs run time;
+- component specs are validated against their kinds like every other section.
+
+`resolved()` omits `carriers` when unused.
+
+BS power (`power_split`). This is a modelling assumption, not a 3GPP rule:
+
+- `per_cc` (default): each CC has its own power amplifier and the full cell power (the deployment's per-cell
+  powers, or `carrier.bs_tx_power_dbm`), unless the CC sets `bs_tx_power_dbm`. Adding an SCell adds power;
+- `shared`: one power budget per cell, split in proportion to the bandwidth, `P_k = P_cell·BW_k/ΣBW` (PCell
+  included, so the PCell power drops too). The engine applies this offset to the PCell cell powers before the
+  first large-scale update. `SystemInfo.bs_tx_power_dbm` of the PCell keeps the configured value.
+
+UE capability. `⌊capable_fraction·U + 0.5⌋` UEs (round half up) are CA-capable, chosen by a random permutation
+(stream `ca`; no draw when all or none are capable). A capable UE is configured with `min(max_ccs_per_ue, K)`
+serving cells: the PCell and the first SCells of the list. The others have the PCell only.
 
 ## 4. Engine integration
 
@@ -88,10 +110,14 @@ next to it. Each SCell is a `ComponentCarrier` with its own `SystemInfo` (`n_rb`
 the engine at five points (all guarded by `if self.ca is not None`):
 
 1. **Large scale** (`update_large_scale`). For the refreshed UE columns, the SCell pathloss is recomputed at
-   `fc_ghz` with the PCell's geometry, LOS state and per-(site, UE) hash keys (h_E, O2I). The shadowing and the
+   `fc_ghz` with the PCell's geometry, LOS state and per-(site, UE) hash keys (h_E, O2I). The engine's pathloss
+   instance is reused, and the TR 38.901 models draw their hash seed once, on the PCell's first call, so the
+   random parts (UMa h_E, O2I N(0, σ_P²)) are the same on every CC and only the frequency-dependent means change
+   (tested). A pathloss model that draws from its `rng` on every call would draw per CC (stream
+   `ca_channel[k]`). The shadowing and the
    antenna gain are the PCell's (the shadowing σ of TR 38.901 Table 7.4.1-1 does not depend on the frequency, and
    the antenna model has no frequency term). Per-CC received power per RB:
-   `rx_k = P_k − 10·log10(N_RB,k) + G − PL(f_k) + SF`.
+   `rx_k = P_k − 10·log10(N_RB,k) + G − PL(f_k) + SF`, with `P_k` set by `power_split` (§3).
 2. **Serving-cell change** (`_on_serving_change`). The SCells are co-located with the PCell, so they follow it:
    on every serving-cell change (association or handover) the SCell HARQ entities are flushed per
    `rrm.harq_on_ho`, their CSI is invalidated and their OLLA offsets are reset.
@@ -103,7 +129,9 @@ the engine at five points (all guarded by `if self.ca is not None`):
    order (`schedule`). The scheduler of CC k sees `buffer_bits = max(B − G_k, 0)`, where `B` is the start-of-slot buffer and `G_k` the
    new-data TBS already granted on the CCs `< k` in this slot (`ctx.ca.granted_bits`). The allocation is
    checked (an RB given to a UE without that serving cell raises `AllocationError`) and validated with the v1.5
-   contract on the CC's LA; a rejected allocation leaves the slot open, as for the PCell. After the PCell TB
+   contract on the CC's LA (a wrong `rb_owner` shape raises too). A rejected allocation leaves the slot open, as
+   for the PCell. The allocations set with `sim.ca.set_allocation` are consumed by this call even when it raises,
+   so re-set them before retrying; `sim.ca.clear_allocation(k)` drops a pending one. After the PCell TB
    pipeline (`end`), the per-RB SINR (interference of the **same CC** only) and the TB pipeline of each SCell
    run. All CCs draw TB ids from one counter, because the shared traffic keys its segments by TB id.
 5. **Observers** (`_finish`). The PCell components (`phy.*`, `mac.*`, `channel.fading`) observe the PCell report;
@@ -156,12 +184,14 @@ The `SlotReport` of a CA slot is the **UE-level (MAC entity)** report:
 - `ue.scheduled` = scheduled on any CC; `ue.avg_tput_bps` = aggregated EWMA; `ue.buffer_bits` = shared buffer at
   the end of the slot;
 - transport-block fields (`mcs`, `layers`, `is_retx`, `ack`, `bler`, `sinr_eff_db`): those of the lowest-index CC
-  where the UE is scheduled (the PCell's when it is not scheduled). So the `bler` metric counts one TB per UE
-  and slot; use the `carrier_aggregation` metric for the per-CC BLER;
+  where the UE is scheduled (the PCell's when it is not scheduled). Per-TB statistics must therefore read the
+  per-CC reports: the `bler` metric, the `bler` reward and the RL episode statistics (`tx`, `nack`) count the TBs
+  of every CC in `extra["cc_reports"]`; the `carrier_aggregation` metric gives the per-CC BLER;
 - per CC: `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db` [U,K]; `cell.cc_rb_used`,
   `cell.cc_served_bits` [C,K];
 - `extra["cc_reports"]`: the per-CC reports (index 0 = PCell; each has `extra["cc"]` and its own
-  `harq_events`); `allocation`, `extra["harq_events"]` and `extra["ho_events"]` are the PCell's.
+  `harq_events`); `extra["harq_events"]` concatenates the HARQ events of all CCs (so the `drops` reward sees the
+  SCell losses); `allocation` and `extra["ho_events"]` are the PCell's.
 
 So `throughput`, `jain` and the RL rewards see the aggregated throughput without any change.
 
@@ -171,7 +201,9 @@ Metric `carrier_aggregation` (alias `ca`): per CC `cc<k>_mean_ue_tput_mbps`, `cc
 
 Results dataset: the per-CC fields above are recorded automatically as `ue_cc_*` (slot, ue, cc) and `cell_cc_*`
 (slot, cell, cc), with coordinates `cc`, `cc_fc_ghz`, `cc_bandwidth_mhz`, `cc_n_rb` (cc) and `ue_n_cc` (ue).
-The Parquet export keeps only the 2-D variables; use NetCDF for the `cc` variables. The provenance lists the SCell
+`Results.save(formats=("parquet",))` writes the 2-D variables to `ue.parquet`/`cell.parquet` (unchanged) and the
+`cc` variables to `ue_cc.parquet`/`cell_cc.parquet` (long format: one row per slot, ue/cell and cc). The NetCDF
+file keeps the 3-D variables as they are. The provenance lists the SCell
 components as `carriers.secondary[i].<kind>`.
 
 ## 7. Catalog scenario `3gpp_uma_ca`
@@ -236,14 +268,26 @@ it is left as future work. The catalog scenario `hetnet_dc` is therefore not pro
   `cross_cc_pf` and `granted_bits`.
 - **Control channel**: no PDCCH capacity limit per CC and no cross-carrier scheduling.
 - **Report**: the transport-block fields of the aggregated report are those of one CC (§6).
+- **BS power**: `per_cc` (default) gives every CC the full cell power; `shared` splits one budget by bandwidth
+  (§3). Neither models PA back-off or per-band power limits.
+- **Pathloss draws**: the random parts of the pathloss are shared across CCs only for models that key them by a
+  seed drawn once (the TR 38.901 models, §4).
 - **RL**: no per-CC actions (§8). **DC**: design only (§9).
 
 ## 11. Validation
 
 `tests/test_carrier_aggregation.py`:
 
-- config: default absent, YAML round trip, numerology mismatch, invalid specs, derived `n_rb`;
-- an SCell identical to the PCell (same frequency and bandwidth, flat channel) doubles the throughput exactly;
+- config: default absent, YAML round trip, numerology mismatch, invalid specs, derived `n_rb`, overlapping
+  channels, duplicate names, `n_rb` above the table, power bounds, warnings for non-tabulated bandwidths and unused
+  SCells;
+- an adjacent SCell with the PCell's SINRs (same bandwidth, flat channel, noise figure compensating the
+  pathloss difference) doubles the throughput;
+- `power_split: shared` (per-CC and total power), shared pathloss draws, round-half-up capability count;
+- `bler` metric/reward and aggregated HARQ events over all CCs; SCell HARQ requeue on handover with bit
+  conservation; `clear_allocation` and a wrong-shape SCell allocation;
+- `carriers: null` gives the same dataset and provenance as no section; NetCDF and Parquet export of the `cc`
+  variables;
 - `capable_fraction: 0` gives exactly the single-carrier KPIs;
 - pathloss of the SCell = PCell pathloss + `20·log10(f_k/f_0)` with free space (also after mobility refreshes);
 - UE capability (`max_ccs_per_ue`, `capable_fraction`): an unconfigured CC is never used; an allocation to an

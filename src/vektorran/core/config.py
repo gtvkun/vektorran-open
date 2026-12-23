@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import copy
 import math
+import warnings
 from collections.abc import Iterable, Mapping
 from importlib import resources
 from pathlib import Path
@@ -108,6 +109,20 @@ _NRB_FR2: dict[int, dict[float, int]] = {
 }
 
 
+def tabulated_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int | None:
+    """N_RB of TS 38.101-1/-2 Table 5.3.2-1 for a channel bandwidth/SCS (FR by ``fc_ghz`` > 7.125 GHz), or
+    ``None`` when the combination is not in the table.
+
+    PT-BR: N_RB da Tabela 5.3.2-1 da TS 38.101-1/-2 para uma largura de banda de canal/SCS (FR por ``fc_ghz`` >
+    7,125 GHz), ou ``None`` quando a combinação não está na tabela.
+    """
+    table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
+    n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
+    if n is None:
+        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))
+    return None if n is None else int(n)
+
+
 def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     """N_RB for a channel bandwidth/SCS (3GPP tables); falls back to a 90 % occupancy
     estimate when the combination is not tabulated.
@@ -115,12 +130,9 @@ def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     PT-BR: N_RB para uma largura de banda de canal/SCS (tabelas da 3GPP); recai numa estimativa de 90 % de ocupação
     quando a combinação não está tabelada.
     """
-    table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
-    n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
-    if n is None:
-        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))
+    n = tabulated_n_rb(bandwidth_mhz, scs_khz, fc_ghz)
     if n is not None:
-        return int(n)
+        return n
     return max(1, math.floor(0.9 * bandwidth_mhz * 1e6 / (12 * scs_khz * 1e3)))
 
 
@@ -496,7 +508,12 @@ class ComponentCarrierConfig(_Section):
     numerology: int | None = Field(
         None, ge=0, le=6, description="Numerology of the CC; must equal simulation.numerology (None = the same)."
     )
-    bs_tx_power_dbm: float | None = Field(None, description="Total BS power on this CC [dBm]; None = carrier's.")
+    bs_tx_power_dbm: float | None = Field(
+        None,
+        ge=-30.0,
+        le=80.0,
+        description="Total BS power on this CC [dBm] (power_split: per_cc only); None = carrier's.",
+    )
     ue_noise_figure_db: float | None = Field(
         None, ge=0, description="UE noise figure on this CC [dB]; None = carrier's."
     )
@@ -533,6 +550,13 @@ class CarrierAggregationConfig(_Section):
     )
     capable_fraction: float = Field(
         1.0, ge=0.0, le=1.0, description="Fraction of CA-capable UEs; the others use the PCell only."
+    )
+    power_split: Literal["per_cc", "shared"] = Field(
+        "per_cc",
+        description=(
+            "BS power over the CCs: per_cc (every CC has the full carrier power or its own bs_tx_power_dbm, "
+            "separate power amplifiers) or shared (one budget: P_k = P_cell·BW_k/ΣBW, PCell included)."
+        ),
     )
 
 
@@ -665,25 +689,72 @@ class ScenarioConfig(_Section):
         return self
 
     def _resolve_carriers(self, ca: CarrierAggregationConfig) -> None:
-        """Validate the SCells: same numerology as the PCell (one slot grid), derived ``n_rb``, valid
-        component specs (``docs/specs/carrier_aggregation.md`` §3).
+        """Validate the SCells (``docs/specs/carrier_aggregation.md`` §3): same numerology as the PCell (one slot
+        grid); unique names; no two CCs (PCell included) whose channels ``[fc − BW/2, fc + BW/2]`` overlap
+        (adjacent is allowed); ``n_rb`` derived from or at most the N_RB of TS 38.101-1/-2 Table 5.3.2-1 (a
+        bandwidth/SCS outside that table warns and is bounded by ``⌊BW/(12·SCS)⌋``); ``bs_tx_power_dbm`` only with
+        ``power_split: per_cc``; a warning when ``max_ccs_per_ue`` leaves SCells unused; valid component specs.
 
-        PT-BR: Valida as SCells: mesma numerologia da PCell (uma grade de slots), ``n_rb`` derivado, specs de
-        componente válidas (``docs/specs/carrier_aggregation.md`` §3).
+        PT-BR: Valida as SCells (``docs/specs/carrier_aggregation.md`` §3): mesma numerologia da PCell (uma grade de
+        slots); nomes únicos; nenhuma dupla de CCs (PCell incluída) cujos canais ``[fc − BW/2, fc + BW/2]`` se
+        sobreponham (adjacentes são permitidos); ``n_rb`` derivado do, ou no máximo o, N_RB da Tabela 5.3.2-1 da
+        TS 38.101-1/-2 (uma banda/SCS fora da tabela gera aviso e é limitada por ``⌊BW/(12·SCS)⌋``);
+        ``bs_tx_power_dbm`` só com ``power_split: per_cc``; um aviso quando ``max_ccs_per_ue`` deixa SCells sem uso;
+        specs de componente válidas.
         """
         mu = int(self.simulation.numerology or 0)
+        scs = float(self.simulation.scs_khz or 15)
+        names: set[str] = set()
+        bands = [("PCell", self.carrier.fc_ghz, self.carrier.bandwidth_mhz)]
         for i, cc in enumerate(ca.secondary):
+            where = f"carriers.secondary[{i}]"
             if cc.numerology is not None and cc.numerology != mu:
                 raise ValueError(
-                    f"carriers.secondary[{i}].numerology={cc.numerology} != simulation.numerology={mu}: "
+                    f"{where}.numerology={cc.numerology} != simulation.numerology={mu}: "
                     "component carriers with different numerologies are not supported (one slot grid)"
                 )
+            name = cc.name or f"scell{i + 1}"
+            if name in names:
+                raise ValueError(f"{where}.name={name!r}: duplicate component-carrier name")
+            names.add(name)
+            bands.append((where, cc.fc_ghz, cc.bandwidth_mhz))
+            n_tab = tabulated_n_rb(cc.bandwidth_mhz, scs, cc.fc_ghz)
+            if n_tab is None:
+                warnings.warn(
+                    f"{where}: bandwidth {cc.bandwidth_mhz} MHz with SCS {scs:g} kHz is not a channel bandwidth of "
+                    "TS 38.101-1/-2 Table 5.3.2-1; n_rb is estimated",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            n_max = n_tab if n_tab is not None else max(1, math.floor(cc.bandwidth_mhz * 1e3 / (12 * scs)))
             if cc.n_rb is None:
-                cc.n_rb = max_n_rb(cc.bandwidth_mhz, float(self.simulation.scs_khz or 15), cc.fc_ghz)
+                cc.n_rb = max_n_rb(cc.bandwidth_mhz, scs, cc.fc_ghz)
+            elif cc.n_rb > n_max:
+                raise ValueError(
+                    f"{where}.n_rb={cc.n_rb} exceeds N_RB={n_max} of {cc.bandwidth_mhz} MHz at SCS {scs:g} kHz "
+                    "(TS 38.101-1/-2 Table 5.3.2-1)"
+                )
+            if ca.power_split == "shared" and cc.bs_tx_power_dbm is not None:
+                raise ValueError(f"{where}.bs_tx_power_dbm is set but carriers.power_split is 'shared'")
             for field_name, _, kind in CC_COMPONENT_FIELDS:
                 spec = getattr(cc, field_name)
                 if spec is not None:
-                    _validate_spec(spec, kind, f"carriers.secondary[{i}].{field_name}")
+                    _validate_spec(spec, kind, f"{where}.{field_name}")
+        for a in range(len(bands)):
+            for b in range(a + 1, len(bands)):
+                (na, fa, wa), (nb, fb, wb) = bands[a], bands[b]
+                if abs(fa - fb) * 1e3 < (wa + wb) / 2.0 - 1e-9:  # MHz; adjacent channels touch / PT: adjacentes
+                    raise ValueError(
+                        f"carriers: the channels of {na} ({fa} GHz, {wa} MHz) and {nb} ({fb} GHz, {wb} MHz) overlap"
+                    )
+        n_cc = 1 + len(ca.secondary)
+        if ca.max_ccs_per_ue is not None and ca.max_ccs_per_ue < n_cc:
+            warnings.warn(
+                f"carriers.max_ccs_per_ue={ca.max_ccs_per_ue} < {n_cc} CCs: SCells {ca.max_ccs_per_ue}..{n_cc - 1} "
+                "serve no UE but are still simulated",
+                UserWarning,
+                stacklevel=2,
+            )
 
     # ------------------------------------------------------------------ helpers / auxiliares
     def get_path(self, dotted: str) -> Any:

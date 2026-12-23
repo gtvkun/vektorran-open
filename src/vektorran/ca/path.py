@@ -55,6 +55,7 @@ pontos do motor:
 from __future__ import annotations
 
 import dataclasses
+import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -66,6 +67,7 @@ from vektorran.core.interfaces import (
     Allocation,
     AllocationError,
     CaInfo,
+    HarqEvents,
     SinrMeasurement,
     SlotContext,
     SlotReport,
@@ -91,6 +93,7 @@ __all__ = [
     "CarrierAggregationPath",
     "ComponentCarrier",
     "aggregate_reports",
+    "concat_harq_events",
     "ue_cc_counts",
 ]
 
@@ -106,15 +109,16 @@ TB_FIELDS: tuple[str, ...] = ("mcs", "layers", "is_retx", "ack", "bler", "sinr_e
 def ue_cc_counts(n_ues: int, n_cc: int, cfg: CarrierAggregationConfig, rng: np.random.Generator) -> np.ndarray:
     """[U] number of configured serving cells per UE (UE capability, TS 38.306; static SCell activation,
     TS 38.321 §5.9): ``min(max_ccs_per_ue, n_cc)`` for the CA-capable UEs, 1 for the others.
-    ``round(capable_fraction·U)`` UEs are capable, chosen by a random permutation (no draw when all or none are).
+    ``⌊capable_fraction·U + 0.5⌋`` UEs are capable (round half up), chosen by a random permutation (no draw when
+    all or none are).
 
     PT-BR: [U] número de células servidoras configuradas por UE (capacidade do UE, TS 38.306; ativação estática de
     SCell, TS 38.321 §5.9): ``min(max_ccs_per_ue, n_cc)`` para os UEs capazes de CA, 1 para os demais.
-    ``round(capable_fraction·U)`` UEs são capazes, escolhidos por uma permutação aleatória (sem sorteio quando
-    todos ou nenhum são).
+    ``⌊capable_fraction·U + 0.5⌋`` UEs são capazes (arredondamento para cima no meio), escolhidos por uma
+    permutação aleatória (sem sorteio quando todos ou nenhum são).
     """
     m = n_cc if cfg.max_ccs_per_ue is None else min(int(cfg.max_ccs_per_ue), n_cc)
-    n_cap = round(cfg.capable_fraction * n_ues)
+    n_cap = math.floor(cfg.capable_fraction * n_ues + 0.5)
     out = np.ones(n_ues, dtype=np.int64)
     if n_cap >= n_ues:
         out[:] = m
@@ -196,12 +200,21 @@ class CarrierAggregationPath:
         self.avg_agg_bps = np.full(info.n_ues, avg0)
         self._override: dict[int, Allocation] = {}
         self._buf0 = np.zeros(info.n_ues)
+        p_cell = sim.cells.tx_power_dbm.copy()
+        #: [K] power offset of every CC [dB] (0 with ``power_split: per_cc``; −10·log10(ΣBW/BW_k) with ``shared``).
+        # PT: [K] offset de potência de cada CC [dB] (0 com ``per_cc``; −10·log10(ΣBW/BW_k) com ``shared``).
+        bw = np.array([info.bandwidth_hz] + [c.bandwidth_mhz * 1e6 for c in cfg.secondary])
+        self.power_offset_db = -10.0 * np.log10(bw.sum() / bw) if cfg.power_split == "shared" else np.zeros(self.n_cc)
         self.carriers: list[ComponentCarrier] = []
         for i, cc_cfg in enumerate(cfg.secondary):
-            self.carriers.append(self._build(i + 1, cc_cfg, avg0))
+            self.carriers.append(self._build(i + 1, cc_cfg, avg0, p_cell))
+        if cfg.power_split == "shared":
+            # one power budget per cell: the PCell keeps the share BW_0/ΣBW (set before the first large-scale update)
+            # PT: um orçamento de potência por célula: a PCell fica com a fração BW_0/ΣBW (antes da 1ª grande escala)
+            sim.cells.tx_power_dbm = p_cell + self.power_offset_db[0]
 
     # ------------------------------------------------------------------ construction / construção
-    def _build(self, k: int, cc: ComponentCarrierConfig, avg0: float) -> ComponentCarrier:
+    def _build(self, k: int, cc: ComponentCarrierConfig, avg0: float, p_cell: np.ndarray) -> ComponentCarrier:
         sim = self.sim
         base = sim.info
         n_rb = int(cc.n_rb or 1)
@@ -217,7 +230,9 @@ class CarrierAggregationPath:
         )
         # per-cell powers of the deployment are kept on the SCells unless the CC sets its own total power
         # PT: as potências por célula da implantação são mantidas nas SCells, a menos que a CC defina a sua potência
-        tx = sim.cells.tx_power_dbm.copy() if cc.bs_tx_power_dbm is None else np.full(base.n_cells, p_tot)
+        # (``power_split: shared``: the share BW_k/ΣBW of the cell power)
+        # PT: (``power_split: shared``: a fração BW_k/ΣBW da potência da célula)
+        tx = p_cell + self.power_offset_db[k] if cc.bs_tx_power_dbm is None else np.full(base.n_cells, p_tot)
         comps: dict[str, Component] = {}
         for field_name, pcell_path, kind in CC_COMPONENT_FIELDS:
             spec = getattr(cc, field_name) or sim.config.get_path(pcell_path)
@@ -269,6 +284,16 @@ class CarrierAggregationPath:
             raise ValueError(f"cc must be an SCell index in [1, {self.n_cc - 1}], got {cc}")
         self._override[int(cc)] = alloc
 
+    def clear_allocation(self, cc: int | None = None) -> None:
+        """Drop the pending :meth:`set_allocation` of SCell ``cc`` (``None`` = of every SCell).
+
+        PT-BR: Descarta o :meth:`set_allocation` pendente da SCell ``cc`` (``None`` = de toda SCell).
+        """
+        if cc is None:
+            self._override = {}
+        else:
+            self._override.pop(int(cc), None)
+
     def components(self) -> dict[str, Component]:
         """SCell components keyed by their config path (for the provenance).
 
@@ -289,6 +314,13 @@ class CarrierAggregationPath:
             return
         pos = ues.pos_m[cols]
         d2d_in = lay.ue_d2d_in_m[cols] if lay.ue_d2d_in_m is not None else None
+        # The engine's pathloss instance is reused: the TR 38.901 models key their random parts (UMa h_E, O2I
+        # N(0, σ_P²)) by a hash seed drawn on the PCell's first call, so every CC sees the same draws (only the
+        # frequency-dependent means change); a model that draws from ``rng`` on every call draws per CC.
+        # PT: A instância de perda de percurso do motor é reutilizada: os modelos da TR 38.901 indexam as suas partes
+        # PT: aleatórias (h_E da UMa, O2I N(0, σ_P²)) por uma semente de hash sorteada na 1ª chamada da PCell, então
+        # PT: toda CC vê os mesmos sorteios (só as médias dependentes da frequência mudam); um modelo que sorteia do
+        # PT: ``rng`` a cada chamada sorteia por CC.
         for cc in self.carriers:
             if cc.links is None:
                 z = np.zeros_like(L.pathloss_db)
@@ -448,9 +480,13 @@ class CarrierAggregationPath:
         serv = sim.ues.serving_cell
 
         def new_bits(a: Allocation) -> np.ndarray:
+            """[U] new-data TBS bits granted by ``a``. PT-BR: [U] bits de TBS de dados novos concedidos por ``a``."""
             new = a.ue_rb_mask(serv).any(axis=1) & ~np.asarray(a.is_retx, dtype=bool)
             return np.where(new, np.asarray(a.tbs_bits, dtype=float), 0.0)
 
+        # the overrides are consumed by this call even when it raises (re-set them before retrying)
+        # PT: as alocações externas são consumidas por esta chamada mesmo quando ela levanta (redefina antes de repetir)
+        overrides, self._override = self._override, {}
         granted = new_bits(alloc0)
         out: list[tuple[Allocation, dict[str, int]]] = []
         for cc in self.carriers:
@@ -462,8 +498,8 @@ class CarrierAggregationPath:
             ctx.ca = dataclasses.replace(ctx.ca, granted_bits=granted.copy())
             if not dl_on:
                 alloc = Allocation.empty(info0.n_cells, n_u, cc.info.n_rb)
-            elif cc.index in self._override:
-                alloc = self._override[cc.index]
+            elif cc.index in overrides:
+                alloc = overrides[cc.index]
             else:
                 alloc = cc.scheduler.allocate(ctx)
             if alloc.rb_owner.shape == (info0.n_cells, cc.info.n_rb):
@@ -478,7 +514,6 @@ class CarrierAggregationPath:
             )
             granted = granted + new_bits(alloc)
             out.append((alloc, fixes))
-        self._override = {}
         return out
 
     def end(
@@ -511,6 +546,7 @@ class CarrierAggregationPath:
             sinr_rb = cc.rxp.sinr(serv, active, cc.noise_rb_mw)
 
             def layer_sinr(k: np.ndarray, s: Any = sinr_rb, mk: Any = mask) -> tuple[Any, Any]:
+                """SISO per-layer SINR/mask of UEs ``k``. PT-BR: SINR/máscara por camada (SISO) dos UEs ``k``."""
                 return s[k][..., None], mk[k][..., None]
 
             # one TB id space for every CC (the shared traffic keys its segments by TB id)
@@ -592,8 +628,10 @@ def aggregate_reports(reports: list[SlotReport], avg_agg_bps: np.ndarray, buffer
     ``buffer_bits`` the shared buffer at the end of the slot. The transport-block fields (:data:`TB_FIELDS`) are
     those of the lowest-index CC where the UE is scheduled (the PCell's when it is not scheduled). Per-CC arrays:
     ``ue`` ``cc_served_bits``, ``cc_n_rb``, ``cc_tbs_bits``, ``cc_sinr_eff_db`` [U,K]; ``cell`` ``cc_rb_used``,
-    ``cc_served_bits`` [C,K]; the per-CC reports are ``extra["cc_reports"]``. ``allocation`` and the other
-    ``extra`` entries (``harq_events``, ``ho_events``) are the PCell's.
+    ``cc_served_bits`` [C,K]; the per-CC reports are ``extra["cc_reports"]``. ``extra["harq_events"]`` concatenates
+    the HARQ events of all CCs (:func:`concat_harq_events`); ``allocation`` and the other ``extra`` entries
+    (``ho_events``) are the PCell's. Per-TB statistics (BLER metric and rewards, RL episode stats) iterate
+    ``extra["cc_reports"]``.
 
     PT-BR: Report no nível do UE (entidade MAC) de um slot com CA a partir dos reports por CC (índice 0 = PCell).
 
@@ -602,15 +640,18 @@ def aggregate_reports(reports: list[SlotReport], avg_agg_bps: np.ndarray, buffer
     ``buffer_bits`` o buffer compartilhado ao fim do slot. Os campos de transport block (:data:`TB_FIELDS`) são os
     da CC de menor índice em que o UE está escalonado (os da PCell quando ele não está escalonado). Arrays por CC:
     ``ue`` ``cc_served_bits``, ``cc_n_rb``, ``cc_tbs_bits``, ``cc_sinr_eff_db`` [U,K]; ``cell`` ``cc_rb_used``,
-    ``cc_served_bits`` [C,K]; os reports por CC são ``extra["cc_reports"]``. ``allocation`` e as demais entradas de
-    ``extra`` (``harq_events``, ``ho_events``) são as da PCell.
+    ``cc_served_bits`` [C,K]; os reports por CC são ``extra["cc_reports"]``. ``extra["harq_events"]`` concatena os
+    eventos HARQ de todas as CCs (:func:`concat_harq_events`); ``allocation`` e as demais entradas de ``extra``
+    (``ho_events``) são as da PCell. Estatísticas por TB (métrica e recompensa de BLER, estatísticas de episódio
+    do RL) iteram ``extra["cc_reports"]``.
     """
     r0 = reports[0]
     n_u = np.asarray(r0.ue["served_bits"]).shape[0]
     u = np.arange(n_u)
 
     def stack(group: str, name: str, dtype: Any = None) -> np.ndarray:
-        return np.stack([np.asarray(getattr(r, group)[name], dtype=dtype) for r in reports])  # [K, U|C]
+        """[K, U|C] field ``name`` of ``group`` stacked over the CCs. PT-BR: [K, U|C] campo empilhado sobre as CCs."""
+        return np.stack([np.asarray(getattr(r, group)[name], dtype=dtype) for r in reports])
 
     sched = stack("ue", "scheduled", bool)
     first = np.argmax(sched, axis=0)  # lowest-index scheduled CC (0 if none) / PT: menor CC escalonada (0 se nenhuma)
@@ -639,6 +680,29 @@ def aggregate_reports(reports: list[SlotReport], avg_agg_bps: np.ndarray, buffer
         cc_served_bits=cell_served.T,
     )
     extra = dict(r0.extra)
+    extra["harq_events"] = concat_harq_events([r.extra.get("harq_events") for r in reports])
     extra["cc_reports"] = reports
     extra.pop("cc", None)
     return SlotReport(slot=r0.slot, t_s=r0.t_s, ue=ue, cell=cell, allocation=r0.allocation, extra=extra)
+
+
+def concat_harq_events(events: list[HarqEvents | None]) -> HarqEvents:
+    """HARQ events of all CCs of a slot in one :class:`HarqEvents` (CC order; ``None`` entries are skipped);
+    ``acked_tx_slot`` is kept only when every CC provides it.
+
+    PT-BR: Eventos HARQ de todas as CCs de um slot num único :class:`HarqEvents` (ordem das CCs; entradas ``None``
+    são ignoradas); ``acked_tx_slot`` só é mantido quando toda CC o fornece.
+    """
+    evs = [e for e in events if e is not None]
+    if not evs:
+        return HarqEvents.empty()
+    if len(evs) == 1:
+        return evs[0]
+    out = {
+        f.name: np.concatenate([np.asarray(getattr(e, f.name)) for e in evs])
+        for f in dataclasses.fields(HarqEvents)
+        if f.name != "acked_tx_slot"
+    }
+    tx = [e.acked_tx_slot for e in evs]
+    acked_tx = None if any(t is None for t in tx) else np.concatenate([np.asarray(t) for t in tx])
+    return HarqEvents(**out, acked_tx_slot=acked_tx)

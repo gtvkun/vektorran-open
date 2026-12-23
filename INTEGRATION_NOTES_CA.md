@@ -9,8 +9,9 @@ Notes for the maintainer who merges this branch. `CHANGELOG.md`, `mkdocs.yml` an
 ### Added
 - Carrier aggregation (downlink): optional scenario section `carriers:` with up to 15 secondary component
   carriers (frequency, bandwidth / `n_rb`, BS power, UE noise figure and per-CC fading, CSI, link adaptation,
-  link abstraction, HARQ and scheduler), UE capability (`max_ccs_per_ue`, `capable_fraction`) and static SCell
-  activation. Each SCell has its own pathloss at the CC frequency, fading, CSI, OLLA, HARQ entity, scheduler and
+  link abstraction, HARQ and scheduler), UE capability (`max_ccs_per_ue`, `capable_fraction`), static SCell
+  activation and the BS power assumption `carriers.power_split: per_cc | shared`. Validation rejects overlapping
+  channels, duplicate CC names, `n_rb` above TS 38.101-1/-2 Table 5.3.2-1 and out-of-range powers. Each SCell has its own pathloss at the CC frequency, fading, CSI, OLLA, HARQ entity, scheduler and
   TB pipeline; all CCs share one traffic buffer per UE (`docs/specs/carrier_aggregation.md`).
 - Cross-CC scheduling policies `carriers.policy: independent | cross_cc_pf` (PF on the throughput aggregated over
   all CCs, Wang et al., IEEE TWC 2010) and the context field `SlotContext.ca` (`CaInfo`).
@@ -19,9 +20,14 @@ Notes for the maintainer who merges this branch. `CHANGELOG.md`, `mkdocs.yml` an
   the results dataset (coordinates `cc_fc_ghz`, `cc_bandwidth_mhz`, `cc_n_rb`, `ue_n_cc`).
 - Metric `carrier_aggregation` (alias `ca`): per-CC and aggregated throughput, RB utilization and
   first-transmission BLER.
+- Parquet export of the per-CC variables (`ue_cc.parquet`, `cell_cc.parquet`).
+
+### Changed
+- The `bler` metric, the `bler` reward and the RL episode statistics count the transport blocks of every
+  component carrier (`report.extra["cc_reports"]`); single-carrier results are unchanged.
 - Catalog scenario `3gpp_uma_ca` (UMa, PCell n78 3.5 GHz + SCell n41 2.6 GHz, 20 MHz each).
 - `Simulator.ca` (`vektorran.ca.path.CarrierAggregationPath`): `contexts()`, `set_allocation(k, alloc)`,
-  `configured`, `infos()`.
+  `clear_allocation(k)`, `configured`, `infos()`.
 ```
 
 ## mkdocs navigation
@@ -59,6 +65,7 @@ A bump to **v1.9 (additive)** is recommended:
   frozen dataclass `CaInfo` (`cc, n_cc, configured, policy, avg_tput_cc_bps, avg_tput_agg_bps, granted_bits,
   fc_hz`);
 - `ScenarioConfig.carriers` (`CarrierAggregationConfig`) is a new optional section;
+- `CarrierAggregationConfig.power_split`; `vektorran.core.config.tabulated_n_rb`;
 - with CA, `SlotReport` carries new per-CC keys and its additive fields are aggregated over the CCs
   (`docs/specs/carrier_aggregation.md` §6); the results dataset can have a third dimension `cc`.
 
@@ -82,7 +89,12 @@ no component needs to change. Suggested `docs/INTERFACES.md` entry "Changes in v
   and shadowing are reused from the PCell (fully correlated across frequencies).
 - SCells are scheduled after the PCell, in list order; no PDCCH capacity model, no cross-carrier scheduling.
 - The transport-block fields of the aggregated report are those of the lowest-index scheduled CC; per-CC BLER is
-  in the `carrier_aggregation` metric. Parquet export keeps only 2-D variables (`cc` variables: use NetCDF).
+  in the `carrier_aggregation` metric; per-TB statistics (`bler` metric/reward, RL stats) read the per-CC reports
+  and `extra["harq_events"]` concatenates all CCs.
+- `power_split: per_cc` (default) gives every CC the full cell power; `shared` splits one budget by bandwidth.
+- `max_ccs_per_ue < K` warns: the unused SCells are still simulated.
+- The random pathloss parts (UMa h_E, O2I) are shared across CCs for the TR 38.901 models (seed drawn once);
+  models that draw per call would draw per CC.
 - RL: the agent acts on the PCell; no per-CC actions yet (SCells use their configured schedulers;
   `sim.ca.set_allocation` is the hook for custom code).
 - Dual connectivity (TS 37.340): documented design only, not implemented.

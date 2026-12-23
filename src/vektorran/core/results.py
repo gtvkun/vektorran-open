@@ -7,7 +7,8 @@ Dataset layout
   (sector boresight, degrees).
 * variables ``ue_<field>`` (slot, ue) and ``cell_<field>`` (slot, cell) for the
   configured fields of the :class:`~vektorran.core.interfaces.SlotReport`; with carrier aggregation the
-  per-CC fields are (slot, ue, cc) / (slot, cell, cc) with coords ``cc``, ``cc_fc_ghz``, ``cc_n_rb``.
+  per-CC fields are (slot, ue, cc) / (slot, cell, cc) with coords ``cc``, ``cc_fc_ghz``, ``cc_bandwidth_mhz``,
+  ``cc_n_rb`` (along cc) and ``ue_n_cc`` (configured serving cells, along ue).
 * ``attrs["provenance"]`` (JSON string) and ``attrs["summary"]`` (JSON string).
 
 Provenance = resolved config + inheritance chain, every component with its class,
@@ -22,7 +23,8 @@ Layout do dataset:
   estáticos ``ue_x_m``/``ue_y_m``/``cell_x_m``/``cell_y_m``/``cell_azimuth_deg`` (apontamento do setor, graus).
 * variáveis ``ue_<field>`` (slot, ue) e ``cell_<field>`` (slot, cell) para os campos configurados do
   :class:`~vektorran.core.interfaces.SlotReport`; com agregação de portadoras os campos por CC são (slot, ue, cc)
-  / (slot, cell, cc) com as coords ``cc``, ``cc_fc_ghz``, ``cc_n_rb``.
+  / (slot, cell, cc) com as coords ``cc``, ``cc_fc_ghz``, ``cc_bandwidth_mhz``, ``cc_n_rb`` (ao longo de cc) e
+  ``ue_n_cc`` (células servidoras configuradas, ao longo de ue).
 * ``attrs["provenance"]`` (string JSON) e ``attrs["summary"]`` (string JSON).
 
 Proveniência = config resolvida + cadeia de herança, todo componente com a sua classe, versão e status, as
@@ -195,10 +197,14 @@ class Results:
 
     def save(self, out_dir: str | Path, formats: tuple[str, ...] = ("netcdf",)) -> dict[str, Path]:
         """Write ``summary.json``, ``provenance.json`` and the dataset (``netcdf`` →
-        ``results.nc``; ``parquet`` → ``ue.parquet``/``cell.parquet``, needs pandas+pyarrow).
+        ``results.nc``; ``parquet`` → ``ue.parquet``/``cell.parquet``, needs pandas+pyarrow). With carrier
+        aggregation the per-CC variables (slot, ue|cell, cc) go to ``ue_cc.parquet``/``cell_cc.parquet`` (long
+        format, one row per slot, ue|cell and cc).
 
         PT-BR: Escreve ``summary.json``, ``provenance.json`` e o dataset (``netcdf`` → ``results.nc``; ``parquet`` →
-        ``ue.parquet``/``cell.parquet``, precisa de pandas+pyarrow).
+        ``ue.parquet``/``cell.parquet``, precisa de pandas+pyarrow). Com agregação de portadoras as variáveis por CC
+        (slot, ue|cell, cc) vão para ``ue_cc.parquet``/``cell_cc.parquet`` (formato longo, uma linha por slot,
+        ue|cell e cc).
         """
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
@@ -219,12 +225,13 @@ class Results:
                 written["netcdf"] = p
             if "parquet" in formats:
                 for dim in ("ue", "cell"):
-                    names = [v for v in ds.data_vars if ds[v].dims == ("slot", dim)]
-                    if names:
-                        df = ds[names].to_dataframe().reset_index()
-                        p = out / f"{dim}.parquet"
-                        df.to_parquet(p)
-                        written[f"parquet_{dim}"] = p
+                    for dims, tag in ((("slot", dim), dim), (("slot", dim, "cc"), f"{dim}_cc")):
+                        names = [v for v in ds.data_vars if ds[v].dims == dims]
+                        if names:
+                            df = ds[names].to_dataframe().reset_index()
+                            p = out / f"{tag}.parquet"
+                            df.to_parquet(p)
+                            written[f"parquet_{tag}"] = p
         return written
 
 

@@ -138,10 +138,12 @@ class SinrMetric(Component):
 )
 class BlerMetric(Component):
     """Counts decoded TBs: ``initial_bler`` = NACK fraction of new TBs, ``bler`` = of all TBs,
-    ``mean_predicted_bler`` = mean of the abstraction's BLER over scheduled TBs.
+    ``mean_predicted_bler`` = mean of the abstraction's BLER over scheduled TBs. With carrier aggregation the TBs
+    of every CC are counted (``report.extra["cc_reports"]``).
 
     PT-BR: Conta TBs decodificados: ``initial_bler`` = fração de NACK dos TBs novos, ``bler`` = de todos os TBs,
-    ``mean_predicted_bler`` = média da BLER da abstração sobre os TBs escalonados.
+    ``mean_predicted_bler`` = média da BLER da abstração sobre os TBs escalonados. Com agregação de portadoras os
+    TBs de toda CC são contados (``report.extra["cc_reports"]``).
     """
 
     def reset(self, info: SystemInfo) -> None:
@@ -151,6 +153,12 @@ class BlerMetric(Component):
         self.p_sum = 0.0
 
     def on_slot(self, report: SlotReport) -> None:
+        # carrier aggregation: one TB per UE and CC, counted on every CC report
+        # PT: agregação de portadoras: um TB por UE e CC, contado em todo report de CC
+        for rep in report.extra.get("cc_reports") or (report,):
+            self._count(rep)
+
+    def _count(self, report: SlotReport) -> None:
         sch = np.asarray(report.ue["scheduled"], dtype=bool) & (np.asarray(report.ue["tbs_bits"]) > 0)
         if not sch.any():
             return

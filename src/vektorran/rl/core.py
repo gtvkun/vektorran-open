@@ -629,9 +629,11 @@ class SchedulingCore:
         in_a = cell_mask[np.asarray(report.ue["serving_cell"])]
         st["served_bits"] += np.where(in_a, report.ue["served_bits"], 0.0)
         st["present_slots"] += in_a
-        sched = np.asarray(report.ue["scheduled"], dtype=bool) & in_a
-        st["tx"] += int(sched.sum())
-        st["nack"] += int((sched & ~np.asarray(report.ue["ack"], dtype=bool)).sum())
+        # carrier aggregation: the TBs of every CC / PT: agregação de portadoras: os TBs de toda CC
+        for rep in report.extra.get("cc_reports") or (report,):
+            sched = np.asarray(rep.ue["scheduled"], dtype=bool) & in_a
+            st["tx"] += int(sched.sum())
+            st["nack"] += int((sched & ~np.asarray(rep.ue["ack"], dtype=bool)).sum())
         st["slots"] += 1
         if self.joint_ul:
             ul = report.extra.get("ul_report")

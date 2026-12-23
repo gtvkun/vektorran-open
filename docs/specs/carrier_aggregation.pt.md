@@ -61,7 +61,7 @@ carriers:
       bandwidth_mhz: 20      # padrão 20
       n_rb: null             # null = tabela da TS 38.101-1/-2 para (banda, SCS)
       numerology: null       # deve ser igual a simulation.numerology (null = a mesma)
-      bs_tx_power_dbm: null  # null = carrier.bs_tx_power_dbm (ou as potências por célula da implantação)
+      bs_tx_power_dbm: null  # [-30, 80] dBm, só com power_split: per_cc; null = a potência da célula (abaixo)
       ue_noise_figure_db: null
       fading: null           # null = a spec da PCell (uma instância nova); idem para as chaves abaixo
       csi: null
@@ -72,14 +72,37 @@ carriers:
   policy: independent        # independent | cross_cc_pf
   max_ccs_per_ue: null       # células servidoras por UE capaz de CA (null = todas as CCs)
   capable_fraction: 1.0      # fração de UEs capazes de CA; os demais usam só a PCell
+  power_split: per_cc        # per_cc | shared (potência da BS entre as CCs, ver abaixo)
 ```
 
-Validação: uma CC com outra numerologia é rejeitada (uma grade de slots, §10); as specs de componente são
-validadas contra os seus kinds como em qualquer outra seção; `n_rb` é derivado quando omitido. `resolved()` omite
-`carriers` quando não usada.
+Validação:
 
-Capacidade do UE. `round(capable_fraction·U)` UEs são capazes de CA, escolhidos por uma permutação aleatória
-(stream `ca`; sem sorteio quando todos ou nenhum são capazes). Um UE capaz é configurado com
+- uma CC com outra numerologia é rejeitada (uma grade de slots, §10);
+- os nomes das CCs (dados ou o padrão `scell<k>`) devem ser únicos;
+- os canais `[f_c − BW/2, f_c + BW/2]` de quaisquer duas CCs, PCell incluída, não podem se sobrepor (canais
+  adjacentes são permitidos);
+- `n_rb` é derivado quando omitido e não pode passar do N_RB da Tabela 5.3.2-1 da TS 38.101-1/-2 para (banda,
+  SCS, FR). Um par banda/SCS fora dessa tabela gera um aviso; `n_rb` é então estimado (ocupação de 90 %) e limitado
+  por `⌊BW/(12·SCS)⌋`;
+- `bs_tx_power_dbm` deve estar em [−30, 80] dBm e é rejeitado com `power_split: shared`;
+- `max_ccs_per_ue < K` gera um aviso: as SCells de índice `≥ max_ccs_per_ue` não servem nenhum UE mas continuam
+  simuladas (canal, CSI, alocações vazias), o que custa tempo de execução;
+- as specs de componente são validadas contra os seus kinds como em qualquer outra seção.
+
+`resolved()` omite `carriers` quando não usada.
+
+Potência da BS (`power_split`). É uma hipótese de modelagem, não uma regra da 3GPP:
+
+- `per_cc` (padrão): cada CC tem o seu próprio amplificador de potência e a potência cheia da célula (as
+  potências por célula da implantação, ou `carrier.bs_tx_power_dbm`), a menos que a CC defina `bs_tx_power_dbm`.
+  Adicionar uma SCell adiciona potência;
+- `shared`: um orçamento de potência por célula, dividido em proporção à banda, `P_k = P_cell·BW_k/ΣBW` (PCell
+  incluída, então a potência da PCell também cai). O motor aplica esse offset às potências por célula da PCell
+  antes da primeira atualização de grande escala. O `SystemInfo.bs_tx_power_dbm` da PCell mantém o valor
+  configurado.
+
+Capacidade do UE. `⌊capable_fraction·U + 0.5⌋` UEs (arredondamento para cima no meio) são capazes de CA,
+escolhidos por uma permutação aleatória (stream `ca`; sem sorteio quando todos ou nenhum são capazes). Um UE capaz é configurado com
 `min(max_ccs_per_ue, K)` células servidoras: a PCell e as primeiras SCells da lista. Os demais têm só a PCell.
 
 ## 4. Integração com o motor
@@ -91,9 +114,13 @@ ao lado dela. Cada SCell é um `ComponentCarrier` com o seu próprio `SystemInfo
 
 1. **Grande escala** (`update_large_scale`). Para as colunas de UE atualizadas, a perda de percurso da SCell é
    recalculada em `fc_ghz` com a geometria, o estado LOS e as chaves de hash por (sítio, UE) (h_E, O2I) da PCell.
+   A instância de perda de percurso do motor é reutilizada, e os modelos da TR 38.901 sorteiam a sua semente de
+   hash uma vez, na primeira chamada da PCell, então as partes aleatórias (h_E da UMa, O2I N(0, σ_P²)) são as
+   mesmas em toda CC e só as médias dependentes da frequência mudam (testado). Um modelo de perda de percurso que
+   sorteia do seu `rng` a cada chamada sortearia por CC (stream `ca_channel[k]`).
    O sombreamento e o ganho de antena são os da PCell (o σ de sombreamento da Tabela 7.4.1-1 do TR 38.901 não
    depende da frequência, e o modelo de antena não tem termo de frequência). Potência recebida por RB por CC:
-   `rx_k = P_k − 10·log10(N_RB,k) + G − PL(f_k) + SF`.
+   `rx_k = P_k − 10·log10(N_RB,k) + G − PL(f_k) + SF`, com `P_k` definido por `power_split` (§3).
 2. **Mudança de célula servidora** (`_on_serving_change`). As SCells são co-localizadas com a PCell, então a
    seguem: a cada mudança de célula servidora (associação ou handover) as entidades HARQ das SCells são
    esvaziadas conforme `rrm.harq_on_ho`, a sua CSI é invalidada e os seus offsets de OLLA são zerados.
@@ -105,7 +132,10 @@ ao lado dela. Cada SCell é um `ComponentCarrier` com o seu próprio `SystemInfo
    de índice (`schedule`). O escalonador da CC k vê `buffer_bits = max(B − G_k, 0)`, onde `B` é o buffer do início do slot e `G_k` o
    TBS de dados novos já concedido nas CCs `< k` neste slot (`ctx.ca.granted_bits`). A alocação é verificada (um
    RB dado a um UE sem aquela célula servidora levanta `AllocationError`) e validada com o contrato da v1.5 na
-   LA da CC; uma alocação rejeitada deixa o slot aberto, como para a PCell. Depois do pipeline de TB da PCell
+   LA da CC (um formato errado de `rb_owner` também levanta). Uma alocação rejeitada deixa o slot aberto, como
+   para a PCell. As alocações definidas com `sim.ca.set_allocation` são consumidas por esta chamada mesmo quando
+   ela levanta, então redefina-as antes de repetir; `sim.ca.clear_allocation(k)` descarta uma pendente. Depois do
+   pipeline de TB da PCell
    (`end`), rodam a SINR por RB (interferência só da **mesma CC**) e o pipeline de TB de cada SCell. Todas as CCs tiram
    ids de TB de um único contador, porque o tráfego compartilhado indexa os seus segmentos pelo id do TB.
 5. **Observadores** (`_finish`). Os componentes da PCell (`phy.*`, `mac.*`, `channel.fading`) observam o report
@@ -161,12 +191,14 @@ O `SlotReport` de um slot com CA é o report **no nível do UE (entidade MAC)**:
 - `ue.scheduled` = escalonado em alguma CC; `ue.avg_tput_bps` = EWMA agregada; `ue.buffer_bits` = buffer
   compartilhado ao fim do slot;
 - campos de transport block (`mcs`, `layers`, `is_retx`, `ack`, `bler`, `sinr_eff_db`): os da CC de menor índice
-  em que o UE está escalonado (os da PCell quando ele não está escalonado). Assim a métrica `bler` conta um TB por
-  UE e slot; use a métrica `carrier_aggregation` para a BLER por CC;
+  em que o UE está escalonado (os da PCell quando ele não está escalonado). Por isso estatísticas por TB devem ler
+  os reports por CC: a métrica `bler`, a recompensa `bler` e as estatísticas de episódio do RL (`tx`, `nack`)
+  contam os TBs de toda CC em `extra["cc_reports"]`; a métrica `carrier_aggregation` dá a BLER por CC;
 - por CC: `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db` [U,K]; `cell.cc_rb_used`,
   `cell.cc_served_bits` [C,K];
 - `extra["cc_reports"]`: os reports por CC (índice 0 = PCell; cada um tem `extra["cc"]` e os seus próprios
-  `harq_events`); `allocation`, `extra["harq_events"]` e `extra["ho_events"]` são os da PCell.
+  `harq_events`); `extra["harq_events"]` concatena os eventos HARQ de todas as CCs (assim a recompensa `drops`
+  vê as perdas das SCells); `allocation` e `extra["ho_events"]` são os da PCell.
 
 Assim `throughput`, `jain` e as recompensas de RL veem a vazão agregada sem nenhuma mudança.
 
@@ -176,7 +208,9 @@ Métrica `carrier_aggregation` (alias `ca`): por CC `cc<k>_mean_ue_tput_mbps`, `
 
 Dataset de resultados: os campos por CC acima são gravados automaticamente como `ue_cc_*` (slot, ue, cc) e
 `cell_cc_*` (slot, cell, cc), com as coordenadas `cc`, `cc_fc_ghz`, `cc_bandwidth_mhz`, `cc_n_rb` (cc) e `ue_n_cc`
-(ue). A exportação Parquet mantém só as variáveis 2-D; use NetCDF para as variáveis com `cc`. A proveniência lista
+(ue). `Results.save(formats=("parquet",))` escreve as variáveis 2-D em `ue.parquet`/`cell.parquet` (inalterado) e
+as variáveis com `cc` em `ue_cc.parquet`/`cell_cc.parquet` (formato longo: uma linha por slot, ue/cell e cc). O
+arquivo NetCDF mantém as variáveis 3-D como são. A proveniência lista
 os componentes das SCells como `carriers.secondary[i].<kind>`.
 
 ## 7. Cenário do catálogo `3gpp_uma_ca`
@@ -247,14 +281,27 @@ catálogo `hetnet_dc` não é fornecido.
   sobre as CCs além de `cross_cc_pf` e `granted_bits`.
 - **Canal de controle**: sem limite de capacidade do PDCCH por CC e sem escalonamento entre portadoras.
 - **Report**: os campos de transport block do report agregado são os de uma CC (§6).
+- **Potência da BS**: `per_cc` (padrão) dá a toda CC a potência cheia da célula; `shared` divide um orçamento
+  pela banda (§3). Nenhum dos dois modela back-off do amplificador ou limites de potência por banda.
+- **Sorteios da perda de percurso**: as partes aleatórias da perda de percurso são compartilhadas entre CCs só
+  para modelos que as indexam por uma semente sorteada uma vez (os modelos da TR 38.901, §4).
 - **RL**: sem ações por CC (§8). **DC**: só projeto (§9).
 
 ## 11. Validação
 
 `tests/test_carrier_aggregation.py`:
 
-- config: ausente por padrão, ida e volta em YAML, numerologia diferente, specs inválidas, `n_rb` derivado;
-- uma SCell idêntica à PCell (mesma frequência e banda, canal plano) dobra a vazão exatamente;
+- config: ausente por padrão, ida e volta em YAML, numerologia diferente, specs inválidas, `n_rb` derivado,
+  canais sobrepostos, nomes duplicados, `n_rb` acima da tabela, limites de potência, avisos para bandas fora da
+  tabela e SCells sem uso;
+- uma SCell adjacente com os SINRs da PCell (mesma banda, canal plano, figura de ruído compensando a diferença de
+  perda de percurso) dobra a vazão;
+- `power_split: shared` (potência por CC e total), sorteios de perda de percurso compartilhados, contagem de
+  capacidade com arredondamento para cima no meio;
+- métrica/recompensa `bler` e eventos HARQ agregados sobre todas as CCs; reenfileiramento do HARQ da SCell no
+  handover com conservação de bits; `clear_allocation` e uma alocação de SCell com formato errado;
+- `carriers: null` dá o mesmo dataset e a mesma proveniência que a ausência da seção; exportação NetCDF e Parquet
+  das variáveis com `cc`;
 - `capable_fraction: 0` dá exatamente os KPIs de portadora única;
 - perda de percurso da SCell = perda da PCell + `20·log10(f_k/f_0)` no espaço livre (também após atualizações por
   mobilidade);

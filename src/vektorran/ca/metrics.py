@@ -39,11 +39,17 @@ class CarrierAggregationMetric(Component):
     """
 
     class Params(ParamsModel):
+        """Parameters of the metric. PT-BR: Parâmetros da métrica."""
+
         percentiles: list[float] = Field([5.0, 50.0], description="Percentiles of the aggregated UE throughput.")
 
     params: Params
 
     def reset(self, info: SystemInfo) -> None:
+        """Clear the accumulators (the per-CC arrays are sized at the first report).
+
+        PT-BR: Zera os acumuladores (os arrays por CC são dimensionados no primeiro report).
+        """
         super().reset(info)
         self.n_slots = 0
         self.bits: np.ndarray | None = None  # [K,U], sized at the first report / PT: dimensionado no primeiro report
@@ -55,6 +61,11 @@ class CarrierAggregationMetric(Component):
         self.multi_slots = 0
 
     def on_slot(self, report: SlotReport) -> None:
+        """Accumulate the served bits, RB use, new-TB NACKs and multi-CC scheduling of every CC report.
+
+        PT-BR: Acumula os bits servidos, o uso de RB, os NACKs de TBs novos e o escalonamento em várias CCs de todo
+        report de CC.
+        """
         reps = report.extra.get("cc_reports") or [report]
         k = len(reps)
         n_u = np.asarray(reps[0].ue["served_bits"]).shape[0]
@@ -77,6 +88,10 @@ class CarrierAggregationMetric(Component):
         self.n_slots += 1
 
     def summary(self) -> dict[str, float]:
+        """Per-CC and aggregated KPIs (keys in the card description).
+
+        PT-BR: KPIs por CC e agregados (chaves na descrição da ficha).
+        """
         assert self.info is not None
         dur = max(self.n_slots, 1) * self.info.slot_duration_s
         if self.bits is None:

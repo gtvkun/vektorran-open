@@ -484,7 +484,6 @@ class Simulator:
         # ---- BEGIN RIS (v1.8, docs/specs/ris.md): optional; ``None`` keeps the default path untouched
         # PT: ---- INÍCIO RIS (v1.8, docs/specs/ris.md): opcional; ``None`` mantém o caminho padrão intacto
         self.ris: Any = None
-        self.ca: Any = None  # carrier aggregation (below) / PT: agregação de portadoras (abaixo)
         if cfg.ris is not None:
             from vektorran.ris.path import RisPath
 
@@ -492,6 +491,7 @@ class Simulator:
         # ---- END RIS / PT: ---- FIM RIS
         # ---- BEGIN CA (docs/specs/carrier_aggregation.md): optional SCells; ``None`` = single carrier (bit-exact)
         # PT: ---- INÍCIO CA (docs/specs/carrier_aggregation.md): SCells opcionais; ``None`` = portadora única
+        self.ca: Any = None
         if cfg.carriers is not None:
             from vektorran.ca.path import CarrierAggregationPath
 
