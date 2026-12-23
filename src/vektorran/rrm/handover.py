@@ -419,8 +419,7 @@ class A3Handover(Component):
         serving wideband SINR [U] (dB); returns the events of this slot.
 
         PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR wideband da
-        servidora
-        [U] (dB); devolve os eventos deste slot.
+        servidora [U] (dB); devolve os eventos deste slot.
         """
         rsrp = np.asarray(rsrp_dbm, dtype=float)
         ev = _Events()

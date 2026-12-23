@@ -392,8 +392,7 @@ class SpatialFallback:
         link computed only when requested).
 
         PT-BR: :class:`LinkChannels` preguiçoso do slot (âncoras evoluídas para todo enlace, matrizes de um enlace
-        calculadas
-        só quando pedidas).
+        calculadas só quando pedidas).
         """
         cells, ues, g, bg = self._links(fo, links)
         white = siso = None
@@ -690,9 +689,8 @@ class MimoPath:
         measure in this slot (rows of the other UEs are NaN, ``measured`` marks the valid rows).
 
         PT-BR: Canal servidor branqueado com o ruído + interferência escalares (espacialmente brancos) de ``active``
-        [C,B]
-        (None = plena carga). ``only`` [U'] restringe a avaliação aos UEs que medem neste slot (as linhas dos outros UEs
-        são NaN, ``measured`` marca as linhas válidas).
+        [C,B] (None = plena carga). ``only`` [U'] restringe a avaliação aos UEs que medem neste slot (as linhas dos
+        outros UEs são NaN, ``measured`` marca as linhas válidas).
         """
         n_b = self.info.n_rb
         n_u = serv.shape[0]
@@ -830,8 +828,7 @@ class MimoPath:
         reported PMI beams).
 
         PT-BR: Fluxos multiusuário em RBs com vários UEs co-escalonados: ZF/RZF (``mu_precoder``) sobre os canais
-        efetivos
-        ``w_u,lᴴ`` (as colunas do precoder monousuário dos UEs, isto é, os feixes de PMI reportados).
+        efetivos ``w_u,lᴴ`` (as colunas do precoder monousuário dos UEs, isto é, os feixes de PMI reportados).
         """
         wb = W.shape[1]
         k_mu = users.shape[2]

@@ -121,9 +121,8 @@ def freq_selective_sinr(
     (deviation from spec §4.4, which prescribes TDL-C: not available in the core yet).
 
     PT-BR: [n_real, n_rb] ganhos de potência por RB (média 1) de um canal Rayleigh com perfil potência-atraso
-    exponencial
-    (taps a cada rms/2, E[|H|²] = 1). Usado só na calibração do β do EESM (desvio da spec §4.4, que prescreve
-    TDL-C: ainda não disponível no núcleo).
+    exponencial (taps a cada rms/2, E[|H|²] = 1). Usado só na calibração do β do EESM (desvio da spec §4.4, que
+    prescreve TDL-C: ainda não disponível no núcleo).
     """
     tau = np.arange(n_taps) * rms_delay_s / 2.0
     p = np.exp(-tau / rms_delay_s)

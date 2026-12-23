@@ -228,8 +228,7 @@ class CurveSet:
         (Φ^{-1}(BLER), nearly linear for steep waterfall curves).
 
         PT-BR: BLER ∈ [0,1] (broadcasting sobre as três entradas; nunca NaN). ``interp``: domínio da interpolação linear
-        em
-        SNR — ``log`` (log10 BLER, default da spec) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de cascata
+        em SNR — ``log`` (log10 BLER, default da spec) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de cascata
         íngremes).
         """
         x = np.asarray(snr_db, dtype=np.float64)
@@ -371,8 +370,7 @@ def load_curveset(name_or_path: str | Path = DEFAULT_CURVESET, *, verify: bool =
     ``format_version`` and the SHA-256 of ``curves.npz``.
 
     PT-BR: Carrega (com cache) um curveset embutido pelo nome ou um diretório de curveset; verifica ``format_version`` e
-    o
-    SHA-256 de ``curves.npz``.
+    o SHA-256 de ``curves.npz``.
     """
     d = _resolve(name_or_path)
     stamp = tuple(

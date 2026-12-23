@@ -32,7 +32,7 @@ dependency, never copied. Every formula must cite the standard/paper (section/eq
 ## Package (`src/vektorran/`)
 | Subpackage | Content |
 |---|---|
-| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registry + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstraction → ACK, shared by DL and UL), `events.py`, `results.py` (xarray + provenance), `interfaces.py` (Protocols of every kind), `scenarios.py` (propagation-scenario names) |
+| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registry + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstraction → ACK, shared by DL and UL), `events.py`, `results.py` (xarray + provenance), `interfaces/` (data classes and Protocols of every kind; `static`, `phy`, `mac`, `protocols`, `kinds`), `scenarios.py` (propagation-scenario names) |
 | `deployment/` | layouts (hexagonal with wrap-around, PPP, user-given positions), heights, indoor/outdoor |
 | `mobility/` | static, random walk/direction, trajectories |
 | `channel/` | `pathloss/` (TR 38.901 §7.4), `los/`, `shadowing/` (spatial correlation), `fading/` (TDL/CDL, §7.5 stochastic model) |
@@ -51,7 +51,7 @@ dependency, never copied. Every formula must cite the standard/paper (section/eq
 | `catalog/` | ready-made YAML scenarios |
 
 ## Component kinds (registry keys) and Protocols
-Defined in `core/interfaces.py`. Array shapes: `C` cells (sectors), `U` UEs, `B` RBs,
+Defined in the `core/interfaces/` package (`vektorran.core.interfaces`). Array shapes: `C` cells (sectors), `U` UEs, `B` RBs,
 `R`/`T` rx/tx antennas.
 
 | kind | Responsibility (conceptual signature) |

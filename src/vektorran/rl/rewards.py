@@ -301,9 +301,8 @@ class RewardSet:
     ``{"weight": w, "params": {...}}``.
 
     PT-BR: Soma ponderada de termos de recompensa (config ``reward:``, ``rl.md`` §6). Formas de ``spec``:
-    ``"pf_utility"``;
-    ``{"pf_utility": 1.0, "throughput": 0.5}``; ``{"terms": {...}, "clip": [-10, 10], "scale": 1.0}``; um termo pode
-    ser ``{"weight": w, "params": {...}}``.
+    ``"pf_utility"``; ``{"pf_utility": 1.0, "throughput": 0.5}``; ``{"terms": {...}, "clip": [-10, 10], "scale": 1.0}``;
+    um termo pode ser ``{"weight": w, "params": {...}}``.
     """
 
     def __init__(self, spec: Any):

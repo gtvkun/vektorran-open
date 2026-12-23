@@ -181,10 +181,9 @@ def rzf_precoder(Heff: np.ndarray, alpha: float = 0.0) -> np.ndarray:
     [...,N,T] (row n = stream n): ``W = Hᴴ(HHᴴ + α·tr(HHᴴ)/N·I)⁻¹``, columns normalized to 1.
     α = 0 → ZF (pseudo-inverse; N ≤ T required for nulling).
 
-    PT-BR: [...,T,N] precoder zero-forcing (regularizado) para os canais efetivos empilhados ``Heff`` [...,N,T] (linha n
-    =
-    fluxo n): ``W = Hᴴ(HHᴴ + α·tr(HHᴴ)/N·I)⁻¹``, colunas normalizadas para 1. α = 0 → ZF (pseudo-inversa; N ≤ T
-    necessário para anulação).
+    PT-BR: [...,T,N] precoder zero-forcing (regularizado) para os canais efetivos empilhados ``Heff`` [...,N,T]
+    (linha n = fluxo n): ``W = Hᴴ(HHᴴ + α·tr(HHᴴ)/N·I)⁻¹``, colunas normalizadas para 1. α = 0 → ZF (pseudo-inversa;
+    N ≤ T necessário para anulação).
     """
     n = Heff.shape[-2]
     hh = Heff @ _herm(Heff)

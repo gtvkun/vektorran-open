@@ -1,0 +1,158 @@
+"""The "Compare" tab of the Panel app.
+
+PT-BR: Aba "Compare" (Comparação) da aplicação Panel.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import panel as pn
+from bokeh.models import ColumnDataSource
+
+from vektorran.gui import backend as be
+from vektorran.gui.app.common import (
+    PALETTE,
+    _alert,
+    _cdf_data,
+    _cdf_figure,
+    _df,
+    _scenario_options,
+    _TabBase,
+    _w,
+)
+
+
+class CompareTab(_TabBase):
+    """The "Compare" tab of :class:`~vektorran.gui.app.VektorApp` (a mixin).
+
+    PT-BR: A aba "Compare" (Comparação) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
+    """
+
+    # ------------------------------------------------------------------ compare / comparação
+    def _compare_tab(self) -> Any:
+        opts = _scenario_options(self.ws)
+        self.cmp_scn = _w(pn.widgets.Select, "Scenario", options=opts, value=opts.get("minimal"))
+        self.cmp_scheds = _w(
+            pn.widgets.MultiChoice,
+            "Schedulers",
+            options=be.component_names("scheduler"),
+            value=["round_robin", "proportional_fair", "max_ci"],
+        )
+        self.cmp_slots = _w(pn.widgets.IntInput, "Slots", value=200, start=1)
+        self.cmp_seed = _w(pn.widgets.IntInput, "Seed (empty = scenario)", value=None)
+        b = _w(pn.widgets.Button, "Compare", button_type="primary")
+        bc = _w(pn.widgets.Button, "Cancel", button_type="danger")
+        b.on_click(lambda e: self._cmp_start())
+        bc.on_click(lambda e: self._cmp_cancel())
+        self.cmp_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width")
+        self.cmp_status = pn.pane.Markdown("")
+        self.cmp_table = pn.Column(sizing_mode="stretch_width")
+        self.f_cmp_tput = _cdf_figure("UE throughput CDF", "Mb/s", height=340)
+        self.f_cmp_sinr = _cdf_figure("Mean effective SINR CDF", "dB", height=340)
+        self.cmp_plots = pn.Row(
+            pn.pane.Bokeh(self.f_cmp_tput, sizing_mode="stretch_width"),
+            pn.pane.Bokeh(self.f_cmp_sinr, sizing_mode="stretch_width"),
+            sizing_mode="stretch_width",
+        )
+        self.cmp_download = _w(
+            pn.widgets.FileDownload,
+            "Download CSV",
+            callback=self._cmp_csv,
+            filename="compare.csv",
+            button_type="default",
+            disabled=True,
+        )
+        return pn.Column(
+            pn.pane.Markdown("Same scenario and seed for every scheduler (common random numbers)."),
+            pn.Row(self.cmp_scn, self.cmp_scheds, self.cmp_slots, self.cmp_seed, sizing_mode="stretch_width"),
+            pn.Row(b, bc, self.cmp_download),
+            self.cmp_prog,
+            self.cmp_status,
+            self.cmp_table,
+            self.cmp_plots,
+            sizing_mode="stretch_width",
+        )
+
+    def _cmp_cancel(self) -> None:
+        """Cancel the running comparison, if any. PT-BR: Cancela a comparação em execução, se houver."""
+        if self.cmp_task:
+            self.cmp_task.cancel()
+
+    def _cmp_start(self) -> None:
+        if self.cmp_task is not None and self.cmp_task.running:
+            return
+        scn, scheds = self.cmp_scn.value, list(self.cmp_scheds.value)
+        n, seed = self.cmp_slots.value, self.cmp_seed.value
+        if not scheds:
+            self.cmp_status.object = "Pick at least one scheduler."
+            return
+        self.cmp_task = be.Task(
+            lambda prog, canc: be.compare_schedulers(scn, scheds, n, seed, None, prog, canc)
+        ).start()
+        if self._cmp_cb is None:
+            self._cmp_cb = pn.state.add_periodic_callback(self._cmp_poll, period=500)
+        else:
+            self._cmp_cb.start()
+
+    def _cmp_poll(self) -> None:
+        t = self.cmp_task
+        if t is None:
+            return
+        self.cmp_prog.value = int(100 * t.fraction)
+        self.cmp_status.object = f"**{t.state}** {t.message}"
+        if t.running:
+            return
+        if self._cmp_cb is not None:
+            self._cmp_cb.stop()
+        if t.state == "error":
+            self.cmp_table.objects = [_alert(f"```\n{t.error[-3000:]}\n```", "danger")]
+        elif t.state == "done":
+            self.show_compare(t.result)
+
+    def show_compare(self, res: be.CompareResult) -> None:
+        self.cmp_result = res
+        objs: list[Any] = [
+            pn.pane.Markdown(f"Scenario **{res.scenario}**, seed {res.seed}, {res.n_slots} slots"),
+            pn.widgets.Tabulator(_df(res.rows), disabled=True, show_index=False, sizing_mode="stretch_width"),
+        ]
+        for k, v in res.errors.items():
+            objs.append(_alert(f"{k}: {v}", "warning"))
+        self.cmp_table.objects = objs
+        f1 = _cdf_figure("UE throughput CDF", "Mb/s", height=340)
+        f2 = _cdf_figure("Mean effective SINR CDF", "dB", height=340)
+        for i, name in enumerate(res.ue_tput_mbps):
+            c = PALETTE[i % len(PALETTE)]
+            f1.step(
+                "x",
+                "y",
+                source=ColumnDataSource(_cdf_data(res.ue_tput_mbps[name])),
+                color=c,
+                line_width=2,
+                legend_label=name,
+                mode="after",
+            )
+            f2.step(
+                "x",
+                "y",
+                source=ColumnDataSource(_cdf_data(res.eff_sinr_db[name])),
+                color=c,
+                line_width=2,
+                legend_label=name,
+                mode="after",
+            )
+        for f in (f1, f2):
+            if f.legend:
+                f.legend.location = "bottom_right"
+                f.legend.click_policy = "hide"
+        self.cmp_plots.objects = [
+            pn.pane.Bokeh(f1, sizing_mode="stretch_width"),
+            pn.pane.Bokeh(f2, sizing_mode="stretch_width"),
+        ]
+        self.cmp_download.disabled = False
+        be.compare_to_csv(res, self.ws / "compare" / f"{res.scenario}_{be.timestamp()}.csv")
+
+    def _cmp_csv(self) -> Any:
+        import io
+
+        return io.StringIO(be.compare_to_csv(self.cmp_result) if self.cmp_result else "")

@@ -69,8 +69,7 @@ class EvalResult:
         ``diff`` is the paired difference to the reference policy.
 
         PT-BR: Linhas ``{policy, metric, mean, ci_low, ci_high, diff, diff_ci_low, diff_ci_high}``; ``diff`` é a
-        diferença
-        pareada para a política de referência.
+        diferença pareada para a política de referência.
         """
         rows = []
         ref = self.metrics[self.reference]
@@ -199,9 +198,8 @@ def evaluate(
     first baseline).
 
     PT-BR: Avalia ``policy`` e ``baselines`` nas mesmas sementes (ver a docstring do módulo). ``env``: um
-    ``VektorRanEnv``
-    (ou wrapper); padrão ``VektorRanEnv(**env_kwargs)``. ``reference``: rótulo da política contra a qual as diferenças
-    pareadas são tomadas (padrão: a primeira referência).
+    ``VektorRanEnv`` (ou wrapper); padrão ``VektorRanEnv(**env_kwargs)``. ``reference``: rótulo da política contra a
+    qual as diferenças pareadas são tomadas (padrão: a primeira referência).
     """
     if env is None:
         from vektorran.rl.env import VektorRanEnv

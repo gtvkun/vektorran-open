@@ -2,7 +2,7 @@
 
 `vektorran.core.interfaces.INTERFACE_VERSION = "1.7"` (também guardado na proveniência dos
 resultados como `interface_version`). Esta página é o contrato que os autores de componentes
-seguem; a fonte da verdade é `src/vektorran/core/interfaces.py`, e os contratos executáveis
+seguem; a fonte da verdade é `src/vektorran/core/interfaces/`, e os contratos executáveis
 estão em `vektorran.testing.contracts` (`vektor test <kind> <name>`).
 
 A v1 é uma extensão **aditiva** da v0: campos e métodos novos têm valores padrão sempre que

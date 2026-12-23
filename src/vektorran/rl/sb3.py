@@ -279,8 +279,7 @@ def load_policy(model_path: str | Path, algo: str | None = None, obs_norm: str |
     model, when present) → :class:`NormalizedPolicy` (usable by :func:`vektorran.rl.evaluate`).
 
     PT-BR: :func:`load_model` + a normalização de observação congelada (``obs_norm.npz`` ao lado do modelo, quando
-    existe)
-    → :class:`NormalizedPolicy` (utilizável por :func:`vektorran.rl.evaluate`).
+    existe) → :class:`NormalizedPolicy` (utilizável por :func:`vektorran.rl.evaluate`).
     """
     model_path = Path(model_path)
     model = load_model(model_path, algo=algo)

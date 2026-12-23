@@ -17,7 +17,7 @@ Layouts suportados: (a) grade hexagonal de sítios com 1 ou 3 setores (19 sítio
 
 ## 2. Interface
 
-`kind = "deployment"`. Assinatura de `core/interfaces.py` (ARCHITECTURE.md):
+`kind = "deployment"`. Assinatura de `core/interfaces/` (ARCHITECTURE.md):
 
 ```
 place(cfg, rng) -> (cell_pos[C,3], cell_azimuth[C], ue_pos[U,3], indoor[U])

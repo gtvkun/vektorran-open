@@ -26,8 +26,7 @@ class RoundRobin(MetricScheduler):
     remaining RBs to the next UEs in line).
 
     PT-BR: metric[u,b] = slots desde a última vez que o UE u foi escalonado (o trim com consciência de buffer passa os
-    RBs
-    restantes para os próximos UEs da fila).
+    RBs restantes para os próximos UEs da fila).
     """
 
     def reset(self, info: SystemInfo) -> None:

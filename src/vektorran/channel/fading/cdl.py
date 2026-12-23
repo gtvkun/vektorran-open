@@ -162,8 +162,7 @@ class CdlFading(RayFadingBase):
         the model mean (key ``mean_<domain>``) — LOS ray (CDL-D/E) at index [n=0] cluster angle.
 
         PT-BR: Por domínio: (ângulo do raio − média do modelo) após o escalonamento de ângulos da eq. 7.7-5 [N,20], e a
-        média
-        do modelo (chave ``mean_<domain>``) — o raio LOS (CDL-D/E) fica no índice [n=0] com o ângulo do cluster.
+        média do modelo (chave ``mean_<domain>``) — o raio LOS (CDL-D/E) fica no índice [n=0] com o ângulo do cluster.
         """
         out = self._scaled.get(name)
         if out is not None:

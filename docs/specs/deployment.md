@@ -17,7 +17,7 @@ Supported layouts: (a) hexagonal grid of sites with 1 or 3 sectors (19 sites / 7
 
 ## 2. Interface
 
-`kind = "deployment"`. Signature from `core/interfaces.py` (ARCHITECTURE.md):
+`kind = "deployment"`. Signature from `core/interfaces/` (ARCHITECTURE.md):
 
 ```
 place(cfg, rng) -> (cell_pos[C,3], cell_azimuth[C], ue_pos[U,3], indoor[U])

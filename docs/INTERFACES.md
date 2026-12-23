@@ -2,7 +2,7 @@
 
 `vektorran.core.interfaces.INTERFACE_VERSION = "1.7"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
-follow; the source of truth is `src/vektorran/core/interfaces.py` and the executable
+follow; the source of truth is `src/vektorran/core/interfaces/` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
 
 v1 is an **additive** extension of v0: new fields and methods have defaults wherever

@@ -180,8 +180,7 @@ def exact_exponential_field(xy: np.ndarray, dcor: float, rng: np.random.Generato
     ``Cov = exp(-||x_u - x_v|| / dcor)`` (``shadowing.md`` §4.3).
 
     PT-BR: Amostrador de referência (Cholesky, exato nos pontos; O(N^3)): N(0,1) com ``Cov = exp(-||x_u - x_v|| /
-    dcor)``
-    (``shadowing.md`` §4.3).
+    dcor)`` (``shadowing.md`` §4.3).
     """
     xy = np.asarray(xy, dtype=float)[:, :2]
     d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])

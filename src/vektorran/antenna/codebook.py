@@ -81,8 +81,7 @@ def port_layout(
     (4, 1) when N2 = 1 (Tab. 5.2.2.2.1-2).
 
     PT-BR: Layout das ``n_tx`` portas da BS: ``None`` para 1 porta, o codebook de 2 portas para 2; caso contrário (N1,
-    N2)
-    da Tab. 5.2.2.2.1-2 (``n1``/``n2`` substituem a primeira linha) e (O1, O2) = (4, 4), ou (4, 1) quando N2 = 1
+    N2) da Tab. 5.2.2.2.1-2 (``n1``/``n2`` substituem a primeira linha) e (O1, O2) = (4, 4), ou (4, 1) quando N2 = 1
     (Tab. 5.2.2.2.1-2).
     """
     n_tx = int(n_tx)

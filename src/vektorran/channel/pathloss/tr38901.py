@@ -342,8 +342,7 @@ class _Tr38901Pathloss(Component):
         ``o2i_model='tr36873'`` per Tab. 7.4.3-3).
 
         PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp``, 7 dB para
-        ``o2i_model='tr36873'``
-        conforme a Tab. 7.4.3-3).
+        ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3).
         """
         d2d = np.asarray(d2d_m, dtype=float)
         los = np.broadcast_to(np.asarray(los, dtype=bool), d2d.shape)
@@ -393,8 +392,7 @@ class PathlossUma(_Tr38901Pathloss):
         per (site, UE) (hash RNG).
 
         PT-BR: Altura efetiva do ambiente por enlace (nota 1), compartilhada por células co-localizadas e fixa por
-        (sítio, UE)
-        (RNG por hash).
+        (sítio, UE) (RNG por hash).
         """
         if keys is None or d2d.size == 0:
             return 1.0

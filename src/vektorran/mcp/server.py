@@ -70,8 +70,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         (scheduler, pathloss, ...), status (validated|tested|experimental), query (substring).
 
         PT-BR: Lista os componentes registrados {name, kind, summary, status, version}. Filtros: kind (scheduler,
-        pathloss,
-        ...), status (validated|tested|experimental), query (substring).
+        pathloss, ...), status (validated|tested|experimental), query (substring).
         """
         return t.list_catalog(kind, status, query)
 
@@ -82,8 +81,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         the JSON Schema of its params. Aliases such as pf/rr are accepted.
 
         PT-BR: Ficha completa de um componente: parâmetros (tipo/default/faixa/unidade), referências, status e o JSON
-        Schema
-        dos seus params. Aliases como pf/rr são aceitos.
+        Schema dos seus params. Aliases como pf/rr são aceitos.
         """
         return t.show_component(name, kind)
 
@@ -112,8 +110,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         scenario with its YAML. The server does not call an LLM: you write the YAML.
 
         PT-BR: JSON Schema de um cenário, regras de autoria e (para uma descrição) um cenário base sugerido com o seu
-        YAML. O
-        servidor não chama um LLM: você escreve o YAML.
+        YAML. O servidor não chama um LLM: você escreve o YAML.
         """
         return t.scenario_schema(description)
 
@@ -137,8 +134,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         ([a-z0-9_-], must not shadow a catalog scenario). Usable by name afterwards.
 
         PT-BR: Valida e salva um cenário (texto YAML ou dict) como cenário de workspace `name` ([a-z0-9_-], não pode
-        esconder um
-        cenário do catálogo). Utilizável pelo nome depois.
+        esconder um cenário do catálogo). Utilizável pelo nome depois.
         """
         return t.create_scenario(name, yaml, config, overwrite)
 
@@ -210,8 +206,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         seeds. Reports mean ± 95% CI and the paired difference to the first variant.
 
         PT-BR: Compara escalonadores (nomes) e/ou variantes ({label: {dotted.path: value}}) nas mesmas sementes. Reporta
-        média
-        ± IC de 95% e a diferença pareada para a primeira variante.
+        média ± IC de 95% e a diferença pareada para a primeira variante.
         """
         return t.compare(scenario, yaml, schedulers, variants, seeds, slots, overrides, metrics, wait)
 
@@ -231,8 +226,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         {"mac.scheduler": ["pf", "rr"], "deployment.params.ue_per_cell": [5, 10]}.
 
         PT-BR: Varredura de parâmetros sobre uma grade cartesiana de caminhos pontuados, p.ex. {"mac.scheduler": ["pf",
-        "rr"],
-        "deployment.params.ue_per_cell": [5, 10]}.
+        "rr"], "deployment.params.ue_per_cell": [5, 10]}.
         """
         return t.sweep(grid, scenario, yaml, seeds, slots, overrides, metrics, wait)
 
@@ -243,8 +237,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         card, contract test, example scenario). Returns the module source to edit.
 
         PT-BR: Cria um novo componente no workspace derivado de um componente do catálogo (módulo com ficha, teste de
-        contrato,
-        cenário de exemplo). Devolve o código-fonte do módulo para editar.
+        contrato, cenário de exemplo). Devolve o código-fonte do módulo para editar.
         """
         return t.scaffold_component(kind, base, name)
 
@@ -270,8 +263,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         suggests a status (experimental -> tested, never validated automatically).
 
         PT-BR: Roda os testes de contrato de um componente do workspace ou do catálogo num subprocesso isolado; sugere
-        um
-        status (experimental -> tested, nunca validated automaticamente).
+        um status (experimental -> tested, nunca validated automaticamente).
         """
         return t.test_component(kind, name)
 

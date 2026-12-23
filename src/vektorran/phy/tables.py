@@ -260,8 +260,7 @@ def tbs_from_rate(
     steps 2–4). Broadcasting; NaN rate/Qm or N_info ≤ 0 → 0.
 
     PT-BR: TBS (int64) a partir de N_RE (total, todos os PRBs), taxa de código R, Qm e ν (TS 38.214 §5.1.3.2 passos
-    2–4).
-    Com broadcasting; taxa/Qm NaN ou N_info ≤ 0 → 0.
+    2–4). Com broadcasting; taxa/Qm NaN ou N_info ≤ 0 → 0.
     """
     n_re = np.asarray(n_re, dtype=np.float64)
     rate = np.asarray(rate, dtype=np.float64)
@@ -406,8 +405,7 @@ def tbs_scalar(
     override the MCS table (spec test T9).
 
     PT-BR: Cálculo escalar completo do TBS com valores intermediários (para testes/depuração). ``rate``/``qm``
-    substituem
-    a tabela MCS (teste T9 da spec).
+    substituem a tabela MCS (teste T9 da spec).
     """
     nre_prb = n_re_per_prb(n_symb_sh, n_dmrs_prb, n_oh_prb)
     n_re = nre_prb * int(n_prb)

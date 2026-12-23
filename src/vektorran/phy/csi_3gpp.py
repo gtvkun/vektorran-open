@@ -175,8 +175,7 @@ class CqiCsi(Component):
         semi-persistent CSI with one resource (TS 38.214 V17.5.0 §5.2.2.5).
 
         PT-BR: Atraso default entre medição e uso: n_CSI_ref = 4·2^μ slots (4 ms) para CSI periódica / semi-persistente
-        com
-        um recurso (TS 38.214 V17.5.0 §5.2.2.5).
+        com um recurso (TS 38.214 V17.5.0 §5.2.2.5).
         """
         return 4 * 2 ** int(info.numerology)
 
@@ -186,8 +185,7 @@ class CqiCsi(Component):
         CQI measurement error — not used in v1).
 
         PT-BR: Mede os UEs cuja instância de report é ``slot`` (``rng`` reservado para um erro opcional de medição de
-        CQI —
-        não usado na v1).
+        CQI — não usado na v1).
         """
         ue = self.measuring(slot)
         if ue.size == 0:
@@ -247,8 +245,7 @@ class CqiCsi(Component):
         for delivery with optional RI [U'] / PMI [U'] or [U',S] (MIMO models).
 
         PT-BR: CQI dos UEs medidores ``ue`` a partir da SINR por RB (por camada) ``s`` [U',B], enfileirado para entrega
-        com
-        RI [U'] / PMI [U'] ou [U',S] opcionais (modelos MIMO).
+        com RI [U'] / PMI [U'] ou [U',S] opcionais (modelos MIMO).
         """
         cqi_wb, cqi_sb, eff = self.report_values(s)
         self._queue.append(

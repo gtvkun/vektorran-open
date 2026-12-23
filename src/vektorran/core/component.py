@@ -206,8 +206,7 @@ class Component:
         (gives access to cell positions/sites, area, wrap offsets, indoor flags).
 
         PT-BR: Chamado pelo motor com o :class:`Layout` da implantação *antes* de ``reset`` (dá acesso a posições/sítios
-        das
-        células, área, deslocamentos de wrap, flags indoor).
+        das células, área, deslocamentos de wrap, flags indoor).
         """
         self.layout = layout
 

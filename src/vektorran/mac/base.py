@@ -118,8 +118,7 @@ def _trim(
     need. Returns ``(released_mask [C,B], satisfied [U])``.
 
     PT-BR: Libera, por UE com ``need`` finito, os RBs além daqueles (melhores primeiro) que cobrem a necessidade.
-    Devolve
-    ``(released_mask [C,B], satisfied [U])``.
+    Devolve ``(released_mask [C,B], satisfied [U])``.
     """
     n_u = need.shape[0]
     c, b = np.nonzero(owner >= 0)
@@ -261,9 +260,8 @@ class MetricScheduler(Component):
         (e.g. ``mac.optim``) or multi-stage rules (e.g. FLS).
 
         PT-BR: Preenche as entradas livres de ``owner`` [C,B] (in place) com UEs de dados novos dentre ``elig`` [U].
-        Default:
-        passadas por métrica de :meth:`_assign_new`. Sobrescreva para decisores sem métrica (p.ex. ``mac.optim``) ou
-        regras de vários estágios (p.ex. FLS).
+        Default: passadas por métrica de :meth:`_assign_new`. Sobrescreva para decisores sem métrica (p.ex.
+        ``mac.optim``) ou regras de vários estágios (p.ex. FLS).
         """
         self._assign_new(ctx, owner, elig, retx_mask)
 
@@ -316,8 +314,7 @@ class MetricScheduler(Component):
         adaptation; UEs with TBS 0 lose their RBs.
 
         PT-BR: Preenche camadas/MCS/TBS/modcod dos UEs de *dados novos* de ``alloc.rb_owner`` pela adaptação de enlace;
-        UEs
-        com TBS 0 perdem os seus RBs.
+        UEs com TBS 0 perdem os seus RBs.
         """
         n_u = ctx.n_ues
         retx_mask = np.zeros(n_u, dtype=bool) if retx_mask is None else retx_mask

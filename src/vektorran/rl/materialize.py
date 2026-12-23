@@ -120,8 +120,7 @@ class Materializer(MetricScheduler):
     (not registered: an internal tool of the RL environment and ``OnnxScheduler``).
 
     PT-BR: MetricScheduler que aloca só as células agente a partir de objetos :class:`Decision` (não registrado:
-    ferramenta
-    interna do ambiente de RL e do ``OnnxScheduler``).
+    ferramenta interna do ambiente de RL e do ``OnnxScheduler``).
     """
 
     def allocate_decisions(

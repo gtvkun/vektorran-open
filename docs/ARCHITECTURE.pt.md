@@ -32,7 +32,7 @@ dependência, nunca copiado. Toda fórmula deve citar a norma/artigo (seção/eq
 ## Pacote (`src/vektorran/`)
 | Subpacote | Conteúdo |
 |---|---|
-| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registro + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstração → ACK, compartilhado pelo DL e pelo UL), `events.py`, `results.py` (xarray + procedência), `interfaces.py` (Protocols de todos os tipos), `scenarios.py` (nomes de cenários de propagação) |
+| `core/` | `config.py` (pydantic, `extends`), `registry.py` (registro + `ComponentCard`), `rng.py`, `state.py` (SoA), `engine.py` (`Simulator`), `tb_pipeline.py` (TB → HARQ → abstração → ACK, compartilhado pelo DL e pelo UL), `events.py`, `results.py` (xarray + procedência), `interfaces/` (classes de dados e Protocols de todos os tipos; `static`, `phy`, `mac`, `protocols`, `kinds`), `scenarios.py` (nomes de cenários de propagação) |
 | `deployment/` | layouts (hexagonal com wrap-around, PPP, posições do usuário), alturas, indoor/outdoor |
 | `mobility/` | estático, random walk/direction, trajetórias |
 | `channel/` | `pathloss/` (TR 38.901 §7.4), `los/`, `shadowing/` (correlação espacial), `fading/` (TDL/CDL, modelo estocástico §7.5) |
@@ -51,7 +51,7 @@ dependência, nunca copiado. Toda fórmula deve citar a norma/artigo (seção/eq
 | `catalog/` | cenários YAML prontos |
 
 ## Tipos de componente (chaves do registro) e Protocols
-Definidos em `core/interfaces.py`. Formas de arrays: `C` células (setores), `U` UEs,
+Definidos no pacote `core/interfaces/` (`vektorran.core.interfaces`). Formas de arrays: `C` células (setores), `U` UEs,
 `B` RBs, `R`/`T` antenas rx/tx.
 
 | kind | Responsabilidade (assinatura conceitual) |

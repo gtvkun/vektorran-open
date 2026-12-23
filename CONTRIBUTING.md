@@ -69,7 +69,7 @@ python scripts/gen_cards.py && mkdocs build --strict   # catalog pages + documen
 
 Everything (pathloss, fading, scheduler, traffic, metric, observation, reward, ...) is a
 **component** of a *kind*; see the table in `docs/ARCHITECTURE.md` and the Protocols in
-`src/vektorran/core/interfaces.py` (array shapes and units are fixed there; summarized
+`src/vektorran/core/interfaces/` (array shapes and units are fixed there; summarized
 per kind in `docs/INTERFACES.md`). Each kind has **contract tests** that every component of that
 kind must pass.
 
@@ -124,7 +124,7 @@ kind must pass.
 
 ## 6. Pull requests
 
-* One topic per PR, with tests. Keep the public interfaces in `core/interfaces.py` stable;
+* One topic per PR, with tests. Keep the public interfaces in `core/interfaces/` stable;
   changes there need an issue/discussion first.
 * Code style: ruff (line length 120), type hints, docstrings with units.
 * Add a line to the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md).

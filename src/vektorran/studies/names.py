@@ -158,8 +158,7 @@ def check_override_paths(resolved: Mapping[str, Any], overrides: Mapping[str, An
     component selected by the same overrides, if it changes).
 
     PT-BR: Levanta :class:`StudyError` (com sugestões) para chaves de substituição que não existem no cenário resolvido.
-    Os
-    params de componente são verificados contra os ``Params`` do componente (do componente selecionado pelas mesmas
+    Os params de componente são verificados contra os ``Params`` do componente (do componente selecionado pelas mesmas
     substituições, se ele mudar).
     """
     chosen: dict[str, str | None] = {}

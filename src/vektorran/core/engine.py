@@ -228,8 +228,7 @@ class RxPower:
         interferers on ``active`` [C,B] (None = all cells on all RBs).
 
         PT-BR: ``(signal, interference)`` [U,B] potências recebidas por RB dos enlaces servidores com os interferentes
-        em
-        ``active`` [C,B] (None = todas as células em todos os RBs).
+        em ``active`` [C,B] (None = todas as células em todos os RBs).
         """
         n_u, n_b = serv.shape[0], self.n_rb
         u = np.arange(n_u)
@@ -509,8 +508,7 @@ class Simulator:
         (optional ``on_reset(sim)``), called at the end of every slot.
 
         PT-BR: Registra um callable ``f(report)`` ou um objeto com ``on_slot(report)`` (``on_reset(sim)`` opcional),
-        chamado
-        ao fim de cada slot.
+        chamado ao fim de cada slot.
         """
         self._observers.append(observer)
 
@@ -545,8 +543,7 @@ class Simulator:
         Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`).
 
         PT-BR: Recalcula as colunas [C,U] de grande escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
-        de
-        atualização parcial/periódica (ver :class:`LargeScalePolicy`).
+        de atualização parcial/periódica (ver :class:`LargeScalePolicy`).
         """
         cells, ues, info, lay, L = self.cells, self.ues, self.info, self.layout, self.links
         cols = np.arange(info.n_ues) if ue_idx is None else np.asarray(ue_idx)
@@ -675,8 +672,7 @@ class Simulator:
         cell changed (``link_adaptation.reset_offset``, if provided).
 
         PT-BR: Muda as células servidoras (v1.1): atualiza ``links.serving_cell``, incrementa ``links.version`` (nova
-        seleção
-        no desvanecimento) e zera o offset do OLLA dos UEs cuja célula servidora mudou
+        seleção no desvanecimento) e zera o offset do OLLA dos UEs cuja célula servidora mudou
         (``link_adaptation.reset_offset``, se fornecido).
         """
         new = np.asarray(new_serving, dtype=np.int32)
@@ -700,9 +696,8 @@ class Simulator:
         report. Optional component hooks ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
 
         PT-BR: Efeitos colaterais do handover (rrm.md §7): HARQ da célula de origem esvaziado conforme
-        ``rrm.harq_on_ho``
-        (payload reenfileirado — à la PDCP — ou perdido) e CSI inválida até o próximo report. Hooks opcionais dos
-        componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
+        ``rrm.harq_on_ho`` (payload reenfileirado — à la PDCP — ou perdido) e CSI inválida até o próximo report. Hooks
+        opcionais dos componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
         """
         flush_on_handover(self.harq, self.traffic, ue, self.config.rrm.harq_on_ho, self.slot)
         if self._csi_invalidate is not None:
@@ -841,8 +836,7 @@ class Simulator:
         (``None`` = every cell on every RB). Frequency-flat results are broadcast views.
 
         PT-BR: [U,B] SINR no enlace servidor com interferentes transmitindo em ``active`` [C,B] (``None`` = toda célula
-        em
-        todo RB). Resultados planos em frequência são visões difundidas.
+        em todo RB). Resultados planos em frequência são visões difundidas.
         """
         assert self._rxp is not None
         return self._rxp.sinr(self.ues.serving_cell, active, self.noise_rb_mw)

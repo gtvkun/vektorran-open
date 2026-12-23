@@ -167,8 +167,7 @@ class CqiMapper:
         wideband effective SINR [U,15] [dB] of a per-RB SINR matrix [U,B] (linear).
 
         PT-BR: CQI wideband [U], CQI de sub-banda [U,S] (None se ``subband_size`` for None) e a SINR efetiva wideband
-        [U,15]
-        [dB] de uma matriz de SINR por RB [U,B] (linear).
+        [U,15] [dB] de uma matriz de SINR por RB [U,B] (linear).
         """
         s = np.maximum(np.asarray(sinr_lin, dtype=np.float64), 0.0)
         n_u, n_b = s.shape

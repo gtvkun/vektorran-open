@@ -939,9 +939,8 @@ class SchedulingCore:
         PDB-violation ratio (per arrived packet). NaN for full-buffer traffic.
 
         PT-BR: Estatísticas de pacotes do episódio (após o aquecimento) para os UEs que passaram pelo menos metade do
-        episódio
-        nas células agente: p95 do atraso [ms] dos pacotes entregues, taxa de perda de pacotes e taxa de violação do
-        PDB (por pacote chegado). NaN para tráfego de buffer cheio.
+        episódio nas células agente: p95 do atraso [ms] dos pacotes entregues, taxa de perda de pacotes e taxa de
+        violação do PDB (por pacote chegado). NaN para tráfego de buffer cheio.
         """
         nan = float("nan")
         out = {"delay_p95_ms": nan, "delay_mean_ms": nan, "plr": nan, "pdb_violation_ratio": nan}

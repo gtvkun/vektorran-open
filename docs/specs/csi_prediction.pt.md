@@ -73,7 +73,7 @@ caminho de medição SISO (SINR por RB de todo UE a cada slot).
 ## 4. Kind `csi_predictor`
 
 ```python
-class CsiPredictor(Protocol):                 # core/interfaces.py
+class CsiPredictor(Protocol):                 # core/interfaces/protocols.py
     def update(self, ue: Int[K], t_meas: Int[K], x: Float|Complex[K, F]) -> None
     def predict(self, ue: Int[K], t_target: Int[K] | int) -> Float|Complex[K, F]
     def forget(self, ue: Int[K]) -> None

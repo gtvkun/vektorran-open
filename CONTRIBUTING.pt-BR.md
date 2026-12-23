@@ -71,7 +71,7 @@ python scripts/gen_cards.py && mkdocs build --strict   # páginas do catálogo +
 
 Tudo (perda de percurso, desvanecimento, escalonador, tráfego, métrica, observação,
 recompensa, ...) é um **componente** de um *tipo* (kind); veja a tabela em
-`docs/ARCHITECTURE.md` e os Protocols em `src/vektorran/core/interfaces.py` (formatos de arrays
+`docs/ARCHITECTURE.md` e os Protocols em `src/vektorran/core/interfaces/` (formatos de arrays
 e unidades são fixados ali; resumidos por tipo em `docs/INTERFACES.md`). Cada tipo tem **testes
 de contrato** que todo componente daquele tipo precisa passar.
 
@@ -129,7 +129,7 @@ de contrato** que todo componente daquele tipo precisa passar.
 ## 6. Pull requests
 
 * Um assunto por PR, com testes. Mantenha estáveis as interfaces públicas de
-  `core/interfaces.py`; mudanças ali exigem antes uma issue/discussão.
+  `core/interfaces/`; mudanças ali exigem antes uma issue/discussão.
 * Estilo de código: ruff (linhas de até 120 caracteres), anotações de tipo, docstrings com
   unidades.
 * Acrescente uma linha na seção `[Unreleased]` do [CHANGELOG.md](CHANGELOG.md).

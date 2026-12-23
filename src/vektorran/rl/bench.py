@@ -159,8 +159,7 @@ def shared_policy(predict: Any) -> Any:
     observation of a centralized multi-cell environment (parameter sharing at evaluation).
 
     PT-BR: Aplica uma política por célula ``predict(obs_cell) -> action_cell`` linha a linha à observação empilhada de
-    um
-    ambiente multicelular centralizado (compartilhamento de parâmetros na avaliação).
+    um ambiente multicelular centralizado (compartilhamento de parâmetros na avaliação).
     """
     import numpy as np
 

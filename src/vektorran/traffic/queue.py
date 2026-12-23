@@ -307,8 +307,7 @@ class PacketQueue:
         Also advances the ARQ clock (:meth:`tick`).
 
         PT-BR: Descarta pacotes inteiramente na fila cujo prazo passou (``slot > ddl_slot``). Também avança o relógio do
-        ARQ
-        (:meth:`tick`).
+        ARQ (:meth:`tick`).
         """
         self.tick(slot)
         rows = np.flatnonzero((self.count > 0) & ~self.full_buffer)
@@ -457,8 +456,7 @@ class PacketQueue:
         optional completion slot per segment (a packet ends at the latest of its segments).
 
         PT-BR: Finaliza os pacotes tocados pelos segmentos ``sel``; descarta os segmentos. ``seg_slot`` [len(sel)] slot
-        de
-        conclusão opcional por segmento (um pacote termina no mais tardio dos seus segmentos).
+        de conclusão opcional por segmento (um pacote termina no mais tardio dos seus segmentos).
         """
         ue, q = self.seg["ue"][sel], self.seg["q"][sel]
         end_slot = None if seg_slot is None else np.asarray(seg_slot, dtype=np.int64)[q >= 0]
@@ -507,8 +505,7 @@ class PacketQueue:
         the packet delay ends at that slot instead of the feedback slot ``slot``.
 
         PT-BR: ACK dos TBs ``tb_id`` [K]. Com ``tx_slot`` [K] (slot da transmissão bem-sucedida) o atraso do pacote
-        termina
-        nesse slot em vez do slot de feedback ``slot``.
+        termina nesse slot em vez do slot de feedback ``slot``.
         """
         sel = self._segments(ue, tb_id)
         if sel.size == 0:
@@ -552,8 +549,7 @@ class PacketQueue:
         unsent rest of their packets.
 
         PT-BR: Descarta os segmentos ``sel`` (já removidos dos contadores em trânsito/retidos) e o resto não enviado dos
-        seus
-        pacotes.
+        seus pacotes.
         """
         u, q, b = self.seg["ue"][sel], self.seg["q"][sel], self.seg["bits"][sel]
         np.add.at(self.dropped_bits[:, code], u, b)

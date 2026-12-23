@@ -195,8 +195,7 @@ def group_by(index: Array, n_groups: int) -> tuple[Array, Array]:
     (``starts`` has ``n_groups + 1`` entries).
 
     PT-BR: Utilitário de agrupamento estável: devolve ``(order, starts)`` tais que ``index[order]`` está ordenado e o
-    grupo
-    ``g`` ocupa ``order[starts[g]:starts[g+1]]`` (``starts`` tem ``n_groups + 1`` entradas).
+    grupo ``g`` ocupa ``order[starts[g]:starts[g+1]]`` (``starts`` tem ``n_groups + 1`` entradas).
     """
     order = np.argsort(index, kind="stable")
     counts = np.bincount(index, minlength=n_groups)

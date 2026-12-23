@@ -83,8 +83,7 @@ def to_onnx(
     to ``path``; returns ``{"path", "sidecar", "max_abs_err", "n_check"}``.
 
     PT-BR: Exporta ``model`` para ``env`` (um ``VektorRanEnv``, uma célula agente, observação em array) em ``path``;
-    devolve
-    ``{"path", "sidecar", "max_abs_err", "n_check"}``.
+    devolve ``{"path", "sidecar", "max_abs_err", "n_check"}``.
     """
     import torch
     from gymnasium import spaces

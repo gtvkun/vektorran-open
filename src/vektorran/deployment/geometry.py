@@ -84,8 +84,7 @@ def hex_site_axial(n_rings: int) -> tuple[Array, Array]:
     counter-clockwise starting at azimuth 0°, then ring 2, ... (``deployment.md`` §4.1).
 
     PT-BR: Coordenadas axiais dos S sítios em ordem canônica: centro, depois o anel 1 em sentido anti-horário a partir
-    do
-    azimute 0°, depois o anel 2, ... (``deployment.md`` §4.1).
+    do azimute 0°, depois o anel 2, ... (``deployment.md`` §4.1).
     """
     qs, rs = [], []
     for q in range(-n_rings, n_rings + 1):

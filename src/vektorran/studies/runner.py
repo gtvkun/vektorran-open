@@ -367,8 +367,7 @@ class StudyResult:
         sweep parameters as coordinates along ``variant``.
 
         PT-BR: ``xarray.Dataset`` com dims ``(variant, seed)``; uma variável por métrica + ``wall_s``; parâmetros da
-        varredura
-        como coordenadas ao longo de ``variant``.
+        varredura como coordenadas ao longo de ``variant``.
         """
         import xarray as xr
 
@@ -388,8 +387,7 @@ class StudyResult:
         (same-seed) difference to the baseline variant (CRN).
 
         PT-BR: ``{variant: {metric: {mean, ci, std, n[, diff, diff_ci]}}}``; ``diff`` é a diferença pareada (mesma
-        semente)
-        para a variante de referência (CRN).
+        semente) para a variante de referência (CRN).
         """
         metrics = list(metrics or self.metrics)
         base_i = next((i for i, v in enumerate(self.variants) if v.label == self.baseline), None)
