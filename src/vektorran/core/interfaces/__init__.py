@@ -111,6 +111,7 @@ from vektorran.core.interfaces.protocols import (
     RisControl,
     Scheduler,
     Shadowing,
+    SliceAllocator,
     Traffic,
     UlPowerControl,
 )
@@ -161,6 +162,7 @@ __all__ = [
     "Scheduler",
     "Shadowing",
     "SinrMeasurement",
+    "SliceAllocator",
     "SlotContext",
     "SlotReport",
     "SystemInfo",

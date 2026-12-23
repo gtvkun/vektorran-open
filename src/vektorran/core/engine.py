@@ -324,6 +324,11 @@ class Simulator:
         comps: dict[str, Component] = {}
         for path, kind, spec in cfg.components():
             comps[path] = self._make(kind, spec)
+        if cfg.slicing is not None:  # RAN slicing: wrap the DL scheduler (docs/specs/slicing.md)
+            # PT: fatiamento da RAN: envolve o escalonador de DL (docs/specs/slicing.md)
+            from vektorran.slicing.hook import wrap_scheduler
+
+            comps["mac.scheduler"] = wrap_scheduler(cfg, comps)
         self.components = comps
         # the registry builds plain ``Component`` objects; each slot is typed by the Protocol of its kind
         # (``core.interfaces``), which the catalog contract tests check at run time

@@ -23,6 +23,7 @@ bater exatamente com a mesma versão e a mesma semente.
 | 13 | [Superfícies inteligentes reconfiguráveis (RIS)](13-ris.md) | `6g_ris_uma`, `6g_ris_drl` | ~1 min (6 execuções de 300 slots) |
 | 14 | [Redes não terrestres (NTN)](14-ntn.md) | `ntn_leo600`, `ntn_geo` | ~2 min |
 | 15 | [Projeto assistido por LLM: escalonadores e recompensas evoluídos](15-llm-design.md) | `vektor llm` (mock offline) | ~1,5 min (evolução) + ~2 min (projeto de recompensa) |
+| 16 | [Fatiamento da RAN](16-slicing.md) | `slicing_embb_urllc`, `drl_slicing` | ~3 min (4 execuções de 600 slots + 9 execuções de 300 slots) |
 
 Rode cada script a partir da raiz do repositório (`python examples/...`) depois de
 `pip install -e ".[dev]"`. Os gráficos precisam do matplotlib (`pip install matplotlib`).

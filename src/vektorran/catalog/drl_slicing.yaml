@@ -1,0 +1,22 @@
+# DRL benchmark for inter-slice resource allocation (docs/specs/slicing.md §6, tutorial 16-slicing).
+# slicing_embb_urllc with the shares of the slices of cell 0 set by an agent: slicing.allocator
+# external, RL action `slice_shares` (Box(-1,1,(2,)), shares = softmax(2a), suited to DDPG/TD3/SAC),
+# observation `slice_features` (Box(0,1,(2,8))) and reward = SLA satisfaction + 0.5 x cell throughput.
+# PRBs a slice leaves unused are lent to the other one (share_unused). Other cells keep equal shares.
+extends: slicing_embb_urllc
+name: drl_slicing
+description: RL scenario, agent-controlled slice shares (eMBB / URLLC) in cell 0, reward = SLA + throughput.
+simulation:
+  n_slots: 600
+slicing:
+  allocator:
+    name: external
+    params: {share_unused: true}
+rl:
+  action: {name: slice_shares, params: {mapping: softmax, kappa: 2.0}}
+  observation: slice_features
+  reward: {terms: {slice_sla: 1.0, throughput: 0.5}}  # `terms` replaces the inherited pf_utility reward
+  agent_cells: [0]
+  decision_period: 5
+  episode_slots: 500
+  warmup_slots: 100

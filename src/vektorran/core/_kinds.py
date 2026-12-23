@@ -37,4 +37,5 @@ KIND_NAMES: tuple[str, ...] = (
     "duplex",
     "bsr",
     "ris_control",  # v1.8 (docs/specs/ris.md)
+    "slice_allocator",  # RAN slicing (docs/specs/slicing.md)
 )

@@ -463,6 +463,115 @@ class RisConfig(_Section):
 # PT: ---------------------------------------------------------- FIM RIS
 
 
+# ---------------------------------------------------------------- BEGIN SLICING (docs/specs/slicing.md)
+# PT: ---------------------------------------------------------- INÍCIO FATIAMENTO (docs/specs/slicing.md)
+#: Standardized SST values (TS 23.501 §5.15.2.2, Table 5.15.2.2-1) of the slice types.
+# PT: Valores de SST padronizados (TS 23.501 §5.15.2.2, Tabela 5.15.2.2-1) dos tipos de fatia.
+SLICE_SST: dict[str, int] = {"eMBB": 1, "URLLC": 2, "mMTC": 3, "V2X": 4}
+
+
+class SliceConfig(_Section):
+    """One RAN slice (``docs/specs/slicing.md`` §2): identity (S-NSSAI-like), UE mapping, per-slice
+    scheduler, RRM policy ratios (TS 28.541 ``RRMPolicyRatio``, as fractions) and SLA targets.
+
+    UE mapping, highest precedence first: ``ues`` (global UE indices), ``groups`` (traffic groups of a
+    ``mix`` traffic model, by name or index), ``five_qi``; UEs matched by no slice go to ``slicing.default_slice``
+    (default: the first slice without a mapping, else the first slice).
+
+    PT-BR: Uma fatia da RAN (``docs/specs/slicing.md`` §2): identidade (tipo S-NSSAI), mapeamento de UEs,
+    escalonador por fatia, razões da política de RRM (``RRMPolicyRatio`` da TS 28.541, como frações) e metas de
+    SLA.
+
+    Mapeamento de UEs, maior precedência primeiro: ``ues`` (índices globais de UE), ``groups`` (grupos de tráfego
+    de um modelo de tráfego ``mix``, por nome ou índice), ``five_qi``; UEs sem fatia vão para ``slicing.default_slice``
+    (padrão: a primeira fatia sem mapeamento, senão a primeira).
+    """
+
+    name: str = Field(..., min_length=1, description="Slice name (unique).")
+    type: Literal["eMBB", "URLLC", "mMTC", "V2X", "custom"] = Field(
+        "eMBB", description="Slice/service type (TS 23.501 §5.15.2.2)."
+    )
+    sst: int | None = Field(None, ge=0, le=255, description="SST of the S-NSSAI (None = standardized value of type).")
+    sd: str | None = Field(None, pattern=r"^[0-9A-Fa-f]{6}$", description="Slice differentiator (24 bits, hex).")
+    ues: list[int] | None = Field(None, description="Global UE indices of the slice.")
+    groups: list[str | int] | None = Field(None, description="Traffic groups (name or index) of the slice.")
+    five_qi: list[int] | None = Field(None, description="5QIs mapped to the slice.")
+    scheduler: ComponentSpec | None = Field(None, description="Intra-slice scheduler (None = mac.scheduler).")
+    share: float | None = Field(None, ge=0, le=1, description="Fixed PRB share (allocator static; None = equal).")
+    min_ratio: float = Field(0.0, ge=0, le=1, description="rRMPolicyMinRatio (prioritized + dedicated) as a fraction.")
+    max_ratio: float = Field(1.0, ge=0, le=1, description="rRMPolicyMaxRatio as a fraction.")
+    dedicated_ratio: float = Field(0.0, ge=0, le=1, description="rRMPolicyDedicatedRatio as a fraction.")
+    priority: int = Field(0, description="Higher first when unused PRBs are shared and under overload.")
+    weight: float = Field(1.0, gt=0, description="Weight of the slice when PRBs are shared (sla_dynamic, reward).")
+    thpt_per_ue_bps: float | None = Field(
+        None, ge=0, description="SLA: guaranteed DL throughput per active UE.", json_schema_extra={"unit": "bit/s"}
+    )
+    thpt_per_slice_bps: float | None = Field(
+        None,
+        ge=0,
+        description="SLA: guaranteed DL throughput of the slice per cell.",
+        json_schema_extra={"unit": "bit/s"},
+    )
+    max_delay_ms: float | None = Field(
+        None, gt=0, description="SLA: RAN delay budget (HOL delay).", json_schema_extra={"unit": "ms"}
+    )
+
+    @model_validator(mode="after")
+    def _ratios(self) -> SliceConfig:
+        if not self.dedicated_ratio <= self.min_ratio <= self.max_ratio:
+            raise ValueError(
+                f"slice {self.name!r}: need dedicated_ratio <= min_ratio <= max_ratio "
+                f"(TS 28.541 RRMPolicyRatio), got {self.dedicated_ratio}, {self.min_ratio}, {self.max_ratio}"
+            )
+        if self.sst is None:
+            self.sst = SLICE_SST.get(self.type)
+        return self
+
+    def has_mapping(self) -> bool:
+        """True if the slice lists UEs, groups or 5QIs.
+
+        PT-BR: True se a fatia lista UEs, grupos ou 5QIs.
+        """
+        return bool(self.ues or self.groups or self.five_qi)
+
+
+class SlicingConfig(_Section):
+    """RAN slicing section (``docs/specs/slicing.md``): the slices, the inter-slice PRB allocator (kind
+    ``slice_allocator``) and its decision period. ``None`` (default) = no slicing: the configured scheduler
+    runs unchanged (bit-exact). When set, the engine wraps the scheduler into ``scheduler/sliced``: one
+    instance of the intra-slice scheduler per slice inside the PRB budget of the slice.
+
+    PT-BR: Seção de fatiamento da RAN (``docs/specs/slicing.md``): as fatias, o alocador de PRBs entre fatias
+    (kind ``slice_allocator``) e o seu período de decisão. ``None`` (padrão) = sem fatiamento: o escalonador
+    configurado roda inalterado (idêntico bit a bit). Quando definida, o motor envolve o escalonador em
+    ``scheduler/sliced``: uma instância do escalonador intra-fatia por fatia dentro do orçamento de PRBs da fatia.
+    """
+
+    slices: list[SliceConfig] = Field(..., min_length=1, description="The slices (order = PRB order of the regions).")
+    allocator: ComponentSpec = _spec("static")
+    period_slots: int = Field(1, ge=1, description="Slots between two allocator decisions.")
+    default_slice: str | None = Field(
+        None, description="Slice of the unmapped UEs (None = the first slice without a mapping, else the first)."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> SlicingConfig:
+        names = [s.name for s in self.slices]
+        if len(set(names)) != len(names):
+            raise ValueError(f"slicing: slice names must be unique, got {names}")
+        if self.default_slice is not None and self.default_slice not in names:
+            raise ValueError(f"slicing.default_slice {self.default_slice!r} is not a slice ({names})")
+        for key in ("min_ratio", "dedicated_ratio", "share"):
+            tot = sum(float(getattr(s, key) or 0.0) for s in self.slices)
+            if tot > 1.0 + 1e-9:
+                raise ValueError(f"slicing: the {key} of the slices sum to {tot:g} > 1 (TS 28.541 RRMPolicyRatio)")
+        return self
+
+
+# ---------------------------------------------------------------- END SLICING
+# PT: ---------------------------------------------------------- FIM FATIAMENTO
+
+
 DEFAULT_UE_FIELDS = ["served_bits", "n_rb", "sinr_eff_db", "wideband_sinr_db", "serving_cell"]
 DEFAULT_CELL_FIELDS = ["rb_used", "served_bits"]
 
@@ -507,6 +616,9 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     ("uplink.traffic", "traffic"),
     # v1.8 RIS (only when ScenarioConfig.ris is set) / PT: v1.8 RIS (só quando ScenarioConfig.ris está definido)
     ("ris.control", "ris_control"),
+    # RAN slicing (only when ScenarioConfig.slicing is set)
+    # PT: fatiamento da RAN (só quando ScenarioConfig.slicing está definido)
+    ("slicing.allocator", "slice_allocator"),
 )
 
 
@@ -550,6 +662,9 @@ class ScenarioConfig(_Section):
     # BEGIN RIS (v1.8) / PT: INÍCIO RIS (v1.8)
     ris: RisConfig | None = Field(None, description="v1.8: reconfigurable intelligent surfaces (docs/specs/ris.md).")
     # END RIS / PT: FIM RIS
+    # BEGIN SLICING / PT: INÍCIO FATIAMENTO
+    slicing: SlicingConfig | None = Field(None, description="RAN slicing (docs/specs/slicing.md).")
+    # END SLICING / PT: FIM FATIAMENTO
     rl: dict[str, Any] = Field(
         default_factory=dict,
         description=(
@@ -573,6 +688,14 @@ class ScenarioConfig(_Section):
                 _validate_spec(spec, kind, path)
         for i, spec in enumerate(self.metrics):
             _validate_spec(spec, "metric", f"metrics[{i}]")
+        if self.slicing is not None:  # intra-slice schedulers / PT: escalonadores intra-fatia
+            if self.link == "ul":
+                raise ValueError("slicing: only the downlink is sliced (link: dl or both)")
+            if self.mac.scheduler.name == "sliced":
+                raise ValueError("slicing: give the slices either in the slicing: section or as mac.scheduler: sliced")
+            for i, sl in enumerate(self.slicing.slices):
+                if sl.scheduler is not None:
+                    _validate_spec(sl.scheduler, "scheduler", f"slicing.slices[{i}].scheduler")
         if self.channel.scenario is not None:
             from vektorran.core import scenarios as scn
 
@@ -632,6 +755,8 @@ class ScenarioConfig(_Section):
             d.pop("uplink", None)
         if d.get("ris") is None:  # v1.8 key only when used / PT: chave da v1.8 só quando usada
             d.pop("ris", None)
+        if d.get("slicing") is None:  # slicing key only when used / PT: chave de fatiamento só quando usada
+            d.pop("slicing", None)
         return d
 
     def to_yaml(self) -> str:
