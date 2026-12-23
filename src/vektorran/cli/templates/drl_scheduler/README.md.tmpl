@@ -26,6 +26,7 @@ python train.py --quick                        # 1–2 min smoke run of the whol
 python evaluate.py runs/ddpg_s0_quick/best_model.zip --quick
 
 python train.py --algo ddpg --steps 100000     # a real run (hours on a laptop CPU)
+python train.py --algo ddpg --steps 100000 --n-envs 4   # same, 4 parallel environments
 python evaluate.py runs/ddpg_s0/best_model.zip # report in eval/ddpg_s0/report.md
 python export_onnx.py runs/ddpg_s0/best_model.zip
 ```

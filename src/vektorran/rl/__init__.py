@@ -11,7 +11,8 @@ Importing this package registers the Gymnasium environment ``VektorRAN/Schedulin
   ``delay_violation``, ``delay_norm``, ``drops``, ``gbr_deficit``, ``bler``, ``rb_usage``, ``invalid``.
 
 Environments and tools (lazy attributes): :class:`VektorRanEnv` (Gymnasium),
-:class:`VektorRanParallelEnv` (PettingZoo), :func:`make_env`, :func:`evaluate`,
+:class:`VektorRanParallelEnv` (PettingZoo), :func:`make_env`,
+:func:`make_vec_env` (N parallel envs for gymnasium / SB3, :mod:`.vec`), :func:`evaluate`,
 :class:`LagrangianWrapper`, :class:`ScalarizeReward`, :func:`record_dataset`,
 :func:`load_dataset`, :func:`to_onnx`, :func:`load_model` (SB3 checkpoints, :mod:`.sb3`);
 scheduler ``onnx`` (:mod:`.onnx_scheduler`).
@@ -26,7 +27,8 @@ PT-BR: Aprendizado por reforço para pesquisa em escalonadores. Para desenvolver
 escalonador DRL (``vektor new drl-scheduler <nome>``): classes base de observação, recompensa e
 ação (:mod:`.extend`), verificações de contrato (:mod:`vektorran.testing.rl`), depuração
 (:mod:`.debug`), avaliação num protocolo de benchmark contra todas as referências
-(:mod:`.harness`), leitura de execuções de treino para o monitor da GUI (:mod:`.monitor`) e atores
+(:mod:`.harness`), ambientes paralelos para treino (:func:`make_vec_env`,
+:mod:`.vec`), leitura de execuções de treino para o monitor da GUI (:mod:`.monitor`) e atores
 por UE compartilhados para o SB3 (:mod:`.policies`).
 """
 
@@ -53,6 +55,9 @@ _LAZY = {
     "graph_to_pyg": "vektorran.rl.observations",
     "cell_view": "vektorran.rl.view",
     "load_model": "vektorran.rl.sb3",
+    "make_vec_env": "vektorran.rl.vec",
+    "make_env_fns": "vektorran.rl.vec",
+    "VecEnvWorkerError": "vektorran.rl.vec",
 }
 
 

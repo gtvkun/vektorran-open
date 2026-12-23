@@ -4,6 +4,7 @@
     python train.py --algo ddpg --steps 100000 --seed 0
     python train.py --algo custom           # the pure-PyTorch DDPG of agent.py
     python train.py --seed-pool 16          # cycle 16 training seeds, resets from snapshots
+    python train.py --n-envs 4              # 4 parallel environments (subprocesses)
 
 Every ``--eval-every`` steps the deterministic policy and proportional fair are evaluated on the
 benchmark's validation seeds (benchmark reward); ``best_model`` keeps the best validation
@@ -22,6 +23,12 @@ post-warm-up state of its seeds (``reset_cache``) so every evaluation after the 
 them in a few tens of ms. ``--seed-pool N`` does the same for training with N cycled seeds (about
 50 MB of memory per seed; only N channel realizations: for fast iterations, confirm on all seeds).
 
+``--n-envs N`` (SB3 algorithms) collects experience from N environments in subprocesses
+(:func:`vektorran.rl.vec.make_vec_env`): each one cycles its own disjoint share of the training
+seeds, ``--steps`` still counts transitions of all envs, off-policy algorithms take one gradient
+step per collected transition (``gradient_steps=-1``) and ``monitor.csv`` gathers the episodes
+of all envs. Throughput scales up to about the number of physical cores (``vektor rl bench``).
+
 PT-BR: Treina o escalonador {{name}}.
 
 A cada ``--eval-every`` passos a política determinística e o proportional fair são avaliados
@@ -33,7 +40,12 @@ melhor retorno de validação. Pasta da execução ``runs/<algo>_s<semente>[_qui
 "Training monitor" mostra as curvas ao vivo. Resets são caros (~2 s): o ambiente de
 validação guarda o estado pós-aquecimento das suas sementes (``reset_cache``), e ``--seed-pool N``
 faz o mesmo no treino com N sementes em ciclo (~50 MB de memória por semente; só N realizações
-de canal: para iterações rápidas, confirme com todas as sementes).
+de canal: para iterações rápidas, confirme com todas as sementes). ``--n-envs N`` (algoritmos
+SB3) coleta experiência de N ambientes em subprocessos (:func:`vektorran.rl.vec.make_vec_env`):
+cada um percorre a sua parte disjunta das sementes de treino, ``--steps`` continua contando
+transições de todos os ambientes, algoritmos off-policy dão um passo de gradiente por transição
+coletada (``gradient_steps=-1``) e ``monitor.csv`` reúne os episódios de todos os ambientes. A
+vazão escala até cerca do número de núcleos físicos (``vektor rl bench``).
 """
 
 from __future__ import annotations
@@ -93,7 +105,11 @@ def main(argv=None):
     ap.add_argument("--fresh", action="store_true", help="delete the run folder and start over")
     ap.add_argument("--seed-pool", type=int, default=0,
                     help="cycle only N training seeds and restore their resets from snapshots (0 = all seeds)")  # fmt: skip
+    ap.add_argument("--n-envs", type=int, default=1,
+                    help="parallel training environments in subprocesses (SB3 algorithms)")  # fmt: skip
     a = ap.parse_args(argv)
+    if a.n_envs < 1 or (a.n_envs > 1 and a.algo == "custom"):
+        ap.error("--n-envs must be >= 1, and 1 with --algo custom (it steps a single environment)")
     if a.quick:
         a.steps, a.eval_every, a.n_val = QUICK["steps"], QUICK["eval_every"], QUICK["n_val"]
     short = {k: QUICK[k] for k in ("episode_slots", "warmup_slots")} if a.quick else {}
@@ -123,14 +139,26 @@ def main(argv=None):
         print(f"{out}: already trained for {state['step']} steps (use a larger --steps or --fresh)")
         return out
 
-    train_env = VektorRanEnv(str(ENV_YAML), reset_cache=max(a.seed_pool, 0), **short)
-    env = SeedCycle(train_env, seeds, start=state["episodes"] if resume else 0)
-    env = Monitor(env, str(out / "monitor.csv"), override_existing=not resume)
+    vec = a.n_envs > 1
+    if vec:
+        # N subprocess envs, each cycling a disjoint share of `seeds` (resume: per-env counters)
+        # PT-BR: N ambientes em subprocessos, cada um percorrendo uma parte disjunta de `seeds`
+        from vektorran.rl.vec import make_vec_env
+
+        ep = state.get("episodes") if resume else None
+        start = ep if isinstance(ep, list) and len(ep) == a.n_envs else 0
+        env = make_vec_env(str(ENV_YAML), a.n_envs, a.seed, backend="sb3", seeds=seeds, shuffle=False,
+                           seed_pool=a.seed_pool or None, start=start, monitor=str(out / "monitor.csv"),
+                           monitor_append=resume, **short)  # fmt: skip
+    else:
+        train_env = VektorRanEnv(str(ENV_YAML), reset_cache=max(a.seed_pool, 0), **short)
+        env = SeedCycle(train_env, seeds, start=state["episodes"] if resume else 0)
+        env = Monitor(env, str(out / "monitor.csv"), override_existing=not resume)
     # validation seeds are reset again at every evaluation: keep their post-warm-up snapshots
     # PT-BR: as sementes de validação são reiniciadas a cada avaliação: guarda os snapshots pós-aquecimento
     val_env = bench_env(bench, ENV_YAML, reset_cache=len(val_seeds), **short)
     print(f"{a.algo} on {bench} (env.yaml), {a.steps} steps, obs {env.observation_space.shape}, "
-          f"action {env.action_space.shape}, run folder {out}")  # fmt: skip
+          f"action {env.action_space.shape}, {a.n_envs} env(s), run folder {out}")  # fmt: skip
 
     # ---- model (new or resumed) / PT-BR: modelo (novo ou retomado)
     if resume:
@@ -148,7 +176,9 @@ def main(argv=None):
         done, best, wall = state["step"], state["best"], state["wall_s"]
         print(f"resumed at step {done}")
     else:
-        model = make_agent(a.algo, env, seed=a.seed, quick=a.quick)
+        # with N envs: one gradient step per collected transition / PT-BR: com N ambientes: um passo por transição
+        extra = {"gradient_steps": -1} if vec and a.algo in ("ddpg", "td3", "sac") else {}
+        model = make_agent(a.algo, env, seed=a.seed, quick=a.quick, **extra)
         done, best, wall = 0, -np.inf, 0.0
     if a.algo == "custom":
         model.set_env(env)
@@ -192,7 +222,8 @@ def main(argv=None):
         t0 = time.time()
         model.learn(n, reset_num_timesteps=False)
         wall += time.time() - t0
-        done += n
+        # N envs collect in multiples of N / PT-BR: N ambientes coletam em múltiplos de N
+        done = int(model.num_timesteps) if vec else done + n
         # validation / PT-BR: validação
         got = {s: run_episode(val_env, model, s) for s in val_seeds}
         ret = float(np.mean([got[s]["return"] for s in val_seeds]))
@@ -214,10 +245,12 @@ def main(argv=None):
             model.save(str(out / "ckpt_model.zip"))
             if hasattr(model, "save_replay_buffer"):
                 model.save_replay_buffer(str(out / "ckpt_replay.pkl"))
-        episodes = env.env.k if hasattr(env, "env") else 0
+        episodes = [int(k) for k in env.get_attr("k")] if vec else (env.env.k if hasattr(env, "env") else 0)
         ck = {"algo": a.algo, "step": done, "episodes": episodes, "best": best, "wall_s": wall}
         (out / "ckpt.json").write_text(json.dumps(ck), encoding="utf-8")
     model.save(str(out / f"final_model{ext}"))
+    if vec:
+        env.close()
     print(f"done: best validation return {best:.3f} -> {out / ('best_model' + ext)}")
     print(f"next: python evaluate.py {out / ('best_model' + ext)}{' --quick' if a.quick else ''}")
     return out

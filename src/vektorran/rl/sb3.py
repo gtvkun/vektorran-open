@@ -189,22 +189,52 @@ def train(
     gamma: float | None = None,
     noise: float = 0.1,
     onnx: bool = True,
+    n_envs: int = 1,
     **model_kwargs: Any,
 ) -> dict[str, Any]:
     """Train ``algo`` for ``steps`` environment steps; save ``<out>/<algo>.zip`` (and
     ``<out>/actor.onnx`` when ``onnx`` and the ``[onnx]`` extra is installed). Returns
     ``{"model", "path", "onnx", "seconds"}``.
 
+    ``n_envs > 1`` collects experience from ``n_envs`` subprocess environments
+    (:func:`vektorran.rl.vec.make_vec_env`, SB3 backend, disjoint seed shards of ``0..999``,
+    ``<out>/monitor.csv``); ``steps`` still counts environment steps of all envs. Off-policy
+    algorithms then default to ``gradient_steps=-1`` (one gradient step per collected
+    transition, the same update-to-data ratio as one env). Call it under
+    ``if __name__ == "__main__":`` on Windows / macOS (``spawn``).
+
     PT-BR: Treina ``algo`` por ``steps`` passos de ambiente; salva ``<out>/<algo>.zip`` (e ``<out>/actor.onnx`` quando
     ``onnx`` e o extra ``[onnx]`` estão instalados). Devolve ``{"model", "path", "onnx", "seconds"}``.
+    ``n_envs > 1`` coleta experiência de ``n_envs`` ambientes em subprocessos (:func:`vektorran.rl.vec.make_vec_env`,
+    backend SB3, fatias disjuntas das sementes ``0..999``, ``<out>/monitor.csv``); ``steps`` continua contando passos
+    de ambiente de todos os ambientes. Algoritmos off-policy passam a usar ``gradient_steps=-1`` por padrão (um passo
+    de gradiente por transição coletada, a mesma razão atualização/dados de um ambiente). Chame sob
+    ``if __name__ == "__main__":`` no Windows / macOS (``spawn``).
     """
     import torch
 
     torch.set_num_threads(1)
-    env = seeded_env(env_kwargs)
+    if int(n_envs) > 1:
+        from vektorran.rl.vec import make_vec_env
+
+        kw = dict(env_kwargs)
+        scenario = kw.pop("scenario", "drl_small")
+        mon = None
+        if out is not None:
+            Path(out).mkdir(parents=True, exist_ok=True)
+            mon = str(Path(out) / "monitor.csv")
+        env = make_vec_env(scenario, int(n_envs), seed, backend="sb3", monitor=mon or True, **kw)
+        if algo.lower() in OFF_POLICY:
+            model_kwargs.setdefault("gradient_steps", -1)
+    else:
+        env = seeded_env(env_kwargs)
     model = make_model(algo, env, seed=seed, gamma=gamma, noise=noise, **model_kwargs)
     t0 = time.perf_counter()
-    model.learn(total_timesteps=int(steps), progress_bar=False)
+    try:
+        model.learn(total_timesteps=int(steps), progress_bar=False)
+    finally:
+        if int(n_envs) > 1:
+            env.close()
     info: dict[str, Any] = {"model": model, "path": None, "onnx": None, "seconds": time.perf_counter() - t0}
     if out is not None:
         out = Path(out)

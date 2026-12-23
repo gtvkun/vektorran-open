@@ -387,6 +387,12 @@ def test_scaffold_end_to_end(tmp_path):
     curve = (root / "runs" / "ddpg_s0_quick" / "val_curve.csv").read_text().splitlines()
     assert curve[0].startswith("step,") and len(curve) == 3
     assert "already trained" in run("train.py", "--quick")  # resume logic: nothing left to do
+    # parallel training envs (subprocesses, spawn on Windows) / PT: ambientes de treino paralelos
+    vec = root / "runs" / "vec"
+    assert "2 env(s)" in run("train.py", "--quick", "--n-envs", "2", "--out", str(vec))
+    assert len((vec / "val_curve.csv").read_text().splitlines()) == 3
+    assert len(json.loads((vec / "ckpt.json").read_text())["episodes"]) == 2
+    assert (vec / "monitor.csv").read_text().count("\n") > 2
     model = root / "runs" / "ddpg_s0_quick" / "best_model.zip"
     run("evaluate.py", str(model), "--quick")
     assert (root / "eval" / "ddpg_s0_quick" / "paired.csv").is_file()

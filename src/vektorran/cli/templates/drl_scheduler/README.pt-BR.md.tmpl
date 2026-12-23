@@ -25,6 +25,7 @@ python train.py --quick                        # execução rápida (1–2 min) 
 python evaluate.py runs/ddpg_s0_quick/best_model.zip --quick
 
 python train.py --algo ddpg --steps 100000     # uma execução de verdade (horas numa CPU de notebook)
+python train.py --algo ddpg --steps 100000 --n-envs 4   # idem, 4 ambientes paralelos
 python evaluate.py runs/ddpg_s0/best_model.zip # relatório em eval/ddpg_s0/report.md
 python export_onnx.py runs/ddpg_s0/best_model.zip
 ```
