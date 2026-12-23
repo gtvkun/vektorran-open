@@ -29,7 +29,7 @@ obs, reward, terminated, truncated, info = env.step(action)
 
 | Aspect | Specification |
 |---|---|
-| `reset(seed, options)` | recreates the `Simulator` with `seed` (root SeedSequence); `options["scenario_overrides"]` allows domain randomization; runs `warmup_slots` with the default scheduler (`warmup_scheduler="pf"`) to fill queues/averages; returns the obs of the 1st decision slot |
+| `reset(seed, options)` | recreates the `Simulator` with `seed` (root SeedSequence); `options["scenario_overrides"]` allows domain randomization; runs `warmup_slots` with the default scheduler (`warmup_scheduler="pf"`) to fill queues/averages; returns the obs of the 1st decision slot; with `reset_cache` a repeated seed is restored from a post-warm-up snapshot (§2.3) |
 | `step(a)` | applies `a` to the `agent_cells` cells (the others use `default_scheduler`), advances `decision_period` slots (steps 1–10 of the slot), accumulates the reward (sum, or mean with `reward_aggregation="mean"`; §2.1), returns the obs of the next slot |
 | Episode | `episode_slots` (default 1000); `terminated=False` always (continuing task); `truncated=True` at the end. Correct bootstrapping requires the agent to treat truncation ≠ termination (Gymnasium ≥ 0.26 API) |
 | `info` | `action_mask`, `reward_terms` (dict), `reward_vec` (np.ndarray, multi-objective), `costs` (CMDP), `invalid_actions` (count), `rb_owner`, `t`, `slot`, `slot_type`, `ue_ids`, `skipped_slots` (§2.1–2.2) |
@@ -73,6 +73,68 @@ obs, reward, terminated, truncated, info = env.step(action)
   scheduler; `"neutral"` or a callable `(obs_list, info) -> actions` (also
   `reset(options={"warmup_policy": ...})`) runs the warm-up as agent decisions that count
   neither in `t` nor in the episode statistics.
+
+### 2.2.1 Non-agent cells (`cells=` of the configured scheduler)
+The cells outside `agent_cells` keep the configured scheduler, called as
+`allocate(ctx, cells=<non-agent mask>)` (`MetricScheduler` and subclasses; schedulers without the
+argument, e.g. `mu_sus`, get a full `allocate(ctx)`). The agent cells are therefore not scheduled
+twice: no phantom link adaptation, OLLA `last_mcs` update or stateful `post_allocate` for rows that
+the materializer overwrites. `step_scheduler` calls its scheduler with the agent-cell mask in the
+same way. **Results changed** with respect to the versions that ran the full base allocation
+(stateful link adaptation in the agent cells no longer sees that allocation); the neutral action
+still reproduces a PF simulation bit-exactly (tested).
+
+### 2.3 Fast resets: post-warm-up snapshots (`reset_cache`)
+A cold `reset(seed)` rebuilds every component (deployment, shadowing maps, fading) and runs the
+warm-up: about 2 s on `drl_small`, against ~15 ms per step. `reset_cache=N` keeps the state right
+after the warm-up of the last `N` seeds (`copy.deepcopy` of the simulator, the RL components and
+the episode statistics; LRU). A later `reset` with one of those seeds (and the same scenario
+overrides and non-callable `warmup_policy`) restores a copy instead: **the episode is identical**
+to the one of a cold reset (observations, rewards, allocations, metrics; tested). Use it where
+seeds repeat:
+
+* **evaluation** — every policy/baseline runs on the same seeds (`reset_cache=len(seeds)`);
+* **validation during training** — the scaffold's `train.py` sets it on the validation env;
+* **training on a seed pool** — `SeedCycle(env, seeds)` (or `train.py --seed-pool N`) cycles a
+  fixed list of training seeds; every reset after the first round is a restore.
+
+Costs and caveats: memory (≈ 45 MB per snapshot on `drl_small`); `core.sim` is a new object after
+a restored reset (observers added with `core.sim.add_observer` are carried over, but they do not
+see the warm-up slots of a restored episode); a callable warm-up policy is never cached;
+changing `scenario_overrides` drops the cache. `core.cache_info()` gives hits/misses.
+
+### 2.4 Joint DL+UL control (`joint_ul`)
+With `link: both` and `joint_ul=True` the agent controls both directions of its cells:
+
+* `action_space = Dict({"dl": A_dl, "ul": A_ul})`, `observation_space = Dict({"dl": O_dl,
+  "ul": O_ul})`; `ul_action` (default: the DL action spec) is materialized on `sim.ul_ctx` (UL
+  HARQ, PHR/BSR-limited buffer, UL link adaptation) and `ul_observation` defaults to
+  `ul_ue_features` (§5, PHR and BSR columns). Both halves use the same UE slots (`info["ue_ids"]`).
+* Reward: `r = r_DL + r_UL`, with `ul_reward` (default: the `reward` spec) evaluated on the UL
+  report; `info["reward_dl"]` / `info["reward_ul"]` give the parts; `info["ul_action_mask"]` and
+  `info["ul_invalid_actions"]` mirror the DL fields; `episode_metrics()` adds `ul_tput_mean_mbps`,
+  `ul_tput_p5_mbps`, `ul_cell_tput_mbps`.
+* TDD: every slot with DL **or** UL is a decision (only slots with neither are skipped).
+  `info["dl_active"]` / `info["ul_active"]` say which half of the next action has an effect; the
+  other half is ignored (no scheduler call, as `Simulator.step`) and not rewarded.
+* The neutral action `core.neutral()` = `{"dl": neutral_dl, "ul": neutral_ul}` reproduces a PF/PF
+  simulation slot by slot in both directions (tested, FDD and TDD).
+* SB3 has no `Dict` actions: wrap with `FlattenDictAction` (one flat `Box`, zero stays zero, so
+  `pf_residual_init` keeps the PF start) and use `MultiInputPolicy` or flatten the observation.
+
+### 2.5 Normalization and action masks for your own agents
+* `RunningObsNorm(env)` normalizes `Box` (or `Dict` of `Box`) observations with running
+  statistics, `clip((o − μ)/√(σ² + ε), ±10)`; padding UE slots (`info["ue_ids"] == −1`) do not
+  update the statistics. `training=False` freezes them; `save(path)` writes the `obs_norm.npz`
+  read by `vektorran.rl.sb3.load_policy` (`<model>_obs_norm.npz`). `RunningMeanStd` is the
+  underlying element-wise Welford estimator (with mask), usable in a custom loop.
+* `RunningRewardScale(env, gamma)` divides the reward by the running std of the discounted return
+  (`info["reward_raw"]` keeps the raw reward).
+* Masks: `info["action_mask"]` comes from the action component's `mask(ctx, view)`. Discrete modes
+  use it for validity (`MaskablePPO`); for continuous actions it marks the entries that can matter
+  (the scaffold's action returns real and eligible UE slots), and the scaffold's `TorchDDPG`
+  replaces the masked entries by the neutral action in the step, the replay buffer and the actor
+  loss.
 
 ## 3. Multi-cell PettingZoo (`VektorRanParallelEnv`)
 - `ParallelEnv`; agents = `"cell_<c>"` for c in `agent_cells`; all act at every slot.
@@ -294,8 +356,14 @@ Format: **Minari** (Farama Foundation; HDF5) — an open standard for offline RL
   `gymnasium.vector.SyncVectorEnv`.
 - **RLlib**: `register_env` with `ParallelPettingZooEnv(VektorRanParallelEnv(...))`; policies
   shared between cells (`policy_mapping_fn = lambda agent, *a, **k: "shared"`).
-- Wrappers provided: `FlattenDictObs`, `LagrangianWrapper`, `ScalarizeReward(weights)`,
-  `DecisionPeriod(n)`, `RecordSlotReports`.
+- Wrappers provided (`vektorran.rl.wrappers`): `LagrangianWrapper` (also `info["episode_costs"]`,
+  `info["skipped_slots_total"]` at the end of an episode), `ScalarizeReward(weights)`, `SeedCycle`,
+  `RunningObsNorm`, `RunningRewardScale`, `FlattenDictAction` (§2.3–2.5). For `Dict` observations
+  use `gymnasium.wrappers.FlattenObservation`; `decision_period` is an environment parameter.
+- `vektorran.rl.sb3.load_model` loads SB3 checkpoints on PyTorch ≥ 2.15 without patching
+  `torch.load` (`readable_checkpoint` rewrites the `.pth` members in memory).
+- `vektorran.rl.marl.ParallelVecEnv` passes the per-agent infos through, fills `reset_infos`,
+  adds `skipped` to `info["episode"]` and answers `env_method("action_masks")` per agent.
 - Versions (**corrected**, as in the current `pyproject.toml`): `gymnasium>=0.29`, `pettingzoo>=1.24`,
   `stable-baselines3>=2.2`, `torch>=2.1`. This spec used to say Gymnasium ≥ 1.0 and SB3 ≥ 2.3; align them if the
   Gymnasium 1.x API is needed.

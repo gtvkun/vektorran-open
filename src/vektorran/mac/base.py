@@ -60,6 +60,21 @@ from vektorran.core.interfaces import Allocation, SlotContext
 from vektorran.core.state import group_by
 
 
+def cell_mask(cells: np.ndarray | list[int], n_cells: int) -> np.ndarray:
+    """Boolean mask [C] from a boolean mask or a list of cell indices.
+
+    PT-BR: Máscara booleana [C] a partir de uma máscara booleana ou de uma lista de índices de células.
+    """
+    c = np.asarray(cells)
+    if c.dtype == bool:
+        if c.shape != (n_cells,):
+            raise ValueError(f"cells mask must have shape ({n_cells},), got {c.shape}")
+        return c
+    m = np.zeros(n_cells, dtype=bool)
+    m[c.astype(np.int64).reshape(-1)] = True
+    return m
+
+
 def per_cell_argmax(metric: np.ndarray, serving_cell: np.ndarray, n_cells: int) -> np.ndarray:
     """rb_owner [C,B]: for each cell and RB, the UE (served by that cell) with the largest
     finite metric; -1 if none. ``metric`` is [U,B]; ``-inf``/``nan`` mean "not allowed".
@@ -165,16 +180,30 @@ class MetricScheduler(Component):
         """
 
     # ------------------------------------------------------------------ main / principal
-    def allocate(self, ctx: SlotContext) -> Allocation:
+    def allocate(self, ctx: SlotContext, cells: np.ndarray | None = None) -> Allocation:
+        """Allocation of the slot. ``cells`` (optional): boolean mask [C] or indices of the cells
+        to schedule; the other cells stay empty (no RBs, no retx, no link adaptation for their
+        UEs). Every step is per cell / per UE, so the scheduled cells get exactly the rows that
+        a full call would give them (callers that fill the other cells themselves, e.g. RL
+        agent cells, skip that work).
+
+        PT-BR: Alocação do slot. ``cells`` (opcional): máscara booleana [C] ou índices das células a escalonar; as
+        outras células ficam vazias (sem RBs, sem retx, sem adaptação de enlace para os seus UEs). Todo passo é por
+        célula / por UE, então as células escalonadas recebem exatamente as linhas que uma chamada completa lhes daria
+        (quem preenche as outras células por conta própria, p.ex. células de agentes de RL, pula esse trabalho).
+        """
         info = ctx.info
         n_c, n_u, n_b = info.n_cells, ctx.n_ues, info.n_rb
         p = self.params
         owner = np.full((n_c, n_b), -1, dtype=np.int32)
         alloc = Allocation.empty(n_c, n_u, n_b)
         retx_mask = np.zeros(n_u, dtype=bool)
+        ue_in = None if cells is None else cell_mask(cells, n_c)[np.asarray(ctx.serving_cell)]
         if p.retx_priority and ctx.retx.size:
-            self._place_retx(ctx, owner, alloc, retx_mask)
+            self._place_retx(ctx, owner, alloc, retx_mask, ue_in)
         elig = np.asarray(self.eligible(ctx), dtype=bool) & ~retx_mask
+        if ue_in is not None:
+            elig &= ue_in
         if elig.any():
             self.assign_new(ctx, owner, elig, retx_mask)
         alloc.rb_owner = owner
@@ -182,12 +211,25 @@ class MetricScheduler(Component):
         self.post_allocate(ctx, alloc)
         return alloc
 
-    def _place_retx(self, ctx: SlotContext, owner: np.ndarray, alloc: Allocation, retx_mask: np.ndarray) -> None:
+    def _place_retx(
+        self,
+        ctx: SlotContext,
+        owner: np.ndarray,
+        alloc: Allocation,
+        retx_mask: np.ndarray,
+        ue_in: np.ndarray | None = None,
+    ) -> None:
+        """Place the pending retransmissions (oldest first); ``ue_in`` [U] (optional) limits
+        them to those UEs.
+
+        PT-BR: Posiciona as retransmissões pendentes (a mais antiga primeiro); ``ue_in`` [U] (opcional) as limita a
+        esses UEs.
+        """
         r = ctx.retx
         bits = ctx.bits_per_rb
         for k in np.argsort(r.t_first_tx, kind="stable"):
             u = int(r.ue[k])
-            if not ctx.eligible_base[u] or retx_mask[u]:
+            if not ctx.eligible_base[u] or retx_mask[u] or (ue_in is not None and not ue_in[u]):
                 continue
             c = int(ctx.serving_cell[u])
             if self.params.retx_mode == "non_adaptive":

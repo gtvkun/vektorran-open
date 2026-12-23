@@ -1,9 +1,11 @@
 ---
 name: Feature request
-about: Propose a new capability (CLI, engine, output, extra)
+about: "Propose a new capability (CLI, engine, output, extra) / PT-BR: proponha uma nova funcionalidade"
 title: "[feature] "
 labels: enhancement
 ---
+
+<!-- You can write in English or Brazilian Portuguese. / PT-BR: Você pode escrever em inglês ou em português do Brasil. -->
 
 **Research need**
 What study does this enable? (e.g. "uplink scheduling", "multi-agent RL across cells")

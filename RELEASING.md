@@ -1,5 +1,7 @@
 # Como publicar uma versão do VektorRAN
 
+[English summary](#release-checklist-english-summary)
+
 Guia do mantenedor para levar uma versão ao **PyPI** (via *Trusted Publishing*, sem token) e obter
 um **DOI no Zenodo**. Os workflows já estão prontos no repositório:
 
@@ -11,6 +13,74 @@ um **DOI no Zenodo**. Os workflows já estão prontos no repositório:
 
 Enquanto os passos 1 e 2 abaixo não forem feitos, uma tag `v*` apenas constrói e verifica os
 pacotes (os arquivos ficam como artefato `dist` da execução). Nada é publicado.
+
+---
+
+## Checklist da v0.1.0
+
+A versão já está em `0.1.0` no `pyproject.toml`, em `src/vektorran/__init__.py` e no
+`CITATION.cff`, e o `CHANGELOG.md` tem a seção `[0.1.0] — unreleased`. Falta o que só o
+mantenedor pode fazer, nesta ordem:
+
+**A. Configuração do GitHub (uma vez)**
+
+- [ ] *Settings → General → Features*: ligar **Discussions** (os modelos de issue apontam para lá).
+- [ ] *Settings → Code security → Private vulnerability reporting*: **Enable** (usado pelo
+      `SECURITY.md`).
+- [ ] *Settings → Moderation options → Reported content*: permitir relatos de "prior
+      contributors" ou de todos (usado pelo `CODE_OF_CONDUCT.md`).
+- [ ] *Settings → Environments → New environment* `pypi`, com *Required reviewers* = você e
+      *Deployment branches and tags* = só tags `v*` (§1.3).
+
+**B. PyPI Trusted Publisher (uma vez, §1)**
+
+- [ ] Em <https://pypi.org> (com 2FA): *Your account → Publishing → Add a new pending publisher →
+      GitHub* com projeto `vektorran`, owner `gtvkun`, repositório `vektorran-open`, workflow
+      `release.yml`, environment `pypi`.
+- [ ] *(Opcional)* o mesmo no TestPyPI e um ensaio com `0.1.0a1` (ver o fim desta página).
+- [ ] *Settings → Secrets and variables → Actions → Variables*: criar `PYPI_PUBLISH` = `true`.
+
+**C. Zenodo (uma vez, §2)**
+
+- [ ] Entrar em <https://zenodo.org> com o GitHub, *Account → GitHub → Sync now* e **ligar a
+      chave** de `gtvkun/vektorran-open`. Tem de ser feito **antes** do GitHub Release.
+- [ ] *(Opcional)* acrescentar ORCID e afiliação em `CITATION.cff`.
+
+**D. Commit da versão**
+
+- [ ] `CHANGELOG.md`: trocar `unreleased` da seção `[0.1.0]` pela data (`AAAA-MM-DD`); manter a
+      seção `[Unreleased]` vazia acima dela.
+- [ ] `CITATION.cff`: descomentar `date-released: "AAAA-MM-DD"` com a mesma data.
+- [ ] `README.md` e `README.pt-BR.md`: linha de status `0.1.0.dev0` → `0.1.0` e
+      `version = {0.1.0}` no BibTeX.
+- [ ] Rodar as verificações do §3.3 e esperar o CI da `main` ficar verde.
+
+**E. Tag e publicação**
+
+- [ ] Criar e enviar a tag (tem de ser igual à versão do `pyproject.toml`):
+
+      git tag -a v0.1.0 -m "VektorRAN 0.1.0"
+      git push origin v0.1.0
+
+- [ ] *Actions → release*: conferir o job `build` e **aprovar** o job `pypi` (environment `pypi`).
+- [ ] Conferir <https://pypi.org/project/vektorran/> e testar `pip install vektorran` num venv
+      limpo (`vektor catalog`, `vektor test csi_predictor nn`).
+- [ ] Criar o **GitHub Release** a partir da tag `v0.1.0`, título `VektorRAN 0.1.0`, com a seção
+      `[0.1.0]` do `CHANGELOG.md` como texto e marcado como *pre-release* (o projeto é pré-alfa):
+
+      gh release create v0.1.0 --title "VektorRAN 0.1.0" --notes-file notas.md --prerelease
+
+**F. Depois que o DOI existir (commit seguinte)**
+
+- [ ] Copiar o **concept DOI** da página do registro no Zenodo.
+- [ ] `CITATION.cff`: descomentar `doi: "10.5281/zenodo.XXXXXXX"` com o número (e
+      `date-released`, se não foi feito no passo D).
+- [ ] `README.md` e `README.pt-BR.md`: descomentar os badges de PyPI e DOI (bloco `<!-- ... -->`
+      logo abaixo do logo), trocar `XXXXXXX` e acrescentar `doi = {10.5281/zenodo.XXXXXXX}` ao
+      BibTeX.
+- [ ] `docs/index.md` e `docs/index.pt.md`: descomentar os mesmos badges e trocar a instalação
+      via GitHub por `pip install vektorran`.
+- [ ] `docs/release-notes.md` / `.pt.md`: trocar "unreleased" pela data e pôr o link do DOI.
 
 ---
 
@@ -114,3 +184,25 @@ cópia do job `pypi` do `release.yml`, use:
 
 Uma versão publicada no PyPI **não pode ser substituída** (só "yanked"); por isso vale ensaiar
 com uma versão de pré-lançamento (`0.1.0a1`) antes da `0.1.0`.
+
+---
+
+## Release checklist (English summary)
+
+The steps above, for maintainers who do not read Portuguese:
+
+1. **GitHub settings (once):** enable Discussions, *Private vulnerability reporting* and
+   *Reported content*; create the `pypi` environment (required reviewer, tags `v*` only).
+2. **PyPI (once):** add a *pending trusted publisher* for project `vektorran`, owner `gtvkun`,
+   repository `vektorran-open`, workflow `release.yml`, environment `pypi`; then set the
+   repository variable `PYPI_PUBLISH=true`.
+3. **Zenodo (once, before the GitHub release):** log in with GitHub and switch on the
+   `gtvkun/vektorran-open` repository.
+4. **Version commit:** date the `[0.1.0]` section of `CHANGELOG.md`, uncomment `date-released` in
+   `CITATION.cff`, update the README status line and BibTeX `version`; wait for green CI.
+5. **Tag:** `git tag -a v0.1.0 -m "VektorRAN 0.1.0" && git push origin v0.1.0`; approve the
+   `pypi` job of the `release` workflow; check `pip install vektorran` in a clean venv.
+6. **GitHub release** from the tag (pre-release), notes = the `[0.1.0]` section of the changelog.
+   This triggers the Zenodo DOI.
+7. **After the DOI exists:** uncomment `doi` in `CITATION.cff`, the PyPI / DOI badges in both
+   READMEs and in `docs/index*.md`, and add the DOI to the BibTeX.

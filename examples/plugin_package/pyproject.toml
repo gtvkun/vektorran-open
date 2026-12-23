@@ -14,7 +14,7 @@ description = "Example VektorRAN plugin: a min-rate PF scheduler and the close-i
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
-dependencies = ["vektorran>=0.1.0.dev0"]
+dependencies = ["vektorran>=0.1.0"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

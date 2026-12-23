@@ -145,6 +145,14 @@ class CurveSet:
         for a in (lg, z):
             a.flags.writeable = False
         self._dom = {"log": lg, "probit": z}
+        # near-uniform SNR grid: the interval index comes from arithmetic + an exact correction
+        # (same index as searchsorted, without the binary search)
+        # PT: grade de SNR quase uniforme: o índice do intervalo vem de aritmética + uma correção exata
+        # (mesmo índice do searchsorted, sem a busca binária)
+        sg = self.snr_db
+        d = np.diff(sg)
+        self._step = float((sg[-1] - sg[0]) / (sg.size - 1)) if sg.size > 1 else 1.0
+        self._uniform = bool(sg.size > 2 and np.all(np.abs(d - self._step) <= 1e-6 * self._step))
 
     @staticmethod
     def _to_dom(p: float, interp: Interp) -> float:
@@ -177,10 +185,29 @@ class CurveSet:
         w = (np.log(n) - np.log(ref[k0])) / (np.log(ref[k1]) - np.log(ref[k0]))
         return k0, k1, np.clip(w, 0.0, 1.0)
 
+    def _interval(self, xc: np.ndarray) -> np.ndarray:
+        """``clip(searchsorted(snr_db, xc, "right") − 1, 0, S − 2)`` for ``xc`` already clipped to
+        the grid. On a uniform grid: a guess from (x − s₀)/Δ, then corrected against the grid
+        itself (so the index is exactly the searchsorted one).
+
+        PT-BR: ``clip(searchsorted(snr_db, xc, "right") − 1, 0, S − 2)`` para ``xc`` já cortado na grade. Numa grade
+        uniforme: um palpite a partir de (x − s₀)/Δ, depois corrigido contra a própria grade (de modo que o índice é
+        exatamente o do searchsorted).
+        """
+        s = self.snr_db
+        top = s.size - 2
+        if not self._uniform:
+            return np.clip(np.searchsorted(s, xc, side="right") - 1, 0, top)
+        i0 = np.clip(((xc - s[0]) / self._step).astype(np.int64), 0, top)
+        for _ in range(2):  # the guess is off by at most one / PT: o palpite erra por no máximo um
+            i0 = i0 + ((i0 < top) & (s[np.minimum(i0 + 1, top + 1)] <= xc))
+            i0 = i0 - ((i0 > 0) & (s[i0] > xc))
+        return i0
+
     def _at(self, tab: np.ndarray, rows: np.ndarray, k: np.ndarray, x: np.ndarray) -> np.ndarray:
         s = self.snr_db
         xc = np.clip(np.nan_to_num(x, nan=s[0], posinf=s[-1], neginf=s[0]), s[0], s[-1])
-        i0 = np.clip(np.searchsorted(s, xc, side="right") - 1, 0, s.size - 2)
+        i0 = self._interval(xc)
         f = (xc - s[i0]) / (s[i0 + 1] - s[i0])
         return tab[rows, k, i0] * (1.0 - f) + tab[rows, k, i0 + 1] * f
 
@@ -204,9 +231,15 @@ class CurveSet:
         SNR — ``log`` (log10 BLER, default da spec) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de cascata
         íngremes).
         """
-        x, m, n = np.broadcast_arrays(np.asarray(snr_db, dtype=np.float64), np.asarray(modcod), np.asarray(n_re))
-        rows = self._rows(m)
-        k0, k1, w = self._size(n, size_interp)
+        x = np.asarray(snr_db, dtype=np.float64)
+        m0, n0 = np.asarray(modcod), np.asarray(n_re)
+        shape = np.broadcast_shapes(x.shape, m0.shape, n0.shape)
+        x = np.broadcast_to(x, shape)
+        # curve row and block size are element-wise in (modcod, n_re): evaluated before broadcasting
+        # PT: a linha da curva e o tamanho de bloco são elemento a elemento em (modcod, n_re): avaliados antes do
+        # broadcasting
+        rows = np.broadcast_to(self._rows(m0), shape)
+        k0, k1, w = (np.broadcast_to(v, shape) for v in self._size(n0, size_interp))
         tab = self._dom[interp]
         lv = self._at(tab, rows, k0, x)
         if size_interp:

@@ -109,6 +109,7 @@ class VektorRanEnv(gym.Env):
         self.observation_space = stack_space(self._obs1, n)
         self.action_space = stack_space(self._act1, n)
         self._mask: list[Any] = []
+        self._episode = 0  # reset counter: keys the scheduler cache / PT: contador de resets: chave do cache
 
     # ------------------------------------------------------------------ API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict]:
@@ -116,6 +117,7 @@ class VektorRanEnv(gym.Env):
         sim_seed = int(seed) if seed is not None else int(self.np_random.integers(0, 2**31 - 1))
         opts = options or {}
         obs, info = self.core.reset(sim_seed, opts.get("scenario_overrides"), opts.get("warmup_policy"))
+        self._episode += 1
         return self._obs(obs), self._info(info)
 
     def step(self, action: Any) -> tuple[Any, float, bool, bool, dict]:
@@ -138,7 +140,9 @@ class VektorRanEnv(gym.Env):
         return self._obs(obs), float(rew.mean()), False, bool(truncated), info
 
     def _scheduler_cache(self, spec: Any) -> Any:
-        key = (id(self.core.sim), self.core.seed, repr(spec))
+        # per episode: a scheduler keeps state (averages), so a repeated seed needs a fresh one
+        # PT: por episódio: um escalonador tem estado (médias), então uma semente repetida precisa de um novo
+        key = (self._episode, repr(spec))
         cache = getattr(self, "_sched_cache", None)
         if cache is None or cache[0] != key:
             self._sched_cache = (key, self.core.make_scheduler(spec))
@@ -175,6 +179,11 @@ class VektorRanEnv(gym.Env):
         if "ue_ids" in out:
             ids = out["ue_ids"]
             out["ue_ids"] = ids[0] if self.core.n_agents == 1 else np.stack(ids)
+        if "ul_action_mask" in out:  # joint DL+UL mode / PT: modo conjunto DL+UL
+            um = [x for x in out["ul_action_mask"] if x is not None]
+            out["ul_action_mask"] = (um[0] if len(um) == 1 else np.stack(um)) if um else None
+            if self.core.n_agents == 1 and "ul_invalid_actions" in out:
+                out["ul_invalid_actions"] = int(out["ul_invalid_actions"][0])
         if out.get("action_mask") is None:
             out.pop("action_mask")
         return out

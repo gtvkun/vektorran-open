@@ -52,7 +52,7 @@ from vektorran.core.component import ParamsModel
 from vektorran.core.interfaces import CsiReport, LaDecision, RbEstimate, SystemInfo
 from vektorran.core.registry import register
 from vektorran.phy.abstraction.curveset import DEFAULT_CURVESET, load_curveset
-from vektorran.phy.abstraction.esm import esm_rows, lin2db_safe
+from vektorran.phy.abstraction.esm import esm_rows, lin2db_safe, miesm_rows_multi
 from vektorran.phy.cqi import default_bler_target, subband_index
 from vektorran.phy.la_base import LinkAdaptationBase
 from vektorran.phy.tables import (
@@ -170,6 +170,10 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         ct = p.cqi_table if p.cqi_table is not None else (p.mcs_table if p.mcs_table <= 3 else 1)
         self._cqi_mc = CQI_TO_MODCOD[ct]
         self._cqi_target = p.cqi_bler_target if p.cqi_bler_target is not None else default_bler_target(ct)
+        # per-run caches (pure functions of the parameters: results are unchanged)
+        # PT: caches por execução (funções puras dos parâmetros: os resultados não mudam)
+        self._cqi_tab: dict[bytes, np.ndarray] = {}  # N_RE values -> γ_th [15, K] / PT: valores de N_RE -> γ_th [15, K]
+        self._tbs_tab: dict[int, np.ndarray] = {}  # ν -> TBS [B+1, n_c] / PT: ν -> TBS [B+1, n_c]
 
     # ------------------------------------------------------------------ estimates / estimativas
     def _gamma_db(self, csi: CsiReport) -> tuple[np.ndarray, np.ndarray]:
@@ -177,12 +181,27 @@ class OllaLinkAdaptation(LinkAdaptationBase):
 
         PT-BR: (γ_est [U,B] dB, flag de CQI wideband 0 [U]).
         """
+        g, cqi0 = self._gamma_at(csi, slice(None), slice(None))
+        return np.ascontiguousarray(g), cqi0  # broadcast views → own copy / PT: views difundidas → cópia própria
+
+    def _gamma_at(
+        self, csi: CsiReport, rows: np.ndarray | slice, cols: np.ndarray | slice
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """(γ_est [N] dB at the entries (``rows``, ``cols``) of the [U,B] grid, wideband-CQI-0
+        flag [U]); two full slices give the whole [U,B] grid. Element by element the same value
+        as the full [U,B] estimate, so callers that only need the allocated RBs skip the rest of
+        the grid.
+
+        PT-BR: (γ_est [N] dB nas entradas (``rows``, ``cols``) da grade [U,B], flag de CQI wideband 0 [U]); dois slices
+        completos dão a grade [U,B] inteira. Elemento a elemento o mesmo valor da estimativa [U,B] completa, de modo
+        que quem só precisa dos RBs alocados pula o resto da grade.
+        """
         assert self.info is not None, "reset(info) must be called first"
         n_u, n_b = self.info.n_ues, self.info.n_rb
         src = self.params.estimate
         no_cqi0 = np.zeros(n_u, dtype=bool)
         if src in ("auto", "sinr") and csi.sinr_rb_lin is not None:
-            g = lin2db_safe(np.broadcast_to(csi.sinr_rb_lin, (n_u, n_b)))
+            g = lin2db_safe(np.broadcast_to(csi.sinr_rb_lin, (n_u, n_b))[rows, cols])
             return np.clip(np.nan_to_num(g, nan=_GAMMA_MIN_DB), _GAMMA_MIN_DB, _GAMMA_MAX_DB), no_cqi0
         if src in ("auto", "sinr") and csi.sinr_eff_db is not None:
             e = np.asarray(csi.sinr_eff_db, dtype=np.float64)
@@ -190,22 +209,37 @@ class OllaLinkAdaptation(LinkAdaptationBase):
                 # PT: recai no CQI onde não existe valor não quantizado
                 e = np.where(np.isfinite(e), e, self._cqi_gamma(csi.cqi_wb[:, None], n_b * self.nre)[:, 0])
             e = np.clip(np.nan_to_num(e, nan=_GAMMA_MIN_DB), _GAMMA_MIN_DB, _GAMMA_MAX_DB)
-            return np.broadcast_to(e[:, None], (n_u, n_b)).copy(), no_cqi0
+            return np.broadcast_to(e[:, None], (n_u, n_b))[rows, cols], no_cqi0
         if csi.cqi_wb is None:
             raise ValueError("CSI report has neither sinr_rb_lin, sinr_eff_db nor cqi_wb")
         cqi_wb = np.asarray(csi.cqi_wb, dtype=np.int64)
         if csi.cqi_sb is not None and csi.subband_size_rb:
             sb, size = subband_index(n_b, int(csi.subband_size_rb))
-            q = np.asarray(csi.cqi_sb, dtype=np.int64)[:, sb]
-            g = self._cqi_gamma(q, (size[sb] * self.nre)[None, :])
+            g_sb = self._cqi_gamma(np.asarray(csi.cqi_sb, dtype=np.int64), (size * self.nre)[None, :])  # [U,S]
+            g = g_sb[:, sb] if isinstance(rows, slice) else g_sb[rows, sb[cols]]
         else:
-            g = np.broadcast_to(self._cqi_gamma(cqi_wb[:, None], n_b * self.nre), (n_u, n_b)).copy()
+            g = np.broadcast_to(self._cqi_gamma(cqi_wb[:, None], n_b * self.nre), (n_u, n_b))[rows, cols]
         return g, cqi_wb == 0
 
     def _cqi_gamma(self, q: np.ndarray, n_re: np.ndarray | int) -> np.ndarray:
+        """γ_th(CQI) [dB] for CQI ``q`` on a block of ``n_re`` REs (broadcast). The curve lookup
+        runs once per distinct N_RE (cached for the run) and is then gathered by CQI index.
+
+        PT-BR: γ_th(CQI) [dB] para o CQI ``q`` num bloco de ``n_re`` REs (com broadcasting). A consulta às curvas roda
+        uma vez por N_RE distinto (em cache durante a execução) e depois é reunida pelo índice do CQI.
+        """
         q = np.asarray(q, dtype=np.int64)
         qq = np.clip(q, 1, 15)
-        g = self.curves.snr_at_bler(self._cqi_mc[qq], n_re, self._cqi_target, interp=self.params.bler_interp)
+        n = np.asarray(n_re)
+        un, inv = np.unique(n, return_inverse=True)
+        key = un.tobytes() + str(un.dtype).encode()
+        tab = self._cqi_tab.get(key)
+        if tab is None:
+            tab = self.curves.snr_at_bler(
+                self._cqi_mc[np.arange(1, 16)][:, None], un[None, :], self._cqi_target, interp=self.params.bler_interp
+            )  # [15, K]: CQI 1..15 / PT: [15, K]: CQI 1..15
+            self._cqi_tab[key] = tab
+        g = tab[qq - 1, inv.reshape(n.shape)]
         return np.where(q <= 0, g - _CQI0_BACKOFF_DB, g)
 
     def _adj_db(self, csi: CsiReport) -> tuple[np.ndarray, np.ndarray]:
@@ -213,6 +247,20 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         if self.params.olla_enabled:
             g = g + self.offset_db[:, None]
         return g, cqi0
+
+    def _tbs_table(self, nu: int) -> np.ndarray:
+        """TBS [B+1, n_c] of every RB count × candidate MCS for ``nu`` layers (cached).
+
+        PT-BR: TBS [B+1, n_c] de cada número de RBs × MCS candidato para ``nu`` camadas (em cache).
+        """
+        t = self._tbs_tab.get(nu)
+        if t is None:
+            assert self.info is not None
+            n_rb = np.arange(self.info.n_rb + 1)
+            t = tbs(n_rb[:, None], self._cand[None, :], np.full((n_rb.size, 1), nu), self.params.mcs_table,
+                    nre_prb=self.nre)  # fmt: skip
+            self._tbs_tab[nu] = t
+        return t
 
     def rb_estimates(self, csi: CsiReport, layers: np.ndarray) -> RbEstimate:
         g, cqi0 = self._adj_db(csi)
@@ -231,25 +279,36 @@ class OllaLinkAdaptation(LinkAdaptationBase):
 
         PT-BR: (MCS [U] (-1 sem RBs / inelegível por CQI 0), ESM de γ_adj com o Qm escolhido [U] dB).
         """
-        g, cqi0 = self._adj_db(csi)
         rbs = np.asarray(rbs, dtype=bool)
         n_u = rbs.shape[0]
-        rows, cols = np.nonzero(rbs)
-        vals = 10.0 ** (g[rows, cols] / 10.0)
         n_rb = rbs.sum(axis=1)
         nu = np.maximum(np.broadcast_to(np.asarray(layers, dtype=np.int64), (n_u,)), 1)
-        n_sym = (self.nre * n_rb * nu).astype(np.float64)
+        mcs_out = np.full(n_u, -1, dtype=np.int16)
+        chosen_out = np.full(n_u, np.nan)
+        # only the UEs with RBs are evaluated (every step below is row-wise)
+        # PT: só os UEs com RBs são avaliados (todo passo abaixo é por linha)
+        act = np.flatnonzero(n_rb > 0)
+        rows_u, cols = np.nonzero(rbs)
+        g, cqi0 = self._gamma_at(csi, rows_u, cols)
+        if act.size == 0:
+            return mcs_out, chosen_out
+        if self.params.olla_enabled:
+            g = g + self.offset_db[rows_u]
+        vals = 10.0 ** (g / 10.0)
+        ra = np.cumsum(n_rb > 0)[rows_u] - 1  # compact row index of each entry / PT: índice compacto de cada entrada
+        n_a = act.size
+        nr, nua = n_rb[act], nu[act]
+        n_sym = (self.nre * nr * nua).astype(np.float64)
         n_c = self._cand.size
-        eff_db = np.empty((n_u, n_c))
         if self.params.esm == "miesm":
-            for q in np.unique(self._qm):
-                e = lin2db_safe(esm_rows(vals, rows, n_u, "miesm", qm_row=np.full(n_u, q)))
-                eff_db[:, self._qm == q] = e[:, None]
+            (eff_lin,) = miesm_rows_multi(vals, [(ra, n_a)], self._qm)
+            eff_db = lin2db_safe(eff_lin)
         else:
             assert self._beta is not None
+            eff_db = np.empty((n_a, n_c))
             for i in range(n_c):
-                eff_db[:, i] = lin2db_safe(esm_rows(vals, rows, n_u, "eesm", beta_row=np.full(n_u, self._beta[i])))
-        mc = np.broadcast_to(self._mc[None, :], (n_u, n_c))
+                eff_db[:, i] = lin2db_safe(esm_rows(vals, ra, n_a, "eesm", beta_row=np.full(n_a, self._beta[i])))
+        mc = np.broadcast_to(self._mc[None, :], (n_a, n_c))
         ns = n_sym[:, None]
         if self.params.selection == "bler":
             p = self.curves.bler_db(eff_db, mc, ns, size_interp=self.params.size_interp, interp=self.params.bler_interp)
@@ -262,7 +321,10 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             margin = np.nan_to_num(eff_db, nan=-np.inf) - th
             ok = margin >= 0
             robust = margin
-        tb = tbs(n_rb[:, None], self._cand[None, :], nu[:, None], self.params.mcs_table, nre_prb=self.nre)
+        tb = np.empty((n_a, n_c), dtype=np.int64)
+        for v in np.unique(nua):
+            sel = nua == v
+            tb[sel] = self._tbs_table(int(v))[nr[sel]]
         coded = np.maximum(ns * self._qm[None, :], 1.0)
         ok &= (tb + crc_length(tb)) / coded <= self.params.max_code_rate
         score = np.where(ok, tb, -1)
@@ -270,12 +332,13 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         # PT: maior TBS; entre TBS iguais, o MCS mais robusto (menor BLER / maior margem de SNR)
         best = ok & (score == score.max(axis=1, keepdims=True))
         mcs = np.where(ok.any(axis=1), np.argmax(np.where(best, robust, -np.inf), axis=1), 0)
-        has = n_rb > 0
+        has = np.ones(n_a, dtype=bool)
         if self.params.cqi0_policy == "ineligible":
-            has &= ~cqi0
+            has &= ~cqi0[act]
         mcs = np.where(has, self._cand[mcs], -1)
-        chosen = eff_db[np.arange(n_u), np.maximum(mcs, 0)]
-        return mcs.astype(np.int16), np.where(n_rb > 0, chosen, np.nan)
+        mcs_out[act] = mcs
+        chosen_out[act] = eff_db[np.arange(n_a), np.maximum(mcs, 0)]
+        return mcs_out, chosen_out
 
     def select(self, csi: CsiReport, rbs: np.ndarray, layers: np.ndarray) -> np.ndarray:
         return self._select(csi, rbs, layers)[0]

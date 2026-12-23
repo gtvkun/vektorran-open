@@ -29,7 +29,7 @@ obs, reward, terminated, truncated, info = env.step(action)
 
 | Aspecto | Especificação |
 |---|---|
-| `reset(seed, options)` | recria o `Simulator` com `seed` (SeedSequence raiz); `options["scenario_overrides"]` permite domain randomization; roda `warmup_slots` com o escalonador default (`warmup_scheduler="pf"`) para encher filas/médias; retorna obs do 1º slot de decisão |
+| `reset(seed, options)` | recria o `Simulator` com `seed` (SeedSequence raiz); `options["scenario_overrides"]` permite domain randomization; roda `warmup_slots` com o escalonador default (`warmup_scheduler="pf"`) para encher filas/médias; retorna obs do 1º slot de decisão; com `reset_cache` uma semente repetida é restaurada de um snapshot pós-aquecimento (§2.3) |
 | `step(a)` | aplica `a` nas células `agent_cells` (demais usam `default_scheduler`), avança `decision_period` slots (passos 1–10 do slot), acumula recompensa (soma, ou média com `reward_aggregation="mean"`; §2.1), retorna obs do próximo slot |
 | Episódio | `episode_slots` (default 1000); `terminated=False` sempre (tarefa contínua); `truncated=True` ao fim. Bootstrapping correto exige que o agente trate truncamento ≠ término (Gymnasium ≥ 0.26 API) |
 | `info` | `action_mask`, `reward_terms` (dict), `reward_vec` (np.ndarray, multiobjetivo), `costs` (CMDP), `invalid_actions` (contagem), `rb_owner`, `t`, `slot`, `slot_type`, `ue_ids`, `skipped_slots` (§2.1–2.2) |
@@ -74,6 +74,73 @@ obs, reward, terminated, truncated, info = env.step(action)
   configurado; `"neutral"` ou um chamável `(obs_list, info) -> ações` (também
   `reset(options={"warmup_policy": ...})`) roda o aquecimento como decisões do agente que não
   contam em `t` nem nas estatísticas do episódio.
+
+### 2.2.1 Células não agente (`cells=` do escalonador configurado)
+As células fora de `agent_cells` mantêm o escalonador configurado, chamado como
+`allocate(ctx, cells=<máscara das não agente>)` (`MetricScheduler` e subclasses; escalonadores sem
+o argumento, ex.: `mu_sus`, recebem um `allocate(ctx)` completo). As células agente, portanto, não
+são escalonadas duas vezes: sem adaptação de enlace fantasma, atualização do `last_mcs` do OLLA ou
+`post_allocate` com estado para linhas que o materializador sobrescreve. O `step_scheduler` chama o
+seu escalonador com a máscara das células agente do mesmo jeito. **Os resultados mudaram** em
+relação às versões que rodavam a alocação base completa (a adaptação de enlace com estado nas
+células agente não vê mais essa alocação); a ação neutra continua reproduzindo uma simulação PF bit
+a bit (testado).
+
+### 2.3 Resets rápidos: snapshots pós-aquecimento (`reset_cache`)
+Um `reset(seed)` a frio reconstrói todo componente (implantação, mapas de sombreamento,
+desvanecimento) e roda o aquecimento: cerca de 2 s no `drl_small`, contra ~15 ms por passo.
+`reset_cache=N` guarda o estado logo após o aquecimento das últimas `N` sementes (`copy.deepcopy`
+do simulador, dos componentes de RL e das estatísticas do episódio; LRU). Um `reset` posterior com
+uma dessas sementes (e as mesmas sobrescritas de cenário e `warmup_policy` não chamável) restaura
+uma cópia: **o episódio é idêntico** ao de um reset a frio (observações, recompensas, alocações,
+métricas; testado). Use onde as sementes se repetem:
+
+* **avaliação** — toda política/referência roda nas mesmas sementes (`reset_cache=len(seeds)`);
+* **validação durante o treino** — o `train.py` do gerador o liga no ambiente de validação;
+* **treino num conjunto de sementes** — `SeedCycle(env, seeds)` (ou `train.py --seed-pool N`)
+  percorre uma lista fixa de sementes de treino; todo reset após a primeira volta é uma restauração.
+
+Custos e ressalvas: memória (≈ 45 MB por snapshot no `drl_small`); `core.sim` é um objeto novo
+após um reset restaurado (observadores acrescentados com `core.sim.add_observer` são mantidos, mas
+não veem os slots de aquecimento de um episódio restaurado); uma política de aquecimento chamável
+nunca entra no cache; mudar `scenario_overrides` descarta o cache. `core.cache_info()` dá
+acertos/faltas.
+
+### 2.4 Controle conjunto DL+UL (`joint_ul`)
+Com `link: both` e `joint_ul=True` o agente controla as duas direções das suas células:
+
+* `action_space = Dict({"dl": A_dl, "ul": A_ul})`, `observation_space = Dict({"dl": O_dl,
+  "ul": O_ul})`; `ul_action` (padrão: a spec da ação de DL) é materializada sobre `sim.ul_ctx`
+  (HARQ de UL, buffer limitado por PHR/BSR, adaptação de enlace de UL) e `ul_observation` tem
+  padrão `ul_ue_features` (§5, colunas de PHR e BSR). As duas metades usam as mesmas posições de UE
+  (`info["ue_ids"]`).
+* Recompensa: `r = r_DL + r_UL`, com `ul_reward` (padrão: a spec de `reward`) avaliada sobre o
+  report de UL; `info["reward_dl"]` / `info["reward_ul"]` dão as partes; `info["ul_action_mask"]`
+  e `info["ul_invalid_actions"]` espelham os campos de DL; `episode_metrics()` acrescenta
+  `ul_tput_mean_mbps`, `ul_tput_p5_mbps`, `ul_cell_tput_mbps`.
+* TDD: todo slot com DL **ou** UL é uma decisão (só os slots sem nenhum dos dois são pulados).
+  `info["dl_active"]` / `info["ul_active"]` dizem qual metade da próxima ação tem efeito; a outra
+  é ignorada (sem chamada ao escalonador, como no `Simulator.step`) e não é recompensada.
+* A ação neutra `core.neutral()` = `{"dl": neutra_dl, "ul": neutra_ul}` reproduz uma simulação
+  PF/PF slot a slot nas duas direções (testado, FDD e TDD).
+* O SB3 não tem ações `Dict`: envolva com `FlattenDictAction` (um único `Box` plano, zero continua
+  zero, então o `pf_residual_init` mantém o início PF) e use `MultiInputPolicy` ou achate a
+  observação.
+
+### 2.5 Normalização e máscaras de ação para os seus agentes
+* `RunningObsNorm(env)` normaliza observações `Box` (ou `Dict` de `Box`) com estatísticas
+  correntes, `clip((o − μ)/√(σ² + ε), ±10)`; as posições de UE de preenchimento
+  (`info["ue_ids"] == −1`) não atualizam as estatísticas. `training=False` as congela;
+  `save(caminho)` grava o `obs_norm.npz` lido por `vektorran.rl.sb3.load_policy`
+  (`<modelo>_obs_norm.npz`). `RunningMeanStd` é o estimador de Welford por elemento (com máscara)
+  por baixo, utilizável num laço próprio.
+* `RunningRewardScale(env, gamma)` divide a recompensa pelo desvio padrão corrente do retorno
+  descontado (`info["reward_raw"]` guarda a recompensa crua).
+* Máscaras: `info["action_mask"]` vem do `mask(ctx, view)` do componente de ação. Os modos
+  discretos a usam para validade (`MaskablePPO`); para ações contínuas ela marca as entradas que
+  podem importar (a ação do gerador devolve as posições de UEs reais e elegíveis), e o `TorchDDPG`
+  do gerador troca as entradas mascaradas pela ação neutra no passo, no buffer de replay e na perda
+  do ator.
 
 ## 3. PettingZoo multicélula (`VektorRanParallelEnv`)
 - `ParallelEnv`; agentes = `"cell_<c>"` para c em `agent_cells`; todos agem a cada slot.
@@ -294,8 +361,14 @@ Formato: **Minari** (Farama Foundation; HDF5) — padrão aberto para offline RL
   `gymnasium.vector.SyncVectorEnv`.
 - **RLlib**: `register_env` com `ParallelPettingZooEnv(VektorRanParallelEnv(...))`; políticas
   compartilhadas entre células (`policy_mapping_fn = lambda agent, *a, **k: "shared"`).
-- Wrappers fornecidos: `FlattenDictObs`, `LagrangianWrapper`, `ScalarizeReward(weights)`,
-  `DecisionPeriod(n)`, `RecordSlotReports`.
+- Wrappers fornecidos (`vektorran.rl.wrappers`): `LagrangianWrapper` (também `info["episode_costs"]`,
+  `info["skipped_slots_total"]` no fim de um episódio), `ScalarizeReward(weights)`, `SeedCycle`,
+  `RunningObsNorm`, `RunningRewardScale`, `FlattenDictAction` (§2.3–2.5). Para observações `Dict`
+  use `gymnasium.wrappers.FlattenObservation`; `decision_period` é um parâmetro do ambiente.
+- `vektorran.rl.sb3.load_model` carrega checkpoints do SB3 no PyTorch ≥ 2.15 sem alterar o
+  `torch.load` (`readable_checkpoint` reescreve os membros `.pth` na memória).
+- `vektorran.rl.marl.ParallelVecEnv` repassa os infos por agente, preenche `reset_infos`,
+  acrescenta `skipped` a `info["episode"]` e responde `env_method("action_masks")` por agente.
 - Versões (**corrigido**, conforme o `pyproject.toml` atual): `gymnasium>=0.29`, `pettingzoo>=1.24`,
   `stable-baselines3>=2.2`, `torch>=2.1`. Este spec dizia Gymnasium ≥ 1.0 e SB3 ≥ 2.3; alinhar se a API do
   Gymnasium 1.x for necessária.

@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Questions and discussion
+  - name: Questions and discussion / Dúvidas e discussão
     url: https://github.com/gtvkun/vektorran-open/discussions
-    about: Ask usage questions and share studies here rather than in issues.
+    about: "Ask usage questions and share studies here rather than in issues. / PT-BR: tire dúvidas de uso e compartilhe estudos aqui, não nas issues."
+  - name: Security vulnerability / Vulnerabilidade de segurança
+    url: https://github.com/gtvkun/vektorran-open/security/advisories/new
+    about: "Report security problems privately (never in a public issue); see SECURITY.md. / PT-BR: relate problemas de segurança de forma privada (nunca numa issue pública)."
+  - name: Documentation / Documentação
+    url: https://gtvkun.github.io/vektorran-open/
+    about: "Tutorials, how-to guides, FAQ and the list of items still to be confirmed. / PT-BR: tutoriais, guias, FAQ e itens ainda a confirmar."

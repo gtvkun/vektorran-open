@@ -56,6 +56,8 @@ from vektorran.phy.tables import CQI_TABLES
 
 __all__ = ["MimoCsi", "layer_sinr"]
 
+_EPS = 1e-30  # as in phy.precoding.linear / PT: como em phy.precoding.linear
+
 
 def layer_sinr(hw: np.ndarray, W: np.ndarray, receiver: str = "mmse") -> np.ndarray:
     """Per-layer SINR [...,ν] of ``hw`` [...,R,T] (whitened) with precoder ``W`` [...,T,ν]
@@ -70,6 +72,52 @@ def layer_sinr(hw: np.ndarray, W: np.ndarray, receiver: str = "mmse") -> np.ndar
         return mmse_sinr_white(a)
     r = hw.shape[-2]
     return stream_sinr(a, np.broadcast_to(np.eye(r), (*a.shape[:-2], r, r)), receiver)
+
+
+def _layer_sinr_mmse2(hw: np.ndarray, wc: np.ndarray) -> np.ndarray:
+    """Rank-2 MMSE :func:`layer_sinr` of ``hw`` [U,B,R,T] with per-UE candidate precoders ``wc``
+    [U,c,T,2] → [U,c,B,2]. The same element-wise operations, in the same order, as
+    ``layer_sinr(hw[:, None], wc[:, :, None], "mmse")`` (so the result is bit-identical), but on
+    one contiguous [U,c,B] array per matrix entry instead of stacks of 2×2 matrices, which
+    avoids NumPy's per-matrix overhead.
+
+    PT-BR: :func:`layer_sinr` MMSE de rank 2 de ``hw`` [U,B,R,T] com precoders candidatos por UE ``wc`` [U,c,T,2] →
+    [U,c,B,2]. As mesmas operações elemento a elemento, na mesma ordem, de ``layer_sinr(hw[:, None],
+    wc[:, :, None], "mmse")`` (o resultado é idêntico bit a bit), mas sobre um array [U,c,B] contíguo por entrada da
+    matriz em vez de pilhas de matrizes 2×2, o que evita o custo por matriz do NumPy.
+    """
+    n_r, n_t, nu = hw.shape[2], hw.shape[3], wc.shape[-1]
+    h = np.ascontiguousarray(np.moveaxis(hw, (2, 3), (0, 1)))[:, :, :, None, :]  # [R,T,U,1,B]
+    w = np.ascontiguousarray(np.moveaxis(wc, (2, 3), (0, 1)))[:, :, :, :, None]  # [T,ν,U,c,1]
+    sq = np.sqrt(nu)
+    # A = H W / √ν (bmm: Σ_t accumulated in order t = 0..T−1)
+    # PT: A = H W / √ν (bmm: Σ_t acumulado na ordem t = 0..T−1)
+    a = []
+    for r in range(n_r):
+        row = []
+        for j in range(nu):
+            o = np.multiply(h[r, 0], w[0, j])
+            tmp = np.empty_like(o)
+            for t in range(1, n_t):
+                np.multiply(h[r, t], w[t, j], out=tmp)
+                o += tmp
+            row.append(o / sq)
+        a.append(row)
+    ac = [[np.conj(x) for x in row] for row in a]
+    # M = I + AᴴA / σ² (σ² = 1, as in mmse_sinr_white); diagonal of M⁻¹ by the closed 2×2 form
+    # PT: M = I + AᴴA / σ² (σ² = 1, como em mmse_sinr_white); diagonal de M⁻¹ pela forma fechada 2×2
+    s2 = np.asarray(1.0, dtype=np.float64)
+    eye = np.eye(nu)
+    m = {}
+    for i in range(nu):
+        for j in range(nu):
+            o = np.multiply(ac[0][i], a[0][j])
+            for r in range(1, n_r):
+                o += ac[r][i] * a[r][j]
+            m[i, j] = eye[i, j] + o / s2
+    det = m[0, 0] * m[1, 1] - m[0, 1] * m[1, 0]
+    d = (np.real(m[1, 1] / det), np.real(m[0, 0] / det))
+    return np.stack([np.maximum(1.0 / np.maximum(x, _EPS) - 1.0, 0.0) for x in d], axis=-1)
 
 
 @register(
@@ -149,7 +197,10 @@ class MimoCsi(CqiCsi):
             score = np.real(np.linalg.slogdet(np.eye(nu) + m)[1])
             n_c = min(self.params.pmi_candidates, W.shape[0])
             cand = np.argsort(-score, axis=1, kind="stable")[:, :n_c]  # [U',c]
-            g = layer_sinr(hw[:, None], W[cand][:, :, None], rec)  # [U',c,B,ν]
+            if nu == 2 and rec == "mmse":  # same values, faster layout / PT: mesmos valores, layout mais rápido
+                g = _layer_sinr_mmse2(hw, W[cand])
+            else:
+                g = layer_sinr(hw[:, None], W[cand][:, :, None], rec)  # [U',c,B,ν]
             c_rb = np.sum(np.minimum(np.log2(1.0 + g), self.max_se), axis=-1)  # [U',c,B]
             cap = c_rb.sum(axis=-1)
             j = np.argmax(cap, axis=1)

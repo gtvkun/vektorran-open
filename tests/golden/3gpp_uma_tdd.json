@@ -1,0 +1,37 @@
+{
+  "scenario": "3gpp_uma_tdd",
+  "n_slots": 30,
+  "seed": 1,
+  "generated_with": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.12",
+    "numpy": "2.5.4",
+    "blas": "scipy-openblas",
+    "simd": "AVX512F"
+  },
+  "kpis": {
+    "mean_ue_tput_mbps": 1.474653567251462,
+    "p5_ue_tput_mbps": 0.15885333333333337,
+    "p50_ue_tput_mbps": 1.0805333333333336,
+    "mean_cell_tput_mbps": 14.746535672514621,
+    "jain_index": 0.5923618425426184,
+    "bler": 0.1389950044078754,
+    "initial_bler": 0.14069877242681775,
+    "retx_fraction": 0.06641198942109904,
+    "mean_effective_sinr_db": 8.695184501732408,
+    "mean_wideband_sinr_db": 7.953746394590873,
+    "p5_wideband_sinr_db": -4.786250746209089,
+    "ul_mean_ue_tput_mbps": 0.31193356725146204,
+    "ul_p5_ue_tput_mbps": 0.0,
+    "ul_p50_ue_tput_mbps": 0.152,
+    "ul_bler": 0.3721122112211221,
+    "ul_initial_bler": 0.46651532349602726,
+    "ul_mean_sinr_eff_db": 7.248954985005238,
+    "ul_mean_iot_db": 3.1905726988009575,
+    "ul_power_limited_frac": 0.23102310231023102,
+    "rb_use": 0.8,
+    "ul_rb_use": 0.18058708863662423
+  }
+}

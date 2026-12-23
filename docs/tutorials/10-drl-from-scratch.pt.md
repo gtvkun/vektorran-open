@@ -194,6 +194,11 @@ O ator não treinado começa em zero (`vektorran.rl.sb3.pf_residual_init`). O ag
 portanto, como um escalonador PF, e toda melhoria é medida a partir do PF. `κ` limita o quanto
 ele pode se afastar: `a = ±1` multiplica a prioridade PF de um UE por `e^{±κ}`.
 
+A ação gerada também tem um `mask(ctx, view)`: True nas posições de UE cujo valor pode mudar a
+alocação (um UE real com dados, processo HARQ livre e sem retransmissão pendente). Ela nunca muda
+a alocação por si; o ambiente a coloca em `info["action_mask"]`, e o DDPG de `agent.py` (seção 9)
+a usa para que o crítico não aprenda com entradas que não fazem nada.
+
 Depois de cada edição, rode `pytest tests`. Os testes conferem que:
 
 * a observação fica dentro do seu espaço;
@@ -219,9 +224,16 @@ Os hiperparâmetros ficam em `agent.py` (`HYPERPARAMS`):
 A cada `--eval-every` passos (padrão 10 000), `train.py` avalia a política determinística e o
 PF nas sementes de validação do benchmark, com a recompensa do benchmark. Ele guarda
 `best_model.zip` e grava um checkpoint (modelo, buffer de replay, contador de passos). Numa CPU
-de notebook um passo leva 25–100 ms, então 10⁵ passos levam algumas horas. Se a execução for
+de notebook um passo leva 15–100 ms, então 10⁵ passos levam algumas horas. Se a execução for
 interrompida, rode o mesmo comando de novo: ele retoma do checkpoint. Um `--steps` maior
 continua uma execução terminada, e `--fresh` recomeça do zero.
+
+Cada reset custa cerca de 2 s (o simulador é reconstruído e aquecido). O ambiente de validação
+guarda um snapshot do estado após o aquecimento de cada semente de validação (`reset_cache`),
+então toda avaliação depois da primeira os restaura em dezenas de ms, com exatamente o mesmo
+episódio. `--seed-pool N` faz o mesmo no treino: percorre só `N` sementes de treino (cerca de
+50 MB de memória por semente, então `--seed-pool 32` precisa de cerca de 1,5 GB). O agente vê
+então só `N` realizações de canal: use para iterações rápidas e confirme com todas as sementes.
 
 Acompanhe o treino ao vivo:
 
@@ -305,6 +317,18 @@ checkpoints, monitor, avaliação e exportação funcionam sem mudanças:
 python train.py --algo custom --quick
 python evaluate.py runs/custom_s0_quick/best_model.pt --quick
 ```
+
+Duas coisas que ele faz e um DDPG mínimo não faz:
+
+* **Normalização de observação** (`obs_norm=True` em `HYPERPARAMS["custom"]`): média e
+  variância correntes por elemento (`vektorran.rl.wrappers.RunningMeanStd`), atualizadas durante
+  o `learn`, com as posições de UE de preenchimento fora das estatísticas. Elas são salvas no
+  arquivo `.pt` e incluídas em `export_module()`, então o modelo ONNX aplica a mesma
+  transformação. Para agentes SB3 use `vektorran.rl.wrappers.RunningObsNorm` (o `save()` dele
+  grava o `obs_norm.npz` que o `load_policy` lê) ou o `VecNormalize` do SB3.
+* **Máscara de ação**: as entradas mascaradas (`info["action_mask"]`, senão o preenchimento de
+  `info["ue_ids"]`) viram a ação neutra `a = 0` antes do passo, são guardadas assim no buffer de
+  replay (com a máscara) e trocadas de novo na perda do ator.
 
 Copie-o para começar variantes de TD3, críticos distribucionais, redes de grafo ou de conjunto,
 RL com restrições etc. `vektorran.rl.policies` tem atores por UE equivariantes a permutações

@@ -33,7 +33,7 @@ import numpy as np
 
 from vektorran.phy.mi import bicm_mi, bicm_mi_inverse_db
 
-__all__ = ["EsmMethod", "esm_masked", "esm_rows", "lin2db_safe"]
+__all__ = ["EsmMethod", "esm_masked", "esm_rows", "lin2db_safe", "miesm_rows_multi"]
 
 EsmMethod = Literal["miesm", "eesm", "mean", "min", "capacity"]
 
@@ -46,6 +46,77 @@ def lin2db_safe(x: np.ndarray) -> np.ndarray:
     x = np.asarray(x, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
         return 10.0 * np.log10(x)
+
+
+def _group_stats(
+    vals: np.ndarray, rows: np.ndarray, n_rows: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(count, non-empty flag, min, max) per group; ``vals`` ≥ 0. Sorted ``rows`` (the usual
+    ``np.nonzero`` order) use ``reduceat`` instead of the much slower ``ufunc.at``; both give
+    the same (exact) min/max.
+
+    PT-BR: (contagem, flag de não vazio, mínimo, máximo) por grupo; ``vals`` ≥ 0. ``rows`` ordenados (a ordem usual
+    de ``np.nonzero``) usam ``reduceat`` em vez do ``ufunc.at``, bem mais lento; ambos dão o mesmo mínimo/máximo
+    (exato).
+    """
+    cnt = np.bincount(rows, minlength=n_rows)
+    has = cnt > 0
+    mn = np.full(n_rows, np.inf)
+    mx = np.zeros(n_rows)
+    if rows.size > 1 and bool(np.all(rows[1:] >= rows[:-1])):
+        g = np.flatnonzero(has)
+        starts = np.r_[0, np.cumsum(cnt[g])[:-1]]
+        mn[g] = np.minimum.reduceat(vals, starts)
+        mx[g] = np.maximum(np.maximum.reduceat(vals, starts), 0.0)
+    else:
+        np.minimum.at(mn, rows, vals)
+        np.maximum.at(mx, rows, vals)
+    return cnt, has, mn, mx
+
+
+def miesm_rows_multi(
+    vals: np.ndarray,
+    groupings: list[tuple[np.ndarray, int]],
+    qms: np.ndarray,
+    *,
+    alpha1: float = 1.0,
+    alpha2: float = 1.0,
+) -> list[np.ndarray]:
+    """MIESM of the same values ``vals`` [N] for several groupings ``[(rows [N], n_rows), ...]``
+    and several modulation orders ``qms`` [Q] at once: returns one [n_rows, Q] linear array per
+    grouping. Equal, element by element, to ``esm_rows(vals, rows, n_rows, "miesm",
+    qm_row=np.full(n_rows, q))`` for each ``q`` (the per-value MI and the group min/max are
+    computed once instead of once per call).
+
+    PT-BR: MIESM dos mesmos valores ``vals`` [N] para vários agrupamentos ``[(rows [N], n_rows), ...]`` e várias
+    ordens de modulação ``qms`` [Q] de uma vez: devolve um array linear [n_rows, Q] por agrupamento. Igual,
+    elemento a elemento, a ``esm_rows(vals, rows, n_rows, "miesm", qm_row=np.full(n_rows, q))`` para cada ``q``
+    (a MI por valor e o mínimo/máximo por grupo são calculados uma vez em vez de uma vez por chamada).
+    """
+    vals = np.maximum(np.asarray(vals, dtype=np.float64), 0.0)
+    qms = [int(q) for q in np.asarray(qms).reshape(-1)]
+    sdb = lin2db_safe(vals / alpha1)
+    mi = {q: bicm_mi(sdb, q) for q in dict.fromkeys(qms)}
+    out: list[np.ndarray] = []
+    for rows, n_rows in groupings:
+        rows = np.asarray(rows, dtype=np.int64)
+        res = np.full((n_rows, len(qms)), np.nan)
+        if rows.size == 0:
+            out.append(res)
+            continue
+        cnt, has, mn, mx = _group_stats(vals, rows, n_rows)
+        safe_cnt = np.maximum(cnt, 1)
+        done: dict[int, np.ndarray] = {}
+        for j, q in enumerate(qms):
+            if q not in done:
+                mean_mi = np.bincount(rows, weights=mi[q], minlength=n_rows) / safe_cnt
+                eff = alpha2 * 10.0 ** (bicm_mi_inverse_db(mean_mi[has], q) / 10.0)
+                col = np.full(n_rows, np.nan)
+                col[has] = np.clip(eff, mn[has], mx[has])
+                done[q] = col
+            res[:, j] = done[q]
+        out.append(res)
+    return out
 
 
 def esm_rows(
@@ -72,12 +143,7 @@ def esm_rows(
     out = np.full(n_rows, np.nan)
     if rows.size == 0:
         return out
-    cnt = np.bincount(rows, minlength=n_rows)
-    has = cnt > 0
-    mn = np.full(n_rows, np.inf)
-    np.minimum.at(mn, rows, vals)
-    mx = np.zeros(n_rows)
-    np.maximum.at(mx, rows, vals)
+    cnt, has, mn, mx = _group_stats(vals, rows, n_rows)
     safe_cnt = np.maximum(cnt, 1)
 
     if method == "mean":

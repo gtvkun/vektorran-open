@@ -280,6 +280,8 @@ def test_monitor_inspect_decisions(tmp_path):
     assert d["owner"].shape == (5, d["n_rb"]) and d["action"].shape == (5, d["u_max"])
     assert (d["owner"] >= -1).all() and (d["owner"] < d["u_max"]).all()
     assert (d["owner"] >= 0).any() and np.isfinite(d["pf"][d["valid"]]).all()
+    assert len(d["slot_type"]) == 5 and d["skipped"].shape == (5,)
+    assert (d["ue"][d["valid"]] >= 0).all() and (d["ue"][~d["valid"]] == -1).all()
 
 
 def test_gui_training_monitor(tmp_path):
@@ -326,6 +328,41 @@ def test_cli_new_drl_scheduler(tmp_path):
     assert r.exit_code == 0, r.output
     assert (tmp_path / "cli_sched" / "train.py").is_file() and "python train.py --quick" in r.output
     assert CliRunner().invoke(app, ["new", "scheduler"]).exit_code == 2  # --from/--name still required
+
+
+def test_scaffold_torch_ddpg_obs_norm_and_mask(tmp_path):
+    """The pure-PyTorch DDPG of the scaffold: running observation normalization (saved, exported)
+    and the action mask of action.py (masked entries stored as the neutral action).
+
+    PT-BR: O DDPG em PyTorch puro do gerador: normalização corrente de observação (salva, exportada)
+    e a máscara de ação de action.py (entradas mascaradas guardadas como a ação neutra).
+    """
+    torch = pytest.importorskip("torch")
+    from vektorran.cli.drl_scaffold import generate_drl_project
+    from vektorran.core.registry import import_path
+    from vektorran.rl.env import VektorRanEnv
+
+    root = generate_drl_project("ddpg_t_sched", tmp_path)
+    agent_mod = import_path(root / "agent.py")
+    env = VektorRanEnv(str(root / "env.yaml"), episode_slots=10, warmup_slots=3)
+    agent = agent_mod.make_agent("custom", env, seed=0, quick=True, learning_starts=5, batch_size=8)
+    assert agent.obs_rms is not None
+    agent.set_env(env)
+    agent.learn(25)
+    _, info = env.reset(seed=1)
+    assert "action_mask" in info and info["action_mask"].dtype == bool
+    b = agent.buffer
+    assert b.n == 25 and np.all(b.a[: b.n][b.m[: b.n] == 0] == 0.0), "masked entries must be neutral"
+    assert agent.obs_rms.count.max() == 26  # first reset + one observation per step / PT: 1º reset + uma por passo
+    path = tmp_path / "a.pt"
+    agent.save(path, with_buffer=True)
+    back = agent_mod.TorchDDPG.load(path)
+    obs = env.reset(seed=2)[0]
+    assert np.allclose(back.predict(obs)[0], agent.predict(obs)[0])
+    assert np.allclose(back.buffer.m[: b.n], b.m[: b.n])
+    with torch.no_grad():
+        exp = agent.export_module()(torch.as_tensor(obs[None])).numpy()[0]
+    assert np.allclose(exp, agent.predict(obs)[0], atol=1e-6)
 
 
 @pytest.mark.slow

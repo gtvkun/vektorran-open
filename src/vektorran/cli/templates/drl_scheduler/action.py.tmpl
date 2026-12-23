@@ -5,6 +5,11 @@ The agent outputs ``a ∈ [-1, 1]^U_max`` (one value per UE slot of the agent ce
 wins per RB; HARQ retransmissions, eligibility and link adaptation are handled for you). Keep
 ``a = 0`` equal to PF: the agent then starts as a PF scheduler, and ``tests/`` checks it.
 
+``mask`` marks the UE slots whose value can change the allocation (a real UE that is eligible:
+data in the buffer, a free HARQ process, no retransmission pending). The environment puts it in
+``info["action_mask"]``; the DDPG of agent.py replaces the masked entries by the neutral value
+before storing and learning, so the critic does not chase noise on slots that do nothing.
+
 PT-BR: Ação de {{name}}: como a saída do agente vira uma decisão de escalonamento.
 
 O agente produz ``a ∈ [-1, 1]^U_max`` (um valor por posição de UE da célula agente). Edite
@@ -12,6 +17,11 @@ O agente produz ``a ∈ [-1, 1]^U_max`` (um valor por posição de UE da célula
 vence em cada RB; retransmissões HARQ, elegibilidade e adaptação de enlace ficam por conta da
 base). Mantenha ``a = 0`` igual ao PF: o agente começa como um escalonador PF, e ``tests/``
 confere isso.
+
+``mask`` marca as posições de UE cujo valor pode mudar a alocação (um UE real e elegível: dados
+no buffer, processo HARQ livre, sem retransmissão pendente). O ambiente a coloca em
+``info["action_mask"]``; o DDPG de agent.py troca as entradas mascaradas pelo valor neutro antes
+de guardar e aprender, para que o crítico não persiga ruído em posições que não fazem nada.
 """
 
 from __future__ import annotations
@@ -42,3 +52,12 @@ class {{Name}}Action(PfModulationAction):
 
     def modulate(self, a, pf, ctx, view):
         return pf * np.exp(self.params.kappa * a)[:, None]
+
+    def mask(self, ctx, *, view=None):
+        # [U_max] bool: True where the action value matters (it never changes the allocation itself)
+        # PT-BR: [U_max] bool: True onde o valor da ação importa (nunca muda a alocação por si)
+        v = self.view_of(ctx, view)
+        ok = v.valid & np.asarray(ctx.eligible(), dtype=bool)[v.safe]
+        if ctx.retx.size:
+            ok &= ~np.isin(v.safe, np.asarray(ctx.retx.ue))
+        return ok

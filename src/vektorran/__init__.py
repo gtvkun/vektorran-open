@@ -5,7 +5,7 @@ PT-BR: VektorRAN — simulador sistêmico vetorizado e de código aberto para RA
 
 from __future__ import annotations
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 from vektorran.core.config import ScenarioConfig, list_scenarios, load_scenario
 from vektorran.core.engine import Simulator

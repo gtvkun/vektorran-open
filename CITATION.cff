@@ -18,7 +18,7 @@ authors:
   - family-names: "Domingos"
     given-names: "Gustavo"
   - name: "The VektorRAN contributors"
-version: "0.1.0.dev0"
+version: "0.1.0"
 # date-released: "YYYY-MM-DD"   # set at the first tagged release / PT: definir na primeira versão com tag
 # doi: "10.5281/zenodo.XXXXXXX" # Zenodo concept DOI / PT: DOI-conceito do Zenodo
 license: Apache-2.0

@@ -22,7 +22,7 @@ from typing import Literal
 import numpy as np
 
 from vektorran.phy.abstraction.curveset import CurveSet
-from vektorran.phy.abstraction.esm import esm_rows, lin2db_safe
+from vektorran.phy.abstraction.esm import esm_rows, lin2db_safe, miesm_rows_multi
 from vektorran.phy.tables import CQI_TABLES, CQI_TO_MODCOD
 
 __all__ = [
@@ -120,15 +120,35 @@ class CqiMapper:
 
         PT-BR: [n_rows, 15] SINR efetiva [dB] de cada grupo para a modulação/β de cada CQI.
         """
-        out = np.empty((n_rows, 15))
+        return self._effective_db_multi(vals, [(rows, n_rows)])[0]
+
+    def _effective_db_multi(self, vals: np.ndarray, groupings: list[tuple[np.ndarray, int]]) -> list[np.ndarray]:
+        """:meth:`effective_db` for several groupings of the same values (MIESM: the per-value
+        MI is computed once per Qm and shared by every grouping).
+
+        PT-BR: :meth:`effective_db` para vários agrupamentos dos mesmos valores (MIESM: a MI por valor é calculada uma
+        vez por Qm e partilhada por todos os agrupamentos).
+        """
         if self.esm == "miesm":
-            for q in np.unique(self.qm):
-                e = lin2db_safe(esm_rows(vals, rows, n_rows, "miesm", qm_row=np.full(n_rows, q)))
-                out[:, self.qm == q] = e[:, None]
-        else:
+            return [lin2db_safe(e) for e in miesm_rows_multi(vals, groupings, self.qm)]
+        out = []
+        for rows, n_rows in groupings:
+            o = np.empty((n_rows, 15))
             for i in range(15):
-                out[:, i] = lin2db_safe(esm_rows(vals, rows, n_rows, "eesm", beta_row=np.full(n_rows, self.beta[i])))
+                o[:, i] = lin2db_safe(esm_rows(vals, rows, n_rows, "eesm", beta_row=np.full(n_rows, self.beta[i])))
+            out.append(o)
         return out
+
+    def _cqi_from_eff(self, eff: np.ndarray, n_rb_row: np.ndarray) -> np.ndarray:
+        """Highest CQI whose modcod meets the target, from the effective SINR [n_rows, 15] dB.
+
+        PT-BR: Maior CQI cujo modcod atinge o alvo, a partir da SINR efetiva [n_rows, 15] dB.
+        """
+        n_re = (self.nre_prb * np.asarray(n_rb_row, dtype=np.float64))[:, None]
+        p = self.curves.bler_db(eff, self.modcod[None, :], n_re, interp=self.interp)
+        ok = p <= self.target
+        q = np.where(ok.any(axis=1), 15 - np.argmax(ok[:, ::-1], axis=1), 0)
+        return q.astype(np.int16)
 
     def cqi(
         self, vals: np.ndarray, rows: np.ndarray, n_rows: int, n_rb_row: np.ndarray
@@ -138,11 +158,7 @@ class CqiMapper:
         PT-BR: (CQI [n_rows] int16 em 0..15, SINR efetiva [n_rows, 15] dB) de cada grupo.
         """
         eff = self.effective_db(vals, rows, n_rows)
-        n_re = (self.nre_prb * np.asarray(n_rb_row, dtype=np.float64))[:, None]
-        p = self.curves.bler_db(eff, self.modcod[None, :], n_re, interp=self.interp)
-        ok = p <= self.target
-        q = np.where(ok.any(axis=1), 15 - np.argmax(ok[:, ::-1], axis=1), 0)
-        return q.astype(np.int16), eff
+        return self._cqi_from_eff(eff, n_rb_row), eff
 
     def cqi_matrix(
         self, sinr_lin: np.ndarray, subband_size: int | None
@@ -158,11 +174,15 @@ class CqiMapper:
         n_u, n_b = s.shape
         vals = s.reshape(-1)
         rows_wb = np.repeat(np.arange(n_u), n_b)
-        cqi_wb, eff_wb = self.cqi(vals, rows_wb, n_u, np.full(n_u, n_b))
         if subband_size is None:
-            return cqi_wb, None, eff_wb
+            (eff_wb,) = self._effective_db_multi(vals, [(rows_wb, n_u)])
+            return self._cqi_from_eff(eff_wb, np.full(n_u, n_b)), None, eff_wb
         sb, size = subband_index(n_b, subband_size)
         n_s = size.size
         rows_sb = (np.arange(n_u)[:, None] * n_s + sb[None, :]).reshape(-1)
-        cqi_sb, _ = self.cqi(vals, rows_sb, n_u * n_s, np.tile(size, n_u))
+        # one pass over the values for the wideband and the sub-band groups
+        # PT: uma passada sobre os valores para os grupos wideband e de sub-banda
+        eff_wb, eff_sb = self._effective_db_multi(vals, [(rows_wb, n_u), (rows_sb, n_u * n_s)])
+        cqi_wb = self._cqi_from_eff(eff_wb, np.full(n_u, n_b))
+        cqi_sb = self._cqi_from_eff(eff_sb, np.tile(size, n_u))
         return cqi_wb, cqi_sb.reshape(n_u, n_s), eff_wb

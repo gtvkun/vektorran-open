@@ -1,0 +1,57 @@
+# Notas de versão
+
+Esta página resume cada versão. A lista completa de mudanças está no
+[CHANGELOG](https://github.com/gtvkun/vektorran-open/blob/main/CHANGELOG.md) (em inglês), e os
+pacotes ficam na página de [releases do GitHub](https://github.com/gtvkun/vektorran-open/releases).
+
+!!! warning "Em desenvolvimento"
+    O VektorRAN é pré-alfa. Até a 1.0, APIs, padrões e resultados podem mudar entre versões
+    menores. Consulte o [FAQ](faq.md) (itens ainda a confirmar com as normas) e o
+    [relatório de validação](validation.md) antes de confiar num número.
+
+## 0.1.0 — ainda não lançada
+
+Primeira versão pública.
+
+### O que ela traz
+
+| área | destaques | para saber mais |
+|---|---|---|
+| Canal | implantações UMa / UMi / RMa / InH do TR 38.901 e presets da ITU-R M.2412, LOS, perda de percurso, O2I, sombreamento correlacionado e LSPs acoplados, TDL / CDL-A..E e o canal de clusters completo do §7.5 | [Specs](specs/pathloss_los.md), [Desvanecimento](specs/fading.md) |
+| PHY | CQI / MCS / TBS do TS 38.214, abstração de enlace MIESM / EESM, CSI com atraso, OLLA, HARQ do NR | [Abstração de enlace](specs/link_abstraction.md), [CSI, HARQ, LA](specs/csi_harq_la.md) |
+| MAC | 15 escalonadores, do RR e PF às regras de QoS, MU-MIMO SUS, MILP por slot e os `score` / `weighted` para DRL | [Escalonadores](specs/schedulers.md), [Tutorial 1](tutorials/01-compare-schedulers.md) |
+| MIMO | SU-MIMO com o codebook Type I (RI / PMI / CQI), MU-MIMO, receptores e precodificadores lineares | [Tutorial 5](tutorials/05-mimo.md) |
+| Uplink e TDD | controle de potência do PUSCH, SINR de UL, CSI por SRS, BSR / SR, HARQ de UL, padrões FDD e TDD | [Uplink](specs/uplink.md), [Tutorial 11](tutorials/11-uplink.md) |
+| Predição de CSI | tipo `csi_predictor` (último valor, linear, AR, Wiener, Kalman, GRU) e `csi/predictive` | [Predição de CSI](specs/csi_prediction.md), [Tutorial 12](tutorials/12-csi-prediction.md) |
+| Kit de DRL | ambientes Gymnasium / PettingZoo, observações / ações / recompensas, `vektor new drl-scheduler`, benchmark v2 com baselines e ICs pareados, exportação ONNX | [Tutorial 8](tutorials/08-rl.md), [Tutorial 10](tutorials/10-drl-from-scratch.md), [Benchmark DRL](benchmark_drl.md) |
+| Clientes LLM | servidor MCP com workspace, orçamentos e sandbox em subprocesso | [Servidor MCP](mcp.md), [Tutorial 9](tutorials/09-llm-mcp.md) |
+| GUI | interface Panel: editor de cenários, execução ao vivo, comparações | [Primeiros passos](getting-started.md) |
+| Calibração e validação | TR 38.901 §7.8.1 (9 de 9 campanhas passam) e §7.8.2 contra o 3GPP R1-165975 | [Referência de calibração](calibration_reference.md), [Validação](validation.md) |
+
+### Correções antes do lançamento
+
+Uma revisão antes do lançamento corrigiu o contrato de alocação (verificação de `modcod` e TBS
+em alocações externas e de DRL), o desvanecimento do uplink em FDD e a temporização de HARQ e
+CSI em TDD, o tratamento de ações de RL mantidas, o sandbox do MCP e o empacotamento (o modelo GRU
+padrão agora vai no wheel). Os detalhes estão no CHANGELOG.
+
+### Problemas conhecidos
+
+* TR 38.901 §7.8.2: DS / ASA / ZSA não passam com os parâmetros padrão (explicado em
+  [Validação §2.1](validation.md)); a calibração de nível de sistema está pendente.
+* Vários valores ainda estão marcados como *a confirmar* com as normas ([FAQ](faq.md)).
+
+### Instalação
+
+```bash
+pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open@v0.1.0"
+```
+
+Depois que o pacote estiver no PyPI: `pip install vektorran` (extras:
+`pip install "vektorran[rl,gui]"`).
+
+### Como citar
+
+Use os metadados do
+[CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff); o DOI do Zenodo
+desta versão será acrescentado aqui quando existir.

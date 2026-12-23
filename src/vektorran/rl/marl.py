@@ -7,6 +7,11 @@ parallel env, and every agent's transition goes into the same replay buffer / ro
 standard parameter-sharing recipe (Gupta, Egorov & Kochenderfer 2017; Terry et al. 2020).
 Episodes end for all agents together (truncation); the next episode starts automatically with
 the next seed of ``seeds`` (``terminal_observation`` is stored in the infos, as SB3 expects).
+The per-agent infos of the parallel env (``ue_ids``, ``slot_type``, ``skipped_slots``,
+``action_mask``) are passed through; the reset ones go to ``reset_infos`` (SB3 ≥ 2.0) and the
+episode summary ``info["episode"]`` also has ``skipped`` (TDD slots without DL simulated in the
+episode). ``env_method("action_masks")`` returns one mask per agent (``sb3_contrib``
+``MaskablePPO`` with parameter sharing).
 
 ::
 
@@ -23,7 +28,11 @@ subambiente por agente: um ``step`` do ambiente vetorial é um passo do ambiente
 agente vai para o mesmo replay buffer / rollout — a receita padrão de compartilhamento de parâmetros (Gupta,
 Egorov & Kochenderfer 2017; Terry et al. 2020). Os episódios terminam juntos para todos os agentes (truncamento);
 o próximo episódio começa automaticamente com a próxima semente de ``seeds`` (``terminal_observation`` fica nos
-infos, como o SB3 espera). Exemplo: ver acima.
+infos, como o SB3 espera). Os infos por agente do ambiente paralelo (``ue_ids``, ``slot_type``, ``skipped_slots``,
+``action_mask``) são repassados; os do reset vão para ``reset_infos`` (SB3 ≥ 2.0) e o resumo do episódio
+``info["episode"]`` também tem ``skipped`` (slots TDD sem DL simulados no episódio). ``env_method("action_masks")``
+devolve uma máscara por agente (``MaskablePPO`` do ``sb3_contrib`` com compartilhamento de parâmetros). Exemplo: ver
+acima.
 """
 
 from __future__ import annotations
@@ -50,6 +59,8 @@ class ParallelVecEnv(VecEnv):
         self._actions: np.ndarray | None = None
         self._ret = np.zeros(self.num_envs)
         self._len = 0
+        self._skipped = 0
+        self._masks: list[Any] = [None] * self.num_envs
         self.render_mode = None
 
     # ------------------------------------------------------------------ helpers / auxiliares
@@ -64,11 +75,27 @@ class ParallelVecEnv(VecEnv):
     def _stack(self, obs: dict[str, Any]) -> np.ndarray:
         return np.stack([np.asarray(obs[a]) for a in self.agents])
 
+    def _keep_masks(self, infos: dict[str, Any]) -> None:
+        self._masks = [infos.get(a, {}).get("action_mask") for a in self.agents]
+
+    def action_masks(self) -> list[np.ndarray]:
+        """Flattened action mask of every agent (all True for modes without a mask).
+
+        PT-BR: Máscara de ação achatada de cada agente (toda True para modos sem máscara).
+        """
+        from vektorran.rl.env import _flat_n
+
+        n = _flat_n(self.action_space)
+        return [np.ones(n, dtype=bool) if m is None else np.asarray(m, dtype=bool).reshape(-1) for m in self._masks]
+
     # ------------------------------------------------------------------ VecEnv API / API do VecEnv
     def reset(self) -> np.ndarray:
-        obs, _ = self.penv.reset(seed=self._next_seed())
+        obs, infos = self.penv.reset(seed=self._next_seed())
         self._ret[:] = 0.0
         self._len = 0
+        self._skipped = 0
+        self.reset_infos = [dict(infos.get(a, {})) for a in self.agents]
+        self._keep_masks(infos)
         return self._stack(obs)
 
     def step_async(self, actions: np.ndarray) -> None:
@@ -81,6 +108,8 @@ class ParallelVecEnv(VecEnv):
         r = np.array([rew[a] for a in self.agents], dtype=np.float32)
         self._ret += r
         self._len += 1
+        self._skipped += int(infos.get(self.agents[0], {}).get("skipped_slots", 0))
+        self._keep_masks(infos)
         done = any(term.values()) or any(trunc.values())
         o = self._stack(obs)
         out_infos: list[dict] = []
@@ -89,7 +118,7 @@ class ParallelVecEnv(VecEnv):
             if done:
                 d["terminal_observation"] = o[i]
                 d["TimeLimit.truncated"] = bool(trunc[a]) and not bool(term[a])
-                d["episode"] = {"r": float(self._ret[i]), "l": self._len}
+                d["episode"] = {"r": float(self._ret[i]), "l": self._len, "skipped": self._skipped}
             out_infos.append(d)
         if done:
             o = self.reset()
@@ -106,8 +135,12 @@ class ParallelVecEnv(VecEnv):
         setattr(self.penv, attr_name, value)
 
     def env_method(self, method_name: str, *args: Any, indices: Any = None, **kwargs: Any) -> list[Any]:
+        idx = self._idx(indices)
+        if method_name == "action_masks":  # one mask per agent / PT: uma máscara por agente
+            masks = self.action_masks()
+            return [masks[i] for i in idx]
         res = getattr(self.penv, method_name)(*args, **kwargs)
-        return [res] * len(self._idx(indices))
+        return [res] * len(idx)
 
     def env_is_wrapped(self, wrapper_class: type, indices: Any = None) -> list[bool]:
         return [False] * len(self._idx(indices))

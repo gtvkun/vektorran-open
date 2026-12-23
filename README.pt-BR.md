@@ -29,7 +29,7 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
 
 [English](https://github.com/gtvkun/vektorran-open/blob/main/README.md) · [Documentação](https://gtvkun.github.io/vektorran-open/pt/) · [Tutoriais](https://gtvkun.github.io/vektorran-open/pt/tutorials/) · [Catálogo](https://gtvkun.github.io/vektorran-open/pt/catalog/) · [Glossário](https://gtvkun.github.io/vektorran-open/pt/glossary/)
 
-> **Situação: pré-alfa (0.1.0.dev0).** As APIs ainda podem mudar. O canal de larga escala
+> **Situação: pré-alfa (0.1.0).** As APIs ainda podem mudar. O canal de larga escala
 > passa na calibração TR 38.901 §7.8.1 contra o R1-165974 do 3GPP (9 de 9 campanhas). A
 > calibração completa §7.8.2 contra o R1-165975 (UMa/UMi, 6 e 30 GHz) já foi executada: ganho de
 > acoplamento, SIR, ASD, ZSD e as métricas de valores singulares passam, e as diferenças restantes
@@ -177,7 +177,7 @@ partir da primeira versão com tag.
   title   = {VektorRAN: an open-source vectorized system-level simulator for 5G/6G RANs},
   author  = {Domingos, Gustavo and {The VektorRAN contributors}},
   year    = {2026},
-  version = {0.1.0.dev0},
+  version = {0.1.0},
   url     = {https://github.com/gtvkun/vektorran-open},
   license = {Apache-2.0}
 }

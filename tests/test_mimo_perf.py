@@ -64,3 +64,21 @@ def test_matrix_top_k_white_links() -> None:
     n_white = m.lc.white[0].size
     assert m.cells.size + n_white == sim.fading.n_detailed_links()
     assert np.all(np.isfinite(r.ue["sinr_eff_db"][r.ue["scheduled"]]))
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_rank2_layer_sinr_fast_path_is_bit_identical(seed: int) -> None:
+    """The contiguous-layout rank-2 MMSE path of ``csi/mimo`` equals ``layer_sinr`` bit for bit.
+
+    PT-BR: O caminho MMSE de rank 2 com layout contíguo do ``csi/mimo`` é igual, bit a bit, ao ``layer_sinr``.
+    """
+    from vektorran.phy.csi_mimo import _layer_sinr_mmse2, layer_sinr
+
+    rng = np.random.default_rng(seed)
+    n_u, n_b, n_r, n_t, n_c = 9, 13, 2, 4, 3
+    hw = rng.standard_normal((n_u, n_b, n_r, n_t)) + 1j * rng.standard_normal((n_u, n_b, n_r, n_t))
+    hw *= rng.uniform(0.01, 30.0, (n_u, 1, 1, 1))
+    w = (rng.standard_normal((16, n_t, 2)) + 1j * rng.standard_normal((16, n_t, 2))) / 2.0
+    wc = w[rng.integers(0, 16, (n_u, n_c))]
+    ref = layer_sinr(hw[:, None], wc[:, :, None], "mmse")
+    assert np.array_equal(_layer_sinr_mmse2(hw, wc), ref)

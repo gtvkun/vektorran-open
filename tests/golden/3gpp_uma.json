@@ -1,0 +1,28 @@
+{
+  "scenario": "3gpp_uma",
+  "n_slots": 30,
+  "seed": 1,
+  "generated_with": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.12",
+    "numpy": "2.5.4",
+    "blas": "scipy-openblas",
+    "simd": "AVX512F"
+  },
+  "kpis": {
+    "mean_ue_tput_mbps": 2.0629698245614034,
+    "p5_ue_tput_mbps": 0.22365333333333334,
+    "p50_ue_tput_mbps": 1.5386666666666668,
+    "mean_cell_tput_mbps": 20.629698245614033,
+    "jain_index": 0.5992080046249905,
+    "bler": 0.10047846889952153,
+    "initial_bler": 0.10423892100192678,
+    "retx_fraction": 0.08027644869750133,
+    "mean_effective_sinr_db": 9.374741010922337,
+    "mean_wideband_sinr_db": 7.953746394590873,
+    "p5_wideband_sinr_db": -4.786250746209089,
+    "rb_use": 1.0
+  }
+}

@@ -353,3 +353,102 @@ def test_default_csi_delay_is_4ms(mu) -> None:
     explicit = CqiCsi(period_slots=1, delay_slots=3)
     explicit.reset(info)
     assert explicit._delay == 3
+
+
+# ----------------------------------------------------------------------------- fast paths (PERF-02/03)
+# Fast paths that must give exactly the values of the reference formulation.
+# PT: Caminhos rápidos que devem dar exatamente os valores da formulação de referência.
+@pytest.mark.parametrize("sort_rows", [True, False])
+def test_miesm_rows_multi_equals_esm_rows(sort_rows: bool) -> None:
+    """``miesm_rows_multi`` (shared MI, reduceat min/max) == ``esm_rows`` per Qm and grouping.
+
+    PT-BR: ``miesm_rows_multi`` (MI partilhada, mín/máx por reduceat) == ``esm_rows`` por Qm e agrupamento.
+    """
+    from vektorran.phy.abstraction.esm import esm_rows, miesm_rows_multi
+
+    rng = np.random.default_rng(3)
+    n, n_rows = 500, 37
+    vals = rng.exponential(8.0, n) * (rng.random(n) > 0.05)
+    rows = rng.integers(0, n_rows, n)
+    rows = np.sort(rows) if sort_rows else rows
+    rows2 = rows // 3
+    qms = np.array([2, 4, 6, 4])
+    out = miesm_rows_multi(vals, [(rows, n_rows), (rows2, n_rows // 3 + 1)], qms)
+    for res, (r, k) in zip(out, [(rows, n_rows), (rows2, n_rows // 3 + 1)], strict=True):
+        for j, q in enumerate(qms):
+            ref = esm_rows(vals, r, k, "miesm", qm_row=np.full(k, q))
+            assert np.array_equal(res[:, j], ref, equal_nan=True)
+
+
+def test_curveset_interval_equals_searchsorted() -> None:
+    """The arithmetic SNR-interval index equals the searchsorted one (grid points and edges too).
+
+    PT-BR: O índice aritmético do intervalo de SNR é igual ao do searchsorted (também nos pontos da grade e nas
+    bordas).
+    """
+    s = CURVES.snr_db
+    rng = np.random.default_rng(0)
+    x = np.concatenate([rng.uniform(s[0], s[-1], 5000), s, np.nextafter(s, -np.inf), np.nextafter(s, np.inf)])
+    xc = np.clip(x, s[0], s[-1])
+    ref = np.clip(np.searchsorted(s, xc, side="right") - 1, 0, s.size - 2)
+    assert np.array_equal(CURVES._interval(xc), ref)
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"esm": "eesm"}, {"selection": "threshold", "size_interp": True}, {"estimate": "cqi"}]
+)
+def test_olla_decide_is_row_wise(params: dict) -> None:
+    """LA rows are independent: deciding a subset of the UEs gives the same rows (only the
+    UEs with RBs are evaluated).
+
+    PT-BR: As linhas da LA são independentes: decidir um subconjunto dos UEs dá as mesmas linhas (só os UEs com RBs
+    são avaliados).
+    """
+    info = make_info(n_cells=3, n_ues=30, n_rb=48)
+    rng = np.random.default_rng(1)
+    la = OllaLinkAdaptation(params)
+    la.reset(info)
+    la.offset_db[:] = rng.uniform(-3, 3, info.n_ues)
+    csi = make_csi(info, rng.exponential(20.0, (info.n_ues, info.n_rb)))
+    csi.cqi_wb = rng.integers(1, 16, info.n_ues).astype(np.int16)
+    csi.cqi_sb = rng.integers(0, 16, (info.n_ues, 12)).astype(np.int16)
+    csi.subband_size_rb = 4
+    rbs = rng.random((info.n_ues, info.n_rb)) < 0.3
+    layers = np.ones(info.n_ues, dtype=np.int8)
+    full = la.decide(csi, rbs, layers)
+    keep = rng.random(info.n_ues) < 0.5
+    part = la.decide(csi, rbs & keep[:, None], layers)
+    for f in ("mcs", "tbs_bits", "modcod"):
+        assert np.array_equal(np.asarray(getattr(part, f))[keep], np.asarray(getattr(full, f))[keep])
+    assert np.all(np.asarray(part.mcs)[~keep] == -1)
+
+
+@pytest.mark.parametrize("scheduler", ["proportional_fair", "round_robin", "fls"])
+def test_metric_scheduler_cells_mask(scheduler: str) -> None:
+    """``allocate(ctx, cells=mask)`` gives the masked cells exactly the rows of a full call
+    and leaves the other cells empty.
+
+    PT-BR: ``allocate(ctx, cells=mask)`` dá às células da máscara exatamente as linhas de uma chamada completa e deixa
+    as outras células vazias.
+    """
+    import copy
+
+    from vektorran import Simulator
+
+    sim = Simulator("minimal_dense", seed=3, overrides={"mac.scheduler": scheduler, "results.record": False})
+    rng = np.random.default_rng(0)
+    for _ in range(12):
+        ctx = sim.begin_slot()
+        mask = rng.random(sim.info.n_cells) < 0.5
+        # copies: stateful rules (e.g. round robin) advance their state in each allocate
+        # PT: cópias: regras com estado (p.ex. round robin) avançam o estado a cada allocate
+        part = copy.deepcopy(sim.scheduler).allocate(ctx, cells=mask)
+        by_idx = copy.deepcopy(sim.scheduler).allocate(ctx, cells=np.flatnonzero(mask))
+        full = sim.scheduler.allocate(ctx)
+        um = mask[np.asarray(ctx.serving_cell)]
+        assert np.array_equal(part.rb_owner[mask], full.rb_owner[mask])
+        assert np.all(part.rb_owner[~mask] == -1)
+        for f in ("mcs", "tbs_bits", "layers", "modcod", "is_retx"):
+            assert np.array_equal(np.asarray(getattr(part, f))[um], np.asarray(getattr(full, f))[um])
+        assert np.array_equal(by_idx.rb_owner, part.rb_owner)
+        sim.end_slot(full)

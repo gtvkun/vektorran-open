@@ -61,3 +61,6 @@ validation/results/full_calibration/cache/
 benchmarks/drl/results_quick/
 # DRL benchmark trained models (published as a GitHub release asset, not in git)
 benchmarks/drl/release/
+
+# hypothesis example database
+.hypothesis/

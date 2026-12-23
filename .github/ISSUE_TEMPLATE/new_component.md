@@ -1,9 +1,11 @@
 ---
 name: New component
-about: Propose (or announce a PR with) a new scheduler, channel, traffic, mobility, ... model
+about: "Propose (or announce a PR with) a new scheduler, channel, traffic, mobility, ... model / PT-BR: proponha um componente novo"
 title: "[component] <kind>/<name>"
 labels: component
 ---
+
+<!-- You can write in English or Brazilian Portuguese. / PT-BR: Você pode escrever em inglês ou em português do Brasil. -->
 
 **Kind and name**
 `kind`: (deployment, mobility, los, pathloss, shadowing, fading, antenna, precoder, csi, link_abstraction,

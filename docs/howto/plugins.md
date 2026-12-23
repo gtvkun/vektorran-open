@@ -26,7 +26,7 @@ examples/plugin_package/
 ```toml
 [project]
 name = "vektorran-demo-plugin"
-dependencies = ["vektorran>=0.1.0.dev0"]
+dependencies = ["vektorran>=0.1.0"]
 
 [project.entry-points."vektorran.scheduler"]
 pf_min_rate = "vektorran_demo_plugin.scheduler:PfMinRate"

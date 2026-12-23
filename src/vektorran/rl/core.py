@@ -17,6 +17,19 @@ Common random numbers: ``reset(seed)`` rebuilds every component from ``SeedSeque
 (one stream per purpose, ``core/rng.py``), so channel, traffic arrivals and decoding uniforms
 do not depend on the actions; two policies evaluated with the same seed see the same channels.
 
+Post-warm-up snapshots (``reset_cache=N``, ``rl.md`` §2.3): the state right after the warm-up
+of the last ``N`` seeds is kept (``copy.deepcopy``, LRU); a later ``reset`` with one of those
+seeds restores it instead of rebuilding the simulator and re-running the warm-up, and yields the
+same episode as a cold reset. Observers added to ``core.sim`` are kept, but they do not see the
+warm-up slots of a restored episode; ``core.sim`` is a new object after such a reset.
+
+Joint DL+UL control (``joint_ul=True``, scenario ``link: both``, ``rl.md`` §2.4): observations
+and actions become ``{"dl": ..., "ul": ...}`` dictionaries; the UL part is materialized on
+``sim.ul_ctx`` by its own action component (``ul_action``, default: the DL one) and rewarded by
+``ul_reward`` (default: the DL reward spec) on the UL report. With TDD every slot with DL or UL
+is a decision; ``info["dl_active"]`` / ``info["ul_active"]`` say which half of the action has an
+effect (the other is ignored and not rewarded).
+
 PT-BR: Driver de simulação compartilhado pelos ambientes Gymnasium e PettingZoo (``rl.md`` §2–3).
 
 :class:`SchedulingCore` possui um :class:`~vektorran.core.engine.Simulator` e o conduz com ``begin_slot`` /
@@ -34,10 +47,27 @@ controlados.
 Números aleatórios comuns: ``reset(seed)`` reconstrói todo componente a partir de ``SeedSequence(seed)`` (um fluxo
 por finalidade, ``core/rng.py``), então canal, chegadas de tráfego e uniformes de decodificação não dependem das
 ações; duas políticas avaliadas com a mesma semente veem os mesmos canais.
+
+Snapshots pós-aquecimento (``reset_cache=N``, ``rl.md`` §2.3): o estado logo após o aquecimento das últimas ``N``
+sementes é guardado (``copy.deepcopy``, LRU); um ``reset`` posterior com uma dessas sementes o restaura em vez de
+reconstruir o simulador e rodar o aquecimento de novo, e produz o mesmo episódio que um reset a frio. Observadores
+acrescentados a ``core.sim`` são mantidos, mas não veem os slots de aquecimento de um episódio restaurado;
+``core.sim`` é um objeto novo após um reset desses.
+
+Controle conjunto DL+UL (``joint_ul=True``, cenário ``link: both``, ``rl.md`` §2.4): observações e ações viram
+dicionários ``{"dl": ..., "ul": ...}``; a parte de UL é materializada sobre ``sim.ul_ctx`` pelo seu próprio
+componente de ação (``ul_action``, padrão: o de DL) e recompensada por ``ul_reward`` (padrão: a spec de recompensa
+de DL) sobre o report de UL. Com TDD todo slot com DL ou UL é uma decisão; ``info["dl_active"]`` /
+``info["ul_active"]`` dizem qual metade da ação tem efeito (a outra é ignorada e não recompensada).
 """
 
 from __future__ import annotations
 
+import copy
+import functools
+import inspect
+import itertools
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -71,7 +101,20 @@ DEFAULTS: dict[str, Any] = {
     "skip_non_dl": True,
     "reward_aggregation": "sum",
     "warmup_policy": None,
+    "reset_cache": 0,
+    "joint_ul": False,
+    "ul_action": None,
+    "ul_observation": "ul_ue_features",
+    "ul_reward": None,
 }
+
+#: Attributes of :class:`SchedulingCore` that a post-warm-up snapshot does not copy (configuration
+#: and the cache itself); everything else (simulator, components, episode state) is restored.
+#: PT-BR: Atributos de :class:`SchedulingCore` que um snapshot pós-aquecimento não copia (configuração e o próprio
+#: cache); todo o resto (simulador, componentes, estado do episódio) é restaurado.
+_SNAPSHOT_SKIP = frozenset(
+    {"scenario", "base_overrides", "_given", "_overrides", "conf", "_snapshots", "_snap_stats", "_extra_observer"}
+)
 
 #: Largest number of consecutive non-DL slots skipped before a decision (guards against a duplex
 #: pattern without DL slots).
@@ -101,6 +144,43 @@ def spec_of(x: Any) -> tuple[str, dict[str, Any]]:
     raise TypeError(f"invalid component spec {x!r}")
 
 
+def allocate_cells(scheduler: Any, ctx: SlotContext, cells: np.ndarray) -> Allocation:
+    """``scheduler.allocate(ctx, cells=cells)`` when the scheduler accepts ``cells``
+    (:class:`~vektorran.mac.base.MetricScheduler`), else a full ``allocate(ctx)`` (e.g. ``mu_sus``).
+
+    PT-BR: ``scheduler.allocate(ctx, cells=cells)`` quando o escalonador aceita ``cells``
+    (:class:`~vektorran.mac.base.MetricScheduler`), senão um ``allocate(ctx)`` completo (ex.: ``mu_sus``).
+    """
+    if _accepts_cells(type(scheduler)):
+        return scheduler.allocate(ctx, cells=cells)
+    return scheduler.allocate(ctx)
+
+
+@functools.cache
+def _accepts_cells(cls: type) -> bool:
+    try:
+        return "cells" in inspect.signature(cls.allocate).parameters
+    except (TypeError, ValueError):  # pragma: no cover - builtins / C extensions
+        return False
+
+
+def _counter_memo(sim: Any, memo: dict[int, Any]) -> None:
+    """Pre-copy the ``itertools.count`` tie-breaker of the event queue (``deepcopy`` of itertools
+    objects is deprecated since Python 3.12); the copy continues from the same value.
+
+    PT-BR: Pré-copia o contador ``itertools.count`` de desempate da fila de eventos (``deepcopy`` de objetos do
+    itertools é obsoleto desde o Python 3.12); a cópia continua do mesmo valor.
+    """
+    c = getattr(getattr(sim, "events", None), "_counter", None)
+    if isinstance(c, itertools.count):
+        r = repr(c)
+        if "," in r:  # a step other than 1: let deepcopy handle it / PT: passo diferente de 1: fica com o deepcopy
+            return
+        nxt = int(r[len("count(") : -1])  # "count(7)" -> 7, without consuming the counter
+        # PT: "count(7)" -> 7, sem consumir o contador
+        memo[id(c)] = itertools.count(nxt)
+
+
 class SchedulingCore:
     """See module docstring. Parameters (``None`` = scenario ``rl:`` section, then
     :data:`DEFAULTS`): ``action``, ``observation`` (component specs), ``reward`` (see
@@ -110,7 +190,10 @@ class SchedulingCore:
     :mod:`vektorran.rl.view`), ``skip_non_dl`` (TDD: skip the slots without DL), ``reward_aggregation``
     (``"sum"`` or ``"mean"`` of the per-slot rewards of a decision; costs are always averaged),
     ``warmup_policy`` (``None`` = configured scheduler, ``"neutral"`` = the neutral action of the
-    mode, or a callable ``(obs_list, info) -> actions``), ``overrides`` (scenario overrides).
+    mode, or a callable ``(obs_list, info) -> actions``), ``reset_cache`` (number of post-warm-up
+    snapshots kept, LRU; 0 = off), ``joint_ul`` (joint DL+UL action, needs ``link: both``),
+    ``ul_action`` / ``ul_observation`` / ``ul_reward`` (UL component specs of the joint mode;
+    ``None`` = the DL action / reward spec), ``overrides`` (scenario overrides).
 
     PT-BR: Ver a docstring do módulo. Parâmetros (``None`` = seção ``rl:`` do cenário, depois :data:`DEFAULTS`):
     ``action``,
@@ -120,7 +203,9 @@ class SchedulingCore:
     :mod:`vektorran.rl.view`), ``skip_non_dl`` (TDD: pula os slots sem DL), ``reward_aggregation`` (``"sum"`` ou
     ``"mean"`` das recompensas por slot de uma decisão; os custos são sempre a média), ``warmup_policy`` (``None`` =
     escalonador configurado, ``"neutral"`` = a ação neutra do modo, ou um chamável ``(obs_list, info) -> ações``),
-    ``overrides`` (sobrescritas do cenário).
+    ``reset_cache`` (número de snapshots pós-aquecimento guardados, LRU; 0 = desligado), ``joint_ul`` (ação conjunta
+    DL+UL, exige ``link: both``), ``ul_action`` / ``ul_observation`` / ``ul_reward`` (specs dos componentes de UL do
+    modo conjunto; ``None`` = a spec de ação / recompensa de DL), ``overrides`` (sobrescritas do cenário).
     """
 
     def __init__(
@@ -140,6 +225,11 @@ class SchedulingCore:
         skip_non_dl: bool | None = None,
         reward_aggregation: str | None = None,
         warmup_policy: Any = None,
+        reset_cache: int | None = None,
+        joint_ul: bool | None = None,
+        ul_action: Any = None,
+        ul_observation: Any = None,
+        ul_reward: Any = None,
         overrides: Mapping[str, Any] | None = None,
         seed: int | None = None,
     ):
@@ -161,8 +251,15 @@ class SchedulingCore:
             "skip_non_dl": skip_non_dl,
             "reward_aggregation": reward_aggregation,
             "warmup_policy": warmup_policy,
+            "reset_cache": reset_cache,
+            "joint_ul": joint_ul,
+            "ul_action": ul_action,
+            "ul_observation": ul_observation,
+            "ul_reward": ul_reward,
         }
         self._given = given
+        self._snapshots: OrderedDict[tuple[int, Any], dict[str, Any]] = OrderedDict()
+        self._snap_stats = {"hits": 0, "misses": 0}
         self._overrides = dict(self.base_overrides)
         self._build_sim(self._overrides, seed)
 
@@ -206,13 +303,27 @@ class SchedulingCore:
         self.ue_slots = str(conf["ue_slots"])
         self.skip_non_dl = bool(conf["skip_non_dl"])
         self.reward_aggregation = str(conf["reward_aggregation"])
-        an, ap = spec_of(conf["action"])
-        on, op = spec_of(conf["observation"])
-        self.action = registry.create("action", an, {**ap, "u_max": ap.get("u_max", self.u_max)})
-        self.observation = registry.create("observation", on, {**op, "u_max": op.get("u_max", self.u_max)})
+        self.reset_cache = int(conf["reset_cache"] or 0)
+        if self.reset_cache < 0:
+            raise ValueError(f"reset_cache must be >= 0, got {self.reset_cache}")
+        self._snapshots.clear()  # snapshots belong to one scenario / PT: snapshots pertencem a um cenário
+        self.joint_ul = bool(conf["joint_ul"])
+        if self.joint_ul and getattr(self.sim, "link_mode", "dl") != "both":
+            raise ValueError("joint_ul needs a scenario with link: both (overrides={'link': 'both'})")
+        self.action = self._create("action", conf["action"])
+        self.observation = self._create("observation", conf["observation"])
         self.rewards = RewardSet(conf["reward"])
         self.materializer = Materializer()
+        if self.joint_ul:
+            self.ul_action = self._create("action", conf["ul_action"] or conf["action"])
+            self.ul_observation = self._create("observation", conf["ul_observation"])
+            self.ul_rewards = RewardSet(conf["ul_reward"] or conf["reward"])
+            self.ul_materializer = Materializer()
         self._setup_components()
+
+    def _create(self, kind: str, spec: Any) -> Any:
+        name, params = spec_of(spec)
+        return registry.create(kind, name, {**params, "u_max": params.get("u_max", self.u_max)})
 
     def _setup_components(self) -> None:
         sim = self.sim
@@ -221,9 +332,20 @@ class SchedulingCore:
             c.reset(sim.info)
             c.attach(sim)
         self.materializer.reset(sim.info)
+        if self.joint_ul:
+            ul_info = sim.ul.info
+            for c in (self.ul_action, self.ul_observation, *self.ul_rewards.terms):
+                c.bind(sim.layout)
+                c.reset(ul_info)
+                c.attach(sim)
+            self.ul_materializer.reset(ul_info)
 
     def _on_report(self, report: SlotReport) -> None:
         self.action.observe(report)
+        if self.joint_ul:
+            ul = report.extra.get("ul_report")
+            if ul is not None:
+                self.ul_action.observe(ul)
 
     # ------------------------------------------------------------------ properties / propriedades
     @property
@@ -239,10 +361,40 @@ class SchedulingCore:
         return list(self.rewards.names)
 
     def observation_space(self) -> Any:
-        return self.observation.space(self.sim.info)
+        space = self.observation.space(self.sim.info)
+        if not self.joint_ul:
+            return space
+        from gymnasium import spaces
+
+        return spaces.Dict({"dl": space, "ul": self.ul_observation.space(self.sim.ul.info)})
 
     def action_space(self) -> Any:
-        return self.action.space(self.sim.info)
+        space = self.action.space(self.sim.info)
+        if not self.joint_ul:
+            return space
+        from gymnasium import spaces
+
+        return spaces.Dict({"dl": space, "ul": self.ul_action.space(self.sim.ul.info)})
+
+    def neutral(self) -> Any:
+        """Neutral action of one agent cell (``{"dl", "ul"}`` in the joint mode): proportional fair.
+
+        PT-BR: Ação neutra de uma célula agente (``{"dl", "ul"}`` no modo conjunto): proportional fair.
+        """
+        if self.joint_ul:
+            return {"dl": self.action.neutral(), "ul": self.ul_action.neutral()}
+        return self.action.neutral()
+
+    def cache_info(self) -> dict[str, int]:
+        """Snapshot cache statistics: ``hits``, ``misses``, ``size`` and ``maxsize`` (``reset_cache``).
+
+        PT-BR: Estatísticas do cache de snapshots: ``hits``, ``misses``, ``size`` e ``maxsize`` (``reset_cache``).
+        """
+        return {**self._snap_stats, "size": len(self._snapshots), "maxsize": self.reset_cache}
+
+    def clear_cache(self) -> None:
+        """Drop every post-warm-up snapshot. PT-BR: Descarta todos os snapshots pós-aquecimento."""
+        self._snapshots.clear()
 
     def make_scheduler(self, spec: Any) -> Any:
         """A scheduler component reset for the current run (for baselines / behaviour policies).
@@ -268,18 +420,28 @@ class SchedulingCore:
         ``warmup_policy`` (overrides the configured one): ``None`` runs the warm-up with the
         configured scheduler (``sim.step``); ``"neutral"`` or a callable ``(obs_list, info) ->
         actions`` runs it as agent decisions that are not counted in ``t`` nor in the statistics.
+        With ``reset_cache > 0`` and a non-callable warm-up policy the post-warm-up state is
+        restored from (or stored in) the snapshot cache (see the module docstring).
 
         PT-BR: Inicia um episódio: reconstrói/reinicia o simulador, roda o aquecimento e devolve ``(obs, info)``.
         ``warmup_policy`` (sobrescreve a configurada): ``None`` roda o aquecimento com o escalonador configurado
         (``sim.step``); ``"neutral"`` ou um chamável ``(obs_list, info) -> ações`` o roda como decisões do agente que
-        não contam em ``t`` nem nas estatísticas.
+        não contam em ``t`` nem nas estatísticas. Com ``reset_cache > 0`` e uma política de aquecimento não chamável
+        o estado pós-aquecimento é restaurado do (ou guardado no) cache de snapshots (ver a docstring do módulo).
         """
         ov = deep_merge(self.base_overrides, dict(scenario_overrides)) if scenario_overrides else self.base_overrides
         if ov != self._overrides:
             self.sim.remove_observer(self._on_report)
             self._overrides = dict(ov)
             self._build_sim(ov, seed)
-        elif self._fresh_seed is None or int(self._fresh_seed) != int(seed):
+        wp = warmup_policy if warmup_policy is not None else self.conf["warmup_policy"]
+        key = (int(seed), wp) if self.reset_cache > 0 and not callable(wp) else None
+        if key is not None and key in self._snapshots:
+            self._restore(key)
+            return self.observe(), self._info_reset()
+        if key is not None:
+            self._snap_stats["misses"] += 1
+        if self._fresh_seed is None or int(self._fresh_seed) != int(seed):
             self.sim.reset(seed)
             self._setup_components()
         self._fresh_seed = None
@@ -292,7 +454,6 @@ class SchedulingCore:
         self._extra_observer: Any = None
         self._skipped = 0
         self._init_stats()
-        wp = warmup_policy if warmup_policy is not None else self.conf["warmup_policy"]
         if wp is None:
             for _ in range(self.warmup_slots):
                 self.last_report = self.sim.step()
@@ -307,16 +468,56 @@ class SchedulingCore:
             done = 0
             while done < self.warmup_slots:
                 if wp == "neutral":
-                    acts = [self.action.neutral() for _ in self.agent_cells]
+                    acts = [self.neutral() for _ in self.agent_cells]
                 else:
                     acts = list(wp(self.observe(), self._info_reset()))
-                self._advance(self._action_fn(acts), record=False)
+                self._step_actions(acts, record=False)
                 done += self.decision_period
             self._init_stats()
             self._recording = True
             self._q0 = self._queue_snapshot()
         self._skipped = 0
+        if key is not None:
+            self._store(key)
         return self.observe(), self._info_reset()
+
+    # ------------------------------------------------------------------ snapshots / snapshots
+    def _snapshot_state(self) -> dict[str, Any]:
+        """Deep copy of the episode state (simulator, components, statistics), without the
+        simulator observers (they stay those of the live simulator).
+
+        PT-BR: Cópia profunda do estado do episódio (simulador, componentes, estatísticas), sem os observadores do
+        simulador (continuam os do simulador vivo).
+        """
+        state = {k: v for k, v in self.__dict__.items() if k not in _SNAPSHOT_SKIP}
+        # memo: references to this core stay this core (bound observer methods), the observer list is not copied
+        # PT: memo: referências a este core continuam sendo este core (métodos observadores), a lista de
+        # PT: observadores não é copiada
+        memo: dict[int, Any] = {id(self): self, id(self.sim._observers): []}
+        _counter_memo(self.sim, memo)
+        return copy.deepcopy(state, memo)
+
+    def _store(self, key: tuple[int, Any]) -> None:
+        self._snapshots[key] = self._snapshot_state()
+        self._snapshots.move_to_end(key)
+        while len(self._snapshots) > self.reset_cache:
+            self._snapshots.popitem(last=False)
+
+    def _restore(self, key: tuple[int, Any]) -> None:
+        """Replace the episode state by a copy of the snapshot ``key`` (the snapshot stays reusable).
+
+        PT-BR: Substitui o estado do episódio por uma cópia do snapshot ``key`` (o snapshot continua reutilizável).
+        """
+        observers = self.sim._observers
+        snap = self._snapshots[key]
+        self._snapshots.move_to_end(key)
+        memo: dict[int, Any] = {id(self): self}
+        _counter_memo(snap["sim"], memo)
+        state = copy.deepcopy(snap, memo)
+        self.__dict__.update(state)
+        self.sim._observers = observers
+        self._fresh_seed = None
+        self._snap_stats["hits"] += 1
 
     def _init_stats(self) -> None:
         n_u = self.sim.info.n_ues
@@ -330,6 +531,8 @@ class SchedulingCore:
             "costs": np.zeros((self.n_agents, len(COST_NAMES))),
             "invalid": 0,
         }
+        if self.joint_ul:
+            self.stats["ul_served_bits"] = np.zeros(n_u)
 
     def _queue(self) -> Any:
         """The packet queue of the traffic model (``None`` for full buffer).
@@ -368,7 +571,13 @@ class SchedulingCore:
         """
         if not self.skip_non_dl or getattr(self.sim, "link_mode", "dl") == "ul":
             return True
+        if self.joint_ul:  # a decision in every slot with DL or UL / PT: uma decisão em todo slot com DL ou UL
+            return bool(self.sim.dl_active()) or bool(self.sim.ul.ul_active(self.sim.slot))
         return bool(self.sim.dl_active())
+
+    def _ul_on(self) -> bool:
+        """Joint mode: the UL transmits in the current (begun) slot. PT-BR: Modo conjunto: o UL transmite no slot."""
+        return bool(self.joint_ul and self.sim.ul.active)
 
     def _begin_slot(self) -> SlotContext:
         """``begin_slot``, simulating (empty DL) the non-controlled slots before the next controlled one.
@@ -424,12 +633,26 @@ class SchedulingCore:
         st["tx"] += int(sched.sum())
         st["nack"] += int((sched & ~np.asarray(report.ue["ack"], dtype=bool)).sum())
         st["slots"] += 1
+        if self.joint_ul:
+            ul = report.extra.get("ul_report")
+            if ul is not None:
+                st["ul_served_bits"] += np.where(in_a, ul.ue["served_bits"], 0.0)
 
     def observe(self) -> list[Any]:
-        return [self.observation.observe(self.ctx, self.last_report, view=v) for v in self.views]
+        dl = [self.observation.observe(self.ctx, self.last_report, view=v) for v in self.views]
+        if not self.joint_ul:
+            return dl
+        ul_ctx = self.sim.ul_ctx
+        last = self.last_report.extra.get("ul_report") if self.last_report is not None else None
+        ul = [self.ul_observation.observe(ul_ctx, last, view=v) for v in self.views]
+        return [{"dl": d, "ul": u} for d, u in zip(dl, ul, strict=True)]
 
     def masks(self) -> list[np.ndarray | None]:
         return [self.action.mask(self.ctx, view=v) for v in self.views]
+
+    def ul_masks(self) -> list[np.ndarray | None]:
+        """Joint mode: masks of the UL action (on ``sim.ul_ctx``). PT-BR: Modo conjunto: máscaras da ação de UL."""
+        return [self.ul_action.mask(self.sim.ul_ctx, view=v) for v in self.views]
 
     def ue_ids(self) -> list[np.ndarray]:
         """Global UE index of every slot of the current decision views (``-1`` = padding).
@@ -439,7 +662,7 @@ class SchedulingCore:
         return [v.ues.copy() for v in self.views]
 
     def _info_reset(self) -> dict[str, Any]:
-        return {
+        info = {
             "action_mask": self.masks(),
             "t": self.t,
             "slot": int(self.ctx.slot),
@@ -447,11 +670,43 @@ class SchedulingCore:
             "ue_ids": self.ue_ids(),
             "seed": self.seed,
         }
+        self._joint_info(info)
+        return info
+
+    def _joint_info(self, info: dict[str, Any]) -> None:
+        """Joint mode: which half of the next action has an effect, and the UL masks.
+
+        PT-BR: Modo conjunto: qual metade da próxima ação tem efeito, e as máscaras de UL.
+        """
+        if self.joint_ul:
+            info["dl_active"] = bool(self.sim.dl_active())
+            info["ul_active"] = self._ul_on()
+            info["ul_action_mask"] = self.ul_masks()
+
+    def _cell_masks(self) -> tuple[np.ndarray, np.ndarray]:
+        """(agent cells, other cells) as boolean masks [C].
+
+        PT-BR: (células agente, outras células) como máscaras [C].
+        """
+        agent = np.zeros(self.sim.info.n_cells, dtype=bool)
+        agent[self.agent_cells] = True
+        return agent, ~agent
 
     def _base(self, ctx: SlotContext) -> Allocation | None:
+        """Allocation of the configured scheduler for the non-agent cells only (``cells=``: no link
+        adaptation / ``post_allocate`` state for the agent cells, which the materializer fills).
+
+        PT-BR: Alocação do escalonador configurado só para as células não agente (``cells=``: sem adaptação de enlace
+        / estado de ``post_allocate`` para as células agente, que o materializador preenche).
+        """
         if len(self.agent_cells) == self.sim.info.n_cells:
             return None
-        return self.sim.scheduler.allocate(ctx)  # type: ignore[attr-defined]
+        return allocate_cells(self.sim.scheduler, ctx, self._cell_masks()[1])
+
+    def _ul_base(self, ul_ctx: SlotContext) -> Allocation | None:
+        if len(self.agent_cells) == self.sim.info.n_cells:
+            return None
+        return allocate_cells(self.sim.ul.scheduler, ul_ctx, self._cell_masks()[1])
 
     def _action_fn(self, actions: Sequence[Any]) -> Any:
         if len(actions) != self.n_agents:
@@ -465,12 +720,39 @@ class SchedulingCore:
 
         return alloc_fn
 
-    def step(self, actions: Sequence[Any]) -> tuple[list[Any], np.ndarray, bool, dict[str, Any]]:
-        """Apply one action per agent cell; returns ``(obs, rewards [A], truncated, info)``.
+    def _ul_action_fn(self, actions: Sequence[Any]) -> Any:
+        """Joint mode: UL counterpart of :meth:`_action_fn` (on ``sim.ul_ctx``).
 
-        PT-BR: Aplica uma ação por célula agente; devolve ``(obs, rewards [A], truncated, info)``.
+        PT-BR: Modo conjunto: equivalente de UL de :meth:`_action_fn` (sobre ``sim.ul_ctx``).
         """
-        return self._advance(self._action_fn(actions))
+
+        def alloc_fn(ul_ctx: SlotContext) -> tuple[Allocation, list[Decision]]:
+            pairs = zip(actions, self._act_views, strict=True)
+            dec = [self.ul_action.to_scheduler(a, ul_ctx, view=v) for a, v in pairs]
+            return self.ul_materializer.allocate_decisions(ul_ctx, dec, self._ul_base(ul_ctx)), dec
+
+        return alloc_fn
+
+    def _step_actions(self, actions: Sequence[Any], record: bool = True) -> tuple[list[Any], np.ndarray, bool, dict]:
+        if not self.joint_ul:
+            return self._advance(self._action_fn(actions), record=record)
+        if len(actions) != self.n_agents:
+            raise ValueError(f"expected {self.n_agents} actions, got {len(actions)}")
+        try:
+            dl = [a["dl"] for a in actions]
+            ul = [a["ul"] for a in actions]
+        except (KeyError, TypeError, IndexError) as exc:
+            raise ValueError("joint_ul: every action must be a dict {'dl': ..., 'ul': ...}") from exc
+        return self._advance(self._action_fn(dl), record=record, ul_fn=self._ul_action_fn(ul))
+
+    def step(self, actions: Sequence[Any]) -> tuple[list[Any], np.ndarray, bool, dict[str, Any]]:
+        """Apply one action per agent cell (joint mode: ``{"dl", "ul"}`` dicts); returns
+        ``(obs, rewards [A], truncated, info)``.
+
+        PT-BR: Aplica uma ação por célula agente (modo conjunto: dicts ``{"dl", "ul"}``); devolve
+        ``(obs, rewards [A], truncated, info)``.
+        """
+        return self._step_actions(actions)
 
     def step_scheduler(self, scheduler: Any, name: str = "") -> tuple[list[Any], np.ndarray, bool, dict[str, Any]]:
         """One decision where the agent cells are allocated by ``scheduler`` (a component, e.g.
@@ -486,7 +768,7 @@ class SchedulingCore:
         eq: list[Any] = []
 
         def alloc_fn(ctx: SlotContext) -> tuple[Allocation, list[Decision]]:
-            a = scheduler.allocate(ctx)
+            a = allocate_cells(scheduler, ctx, self._cell_masks()[0])
             base = self._base(ctx)
             if base is not None:
                 merge_rows(base, a, self.agent_cells, np.asarray(ctx.serving_cell))
@@ -496,11 +778,13 @@ class SchedulingCore:
             return a, []
 
         out = self._advance(alloc_fn, extra_observer=scheduler)
-        out[3]["equivalent_action"] = eq
+        # no DL slot in the decision (joint TDD mode): the neutral action
+        # PT: nenhum slot de DL na decisão (modo conjunto TDD): a ação neutra
+        out[3]["equivalent_action"] = eq or [self.action.neutral() for _ in self.views]
         return out
 
     def _advance(
-        self, alloc_fn: Any, extra_observer: Any = None, record: bool = True
+        self, alloc_fn: Any, extra_observer: Any = None, record: bool = True, ul_fn: Any = None
     ) -> tuple[list[Any], np.ndarray, bool, dict]:
         sim = self.sim
         n_a = self.n_agents
@@ -510,6 +794,9 @@ class SchedulingCore:
         costs = np.zeros((n_a, len(COST_NAMES)))
         invalid = np.zeros(n_a, dtype=np.int64)
         rb_owner = None
+        rew_dl = np.zeros(n_a)
+        rew_ul = np.zeros(n_a)
+        ul_invalid = np.zeros(n_a, dtype=np.int64)
         st = self.stats
         self._extra_observer = extra_observer
         self._recording = record
@@ -521,18 +808,42 @@ class SchedulingCore:
                     ctx = self._begin_slot()
                     self._act_views = [hold_view(v, ctx.serving_cell) for v in dec_views]
                 ctx = self.ctx
-                alloc, dec = alloc_fn(ctx)
-                report = sim.end_slot(alloc)
+                if self.joint_ul:
+                    dl_on, ul_on = bool(sim.dl_active()), self._ul_on()
+                    ul_ctx = sim.ul_ctx
+                    if dl_on:
+                        alloc, dec = alloc_fn(ctx)
+                    else:  # as Simulator.step: no DL scheduler call / PT: como Simulator.step: sem escalonador de DL
+                        info_s = sim.info
+                        alloc, dec = Allocation.empty(info_s.n_cells, info_s.n_ues, info_s.n_rb), []
+                    ul_alloc, ul_dec = ul_fn(ul_ctx) if (ul_fn is not None and ul_on) else (None, [])
+                    report = sim.end_slot(alloc, ul_alloc)
+                else:
+                    dl_on, ul_on = True, False
+                    alloc, dec = alloc_fn(ctx)
+                    report = sim.end_slot(alloc)
                 if extra_observer is not None and extra_observer is not sim.scheduler:
                     extra_observer.observe(report)
                 inv = {d.cell: d.invalid for d in dec}
                 data = StepData(hol_delay_s=np.asarray(sim.traffic.hol_delay_s(sim.t_s)), invalid=inv)  # type: ignore[attr-defined]
                 for i, v in enumerate(self._act_views):
-                    r, vv = self.rewards.compute(report, self.last_report, ctx, v, data)
-                    rew[i] += r
-                    vec[i] += vv
+                    if dl_on:
+                        r, vv = self.rewards.compute(report, self.last_report, ctx, v, data)
+                        rew[i] += r
+                        rew_dl[i] += r
+                        vec[i] += vv
                     costs[i] += RewardSet.costs(report, ctx, v, data)
                     invalid[i] += inv.get(v.cell, 0)
+                if ul_on:
+                    ul_rep = report.extra["ul_report"]
+                    last_ul = self.last_report.extra.get("ul_report") if self.last_report is not None else None
+                    ul_inv = {d.cell: d.invalid for d in ul_dec}
+                    ul_data = StepData(hol_delay_s=np.asarray(sim.ul.traffic.hol_delay_s(sim.t_s)), invalid=ul_inv)  # type: ignore[attr-defined]
+                    for i, v in enumerate(self._act_views):
+                        r, _ = self.ul_rewards.compute(ul_rep, last_ul, ul_ctx, v, ul_data)
+                        rew[i] += r
+                        rew_ul[i] += r
+                        ul_invalid[i] += ul_inv.get(v.cell, 0)
                 if k == 0:
                     rb_owner = np.asarray(alloc.rb_owner)[self.agent_cells].copy()
                 if record:
@@ -542,10 +853,12 @@ class SchedulingCore:
             if self.reward_aggregation == "mean":
                 rew /= self.decision_period
                 vec /= self.decision_period
+                rew_dl /= self.decision_period
+                rew_ul /= self.decision_period
             if record:
                 st["return"] += rew
                 st["costs"] += costs
-                st["invalid"] += int(invalid.sum())
+                st["invalid"] += int(invalid.sum()) + int(ul_invalid.sum())
                 self.t += self.decision_period
             truncated = self.t >= self.episode_slots
             self._begin()
@@ -565,6 +878,11 @@ class SchedulingCore:
             "ue_ids": self.ue_ids(),
             "skipped_slots": int(self._skipped),
         }
+        if self.joint_ul:
+            info["reward_dl"] = float(rew_dl.mean())
+            info["reward_ul"] = float(rew_ul.mean())
+            info["ul_invalid_actions"] = ul_invalid
+            self._joint_info(info)
         return self.observe(), rew, truncated, info
 
     # ------------------------------------------------------------------ statistics / estatísticas
@@ -592,6 +910,27 @@ class SchedulingCore:
             "invalid_per_decision": float(st["invalid"] / dec),
             "pf_utility": util,
             **self._qos_metrics(),
+            **self._ul_metrics(),
+        }
+
+    def _ul_metrics(self) -> dict[str, float]:
+        """Joint mode: UL throughput of the agent cells (``ul_tput_mean_mbps``, ``ul_tput_p5_mbps``,
+        ``ul_cell_tput_mbps``).
+
+        PT-BR: Modo conjunto: vazão de UL das células agente (``ul_tput_mean_mbps``, ``ul_tput_p5_mbps``,
+        ``ul_cell_tput_mbps``).
+        """
+        if not self.joint_ul:
+            return {}
+        st = self.stats
+        T = self.sim.info.slot_duration_s
+        pres = st["present_slots"] > 0
+        tput = st["ul_served_bits"][pres] / (st["present_slots"][pres] * T) / 1e6
+        n_slots = max(st["slots"], 1)
+        return {
+            "ul_tput_mean_mbps": float(tput.mean()) if tput.size else 0.0,
+            "ul_tput_p5_mbps": float(np.percentile(tput, 5)) if tput.size else 0.0,
+            "ul_cell_tput_mbps": float(st["ul_served_bits"].sum() / (n_slots * T) / 1e6 / self.n_agents),
         }
 
     def _qos_metrics(self) -> dict[str, float]:

@@ -1,9 +1,11 @@
 ---
 name: Bug report
-about: Something crashes, gives wrong numbers or does not match the documentation
+about: "Something crashes, gives wrong numbers or does not match the documentation / PT-BR: algo trava, dá números errados ou não bate com a documentação"
 title: "[bug] "
 labels: bug
 ---
+
+<!-- You can write in English or Brazilian Portuguese. / PT-BR: Você pode escrever em inglês ou em português do Brasil. -->
 
 **What happened**
 A clear description. Wrong numbers are bugs too: say what you expected and why (cite the standard or paper if relevant).

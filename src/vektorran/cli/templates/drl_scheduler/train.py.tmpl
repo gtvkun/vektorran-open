@@ -3,6 +3,7 @@
     python train.py --quick                 # smoke run (~1-2 min): checks the whole pipeline
     python train.py --algo ddpg --steps 100000 --seed 0
     python train.py --algo custom           # the pure-PyTorch DDPG of agent.py
+    python train.py --seed-pool 16          # cycle 16 training seeds, resets from snapshots
 
 Every ``--eval-every`` steps the deterministic policy and proportional fair are evaluated on the
 benchmark's validation seeds (benchmark reward); ``best_model`` keeps the best validation
@@ -16,6 +17,11 @@ return. Run folder ``runs/<algo>_s<seed>[_quick]/``:
 
 ``vektor gui`` → tab "Training monitor" shows the curves live.
 
+Resets are expensive (simulator rebuild + warm-up, ~2 s): the validation environment keeps the
+post-warm-up state of its seeds (``reset_cache``) so every evaluation after the first restores
+them in a few tens of ms. ``--seed-pool N`` does the same for training with N cycled seeds (about
+50 MB of memory per seed; only N channel realizations: for fast iterations, confirm on all seeds).
+
 PT-BR: Treina o escalonador {{name}}.
 
 A cada ``--eval-every`` passos a política determinística e o proportional fair são avaliados
@@ -24,7 +30,10 @@ melhor retorno de validação. Pasta da execução ``runs/<algo>_s<semente>[_qui
 (``val_curve.csv``, ``progress.csv``, ``monitor.csv``, TensorBoard), modelos e arquivos
 ``ckpt_*``: rode o mesmo comando de novo para retomar uma execução interrompida, ou com
 ``--steps`` maior para continuar treinando (``--fresh`` recomeça). ``vektor gui`` → aba
-"Training monitor" mostra as curvas ao vivo.
+"Training monitor" mostra as curvas ao vivo. Resets são caros (~2 s): o ambiente de
+validação guarda o estado pós-aquecimento das suas sementes (``reset_cache``), e ``--seed-pool N``
+faz o mesmo no treino com N sementes em ciclo (~50 MB de memória por semente; só N realizações
+de canal: para iterações rápidas, confirme com todas as sementes).
 """
 
 from __future__ import annotations
@@ -37,7 +46,6 @@ import sys
 import time
 from pathlib import Path
 
-import gymnasium as gym
 import numpy as np
 import yaml
 
@@ -52,22 +60,6 @@ QUICK = dict(steps=400, eval_every=200, n_val=1, episode_slots=40, warmup_slots=
 def bench_name():
     """Benchmark scenario that env.yaml extends. PT-BR: Cenário de benchmark que env.yaml estende."""
     return yaml.safe_load(ENV_YAML.read_text(encoding="utf-8"))["extends"]
-
-
-class SeedCycle(gym.Wrapper):
-    """Successive episodes use the benchmark's training seeds (never the validation/evaluation ones).
-
-    PT-BR: Episódios sucessivos usam as sementes de treino do benchmark (nunca as de validação/avaliação).
-    """
-
-    def __init__(self, env, seeds, start=0):
-        super().__init__(env)
-        self.seeds, self.k = list(seeds), int(start)
-
-    def reset(self, **kwargs):
-        kwargs["seed"] = int(self.seeds[self.k % len(self.seeds)])
-        self.k += 1
-        return self.env.reset(**kwargs)
 
 
 class CsvLog:
@@ -99,6 +91,8 @@ def main(argv=None):
     ap.add_argument("--quick", action="store_true", help="tiny smoke run: %s" % QUICK)
     ap.add_argument("--out", default=None, help="run folder (default runs/<algo>_s<seed>)")
     ap.add_argument("--fresh", action="store_true", help="delete the run folder and start over")
+    ap.add_argument("--seed-pool", type=int, default=0,
+                    help="cycle only N training seeds and restore their resets from snapshots (0 = all seeds)")  # fmt: skip
     a = ap.parse_args(argv)
     if a.quick:
         a.steps, a.eval_every, a.n_val = QUICK["steps"], QUICK["eval_every"], QUICK["n_val"]
@@ -115,10 +109,13 @@ def main(argv=None):
     from vektorran.rl.env import VektorRanEnv
     from vektorran.rl.evaluation import run_episode
     from vektorran.rl.harness import bench_env
+    from vektorran.rl.wrappers import SeedCycle
 
     bench = bench_name()
     spec = load_benchmark(str(ENV_YAML))
     seeds = np.roll(spec.train_seeds, -101 * a.seed)
+    if a.seed_pool > 0:
+        seeds = seeds[: a.seed_pool]
     val_seeds = list(spec.val_seeds[: a.n_val])
     state = json.loads((out / "ckpt.json").read_text()) if (out / "ckpt.json").is_file() else None
     resume = state is not None and state.get("algo") == a.algo
@@ -126,9 +123,12 @@ def main(argv=None):
         print(f"{out}: already trained for {state['step']} steps (use a larger --steps or --fresh)")
         return out
 
-    env = SeedCycle(VektorRanEnv(str(ENV_YAML), **short), seeds, start=state["episodes"] if resume else 0)
+    train_env = VektorRanEnv(str(ENV_YAML), reset_cache=max(a.seed_pool, 0), **short)
+    env = SeedCycle(train_env, seeds, start=state["episodes"] if resume else 0)
     env = Monitor(env, str(out / "monitor.csv"), override_existing=not resume)
-    val_env = bench_env(bench, ENV_YAML, **short)
+    # validation seeds are reset again at every evaluation: keep their post-warm-up snapshots
+    # PT-BR: as sementes de validação são reiniciadas a cada avaliação: guarda os snapshots pós-aquecimento
+    val_env = bench_env(bench, ENV_YAML, reset_cache=len(val_seeds), **short)
     print(f"{a.algo} on {bench} (env.yaml), {a.steps} steps, obs {env.observation_space.shape}, "
           f"action {env.action_space.shape}, run folder {out}")  # fmt: skip
 

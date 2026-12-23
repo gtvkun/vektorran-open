@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vektorran"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Open-source, vectorized system-level simulator for 5G/6G radio access networks (RRM / scheduling / DRL research)."
 readme = { file = "README.md", content-type = "text/markdown" }
 license = "Apache-2.0"

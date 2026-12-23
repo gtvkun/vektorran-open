@@ -1,0 +1,28 @@
+{
+  "scenario": "qos_mix",
+  "n_slots": 30,
+  "seed": 1,
+  "generated_with": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.12",
+    "numpy": "2.5.4",
+    "blas": "scipy-openblas",
+    "simd": "AVX512F"
+  },
+  "kpis": {
+    "mean_ue_tput_mbps": 0.05643228070175438,
+    "p5_ue_tput_mbps": 0.0,
+    "p50_ue_tput_mbps": 0.0,
+    "mean_cell_tput_mbps": 0.28216140350877195,
+    "jain_index": 0.0046054665427050405,
+    "bler": 0.1259259259259259,
+    "initial_bler": 0.10655737704918032,
+    "retx_fraction": 0.0962962962962963,
+    "mean_effective_sinr_db": 19.775936262413218,
+    "mean_wideband_sinr_db": 8.010802802449142,
+    "p5_wideband_sinr_db": -3.81926056996384,
+    "rb_use": 0.012785231051484923
+  }
+}

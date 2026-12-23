@@ -169,11 +169,15 @@ def policy_vs_pf(model: str | Path, n_seeds: int = 3) -> dict[str, Any]:
 def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: str | Path | None = None) -> dict:
     """Run ``model`` for ``slots`` decisions on ``seed`` and record, per slot, the agent cell's
     RB owners (as UE slot index, -1 = empty), the action per UE slot, the mean PF metric per UE
-    slot and the reward.
+    slot, the reward, the global UE of every slot (``info["ue_ids"]``), the duplex type of the
+    decision slot (``info["slot_type"]``) and the TDD slots without DL simulated before the next
+    decision (``info["skipped_slots"]``).
 
     PT-BR: Roda ``model`` por ``slots`` decisões em ``seed`` e registra, por slot, os donos dos RBs
     da célula agente (como índice de posição de UE, -1 = vazio), a ação por posição de UE, a
-    métrica PF média por posição de UE e a recompensa.
+    métrica PF média por posição de UE, a recompensa, o UE global de cada posição
+    (``info["ue_ids"]``), o tipo de duplexação do slot da decisão (``info["slot_type"]``) e os slots
+    TDD sem DL simulados antes da próxima decisão (``info["skipped_slots"]``).
     """
     from vektorran.rl.actions import pf_rows
     from vektorran.rl.evaluation import _actor
@@ -191,7 +195,7 @@ def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: 
     env = bench_env(bench, env_cfg, **({**short, "episode_slots": max(slots, short.get("episode_slots", 0))}))
     core = env.unwrapped.core
     act = _actor(policy, env.unwrapped)
-    obs, _ = env.reset(seed=int(seed))
+    obs, info = env.reset(seed=int(seed))
     u_max, n_rb = core.u_max, core.info.n_rb
     owner = np.full((slots, n_rb), -1, dtype=np.int64)
     action = np.full((slots, u_max), np.nan)
@@ -199,18 +203,23 @@ def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: 
     valid = np.zeros((slots, u_max), dtype=bool)
     ue_ids = np.full((slots, u_max), -1, dtype=np.int64)
     reward = np.full(slots, np.nan)
+    skipped = np.zeros(slots, dtype=np.int64)
+    slot_type: list[str] = []
     t = 0
     for t in range(slots):
         view = core.views[0]
+        ids = np.asarray(info.get("ue_ids", view.ues)).reshape(-1)[:u_max]
         a = np.asarray(act(obs), dtype=float).reshape(-1)
         if a.size == u_max:
             action[t] = a
-        valid[t], ue_ids[t] = view.valid, view.ues
+        valid[t], ue_ids[t] = ids >= 0, ids
+        slot_type.append(str(info.get("slot_type", "F")))
         if view.valid.any():
             pf[t, view.valid] = pf_rows(core.ctx, view.members).mean(axis=1)
         obs, r, term, trunc, info = env.step(a.reshape(env.action_space.shape) if a.size else a)
         reward[t] = float(r)
-        slot_of = {int(u): i for i, u in enumerate(view.ues) if u >= 0}
+        skipped[t] = int(info.get("skipped_slots", 0))
+        slot_of = {int(u): i for i, u in enumerate(ids) if u >= 0}
         own = np.asarray(info.get("rb_owner", np.full(n_rb, -1))).reshape(-1)[:n_rb]
         owner[t] = [slot_of.get(int(u), -1) if u >= 0 else -1 for u in own]
         if term or trunc:
@@ -219,4 +228,5 @@ def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: 
     else:
         t = slots
     return {"owner": owner[:t], "action": action[:t], "pf": pf[:t], "valid": valid[:t], "ue": ue_ids[:t],
-            "reward": reward[:t], "u_max": u_max, "n_rb": n_rb, "bench": bench}  # fmt: skip
+            "reward": reward[:t], "slot_type": slot_type[:t], "skipped": skipped[:t], "u_max": u_max,
+            "n_rb": n_rb, "bench": bench}  # fmt: skip

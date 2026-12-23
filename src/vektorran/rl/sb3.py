@@ -4,7 +4,9 @@
   between recent PyTorch releases (2.15) and SB3 2.9: ``torch.load`` fails with
   *"PytorchStreamReader failed reading file .data/serialization_id ... checkpoint file is
   corrupted"* when it reads a ``.pth`` member straight from the SB3 zip archive. The file is
-  not corrupted; the members are read into memory first.
+  not corrupted: :func:`readable_checkpoint` rewrites the members in memory in the sequential
+  (non-zip) torch format, which reads fine from a zip member, and SB3 loads that copy. No global
+  state is patched (thread-safe).
 * :func:`make_model` / :func:`train` build and train an SB3 agent on a
   :class:`~vektorran.rl.env.VektorRanEnv` with the defaults of the DDPG example
   (``examples/rl/train_ddpg_scores.py``).
@@ -13,18 +15,20 @@ PT-BR: Auxiliares do Stable-Baselines3 por trás de ``vektor rl`` (extra ``[rl]`
 
 * :func:`load_model` carrega um checkpoint ``.zip`` do SB3. Contorna uma incompatibilidade entre versões recentes
   do PyTorch (2.15) e o SB3 2.9: ``torch.load`` falha (erro de "checkpoint file is corrupted") ao ler um membro
-  ``.pth`` direto do arquivo zip do SB3. O arquivo não está corrompido; os membros são lidos para a memória antes.
+  ``.pth`` direto do arquivo zip do SB3. O arquivo não está corrompido: :func:`readable_checkpoint` reescreve os
+  membros na memória no formato sequencial (não zip) do torch, que é lido sem problema de um membro de zip, e o SB3
+  carrega essa cópia. Nenhum estado global é alterado (seguro entre threads).
 * :func:`make_model` / :func:`train` montam e treinam um agente SB3 num :class:`~vektorran.rl.env.VektorRanEnv`
   com os padrões do exemplo DDPG (``examples/rl/train_ddpg_scores.py``).
 """
 
 from __future__ import annotations
 
-import contextlib
 import inspect
 import io
 import time
-from collections.abc import Iterator, Mapping
+import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -58,27 +62,29 @@ def algo_class(algo: str) -> type:
     return getattr(sb3, name.upper())
 
 
-@contextlib.contextmanager
-def _in_memory_torch_load() -> Iterator[None]:
-    """Make SB3's ``th.load(<zip member>)`` read the member into a BytesIO first.
+def readable_checkpoint(path: str | Path) -> io.BytesIO:
+    """In-memory copy of the SB3 checkpoint ``path`` whose ``.pth`` members use the sequential torch
+    format (``_use_new_zipfile_serialization=False``), loadable by ``cls.load`` on every PyTorch
+    release. Members are read with ``weights_only=True`` (tensors and plain values only, as SB3).
 
-    PT-BR: Faz o ``th.load(<membro do zip>)`` do SB3 ler o membro para um BytesIO antes.
+    PT-BR: Cópia em memória do checkpoint SB3 ``path`` cujos membros ``.pth`` usam o formato sequencial do torch
+    (``_use_new_zipfile_serialization=False``), carregável por ``cls.load`` em toda versão do PyTorch. Os membros são
+    lidos com ``weights_only=True`` (só tensores e valores simples, como no SB3).
     """
-    from stable_baselines3.common import save_util
+    import torch as th
 
-    th = save_util.th
-    orig = th.load
-
-    def load(f: Any, *args: Any, **kwargs: Any) -> Any:
-        if hasattr(f, "read") and not isinstance(f, io.BytesIO):
-            f = io.BytesIO(f.read())
-        return orig(f, *args, **kwargs)
-
-    th.load = load
-    try:
-        yield
-    finally:
-        th.load = orig
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(out, "w") as zout:
+        for member in zin.infolist():
+            raw = zin.read(member.filename)
+            if member.filename.endswith(".pth"):
+                obj = th.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
+                buf = io.BytesIO()
+                th.save(obj, buf, _use_new_zipfile_serialization=False)
+                raw = buf.getvalue()
+            zout.writestr(member, raw)
+    out.seek(0)
+    return out
 
 
 def infer_algo(path: str | Path) -> str | None:
@@ -102,8 +108,7 @@ def load_model(path: str | Path, algo: str | None = None, env: Any = None, **kwa
     if algo is None:
         raise ValueError(f"cannot infer the algorithm of {path}; pass algo= (one of {', '.join(ALGOS)})")
     cls = algo_class(algo)
-    with _in_memory_torch_load():
-        return cls.load(str(path), env=env, **kwargs)
+    return cls.load(readable_checkpoint(path), env=env, **kwargs)
 
 
 def make_model(
@@ -143,23 +148,23 @@ def make_model(
     return cls("MlpPolicy", env, seed=seed, verbose=verbose, **opts)
 
 
-def seeded_env(env_kwargs: Mapping[str, Any], seeds: range = range(0, 1000)) -> Any:
-    """``Monitor(VektorRanEnv(**env_kwargs))`` whose successive episodes use ``seeds`` (training
-    seeds disjoint from the evaluation seeds 1000+).
+def seeded_env(env_kwargs: Mapping[str, Any], seeds: Any = range(0, 1000)) -> Any:
+    """``Monitor(SeedCycle(VektorRanEnv(**env_kwargs)))`` whose successive episodes use ``seeds``
+    (training seeds disjoint from the evaluation seeds 1000+), cycling when exhausted. With a small
+    seed pool and ``reset_cache=len(seeds)`` in ``env_kwargs`` every reset after the first round is
+    restored from a post-warm-up snapshot.
 
-    PT-BR: ``Monitor(VektorRanEnv(**env_kwargs))`` cujos episódios sucessivos usam ``seeds`` (sementes de treino
-    disjuntas
-    das sementes de avaliação 1000+).
+    PT-BR: ``Monitor(SeedCycle(VektorRanEnv(**env_kwargs)))`` cujos episódios sucessivos usam ``seeds`` (sementes de
+    treino disjuntas das sementes de avaliação 1000+), recomeçando quando acabam. Com um conjunto pequeno de sementes e
+    ``reset_cache=len(seeds)`` em ``env_kwargs`` todo reset após a primeira volta é restaurado de um snapshot
+    pós-aquecimento.
     """
     from stable_baselines3.common.monitor import Monitor
 
     from vektorran.rl.env import VektorRanEnv
+    from vektorran.rl.wrappers import SeedCycle
 
-    env = Monitor(VektorRanEnv(**dict(env_kwargs)))
-    it = iter(seeds)
-    reset = env.reset
-    env.reset = lambda **kw: reset(**{**kw, "seed": next(it)})  # type: ignore[method-assign]
-    return env
+    return Monitor(SeedCycle(VektorRanEnv(**dict(env_kwargs)), seeds))
 
 
 def train(
@@ -210,12 +215,14 @@ class NormalizedPolicy:
     """An SB3 model with fixed observation normalization ``clip((obs − μ)/√(σ² + ε), ±c)`` (the
     statistics of ``VecNormalize`` frozen at the end of training, stored as ``obs_norm.npz``).
     ``predict(obs, deterministic=True)`` accepts one observation (or a batch) like SB3;
-    ``action_masks`` is passed on to models that take it (``MaskablePPO``).
+    ``action_masks`` is passed on to models that take it (``MaskablePPO``). The statistics may
+    also come from :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (same ``npz`` keys).
 
     PT-BR: Um modelo SB3 com normalização de observação fixa ``clip((obs − μ)/√(σ² + ε), ±c)`` (as estatísticas do
     ``VecNormalize`` congeladas no fim do treino, guardadas em ``obs_norm.npz``). ``predict(obs, deterministic=True)``
     aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o aceitam
-    (``MaskablePPO``).
+    (``MaskablePPO``). As estatísticas também podem vir de :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (mesmas
+    chaves no ``npz``).
     """
 
     def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,
