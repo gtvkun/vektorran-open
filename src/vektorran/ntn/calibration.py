@@ -1,4 +1,4 @@
-"""Reduced NTN system-level calibration (TR 38.821 V16.1.0 §6.1.1).
+"""Reduced NTN system-level calibration (TR 38.821 V16.2.0 §6.1.1).
 
 The downlink calibration of TR 38.821 §6.1.1 compares, between companies, the CDFs of the
 **coupling loss** (pathloss + shadowing − antenna gains of the serving beam) and of the
@@ -15,7 +15,7 @@ through :class:`~vektorran.core.engine.Simulator` (only the reset is needed: no 
 and returns the samples and their percentiles. Reuse 3 (and 4) is evaluated on the same drop by
 keeping only the interferers of the serving beam's colour (:func:`~vektorran.ntn.deployment.beam_colors`).
 
-PT-BR: Calibração sistêmica NTN reduzida (TR 38.821 V16.1.0 §6.1.1).
+PT-BR: Calibração sistêmica NTN reduzida (TR 38.821 V16.2.0 §6.1.1).
 
 A calibração de downlink da TR 38.821 §6.1.1 compara, entre empresas, as CDFs da **perda de acoplamento** (perda
 de percurso + sombreamento − ganhos de antena do feixe servidor) e da **SINR de

@@ -81,7 +81,7 @@ def hpbw_deg(ka: float) -> float:
     description=__doc__ or "",
     references=[
         "3GPP TR 38.811 V15.4.0 §6.4.1 (satellite antenna pattern)",
-        "3GPP TR 38.821 V16.1.0 Tables 6.1.1.1-1/-2 (aperture, G_max), 6.1.1.1-3 (UE antennas)",
+        "3GPP TR 38.821 V16.2.0 Tables 6.1.1.1-1/-2 (aperture, G_max), 6.1.1.1-3 (UE antennas)",
     ],
     status="tested",
     author="VektorRAN contributors",

@@ -382,31 +382,36 @@ def test_reduced_calibration_quick():
     assert -2.0 <= sinr[50.0] <= -0.6
 
 
+# TR 38.821 V16.2.0 Table 6.1.1.2-1 (DL, mean of the companies): 5 / 50 / 95 % percentiles.
+# PT: TR 38.821 V16.2.0 Tabela 6.1.1.2-1 (DL, média das empresas): percentis 5 / 50 / 95 %.
+TR38821_DL = {
+    # case: (orbit, set, reuse, coupling loss [dB], geometry SINR [dB])
+    "SC9": ("leo600", "set1", 1, (123.7, 125.3, 127.0), (-3.1, -1.1, 1.0)),
+    "SC10": ("leo600", "set1", 3, (123.7, 125.3, 127.0), (7.3, 8.2, 8.5)),
+    "SC14": ("leo1200", "set1", 1, (129.8, 131.3, 133.0), (-3.1, -1.1, 1.0)),
+    "SC15": ("leo1200", "set1", 3, (129.8, 131.4, 133.0), (7.3, 8.2, 8.5)),
+    "SC24": ("leo600", "set2", 1, (129.8, 131.5, 133.3), (-3.3, -1.4, 0.7)),
+    "SC25": ("leo600", "set2", 3, (129.8, 131.5, 133.3), (5.0, 6.2, 6.9)),
+}
+
+
 @pytest.mark.slow
-def test_reduced_calibration_tr38821_cases():
-    """Reduced TR 38.821 §6.1.1 calibration (cases SC9, SC10, SC14, SC15 of Table 6.1.1.1-9).
+@pytest.mark.parametrize("case", sorted(TR38821_DL))
+def test_reduced_calibration_tr38821_cases(case):
+    """Reduced TR 38.821 §6.1.1 DL calibration against Table 6.1.1.2-1 (handheld, S-band cases).
 
-    Reference: the company results of TR 38.821 Table 6.1.1.2-1 are not reproduced in the repository;
-    the bands below come from the closed-form beam-centre coupling loss and from a public reproduction
-    within 0.25 dB of the company mean (median geometry SINR ≈ −1.3 dB at reuse 1 and ≈ 8.1 dB at reuse 3;
-    median coupling loss LEO-1200 − LEO-600 ≈ 6.0 dB, set-2 − set-1 ≈ 6.1–6.3 dB; docs/specs/ntn.md §7).
+    Tolerances: median coupling loss within 0.3 dB and its 5/95 % within 0.8 dB (the reduced setup
+    has no scintillation spread and a single satellite); geometry SINR percentiles within 0.5 dB.
 
-    PT-BR: Calibração reduzida da TR 38.821 §6.1.1 (casos SC9, SC10, SC14, SC15 da Tabela 6.1.1.1-9). Referência:
-    os resultados das empresas da TR 38.821 Tabela 6.1.1.2-1 não estão reproduzidos no repositório; as faixas abaixo
-    vêm da perda de acoplamento em forma fechada no centro do feixe e de uma reprodução pública a até 0,25 dB da
-    média das empresas (SINR de geometria mediana ≈ −1,3 dB com reúso 1 e ≈ 8,1 dB com reúso 3; perda de
-    acoplamento mediana LEO-1200 − LEO-600 ≈ 6,0 dB, set-2 − set-1 ≈ 6,1–6,3 dB; docs/specs/ntn.md §7).
+    PT-BR: Calibração DL reduzida da TR 38.821 §6.1.1 contra a Tabela 6.1.1.2-1 (casos handheld, banda S).
+    Tolerâncias: perda de acoplamento mediana até 0,3 dB e seus 5/95 % até 0,8 dB (o cenário reduzido não tem
+    espalhamento de cintilação e usa um único satélite); percentis da SINR de geometria até 0,5 dB.
     """
-    med = {}
-    for orbit in ("leo600", "leo1200"):
-        for reuse in (1, 3):
-            r = calibration.run(orbit, "set1", reuse=reuse, n_drops=5)
-            p = r["percentiles"]
-            med[(orbit, reuse)] = p["coupling_loss_db"][50.0]
-            ref = -1.3 if reuse == 1 else 8.1
-            assert p["geometry_sinr_db"][50.0] == pytest.approx(ref, abs=0.5), (orbit, reuse)
-            assert p["geometry_sinr_db"][5.0] < p["geometry_sinr_db"][50.0] < p["geometry_sinr_db"][95.0]
-    assert med[("leo1200", 1)] - med[("leo600", 1)] == pytest.approx(6.0, abs=0.3)
-    assert med[("leo600", 3)] == pytest.approx(med[("leo600", 1)], abs=0.3)
-    set2 = calibration.run("leo600", "set2", reuse=1, n_drops=5)["percentiles"]["coupling_loss_db"][50.0]
-    assert 5.8 <= set2 - med[("leo600", 1)] <= 6.6
+    orbit, pset, reuse, cl_ref, sinr_ref = TR38821_DL[case]
+    p = calibration.run(orbit, pset, reuse=reuse, n_drops=5)["percentiles"]
+    cl = [p["coupling_loss_db"][q] for q in (5.0, 50.0, 95.0)]
+    sinr = [p["geometry_sinr_db"][q] for q in (5.0, 50.0, 95.0)]
+    assert cl[1] == pytest.approx(cl_ref[1], abs=0.3), (case, cl)
+    assert cl[0] == pytest.approx(cl_ref[0], abs=0.8) and cl[2] == pytest.approx(cl_ref[2], abs=0.8), (case, cl)
+    for got, ref in zip(sinr, sinr_ref, strict=True):
+        assert got == pytest.approx(ref, abs=0.5), (case, sinr)

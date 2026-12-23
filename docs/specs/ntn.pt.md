@@ -3,7 +3,7 @@
 > Kinds: só os existentes (`deployment`, `antenna`, `los`, `pathloss`, `shadowing`, `fading`, `mobility`, `harq`,
 > `csi`). Pacote: `vektorran.ntn`. Cenários: `ntn_leo600`, `ntn_geo`.
 > Dependências: `deployment.md`, `pathloss_los.md`, `shadowing.md`, `fading.md`, `csi_harq_la.md`.
-> Clean-room: 3GPP TR 38.811 V15.4.0 (canal NTN), TR 38.821 V16.1.0 (soluções NTN, calibração sistêmica),
+> Clean-room: 3GPP TR 38.811 V15.4.0 (canal NTN), TR 38.821 V16.2.0 (soluções NTN, calibração sistêmica),
 > TS 38.300 §16.14 e TS 38.213 §9.2.3 (temporização com K_offset), TS 38.321 §5.3.2 (feedback de HARQ desabilitado).
 
 ## 1. Escopo
@@ -179,25 +179,21 @@ TR 38.821 §6.1.1 (Tabelas 6.1.1.1-4/-5, casos SC9/SC10/SC14/SC15 da Tabela 6.1.
 Só o reset do motor é necessário (nenhum slot é simulado), então um drop leva cerca de 0,3 s. Resultados (5 drops,
 950 UEs):
 
-| caso | perda de acoplamento 5 / 50 / 95 % [dB] | SINR de geometria 5 / 50 / 95 % [dB] |
+| caso | perda de acoplamento 5 / 50 / 95 % [dB], nossa (TR) | SINR de geometria 5 / 50 / 95 % [dB], nossa (TR) |
 |---|---|---|
-| LEO-600 set-1, reúso 1 (SC9) | 124,3 / 125,3 / 126,5 | −3,1 / −1,2 / 0,9 |
-| LEO-600 set-1, reúso 3 (SC10) | 124,3 / 125,3 / 126,5 | 7,4 / 8,2 / 8,4 |
-| LEO-1200 set-1, reúso 1 (SC14) | 130,3 / 131,4 / 132,6 | −3,1 / −1,2 / 0,9 |
-| LEO-1200 set-1, reúso 3 (SC15) | 130,3 / 131,4 / 132,6 | 7,4 / 8,2 / 8,4 |
-| LEO-600 set-2, reúso 1 | 130,5 / 131,5 / 132,9 | −3,3 / −1,4 / 0,7 |
+| LEO-600 set-1, reúso 1 (SC9) | 124,3 / 125,3 / 126,5 (123,7 / 125,3 / 127,0) | −3,1 / −1,2 / 0,9 (−3,1 / −1,1 / 1,0) |
+| LEO-600 set-1, reúso 3 (SC10) | 124,3 / 125,3 / 126,5 (123,7 / 125,3 / 127,0) | 7,4 / 8,2 / 8,4 (7,3 / 8,2 / 8,5) |
+| LEO-1200 set-1, reúso 1 (SC14) | 130,3 / 131,4 / 132,6 (129,8 / 131,3 / 133,0) | −3,1 / −1,2 / 0,9 (−3,1 / −1,1 / 1,0) |
+| LEO-1200 set-1, reúso 3 (SC15) | 130,3 / 131,4 / 132,6 (129,8 / 131,4 / 133,0) | 7,4 / 8,2 / 8,4 (7,3 / 8,2 / 8,5) |
+| LEO-600 set-2, reúso 1 (SC24) | 130,5 / 131,5 / 132,9 (129,8 / 131,5 / 133,3) | −3,3 / −1,4 / 0,7 (−3,3 / −1,4 / 0,7) |
+| LEO-600 set-2, reúso 3 (SC25) | 130,5 / 131,5 / 132,9 (129,8 / 131,5 / 133,3) | 5,3 / 6,3 / 6,7 (5,0 / 6,2 / 6,9) |
 
-Referência. As CDFs das empresas por trás da TR 38.821 Tabela 6.1.1.2-1 (contribuição de RAN1 R1-1913404) não estão
-reproduzidas neste repositório. O teste `tests/test_ntn.py::test_reduced_calibration_tr38821_cases` (marcado `slow`)
-verifica então:
-
-1. a perda de acoplamento no centro do feixe em forma fechada, FSPL(600 km, 2 GHz) + gases − 30 dBi ≈ 124,1 dB,
-   contra o percentil de 5 %;
-2. uma reprodução pública que relata concordância de até 0,25 dB com a média das curvas das empresas (Tetcos NetSim,
-   "3GPP 38.821 System Level Simulation of Reference Scenario"): SINR de geometria mediana de cerca de −1,3 dB com
-   reúso 1 e 8,1 dB com reúso 3 (obtemos −1,2 e 8,2 dB);
-3. as diferenças de perda de acoplamento mediana relatadas pela mesma reprodução: LEO-1200 − LEO-600 ≈ 6,0 dB e
-   set-2 − set-1 ≈ 6,1–6,3 dB (obtemos 6,1 e 6,2 dB).
+Referência: TR 38.821 V16.2.0 Tabela 6.1.1.2-1 (resultados de calibração DL, média das empresas), entre parênteses.
+A perda de acoplamento mediana bate em até 0,1 dB e todo percentil da SINR de geometria em até 0,3 dB. O espalhamento
+da perda de acoplamento é cerca de 0,5 dB mais estreito em cada cauda, porque o cenário reduzido simula um único
+satélite a exatamente 90° de elevação, sem cintilação por UE. `tests/test_ntn.py::test_reduced_calibration_tr38821_cases`
+(marcado `slow`) verifica esses seis casos (perda de acoplamento mediana ±0,3 dB, seus 5/95 % ±0,8 dB, SINR de
+geometria ±0,5 dB).
 
 Uma versão de um drop roda na suíte de testes padrão.
 

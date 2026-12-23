@@ -47,7 +47,7 @@ from vektorran.ntn.presets import band_of
 _REFS = [
     "3GPP TR 38.811 V15.4.0 §6.6.1 (Table 6.6.1-1, LOS probability), §6.6.2 (Tables 6.6.2-1..3: σ_SF, clutter "
     "loss), §6.6.4 (gaseous absorption), §6.6.6 (scintillation)",
-    "3GPP TR 38.821 V16.1.0 §4.2 (spherical-Earth geometry, R_E = 6371 km)",
+    "3GPP TR 38.821 V16.2.0 §4.2 (spherical-Earth geometry, R_E = 6371 km)",
     "ITU-R P.525-4 (free-space loss); ITU-R P.676 (gaseous attenuation)",
 ]
 

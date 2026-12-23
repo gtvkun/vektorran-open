@@ -49,7 +49,7 @@ from vektorran.ntn import geometry as geo
     "(satellite-fixed frame), on top of their own mobility; wrap-around along the track.",
     description=__doc__ or "",
     references=[
-        "3GPP TR 38.821 V16.1.0 §4.1, §7.3 (Earth-fixed / Earth-moving beams)",
+        "3GPP TR 38.821 V16.2.0 §4.1, §7.3 (Earth-fixed / Earth-moving beams)",
         "3GPP TS 38.300 V17 §16.14.1 (UE pre-compensation of the satellite Doppler)",
     ],
     status="tested",

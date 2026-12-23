@@ -3,7 +3,7 @@
 > Kinds: existing ones only (`deployment`, `antenna`, `los`, `pathloss`, `shadowing`, `fading`, `mobility`, `harq`,
 > `csi`). Package: `vektorran.ntn`. Scenarios: `ntn_leo600`, `ntn_geo`.
 > Dependencies: `deployment.md`, `pathloss_los.md`, `shadowing.md`, `fading.md`, `csi_harq_la.md`.
-> Clean-room: 3GPP TR 38.811 V15.4.0 (NTN channel), TR 38.821 V16.1.0 (NTN solutions, system-level calibration),
+> Clean-room: 3GPP TR 38.811 V15.4.0 (NTN channel), TR 38.821 V16.2.0 (NTN solutions, system-level calibration),
 > TS 38.300 §16.14 and TS 38.213 §9.2.3 (timing with K_offset), TS 38.321 §5.3.2 (HARQ feedback disabled).
 
 ## 1. Scope
@@ -173,24 +173,20 @@ TR 38.821 §6.1.1 (Tables 6.1.1.1-4/-5, cases SC9/SC10/SC14/SC15 of Table 6.1.1.
 
 Only the engine reset is needed (no slot is simulated), so one drop takes about 0.3 s. Results (5 drops, 950 UEs):
 
-| case | coupling loss 5 / 50 / 95 % [dB] | geometry SINR 5 / 50 / 95 % [dB] |
+| case | coupling loss 5 / 50 / 95 % [dB], ours (TR) | geometry SINR 5 / 50 / 95 % [dB], ours (TR) |
 |---|---|---|
-| LEO-600 set-1, reuse 1 (SC9) | 124.3 / 125.3 / 126.5 | −3.1 / −1.2 / 0.9 |
-| LEO-600 set-1, reuse 3 (SC10) | 124.3 / 125.3 / 126.5 | 7.4 / 8.2 / 8.4 |
-| LEO-1200 set-1, reuse 1 (SC14) | 130.3 / 131.4 / 132.6 | −3.1 / −1.2 / 0.9 |
-| LEO-1200 set-1, reuse 3 (SC15) | 130.3 / 131.4 / 132.6 | 7.4 / 8.2 / 8.4 |
-| LEO-600 set-2, reuse 1 | 130.5 / 131.5 / 132.9 | −3.3 / −1.4 / 0.7 |
+| LEO-600 set-1, reuse 1 (SC9) | 124.3 / 125.3 / 126.5 (123.7 / 125.3 / 127.0) | −3.1 / −1.2 / 0.9 (−3.1 / −1.1 / 1.0) |
+| LEO-600 set-1, reuse 3 (SC10) | 124.3 / 125.3 / 126.5 (123.7 / 125.3 / 127.0) | 7.4 / 8.2 / 8.4 (7.3 / 8.2 / 8.5) |
+| LEO-1200 set-1, reuse 1 (SC14) | 130.3 / 131.4 / 132.6 (129.8 / 131.3 / 133.0) | −3.1 / −1.2 / 0.9 (−3.1 / −1.1 / 1.0) |
+| LEO-1200 set-1, reuse 3 (SC15) | 130.3 / 131.4 / 132.6 (129.8 / 131.4 / 133.0) | 7.4 / 8.2 / 8.4 (7.3 / 8.2 / 8.5) |
+| LEO-600 set-2, reuse 1 (SC24) | 130.5 / 131.5 / 132.9 (129.8 / 131.5 / 133.3) | −3.3 / −1.4 / 0.7 (−3.3 / −1.4 / 0.7) |
+| LEO-600 set-2, reuse 3 (SC25) | 130.5 / 131.5 / 132.9 (129.8 / 131.5 / 133.3) | 5.3 / 6.3 / 6.7 (5.0 / 6.2 / 6.9) |
 
-Reference. The company CDFs behind TR 38.821 Table 6.1.1.2-1 (RAN1 contribution R1-1913404) are not reproduced in this
-repository. The test `tests/test_ntn.py::test_reduced_calibration_tr38821_cases` (marked `slow`) therefore checks:
-
-1. the closed-form beam-centre coupling loss, FSPL(600 km, 2 GHz) + gas − 30 dBi ≈ 124.1 dB, against the 5 %
-   percentile;
-2. a public reproduction that reports agreement within 0.25 dB with the mean of the company curves (Tetcos NetSim,
-   "3GPP 38.821 System Level Simulation of Reference Scenario"): median geometry SINR about −1.3 dB at reuse 1 and
-   8.1 dB at reuse 3 (we get −1.2 and 8.2 dB);
-3. the median coupling-loss differences reported by the same reproduction: LEO-1200 − LEO-600 ≈ 6.0 dB and
-   set-2 − set-1 ≈ 6.1–6.3 dB (we get 6.1 and 6.2 dB).
+Reference: TR 38.821 V16.2.0 Table 6.1.1.2-1 (DL calibration results, mean of the companies), in parentheses.
+The median coupling loss matches within 0.1 dB and every geometry-SINR percentile within 0.3 dB. The coupling-loss
+spread is about 0.5 dB narrower at each tail, because the reduced setup simulates a single satellite at exactly 90°
+elevation without per-UE scintillation. `tests/test_ntn.py::test_reduced_calibration_tr38821_cases` (marked `slow`)
+checks these six cases (median coupling loss ±0.3 dB, its 5/95 % ±0.8 dB, geometry SINR ±0.5 dB).
 
 A one-drop version runs in the default test suite.
 

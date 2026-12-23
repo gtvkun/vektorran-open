@@ -1,6 +1,6 @@
 """Satellite beam layout: one LEO/GEO satellite, a hexagonal grid of beams, UEs dropped per beam.
 
-TR 38.821 V16.1.0 §6.1.1.1: satellite parameter sets (Tables 6.1.1.1-1/-2), beam layout as a
+TR 38.821 V16.2.0 §6.1.1.1: satellite parameter sets (Tables 6.1.1.1-1/-2), beam layout as a
 hexagonal grid in the UV plane of the satellite antenna (beam spacing of Table 6.1.1.1-6), the
 satellite seen at elevation ``elevation_deg`` from the reference point (centre of the central
 beam; 90° = nadir, the calibration case), UEs dropped uniformly in each beam footprint.
@@ -23,7 +23,7 @@ snapshot; Earth-moving beams add ``mobility/ntn_earth_moving``.
 PT-BR: Layout de feixes de satélite: um satélite LEO/GEO, uma grade hexagonal de feixes, UEs distribuídos por
 feixe.
 
-TR 38.821 V16.1.0 §6.1.1.1: conjuntos de parâmetros de satélite (Tabelas 6.1.1.1-1/-2), layout de feixes como
+TR 38.821 V16.2.0 §6.1.1.1: conjuntos de parâmetros de satélite (Tabelas 6.1.1.1-1/-2), layout de feixes como
 grade hexagonal no plano UV da antena do satélite (espaçamento da Tabela 6.1.1.1-6), satélite visto na
 elevação ``elevation_deg`` a partir do ponto de referência (centro do feixe central; 90° = nadir, o caso de
 calibração), UEs distribuídos uniformemente na pegada de cada feixe.
@@ -110,7 +110,7 @@ def beam_colors(n_tiers: int, reuse: int) -> np.ndarray:
     "uniformly per beam footprint (TR 38.821 §6.1.1.1).",
     description=__doc__ or "",
     references=[
-        "3GPP TR 38.821 V16.1.0 §6.1.1.1, Tables 6.1.1.1-1/-2 (satellite parameters), 6.1.1.1-3 (UE), "
+        "3GPP TR 38.821 V16.2.0 §6.1.1.1, Tables 6.1.1.1-1/-2 (satellite parameters), 6.1.1.1-3 (UE), "
         "6.1.1.1-6 (UV beam spacing)",
         "3GPP TR 38.811 V15.4.0 §4.2 (NTN geometry), §6.4.1 (satellite antenna)",
     ],

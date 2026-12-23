@@ -69,7 +69,7 @@ _REFS = [
     "3GPP TS 38.213 V17 §9.2.3 (PDSCH-to-HARQ-ACK timing with K_offset)",
     "3GPP TS 38.214 V17 §6.1.2.1 (PUSCH timing K2 + K_offset)",
     "3GPP TS 38.321 V17 §5.3.2 (HARQ feedback disabled per process)",
-    "3GPP TR 38.821 V16.1.0 §5.3.2 (round-trip delays), §6.2.1.1, §7.2.1.1 (HARQ for NTN)",
+    "3GPP TR 38.821 V16.2.0 §5.3.2 (round-trip delays), §6.2.1.1, §7.2.1.1 (HARQ for NTN)",
 ]
 
 
