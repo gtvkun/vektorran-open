@@ -47,6 +47,8 @@ from pathlib import Path
 
 import numpy as np
 
+from vektorran.phy._fastnp import uclip
+
 __all__ = [
     "MI_SNR_DB",
     "QM_SUPPORTED",
@@ -197,7 +199,11 @@ def _interp_grid(table: np.ndarray, snr_db: np.ndarray) -> np.ndarray:
     PT-BR: Interpolação linear na grade uniforme (saturada nas bordas; NaN → NaN).
     """
     x = np.asarray(snr_db, dtype=np.float64)
-    pos = np.clip((np.nan_to_num(x, nan=_S0, posinf=1e9, neginf=-1e9) - _S0) / _STEP, 0.0, table.size - 1.0)
+    # fmax/fmin send NaN to the lower edge and +-inf to the edges: the same positions as mapping NaN/inf to
+    # finite values before clipping, without the extra passes of nan_to_num/clip
+    # PT: fmax/fmin levam NaN à borda inferior e +-inf às bordas: as mesmas posições de mapear NaN/inf para
+    # PT: valores finitos antes de cortar, sem as passadas extras de nan_to_num/clip
+    pos = np.fmin(np.fmax((x - _S0) / _STEP, 0.0), table.size - 1.0)
     i0 = np.minimum(pos.astype(np.int64), table.size - 2)
     f = pos - i0
     out = table[i0] * (1.0 - f) + table[i0 + 1] * f
@@ -236,5 +242,5 @@ def bicm_mi_inverse_db(mi: np.ndarray | float, qm: int) -> np.ndarray:
     :func:`bicm_mi` linear por partes onde ela é estritamente crescente.
     """
     tab = bicm_table(qm)
-    x = np.clip(np.asarray(mi, dtype=np.float64), tab.inv_mi[0], tab.inv_mi[-1] - 1e-9)
+    x = uclip(np.asarray(mi, dtype=np.float64), tab.inv_mi[0], tab.inv_mi[-1] - 1e-9)
     return np.interp(x, tab.inv_mi, tab.inv_db)

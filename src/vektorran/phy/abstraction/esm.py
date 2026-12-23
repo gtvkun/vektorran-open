@@ -31,6 +31,7 @@ from typing import Literal
 
 import numpy as np
 
+from vektorran.phy._fastnp import uclip
 from vektorran.phy.mi import bicm_mi, bicm_mi_inverse_db
 
 __all__ = ["EsmMethod", "esm_masked", "esm_rows", "lin2db_safe", "miesm_rows_multi"]
@@ -112,7 +113,7 @@ def miesm_rows_multi(
                 mean_mi = np.bincount(rows, weights=mi[q], minlength=n_rows) / safe_cnt
                 eff = alpha2 * 10.0 ** (bicm_mi_inverse_db(mean_mi[has], q) / 10.0)
                 col = np.full(n_rows, np.nan)
-                col[has] = np.clip(eff, mn[has], mx[has])
+                col[has] = uclip(eff, mn[has], mx[has])
                 done[q] = col
             res[:, j] = done[q]
         out.append(res)
@@ -181,7 +182,7 @@ def esm_rows(
             eff[sel] = alpha2 * 10.0 ** (bicm_mi_inverse_db(mean_mi[sel], int(qv)) / 10.0)
     else:
         raise ValueError(f"unknown ESM method {method!r}")
-    out[has] = np.clip(eff[has], mn[has], mx[has])
+    out[has] = uclip(eff[has], mn[has], mx[has])
     return out
 
 

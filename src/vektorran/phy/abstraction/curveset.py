@@ -46,6 +46,7 @@ from typing import Any, Literal
 import numpy as np
 from scipy.special import ndtr, ndtri
 
+from vektorran.phy._fastnp import uclip
 from vektorran.phy.tables import MODCODS
 
 __all__ = [
@@ -178,13 +179,13 @@ class CurveSet:
         """
         ref = self.n_re_ref
         n = np.maximum(np.nan_to_num(np.asarray(n_re, dtype=np.float64), nan=ref[0]), 1.0)
-        k0 = np.clip(np.searchsorted(ref, n, side="right") - 1, 0, ref.size - 1)
+        k0 = uclip(np.searchsorted(ref, n, side="right") - 1, 0, ref.size - 1)
         if not interp or ref.size == 1:
             return k0, k0, np.zeros(n.shape)
         k0 = np.minimum(k0, ref.size - 2)
         k1 = k0 + 1
         w = (np.log(n) - np.log(ref[k0])) / (np.log(ref[k1]) - np.log(ref[k0]))
-        return k0, k1, np.clip(w, 0.0, 1.0)
+        return k0, k1, uclip(w, 0.0, 1.0)
 
     def _interval(self, xc: np.ndarray) -> np.ndarray:
         """``clip(searchsorted(snr_db, xc, "right") − 1, 0, S − 2)`` for ``xc`` already clipped to
@@ -199,7 +200,7 @@ class CurveSet:
         top = s.size - 2
         if not self._uniform:
             return np.clip(np.searchsorted(s, xc, side="right") - 1, 0, top)
-        i0 = np.clip(((xc - s[0]) / self._step).astype(np.int64), 0, top)
+        i0 = uclip(((xc - s[0]) / self._step).astype(np.int64), 0, top)
         for _ in range(2):  # the guess is off by at most one / PT: o palpite erra por no máximo um
             i0 = i0 + ((i0 < top) & (s[np.minimum(i0 + 1, top + 1)] <= xc))
             i0 = i0 - ((i0 > 0) & (s[i0] > xc))
@@ -207,7 +208,9 @@ class CurveSet:
 
     def _at(self, tab: np.ndarray, rows: np.ndarray, k: np.ndarray, x: np.ndarray) -> np.ndarray:
         s = self.snr_db
-        xc = np.clip(np.nan_to_num(x, nan=s[0], posinf=s[-1], neginf=s[0]), s[0], s[-1])
+        # fmax/fmin: NaN -> lower edge, +-inf -> edges (as nan_to_num + clip, in two passes instead of five)
+        # PT: fmax/fmin: NaN -> borda inferior, +-inf -> bordas (como nan_to_num + clip, em duas passadas e não cinco)
+        xc = np.fmin(np.fmax(x, s[0]), s[-1])
         i0 = self._interval(xc)
         f = (xc - s[i0]) / (s[i0 + 1] - s[i0])
         return tab[rows, k, i0] * (1.0 - f) + tab[rows, k, i0 + 1] * f
@@ -246,7 +249,7 @@ class CurveSet:
             lv = lv * (1.0 - w) + self._at(tab, rows, k1, x) * w
         p = self._from_dom(lv, interp)
         p = np.where(p < zero_below, 0.0, p)
-        return np.where(np.isnan(x), 1.0, np.clip(p, 0.0, 1.0))
+        return np.where(np.isnan(x), 1.0, uclip(p, 0.0, 1.0))
 
     def threshold_table(self, target: float, interp: Interp = "log") -> np.ndarray:
         """[M',K] SNR [dB] at which each curve reaches ``target`` (edge value if never).

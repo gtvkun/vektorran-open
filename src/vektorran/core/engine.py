@@ -187,9 +187,25 @@ class RxPower:
             self.cells, self.ues = cells, ues
             self.rx, self.bg = rx, float(fo.background)
             self.S, self.order, self.link_key = cache["S"], cache["order"], cache["link_key"]
-            g = np.asarray(fo.gain, dtype=np.float64)
-            self.gk = g
-            self.delta = cache["rx_k"][:, None] * (g - self.bg)  # [K,B']
+            # the float64 copy of the gains (``gk``) is made lazily (only serving rows are read per slot);
+            # ``delta`` is computed in one buffer: subtract with a float64 loop (the same values as converting
+            # first), then scale in place (IEEE products commute, so the result is bit-identical)
+            # PT: a cópia float64 dos ganhos (``gk``) é feita sob demanda (só as linhas servidoras são lidas por slot);
+            # PT: ``delta`` é calculado num só buffer: subtração com laço float64 (os mesmos valores de converter
+            # PT: antes), depois escala in-place (produtos IEEE comutam, então o resultado é idêntico bit a bit)
+            self._gain = fo.gain
+            self._gk: np.ndarray | None = None
+            # same gains object (fading unchanged or held) on the same selection/large scale: reuse ``delta``
+            # PT: mesmo objeto de ganhos (desvanecimento inalterado ou retido) na mesma seleção/grande escala:
+            # PT: reutiliza ``delta``
+            if same and cache.get("delta_src") is fo.gain and cache.get("delta_bg") == self.bg:
+                self.delta = cache["delta"]
+                return
+            delta = np.subtract(fo.gain, self.bg, dtype=np.float64)
+            delta *= cache["rx_k"][:, None]
+            delta.flags.writeable = False
+            self.delta = delta  # [K,B']
+            cache["delta_src"], cache["delta_bg"], cache["delta"] = fo.gain, self.bg, delta
             return
         g = fo.gain if fo.gain is not None else np.mean(np.abs(fo.H) ** 2, axis=(2, 3))
         g = np.asarray(g)
@@ -199,6 +215,24 @@ class RxPower:
         else:
             self.mode = "full"
             self.p3 = rx[:, :, None] * np.broadcast_to(g, (info.n_cells, info.n_ues, info.n_rb))
+
+    @property
+    def gk(self) -> np.ndarray:
+        """[K,B'] float64 fading gains of the detailed links (sparse mode; converted on first use).
+
+        PT-BR: [K,B'] ganhos de desvanecimento float64 dos enlaces detalhados (modo esparso; convertidos no primeiro
+        uso).
+        """
+        g = self.__dict__.get("_gk")
+        if g is None:
+            g = np.asarray(self.__dict__["_gain"], dtype=np.float64)
+            self._gk = g
+        return g
+
+    @gk.setter
+    def gk(self, value: np.ndarray) -> None:
+        self._gain = value
+        self._gk = np.asarray(value, dtype=np.float64)
 
     def _serving_gain(self, serv: np.ndarray) -> np.ndarray:
         """[U,B'] gain of the serving link (background if not detailed).
@@ -210,9 +244,13 @@ class RxPower:
         pos = np.searchsorted(self.link_key, key)
         pos_c = np.minimum(pos, max(self.link_key.size - 1, 0))
         found = (self.link_key.size > 0) & (self.link_key[pos_c] == key) if self.link_key.size else np.zeros(n_u, bool)
-        out = np.full((n_u, self.gk.shape[1]), self.bg)
+        gain = self.__dict__.get("_gk")
+        if gain is None:  # gather from the stored gains (float64 cast of the rows only)
+            # PT: reúne a partir dos ganhos guardados (conversão float64 só das linhas)
+            gain = self.__dict__["_gain"]
+        out = np.full((n_u, np.shape(gain)[1]), self.bg)
         if np.any(found):
-            out[found] = self.gk[self.order[pos_c[found]]]
+            out[found] = gain[self.order[pos_c[found]]]
         return out
 
     def sinr(self, serv: np.ndarray, active: np.ndarray | None, noise_mw: float) -> np.ndarray:
@@ -268,6 +306,10 @@ class RxPower:
             tot = self.bg * self.rx.sum(axis=0)[:, None] + self.S @ self.delta  # [U,B']
             return s, np.broadcast_to(tot, (n_u, n_b)) - s
         a = active.astype(float)
+        if active.all():  # every cell on every RB (full buffer): x·1.0 == x exactly, skip the [K,B] gather
+            # PT: toda célula em todo RB (full buffer): x·1.0 == x exatamente, pula a reunião [K,B]
+            tot = self.bg * (self.rx.T @ a) + self.S @ self.delta
+            return s, tot - s
         tot = self.bg * (self.rx.T @ a) + self.S @ (self.delta * a[self.cells])
         return s, tot - s * a[serv]
 

@@ -35,6 +35,7 @@ from typing import Literal
 
 import numpy as np
 
+from vektorran.phy._fastnp import uclip
 from vektorran.phy.numerology import Numerology, n_rb  # re-export (spec §2) / PT: reexportação (spec §2)
 
 __all__ = [
@@ -198,7 +199,7 @@ TBS_TABLE_SMALL.flags.writeable = False
 def _lookup(table: np.ndarray, idx: np.ndarray | int) -> tuple[np.ndarray, np.ndarray]:
     i = np.asarray(idx)
     bad = (i < 0) | (i >= table.shape[0])
-    ic = np.clip(i, 0, table.shape[0] - 1)
+    ic = uclip(i, 0, table.shape[0] - 1)
     qm = np.where(bad, np.nan, table[ic, 0])
     r = np.where(bad, np.nan, table[ic, 1] / 1024.0)
     return qm, r
@@ -275,7 +276,7 @@ def tbs_from_rate(
     n_s = np.maximum(3.0, np.floor(np.log2(np.maximum(n_info, 1.0))) - 6.0)
     p_s = np.exp2(n_s)
     ni_s = np.maximum(24.0, p_s * np.floor(n_info / p_s))
-    idx = np.clip(np.searchsorted(TBS_TABLE_SMALL, ni_s, side="left"), 0, TBS_TABLE_SMALL.size - 1)
+    idx = uclip(np.searchsorted(TBS_TABLE_SMALL, ni_s, side="left"), 0, TBS_TABLE_SMALL.size - 1)
     tbs_s = TBS_TABLE_SMALL[idx]
     # step 4
     # PT: passo 4

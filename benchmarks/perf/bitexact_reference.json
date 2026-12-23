@@ -1,0 +1,19 @@
+{
+  "fingerprint": {
+    "os": "Windows",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.12",
+    "numpy": "2.5.4"
+  },
+  "digests": {
+    "sim:minimal": "e6d2d951599325686928f25233acb15c4c1df75d2bce28f426197dae4248b27b",
+    "sim:drl_small": "c95159e5a7b61eca4bd89daa23184f8b1c3bee3c5fb4abdba4ea5f49549848cb",
+    "sim:3gpp_uma": "8d3746ed4994032ab0ad027f0806433c3b17d738a2219acd771e546bdccf8f91",
+    "sim:3gpp_uma_mimo": "20e0d87510abf00fc7d358e7783fdb9c838f500209bb59413fd2d7caf33c8cb6",
+    "sim:3gpp_uma_cdl": "fb07fb74e05c6f28f20c279405b7ec9ad6644d9aaed46e444c24ea0736f85f55",
+    "sim:3gpp_uma_ca": "fdae907b4b680e52b8845cde22af8e6b3bd3b28782cd48c54775532411e602f7",
+    "sim:slicing_embb_urllc": "09f9b20aeb49240f2cd11532d591d3825b2c23a7c33f06bd12f073bbbf2422d5",
+    "sim:3gpp_umi_fr2": "60464e1d8933c3b49c25862e22d4c29ddcd1c579fcbc905bdf9b5b980d59a64e",
+    "rl:drl_small": "a44e5ce4a5d14b1a58ce1fe969a490b6e5fda1e6a4fdfbca823a6e72a2fca600"
+  }
+}

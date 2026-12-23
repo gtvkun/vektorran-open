@@ -51,6 +51,7 @@ from pydantic import Field
 from vektorran.core.component import ParamsModel
 from vektorran.core.interfaces import CsiReport, LaDecision, RbEstimate, SystemInfo
 from vektorran.core.registry import register
+from vektorran.phy._fastnp import uclip
 from vektorran.phy.abstraction.curveset import DEFAULT_CURVESET, load_curveset
 from vektorran.phy.abstraction.esm import esm_rows, lin2db_safe, miesm_rows_multi
 from vektorran.phy.cqi import default_bler_target, subband_index
@@ -231,7 +232,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         uma vez por N_RE distinto (em cache durante a execução) e depois é reunida pelo índice do CQI.
         """
         q = np.asarray(q, dtype=np.int64)
-        qq = np.clip(q, 1, 15)
+        qq = uclip(q, 1, 15)
         n = np.asarray(n_re)
         un, inv = np.unique(n, return_inverse=True)
         key = un.tobytes() + str(un.dtype).encode()
@@ -270,7 +271,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         mcs = np.where(idx >= 0, self._best_upto[np.maximum(idx, 0)], 0)
         if self.params.cqi0_policy == "ineligible":
             mcs = np.where(cqi0[:, None], -1, mcs)
-        nu = np.clip(np.asarray(layers, dtype=np.int64), 1, self._bits.shape[1])
+        nu = uclip(np.asarray(layers, dtype=np.int64), 1, self._bits.shape[1])
         nu = np.broadcast_to(nu.reshape(-1, 1) if nu.ndim else nu, g.shape)
         bits = np.where(mcs >= 0, self._bits[np.maximum(mcs, 0), nu - 1], 0.0)
         return RbEstimate(sinr_db=g, mcs=mcs.astype(np.int16), bits=bits)

@@ -44,7 +44,7 @@ dos raios por mobilidade, p.ex. procedimento A da TR 38.901 §7.6.3.2).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 from pydantic import Field
@@ -154,6 +154,13 @@ class RayFadingParams(ParamsModel):
     )
     polarization: bool = Field(True, description="Polarized coefficients with XPR (eq. 7.5-22); False: scalar phase.")
     resync_every: int = Field(2000, ge=1, description="Slots between exact re-evaluations of the Doppler phasors.")
+    update_period_slots: int = Field(
+        1,
+        ge=1,
+        le=1000,
+        description="Opt-in speed/accuracy trade-off: re-evaluate the channel every N slots and hold it in "
+        "between (block fading; link re-selection and mobility updates also wait). 1 = every slot (exact).",
+    )
 
 
 class RayFadingBase(Component):
@@ -522,7 +529,21 @@ class RayFadingBase(Component):
         return doppler_hz(rs, geo.vel, self.info.fc_hz)
 
     # ------------------------------------------------------------------ outputs / saídas
+    def _held(self, key: str, links: Any, t_s: float) -> Any:
+        """Cached output ``key`` while the opt-in hold of ``update_period_slots`` lasts (else None).
+
+        PT-BR: Saída ``key`` em cache enquanto dura a retenção opcional de ``update_period_slots`` (senão None).
+        """
+        period = self.params.update_period_slots
+        cached = self._cache.get(key)
+        if period <= 1 or cached is None or self.info is None or self._shape != tuple(np.shape(links.rx_rb_mw)):
+            return None
+        return cached[1] if float(t_s) - cached[0] < (period - 0.5) * self.info.slot_duration_s else None
+
     def channel(self, links: Any, t_s: float, rng: np.random.Generator) -> FadingOutput:
+        held = self._held("siso_out", links, t_s)
+        if held is not None:
+            return cast(FadingOutput, held)
         st, changed = self._step(links, t_s, rng, "siso")
         cached = self._cache.get("siso_out")
         if not changed and cached is not None:
@@ -555,6 +576,9 @@ class RayFadingBase(Component):
 
         PT-BR: Canal MIMO dos enlaces detalhados (interfaces v1.2): H [K, n_rx, n_tx, B].
         """
+        held = self._held("mimo_out", links, t_s)
+        if held is not None:
+            return cast(ChannelMatrix, held)
         st, changed = self._step(links, t_s, rng, "mimo")
         cached = self._cache.get("mimo_out")
         if not changed and cached is not None:

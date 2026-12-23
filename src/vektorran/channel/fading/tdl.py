@@ -259,6 +259,13 @@ class TdlFading(Component):
         )
         los_doppler_ratio: float = Field(0.7, description="f_S / f_D of the LOS tap (§7.7.2).")
         renormalize_every: int = Field(1000, ge=1, description="Slots between phasor re-normalizations.")
+        update_period_slots: int = Field(
+            1,
+            ge=1,
+            le=1000,
+            description="Opt-in speed/accuracy trade-off: re-evaluate the fading every N slots and hold it in "
+            "between (block fading; link re-selection also waits for the next update). 1 = every slot (exact).",
+        )
         output: Literal["auto", "dense", "sparse"] = Field(
             "auto", description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U)."
         )
@@ -425,6 +432,13 @@ class TdlFading(Component):
             self._seed = int(rng.integers(0, 2**63 - 1))
         t = float(t_s)
         n_c, n_u = np.shape(links.rx_rb_mw)
+        period = self.params.update_period_slots
+        if period > 1 and self._cache is not None and self._t is not None and self._sel_shape == (n_c, n_u):
+            # opt-in block fading: keep the last output until N slots have passed since the last update
+            # PT: desvanecimento em bloco opcional: mantém a última saída até passarem N slots desde a última
+            # PT: atualização
+            if t - self._t < (period - 0.5) * info.slot_duration_s:
+                return self._cache
         fd_u = self._doppler(links, n_u)
         dirty = False
         # 1. advance the kept processes to t
