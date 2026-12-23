@@ -463,6 +463,83 @@ class RisConfig(_Section):
 # PT: ---------------------------------------------------------- FIM RIS
 
 
+# ------------------------------------------------- BEGIN CA (docs/specs/carrier_aggregation.md)
+# PT: -------------------------------------------- INÍCIO CA (docs/specs/carrier_aggregation.md)
+#: Per-CC component choices that default to the PCell's (``phy.*``, ``mac.scheduler``, ``channel.fading``).
+# PT: Escolhas de componente por CC cujo padrão é a da PCell (``phy.*``, ``mac.scheduler``, ``channel.fading``).
+CC_COMPONENT_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("fading", "channel.fading", "fading"),
+    ("csi", "phy.csi", "csi"),
+    ("link_abstraction", "phy.link_abstraction", "link_abstraction"),
+    ("link_adaptation", "phy.link_adaptation", "link_adaptation"),
+    ("harq", "phy.harq", "harq"),
+    ("scheduler", "mac.scheduler", "scheduler"),
+)
+
+
+class ComponentCarrierConfig(_Section):
+    """One secondary component carrier (SCell) of the ``carriers:`` section
+    (``docs/specs/carrier_aggregation.md`` §3). It is co-located with the PCell (same sites, sectors and
+    antennas, TS 36.300 Annex J scenarios 1/2); pathloss uses ``fc_ghz``. Component sections left at
+    ``None`` take the PCell's choice (a *new* instance with the same spec).
+
+    PT-BR: Uma portadora componente secundária (SCell) da seção ``carriers:``
+    (``docs/specs/carrier_aggregation.md`` §3). Ela é co-localizada com a PCell (mesmos sítios, setores e antenas,
+    cenários 1/2 do Anexo J da TS 36.300); a perda de percurso usa ``fc_ghz``. Seções de componente deixadas em
+    ``None`` usam a escolha da PCell (uma instância *nova* com a mesma spec).
+    """
+
+    name: str | None = Field(None, description="Label of the CC (default: scell<k>).")
+    fc_ghz: float = Field(..., gt=0, description="Carrier frequency of the CC [GHz].")
+    bandwidth_mhz: float = Field(20.0, gt=0, description="Channel bandwidth of the CC [MHz].")
+    n_rb: int | None = Field(None, ge=1, description="RBs; derived from bandwidth/SCS (TS 38.101-1/-2) if omitted.")
+    numerology: int | None = Field(
+        None, ge=0, le=6, description="Numerology of the CC; must equal simulation.numerology (None = the same)."
+    )
+    bs_tx_power_dbm: float | None = Field(None, description="Total BS power on this CC [dBm]; None = carrier's.")
+    ue_noise_figure_db: float | None = Field(
+        None, ge=0, description="UE noise figure on this CC [dB]; None = carrier's."
+    )
+    fading: ComponentSpec | None = None
+    csi: ComponentSpec | None = None
+    link_abstraction: ComponentSpec | None = None
+    link_adaptation: ComponentSpec | None = None
+    harq: ComponentSpec | None = None
+    scheduler: ComponentSpec | None = None
+
+
+class CarrierAggregationConfig(_Section):
+    """Carrier aggregation section (``docs/specs/carrier_aggregation.md``). The base ``carrier:`` /
+    ``phy:`` / ``mac:`` sections are the PCell (CC 0); ``secondary`` lists the SCells. ``None`` (default)
+    = single carrier: the engine runs the unchanged (bit-exact) path.
+
+    PT-BR: Seção de agregação de portadoras (``docs/specs/carrier_aggregation.md``). As seções base ``carrier:`` /
+    ``phy:`` / ``mac:`` são a PCell (CC 0); ``secondary`` lista as SCells. ``None`` (padrão) = portadora única: o
+    motor roda o caminho inalterado (idêntico bit a bit).
+    """
+
+    secondary: list[ComponentCarrierConfig] = Field(
+        ..., min_length=1, max_length=15, description="SCells (CC 1..K-1); at most 16 serving cells in all."
+    )
+    policy: Literal["independent", "cross_cc_pf"] = Field(
+        "independent",
+        description=(
+            "Cross-CC scheduling: independent (per-CC EWMA in ctx.avg_tput_bps) or cross_cc_pf (every CC sees the "
+            "EWMA of the throughput aggregated over all CCs; Wang et al., IEEE TWC 2010)."
+        ),
+    )
+    max_ccs_per_ue: int | None = Field(
+        None, ge=1, le=16, description="UE capability: serving cells per CA-capable UE (None = every CC)."
+    )
+    capable_fraction: float = Field(
+        1.0, ge=0.0, le=1.0, description="Fraction of CA-capable UEs; the others use the PCell only."
+    )
+
+
+# ---------------------------------------------------------------- END CA
+# PT: ---------------------------------------------------------- FIM CA
+
+
 DEFAULT_UE_FIELDS = ["served_bits", "n_rb", "sinr_eff_db", "wideband_sinr_db", "serving_cell"]
 DEFAULT_CELL_FIELDS = ["rb_used", "served_bits"]
 
@@ -550,6 +627,11 @@ class ScenarioConfig(_Section):
     # BEGIN RIS (v1.8) / PT: INÍCIO RIS (v1.8)
     ris: RisConfig | None = Field(None, description="v1.8: reconfigurable intelligent surfaces (docs/specs/ris.md).")
     # END RIS / PT: FIM RIS
+    # BEGIN CA / PT: INÍCIO CA
+    carriers: CarrierAggregationConfig | None = Field(
+        None, description="Carrier aggregation: secondary CCs and cross-CC policy (docs/specs/carrier_aggregation.md)."
+    )
+    # END CA / PT: FIM CA
     rl: dict[str, Any] = Field(
         default_factory=dict,
         description=(
@@ -573,12 +655,35 @@ class ScenarioConfig(_Section):
                 _validate_spec(spec, kind, path)
         for i, spec in enumerate(self.metrics):
             _validate_spec(spec, "metric", f"metrics[{i}]")
+        if self.carriers is not None:  # CA: per-CC choices and numerology / PT: CA: escolhas por CC e numerologia
+            self._resolve_carriers(self.carriers)
         if self.channel.scenario is not None:
             from vektorran.core import scenarios as scn
 
             if scn.canonical(self.channel.scenario) is None:
                 raise ValueError(f"channel.scenario {self.channel.scenario!r} unknown; known: {sorted(scn.ALIASES)}")
         return self
+
+    def _resolve_carriers(self, ca: CarrierAggregationConfig) -> None:
+        """Validate the SCells: same numerology as the PCell (one slot grid), derived ``n_rb``, valid
+        component specs (``docs/specs/carrier_aggregation.md`` §3).
+
+        PT-BR: Valida as SCells: mesma numerologia da PCell (uma grade de slots), ``n_rb`` derivado, specs de
+        componente válidas (``docs/specs/carrier_aggregation.md`` §3).
+        """
+        mu = int(self.simulation.numerology or 0)
+        for i, cc in enumerate(ca.secondary):
+            if cc.numerology is not None and cc.numerology != mu:
+                raise ValueError(
+                    f"carriers.secondary[{i}].numerology={cc.numerology} != simulation.numerology={mu}: "
+                    "component carriers with different numerologies are not supported (one slot grid)"
+                )
+            if cc.n_rb is None:
+                cc.n_rb = max_n_rb(cc.bandwidth_mhz, float(self.simulation.scs_khz or 15), cc.fc_ghz)
+            for field_name, _, kind in CC_COMPONENT_FIELDS:
+                spec = getattr(cc, field_name)
+                if spec is not None:
+                    _validate_spec(spec, kind, f"carriers.secondary[{i}].{field_name}")
 
     # ------------------------------------------------------------------ helpers / auxiliares
     def get_path(self, dotted: str) -> Any:
@@ -632,6 +737,8 @@ class ScenarioConfig(_Section):
             d.pop("uplink", None)
         if d.get("ris") is None:  # v1.8 key only when used / PT: chave da v1.8 só quando usada
             d.pop("ris", None)
+        if d.get("carriers") is None:  # CA key only when used / PT: chave de CA só quando usada
+            d.pop("carriers", None)
         return d
 
     def to_yaml(self) -> str:

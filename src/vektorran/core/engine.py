@@ -475,11 +475,19 @@ class Simulator:
         # ---- BEGIN RIS (v1.8, docs/specs/ris.md): optional; ``None`` keeps the default path untouched
         # PT: ---- INÍCIO RIS (v1.8, docs/specs/ris.md): opcional; ``None`` mantém o caminho padrão intacto
         self.ris: Any = None
+        self.ca: Any = None  # carrier aggregation (below) / PT: agregação de portadoras (abaixo)
         if cfg.ris is not None:
             from vektorran.ris.path import RisPath
 
             self.ris = RisPath(self, cfg.ris)
         # ---- END RIS / PT: ---- FIM RIS
+        # ---- BEGIN CA (docs/specs/carrier_aggregation.md): optional SCells; ``None`` = single carrier (bit-exact)
+        # PT: ---- INÍCIO CA (docs/specs/carrier_aggregation.md): SCells opcionais; ``None`` = portadora única
+        if cfg.carriers is not None:
+            from vektorran.ca.path import CarrierAggregationPath
+
+            self.ca = CarrierAggregationPath(self, cfg.carriers)
+        # ---- END CA / PT: ---- FIM CA
 
         self.slot = 0
         self.t_s = 0.0
@@ -504,7 +512,13 @@ class Simulator:
 
         self.recorder: ResultsRecorder | None = None
         if cfg.results.record:
-            self.recorder = ResultsRecorder(info, cfg.results.ue_fields, cfg.results.cell_fields, cfg.results.every)
+            ue_f, cell_f = list(cfg.results.ue_fields), list(cfg.results.cell_fields)
+            if self.ca is not None:  # CA: per-CC fields with a ``cc`` dimension / PT: CA: campos por CC (dim. ``cc``)
+                from vektorran.ca.path import CA_CELL_FIELDS, CA_UE_FIELDS
+
+                ue_f += [f for f in CA_UE_FIELDS if f not in ue_f]
+                cell_f += [f for f in CA_CELL_FIELDS if f not in cell_f]
+            self.recorder = ResultsRecorder(info, ue_f, cell_f, cfg.results.every)
         for obs in self._observers:
             hook = getattr(obs, "on_reset", None)
             if hook is not None:
@@ -635,6 +649,8 @@ class Simulator:
             getattr(L, name)[:, cols] = val
         self._links_version += 1
         L.version = self._links_version
+        if self.ca is not None:  # CA: pathloss at every SCell frequency / PT: CA: perda de percurso em cada SCell
+            self.ca.update_large_scale(cols)
 
     def _warn_los_redraw(self, p_los: np.ndarray) -> None:
         """COR-09: warn once when a partial (mobility) refresh re-draws a random LOS state independently
@@ -714,6 +730,8 @@ class Simulator:
             self._csi_invalidate(ue)
         if self.ul is not None:
             self.ul.on_serving_change(ue)
+        if self.ca is not None:  # CA: the SCells follow the PCell / PT: CA: as SCells seguem a PCell
+            self.ca.on_serving_change(ue)
 
     def _update_geometry_sinr(self) -> None:
         rx = self.links.rx_rb_mw
@@ -840,6 +858,8 @@ class Simulator:
             link_adaptation=self.la,
             link_abstraction=self.link,
         )
+        if self.ca is not None:  # CA: SCell fading/CSI/contexts / PT: CA: desvanecimento/CSI/contextos das SCells
+            ctx = self.ca.begin(slot, ctx)
         if self.ul is not None:  # link: both
             self.ul_ctx = self.ul.begin(slot, self.t_s, fo)
         self._ctx = ctx
@@ -885,6 +905,9 @@ class Simulator:
         alloc, fixes = validate_allocation(
             alloc, info, serv, self.la, ctx.csi, ctx.retx if dl_on else None, self.allocation_check
         )
+        # CA: the SCells are scheduled and validated before any TB of the slot is simulated
+        # PT: CA: as SCells são escalonadas e validadas antes de qualquer TB do slot ser simulado
+        cc_allocs = self.ca.schedule(ctx, alloc, dl_on) if self.ca is not None else None
         T = info.slot_duration_s
 
         # 7. SINR per RB with the interference of the actual allocations
@@ -939,6 +962,9 @@ class Simulator:
         if fixes:  # "clamp" policy: what was corrected
             # PT: política "clamp": o que foi corrigido
             report.extra["allocation_fixes"] = fixes
+        if self.ca is not None:  # CA: SCells over the shared buffer, aggregated report
+            # PT: CA: SCells sobre o buffer compartilhado, report agregado
+            report = self.ca.end(slot, ctx, report, cc_allocs, dl_on)
         if self.ul is not None:  # link: both
             report.extra["ul_report"] = self.ul.end(ul_allocation)
         return self._finish(report)
@@ -950,8 +976,17 @@ class Simulator:
         """
         T = self.info.slot_duration_s
         ul_rep = report.extra.get("ul_report")
+        cc_reps = report.extra.get("cc_reports") if self.ca is not None else None
         for path, c in self.components.items():
-            c.observe(ul_rep if ul_rep is not None and path.startswith("uplink.") else report)
+            if ul_rep is not None and path.startswith("uplink."):
+                c.observe(ul_rep)
+            elif cc_reps is not None and path.startswith(("phy.", "mac.", "channel.fading")):
+                # CA: the PCell components observe the PCell report / PT: CA: os componentes da PCell observam o dela
+                c.observe(cc_reps[0])
+            else:
+                c.observe(report)
+        if self.ca is not None:
+            self.ca.observe(report)
         for m in self.metrics:
             m.on_slot(report)
         if self.recorder is not None:
@@ -1021,7 +1056,8 @@ class Simulator:
         return out
 
     def provenance(self) -> dict[str, Any]:
-        prov = build_provenance(self.config, self.components, self.rng.describe(), self.info)
+        comps = self.components if self.ca is None else {**self.components, **self.ca.components()}
+        prov = build_provenance(self.config, comps, self.rng.describe(), self.info)
         from vektorran.core.interfaces import INTERFACE_VERSION
 
         prov["interface_version"] = INTERFACE_VERSION
@@ -1037,6 +1073,8 @@ class Simulator:
                 "cell_y_m": ("cell", self.cells.pos_m[:, 1]),
                 "cell_azimuth_deg": ("cell", np.asarray(self.cells.azimuth_deg, dtype=float)),
             }
+            if self.ca is not None:  # CA: per-CC coordinates / PT: CA: coordenadas por CC
+                static.update(self.ca.static_coords())
             ds = self.recorder.to_dataset(static)
         return Results(summary=self.summary(), provenance=self.provenance(), dataset=ds)
 

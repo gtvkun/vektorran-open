@@ -73,7 +73,7 @@ from __future__ import annotations
 
 from vektorran.core.interfaces.base import INTERFACE_VERSION, Array
 from vektorran.core.interfaces.kinds import KIND_PROTOCOLS, KINDS, OPTIONAL_PROTOCOLS, required_methods
-from vektorran.core.interfaces.mac import Allocation, AllocationError, SlotContext, SlotReport, UlInfo
+from vektorran.core.interfaces.mac import Allocation, AllocationError, CaInfo, SlotContext, SlotReport, UlInfo
 from vektorran.core.interfaces.phy import (
     ChannelMatrix,
     CsiReport,
@@ -128,6 +128,7 @@ __all__ = [
     "Array",
     "Association",
     "Bsr",
+    "CaInfo",
     "ChannelMatrix",
     "Csi",
     "CsiPredictor",

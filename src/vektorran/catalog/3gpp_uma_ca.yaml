@@ -1,0 +1,26 @@
+# Carrier aggregation on the TR 38.901 UMa scenario (docs/specs/carrier_aggregation.md §7).
+# PCell: band n78 (TDD), 3.5 GHz, 20 MHz at 30 kHz (51 PRB) = the 3gpp_uma carrier.
+# SCell: band n41 (TDD), 2.6 GHz, 20 MHz at 30 kHz (51 PRB), co-located on the same sectors
+# (TS 36.300 Annex J scenario 2: same sites, coverage set by the pathloss at each frequency).
+# Bands: TS 38.101-1 Table 5.2-1; N_RB: Table 5.3.2-1. Whether the inter-band combination
+# CA_n41-n78 is listed in TS 38.101-3 is to be confirmed (it does not change the physics here).
+# Every CA-capable UE aggregates both CCs; independent per-CC proportional fair over one shared
+# full buffer per UE (set carriers.policy: cross_cc_pf for the aggregated-average PF).
+# PT: Agregação de portadoras no cenário UMa do TR 38.901 (docs/specs/carrier_aggregation.md §7).
+# PT: PCell: banda n78 (TDD), 3,5 GHz, 20 MHz a 30 kHz (51 PRB) = a portadora do 3gpp_uma.
+# PT: SCell: banda n41 (TDD), 2,6 GHz, 20 MHz a 30 kHz (51 PRB), co-localizada nos mesmos setores
+# PT: (cenário 2 do Anexo J da TS 36.300: mesmos sítios, cobertura dada pela perda de percurso em cada frequência).
+# PT: Bandas: TS 38.101-1 Tabela 5.2-1; N_RB: Tabela 5.3.2-1. Se a combinação inter-banda CA_n41-n78
+# PT: consta da TS 38.101-3 está a confirmar (isso não muda a física aqui).
+# PT: Todo UE capaz de CA agrega as duas CCs; PF independente por CC sobre um buffer cheio compartilhado
+# PT: por UE (defina carriers.policy: cross_cc_pf para o PF com média agregada).
+name: 3gpp_uma_ca
+extends: 3gpp_uma
+description: TR 38.901 UMa with carrier aggregation, PCell n78 3.5 GHz + SCell n41 2.6 GHz (20 MHz each, mu=1), independent PF, shared full buffer.
+carriers:
+  secondary:
+    - name: n41
+      fc_ghz: 2.6
+      bandwidth_mhz: 20
+  policy: independent
+metrics: [throughput, sinr, jain, bler, carrier_aggregation]
