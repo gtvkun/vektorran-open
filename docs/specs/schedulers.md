@@ -259,13 +259,15 @@ W = H_S^H (H_S H_S^H)^{-1}; normalized columns; power P_b/|S| per UE
   | ε | SU | 0.1 | 0.2 | 0.3 | **0.4** | 0.5 | 0.6 | 0.8 |
   |---|---|---|---|---|---|---|---|---|
   | RBs with ≥ 2 UEs | 0 % | 6.8 % | 6.8 % | 7.9 % | 8.7 % | 9.8 % | 10.0 % | 11.6 % |
-  | cell throughput vs SU | — | −1.9 % | −1.9 % | −2.3 % | −2.4 % | −2.6 % | −2.8 % | −3.8 % |
+  | cell throughput vs SU | — | −1.9 % | −1.9 % | −2.3 % | −2.35 % | −2.6 % | −2.8 % | −3.8 % |
   | 5th-pct UE throughput vs SU | — | −3.2 % | −3.2 % | −0.7 % | −0.3 % | −3.5 % | −7.3 % | −8.6 % |
 
-  With the 4-port Type I codebook the PMI beams are quantized (identical results for 0.1/0.2 and 0.5/0.6) and MU
-  pairing does not beat SU-MIMO in this full-buffer setup; 0.3–0.4 is the best compromise (5th percentile within
-  1 % of SU, cell throughput −2.3 %), larger ε pairs more and loses more. With more ports or MU-specific CSI the
-  optimum moves: re-run the script for the configuration at hand.
+  Seed spread (std over the 3 seeds, same seeds in every column): cell throughput ≈ 1.5–1.7 Mbit/s (≈ 2.6 % of
+  ≈ 61 Mbit/s), 5th percentile 0.11–0.24 Mbit/s (≈ 10–20 %); so the cell-throughput trend is consistent across seeds
+  but the 5th-percentile differences are within the seed noise. With the 4-port Type I codebook the PMI beams are
+  quantized (0.1 and 0.2 give identical results) and no ε beats SU-MIMO in this full-buffer setup; 0.4 keeps the
+  5th percentile within 1 % of SU at −2.35 % cell throughput, larger ε pairs more and loses more. With more ports or
+  MU-specific CSI the optimum moves: re-run the script for the configuration at hand.
 - Output: `rb_users[C,B,K]`, `precoder` per RB; the real SINR is computed in step 7 with the **current** channel
   (residual interference from imperfect CSI appears naturally).
 - Tests: M1 orthogonal channels h1=[1,0], h2=[0,1], ε=0.3 → S={1,2}; M2 h2 = h1 (parallel) → |S|=1;
@@ -296,7 +298,8 @@ an open source which value those papers used, so the default rests on this sensi
 | weak-UE rate vs OMA | −29 % | −7 % | +3 % | +12 % | +20 % | +27 % | +37 % | +46 % |
 | weak UEs below their OMA rate | 100 % | 39 % | 30 % | 25 % | 21 % | 18 % | 14 % | 11 % |
 
-Only 0.3 ≤ α_F ≤ 0.5 gives a gain over OMA to both the pair sum rate and the weak UE; 0.4 is the middle of that
+The OMA baseline keeps the full-band SINR (interference-limited view); for noise-limited UEs, which would gain 3 dB of
+SNR on half the band, the NOMA gains are upper estimates. Only 0.3 ≤ α_F ≤ 0.5 gives a gain over OMA to both the pair sum rate and the weak UE; 0.4 is the middle of that
 range (+18 % sum rate, +12 % weak-UE rate). PF-NOMA itself is not implemented yet: this is a link-budget study, to be
 redone with the scheduler when it lands.
 Estimated post-SIC SINRs:

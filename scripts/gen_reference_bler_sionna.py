@@ -106,6 +106,12 @@ def analytic_snr10(qm: int, n_re: int, tbs: int, gap_db: float) -> float:
 
 
 class _Link:
+    """One NR PDSCH link of the reference grid: Sionna TB encoder/decoder, Gray QAM, AWGN, APP demapper.
+
+    PT-BR: Um enlace PDSCH do NR da grade de referência: codificador/decodificador de TB do Sionna, QAM Gray, AWGN,
+    demapeador APP.
+    """
+
     def __init__(self, qm: int, r1024: float, tbs: int, n_re: int, bp_iter: int, mem_values: float):
         from sionna.phy.channel import AWGN
         from sionna.phy.mapping import BinarySource, Demapper, Mapper
@@ -122,11 +128,22 @@ class _Link:
         self.awgn = AWGN()
         self.source = BinarySource()
         self.k = int(self.enc.k)
+        # the Sionna chain must carry exactly the TBS and the G = N_RE·Qm coded bits of TS 38.214 §5.1.3.2
+        # PT: a cadeia do Sionna deve carregar exatamente o TBS e os G = N_RE·Qm bits codificados da TS 38.214 §5.1.3.2
+        assert self.k == int(tbs), (self.k, tbs)
+        assert int(self.enc.n) == int(n_re * qm), (self.enc.n, n_re * qm)
+        self.num_cbs = int(self.enc.num_cbs)
+        self.cb_size = int(self.enc._cb_size)  # K' incl. CB CRC / PT: K' incl. CRC do CB
+        self.base_graph = str(getattr(self.enc._encoder, "_bg", "?"))
         # batch bounded by the demapper memory (B·N_RE·2^Qm complex values)
         # PT: lote limitado pela memória do demapeador (B·N_RE·2^Qm valores complexos)
         self.batch = int(np.clip(mem_values // (n_re * 2**qm), 8, 500))
 
     def errors(self, snr_db: float, batch: int) -> int:
+        """Number of erroneous TBs (decoded bits ≠ sent bits) out of ``batch`` at ``snr_db``.
+
+        PT-BR: Número de TBs com erro (bits decodificados ≠ enviados) em ``batch`` blocos a ``snr_db``.
+        """
         import torch
 
         with torch.no_grad():
@@ -219,25 +236,58 @@ def bench(out: Path, threads: int, mem_values: float, bp_iter: int, blocks: int 
     return 0
 
 
-def merge(out: Path) -> int:
-    """Concatenate the shard CSVs into ``bler_points.csv`` (sorted by modcod, n_PRB, SNR).
+def case_structure() -> list[dict[str, Any]]:
+    """Deterministic code structure of every case (LDPC base graph, number and size of the code blocks,
+    k and n of the TB), read from the Sionna encoder without simulating.
 
-    PT-BR: Concatena os CSVs dos shards em ``bler_points.csv`` (ordenado por modcod, n_PRB, SNR).
+    PT-BR: Estrutura de código determinística de cada caso (base graph LDPC, número e tamanho dos code blocks, k e n
+    do TB), lida do codificador do Sionna sem simular.
+    """
+    out = []
+    for m, nprb, qm, r in cases():
+        n_re = NRE_PRB * nprb
+        tbs = int(tbs_from_rate(n_re, r / 1024.0, qm, 1))
+        link = _Link(qm, r, tbs, n_re, 20, 3e6)
+        out.append({"modcod": m, "n_prb": nprb, "tbs": tbs, "coded_bits": n_re * qm, "base_graph": link.base_graph,
+                    "num_cbs": link.num_cbs, "cb_size": link.cb_size})  # fmt: skip
+    return out
+
+
+def merge(out: Path) -> int:
+    """Concatenate the shard CSVs into ``bler_points.csv`` (sorted by modcod, n_PRB, SNR) and add the shard
+    layout and the code structure of every case to ``meta.json``.
+
+    PT-BR: Concatena os CSVs dos shards em ``bler_points.csv`` (ordenado por modcod, n_PRB, SNR) e acrescenta ao
+    ``meta.json`` a divisão em shards e a estrutura de código de cada caso.
     """
     rows: list[dict[str, str]] = []
-    for p in sorted(out.glob("bler_points.part*.csv")):
+    parts = sorted(out.glob("bler_points.part*.csv"))
+    for p in parts:
         with open(p, newline="", encoding="utf-8") as fh:
             rows.extend(csv.DictReader(fh))
     rows.sort(key=lambda r: (int(r["modcod"]), int(r["n_prb"]), float(r["snr_db"])))
-    with open(out / "bler_points.csv", "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=FIELDS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    print(f"wrote {out / 'bler_points.csv'} ({len(rows)} points)")
+    if rows:  # no shard files: keep the merged CSV, refresh meta only / PT: sem shards: mantém o CSV, só o meta
+        with open(out / "bler_points.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=FIELDS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        print(f"wrote {out / 'bler_points.csv'} ({len(rows)} points)")
+    meta_p = out / "meta.json"
+    meta: dict[str, Any] = json.loads(meta_p.read_text(encoding="utf-8")) if meta_p.exists() else {}
+    if parts:
+        meta["shards"] = {"count": len(parts), "rule": "case i goes to shard i % count"}
+    meta["case_structure"] = case_structure()
+    meta_p.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {meta_p}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: simulate one shard of the reference grid, or ``--merge`` the shards, or ``--bench`` the cost.
+
+    PT-BR: CLI: simula um shard da grade de referência, ou junta os shards (``--merge``), ou mede o custo
+    (``--bench``).
+    """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--seed", type=int, default=20261223)
@@ -307,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
             "seconds": "wall-clock time per SNR point",
         },
         "cases": [list(c) for c in cases()],
+        "shards": {"count": n, "rule": "case i goes to shard i % count"},
         "created_utc": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "license": "CC-BY-4.0 (data generated by the project with Sionna, Apache-2.0)",
     }

@@ -379,6 +379,9 @@ def test_sigma_sf():
     assert np.allclose(PathlossUmi().sigma_sf_db(d, los, ind), [[7.0, 7.82]])
     assert np.allclose(PathlossUma(o2i_sigma_from_lsp=False).sigma_sf_db(d, los, ind), [[4.0, 6.0]])
     assert np.allclose(PathlossInhOffice().sigma_sf_db(d, los, ind), [[3.0, 8.03]])
+    # the TR 36.873 option applies to UMa/UMi only / PT: a opção TR 36.873 vale só para UMa/UMi
+    assert np.allclose(PathlossInhOffice(o2i_model="tr36873").sigma_sf_db(d, los, ind), [[3.0, 8.03]])
+    assert np.allclose(PathlossUmi(o2i_model="tr36873").sigma_sf_db(d, los, ind), [[7.0, 7.82]])
 
 
 # ----------------------------------------------------------------------------- 6.8 properties

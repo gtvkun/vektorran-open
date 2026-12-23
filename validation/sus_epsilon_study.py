@@ -77,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
         row: dict[str, object] = {"epsilon": "SU" if eps is None else eps}
         for k in runs[0]:
             row[k] = round(float(np.mean([r[k] for r in runs])), 4)
+        for k in runs[0]:
+            # spread over the seeds (sample std) / PT: dispersão entre as sementes (desvio-padrão amostral)
+            row[f"{k}_std"] = round(float(np.std([r[k] for r in runs], ddof=1)) if len(runs) > 1 else 0.0, 4)
         rows.append(row)
         print(", ".join(f"{k}={v}" for k, v in row.items()), flush=True)
     base = rows[0]
@@ -86,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         row["p5_gain_pct"] = round(100.0 * (float(row["p5_ue_tput_mbps"]) / float(base["p5_ue_tput_mbps"]) - 1.0), 2)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print(f"wrote {a.out} (seeds={a.seeds}, slots={a.slots})")

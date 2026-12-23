@@ -229,6 +229,10 @@ record already did this: the shadowing kinds (`shadowing/spatial`, `shadowing/ii
 Tab. 7.5-6 value (`o2i_sigma_from_lsp: true`; `false` keeps the old behaviour). The engine does not call the helper,
 so no simulation result changes. The calibration TDocs (R1-165974/-165975) do not state the value each company used,
 so the across-company CDFs cannot settle it beyond this reading of the TR.
+σ_SF is the shadow-fading part only: the random part of the O2I penetration loss (σ_P = 4.4 dB low loss, 6.5 dB high
+loss, Tab. 7.4.3-2; 5 dB in car, §7.4.3.2) is drawn separately by `o2i_loss_db`, so the total log-normal spread of an
+O2I link is √(σ_SF² + σ_P²) (e.g. UMa low loss √(7² + 4.4²) ≈ 8.3 dB). The `o2i_model: tr36873` option (σ_SF = 7 dB,
+Tab. 7.4.3-3) applies to UMa/UMi only; for RMa and InH the helper ignores it (RMa: Tab. 7.5-6, InH: Tab. 7.4.1-1).
 
 ## 5. Algorithm
 

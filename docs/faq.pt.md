@@ -89,7 +89,7 @@ Os itens fechados por último, e como:
 
 | especificação | item | resultado | evidência |
 |---|---|---|---|
-| link_abstraction | gap de implementação analítico (1 dB), offsets Δ(modcod), inclinação para blocos curtos, custo das tabelas de BLER | 1 dB confirmado (Δ ajustado médio de 0,96 dB, erro de ±0,28 dB em BLER 10 %); sem necessidade de tabela Δ(modcod); a curva analítica é um pouco *mais íngreme* que o LDPC real (≤ 0,3 dB em BLER 1 %); um curveset Sionna completo custa ≈ 10⁵ CPU-horas | 28 casos LDPC do NR simulados com o Sionna 2.2.1, [link_abstraction §6.5](specs/link_abstraction.md) |
+| link_abstraction | gap de implementação analítico (1 dB), offsets Δ(modcod), inclinação para blocos curtos, custo das tabelas de BLER | 1 dB confirmado (Δ ajustado médio de 0,96 dB, erro de ±0,28 dB em BLER 10 %); sem necessidade de tabela Δ(modcod); a curva analítica é um pouco *mais íngreme* que o LDPC real (≤ 0,3 dB em BLER 1 %); um curveset Sionna completo custa ≈ 7·10⁴ CPU-horas (8,9 µs medidos por bit codificado); taxas abaixo de 251/1024 não validadas | 28 casos LDPC do NR simulados com o Sionna 2.2.1, [link_abstraction §6.5](specs/link_abstraction.md) |
 | pathloss_los | σ_SF de enlaces O2I no modo só de larga escala | valor O2I da Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa) em todos os modos | TR 38.901 V17.0.0 §7.4.3.1, Tab. 7.4.3-3, 7.5-6; [pathloss_los §4.11](specs/pathloss_los.md) |
 | schedulers | valor padrão de ε do SUS | 0,4, ajustável (sem valor padronizado) | `validation/sus_epsilon_study.py`; [schedulers §5](specs/schedulers.md) |
 | schedulers | α_F do FTPA do NOMA | 0,4, ajustável (sem valor padronizado) | `validation/noma_ftpa_study.py`; [schedulers §6](specs/schedulers.md) |

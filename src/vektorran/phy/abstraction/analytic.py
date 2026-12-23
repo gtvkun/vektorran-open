@@ -82,13 +82,20 @@ def snr_at_bler(
 ) -> float:
     """SNR [dB] at which :func:`bler_normal_approx` equals ``target`` (bisection to 1e-4 dB;
     the BLER is non-increasing in SNR). Used to compare against reference link-level curves.
+    Raises ``ValueError`` if ``[lo_db, hi_db]`` does not bracket the target
+    (BLER(lo_db) > target > BLER(hi_db)), e.g. a block whose TBS cannot fit.
 
     PT-BR: SNR [dB] em que :func:`bler_normal_approx` vale ``target`` (bisseção até 1e-4 dB; a BLER é não
-    crescente em SNR). Usado para comparar com curvas de nível de enlace de referência.
+    crescente em SNR). Usado para comparar com curvas de nível de enlace de referência. Levanta ``ValueError`` se
+    ``[lo_db, hi_db]`` não cerca o alvo (BLER(lo_db) > target > BLER(hi_db)), p.ex. um bloco cujo TBS não cabe.
     """
     if not 0.0 < target < 1.0:
         raise ValueError("target must be in (0, 1)")
     lo, hi = float(lo_db), float(hi_db)
+    b_lo = float(bler_normal_approx(lo, qm, n_s, k_bits, gap_db))
+    b_hi = float(bler_normal_approx(hi, qm, n_s, k_bits, gap_db))
+    if not b_lo > target > b_hi:
+        raise ValueError(f"[{lo}, {hi}] dB does not bracket BLER = {target} (BLER {b_lo:.3g} .. {b_hi:.3g})")
     for _ in range(60):
         mid = 0.5 * (lo + hi)
         if float(bler_normal_approx(mid, qm, n_s, k_bits, gap_db)) > target:

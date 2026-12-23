@@ -228,6 +228,11 @@ o σ da Tab. 7.5-6, e só o auxiliar de relatório `pathloss.sigma_sf_db` usava 
 agora usa por padrão o valor da Tab. 7.5-6 (`o2i_sigma_from_lsp: true`; `false` mantém o comportamento antigo). O
 motor não chama o auxiliar, então nenhum resultado de simulação muda. Os TDocs de calibração (R1-165974/-165975) não
 informam o valor usado por cada empresa, então as CDFs entre empresas não decidem além desta leitura da TR.
+σ_SF é só a parte de sombreamento: a parte aleatória da perda de penetração O2I (σ_P = 4,4 dB baixa perda, 6,5 dB alta
+perda, Tab. 7.4.3-2; 5 dB em carro, §7.4.3.2) é sorteada à parte por `o2i_loss_db`, então o espalhamento log-normal
+total de um enlace O2I é √(σ_SF² + σ_P²) (p.ex. UMa baixa perda √(7² + 4,4²) ≈ 8,3 dB). A opção `o2i_model: tr36873`
+(σ_SF = 7 dB, Tab. 7.4.3-3) vale só para UMa/UMi; para RMa e InH o auxiliar a ignora (RMa: Tab. 7.5-6, InH:
+Tab. 7.4.1-1).
 
 ## 5. Algoritmo
 

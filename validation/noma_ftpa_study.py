@@ -12,7 +12,9 @@ with the i-th weakest; post-SIC rates follow the spec formulas (perfect SIC):
     r_strong = log2(1 + P_s ĝ_s),   r_weak = log2(1 + P_w ĝ_w / (P_s ĝ_w + 1))
 
 capped at the highest NR spectral efficiency (256QAM, R = 948/1024: 7.4063 b/s/Hz), against
-OMA with half of the resource per user, r = ½·log2(1 + ĝ) (same cap).
+OMA with half of the resource per user, r = ½·log2(1 + ĝ) (same cap). That OMA baseline keeps the SINR of the
+full band (interference-limited view); a noise-limited user that puts the whole power on half the band would get
+½·log2(1 + 2ĝ), so the NOMA gains below are upper estimates for noise-limited UEs.
 
     python validation/noma_ftpa_study.py              # 5 drops
     python validation/noma_ftpa_study.py --drops 1    # quick look
@@ -28,7 +30,9 @@ estudo é um Monte Carlo de orçamento de enlace sobre a geometria de SINR de ba
 larga ĝ de drops do ``3gpp_uma``: em cada célula os UEs são ordenados por ĝ e o i-ésimo mais forte é pareado
 com o i-ésimo mais fraco; as taxas pós-SIC seguem as fórmulas da spec (SIC perfeito, ver acima), limitadas
 à maior eficiência espectral do NR (256QAM, R = 948/1024: 7,4063 b/s/Hz), contra o OMA com metade do recurso
-por usuário, r = ½·log2(1 + ĝ) (mesmo limite).
+por usuário, r = ½·log2(1 + ĝ) (mesmo limite). Essa base OMA mantém a SINR da banda toda (visão limitada por
+interferência); um usuário limitado por ruído que põe toda a potência em metade da banda teria ½·log2(1 + 2ĝ), então
+os ganhos NOMA abaixo são estimativas superiores para UEs limitados por ruído.
 """
 
 from __future__ import annotations
@@ -107,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         print(", ".join(f"{k}={v}" for k, v in rows[-1].items()), flush=True)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print(f"wrote {a.out} (drops={a.drops})")

@@ -50,8 +50,29 @@ Q_INV_001 = 2.3263478740408408  # Q⁻¹(0.01) / PT: Q⁻¹(0,01)
 FIT_FIELDS = (
     "modcod", "qm", "r1024", "n_prb", "n_re", "tbs", "k_bits", "points", "blocks",
     "snr10_ref_db", "snr10_analytic0_db", "delta_db", "err_gap1_db", "err_gap1_p01_db", "w_ref_db", "w_analytic_db",
-    "sec_per_block",
+    "sec_per_block", "min_bler", "p01_extrapolated", "delta_lo_db", "delta_hi_db", "snr01_ref_db", "snr01_lo_db",
+    "snr01_hi_db",
 )  # fmt: skip
+N_BOOT = 200
+BOOT_SEED = 20261223
+# cost presets of full_curveset_cost_h: the §6.1 spec parameters and the reduced ones of this reference
+# PT: presets de custo de full_curveset_cost_h: os parâmetros da spec §6.1 e os reduzidos desta referência
+COST_PRESETS: dict[str, dict[str, int]] = {
+    "spec": {"points": 30, "min_errors": 200, "max_blocks": 200_000},
+    "reduced": {"points": 12, "min_errors": 60, "max_blocks": 2000},
+}
+
+
+def wilson(errors: np.ndarray, blocks: np.ndarray, z: float = 1.959963984540054) -> tuple[np.ndarray, np.ndarray]:
+    """95 % Wilson score interval of a BLER estimate errors/blocks.
+
+    PT-BR: Intervalo de score de Wilson de 95 % de uma estimativa de BLER erros/blocos.
+    """
+    n = np.asarray(blocks, dtype=float)
+    p = np.asarray(errors, dtype=float) / n
+    c = (p + z * z / (2 * n)) / (1 + z * z / n)
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return np.clip(c - h, 0.0, 1.0), np.clip(c + h, 0.0, 1.0)
 
 
 def load_points(path: Path = REF / "bler_points.csv") -> dict[tuple[int, int], dict[str, np.ndarray]]:
@@ -84,19 +105,38 @@ def fit_probit(snr: np.ndarray, blocks: np.ndarray, errors: np.ndarray) -> tuple
     return float(res.x[0]), float(np.exp(res.x[1]))
 
 
-def fit_rows(points: dict[tuple[int, int], dict[str, np.ndarray]]) -> list[dict[str, float]]:
-    """One row of :data:`FIT_FIELDS` per reference case.
+def fit_rows(points: dict[tuple[int, int], dict[str, np.ndarray]], n_boot: int = N_BOOT) -> list[dict[str, float]]:
+    """One row of :data:`FIT_FIELDS` per reference case. The 95 % intervals of Δ and of SNR@BLER 1 % come
+    from a nonparametric bootstrap of the block errors (errors* ~ Binomial(blocks, errors/blocks) per point,
+    ``n_boot`` refits, fixed seed); ``n_boot = 0`` skips them (NaN). SNR@1 % is a probit extrapolation
+    when no point reaches BLER ≤ 1 % (``p01_extrapolated = 1``).
 
-    PT-BR: Uma linha de :data:`FIT_FIELDS` por caso de referência.
+    PT-BR: Uma linha de :data:`FIT_FIELDS` por caso de referência. Os intervalos de 95 % de Δ e da SNR@BLER 1 % vêm
+    de um bootstrap não paramétrico dos erros de bloco (erros* ~ Binomial(blocos, erros/blocos) por ponto, ``n_boot``
+    reajustes, semente fixa); ``n_boot = 0`` os omite (NaN). A SNR@1 % é uma extrapolação probit quando nenhum ponto
+    chega a BLER ≤ 1 % (``p01_extrapolated = 1``).
     """
     rows = []
-    for (m, nprb), g in sorted(points.items()):
+    for i, ((m, nprb), g) in enumerate(sorted(points.items())):
         qm, n_re, tbs = int(g["qm"][0]), int(g["n_re"][0]), int(g["tbs"][0])
         k = tbs + int(crc_length(tbs))
         mu, sig = fit_probit(g["snr_db"], g["blocks"], g["errors"])
         s10 = mu + Q_INV_01 * sig
         a10 = snr_at_bler(0.1, qm, n_re, k, 0.0)
         a50 = snr_at_bler(0.5, qm, n_re, k, 0.0)
+        min_bler = float(np.min(g["errors"] / g["blocks"]))
+        lo_d = hi_d = lo_1 = hi_1 = float("nan")
+        if n_boot > 0:
+            rng = np.random.default_rng([BOOT_SEED, i])
+            n_b = g["blocks"].astype(np.int64)
+            p_b = g["errors"] / g["blocks"]
+            s10_b, s01_b = [], []
+            for _ in range(n_boot):
+                mu_b, sig_b = fit_probit(g["snr_db"], g["blocks"], rng.binomial(n_b, p_b).astype(float))
+                s10_b.append(mu_b + Q_INV_01 * sig_b)
+                s01_b.append(mu_b + Q_INV_001 * sig_b)
+            lo_d, hi_d = (float(v) - a10 for v in np.percentile(s10_b, [2.5, 97.5]))
+            lo_1, hi_1 = (float(v) for v in np.percentile(s01_b, [2.5, 97.5]))
         rows.append(
             {
                 "modcod": m, "qm": qm, "r1024": float(g["r1024"][0]), "n_prb": nprb, "n_re": n_re, "tbs": tbs,
@@ -107,6 +147,10 @@ def fit_rows(points: dict[tuple[int, int], dict[str, np.ndarray]]) -> list[dict[
                 "err_gap1_p01_db": round(mu + Q_INV_001 * sig - snr_at_bler(0.01, qm, n_re, k, 1.0), 3),
                 "w_ref_db": round(Q_INV_01 * sig, 3), "w_analytic_db": round(a10 - a50, 3),
                 "sec_per_block": round(float(g["seconds"].sum() / g["blocks"].sum()), 5),
+                "min_bler": round(min_bler, 5), "p01_extrapolated": int(min_bler > 0.01),
+                "delta_lo_db": round(lo_d, 3), "delta_hi_db": round(hi_d, 3),
+                "snr01_ref_db": round(mu + Q_INV_001 * sig, 3), "snr01_lo_db": round(lo_1, 3),
+                "snr01_hi_db": round(hi_1, 3),
             }
         )  # fmt: skip
     return rows
@@ -142,6 +186,11 @@ def summary(rows: list[dict[str, float]]) -> dict[str, float]:
     for nprb in sorted({int(r["n_prb"]) for r in rows}):
         sel = np.array([r["n_prb"] == nprb for r in rows])
         out[f"width_ratio_nprb{nprb}"] = float(np.mean(w_r[sel] / w_a[sel]))
+        out[f"width_ratio_nprb{nprb}_min"] = float(np.min(w_r[sel] / w_a[sel]))
+        out[f"width_ratio_nprb{nprb}_max"] = float(np.max(w_r[sel] / w_a[sel]))
+    out["width_ratio_min"] = float(np.min(w_r / w_a))
+    out["width_ratio_max"] = float(np.max(w_r / w_a))
+    out["p01_extrapolated_cases"] = float(sum(int(r["p01_extrapolated"]) for r in rows))
     return out
 
 
@@ -176,11 +225,44 @@ def full_curveset_cost_h(us_per_coded_bit: float, points: int = 30, min_errors: 
     }
 
 
+def median_us_per_bit(path: Path = REF / "timing.csv") -> float:
+    """Median cost per coded bit [µs] of ``timing.csv`` (``gen_reference_bler_sionna.py --bench``).
+
+    PT-BR: Custo mediano por bit codificado [µs] do ``timing.csv`` (``gen_reference_bler_sionna.py --bench``).
+    """
+    with open(path, newline="", encoding="utf-8") as fh:
+        return float(np.median([float(r["us_per_coded_bit"]) for r in csv.DictReader(fh)]))
+
+
+def write_point_ci(points: dict[tuple[int, int], dict[str, np.ndarray]], path: Path) -> None:
+    """Per-point BLER with the 95 % Wilson interval (§6.1) → ``bler_points_ci.csv``.
+
+    PT-BR: BLER por ponto com o intervalo de Wilson de 95 % (§6.1) → ``bler_points_ci.csv``.
+    """
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["modcod", "n_prb", "snr_db", "bler", "wilson_lo", "wilson_hi"])
+        for (m, nprb), g in sorted(points.items()):
+            lo, hi = wilson(g["errors"], g["blocks"])
+            for s, e, n, a, b in zip(g["snr_db"], g["errors"], g["blocks"], lo, hi, strict=True):
+                w.writerow([m, nprb, f"{s:.2f}", f"{e / n:.5f}", f"{a:.5f}", f"{b:.5f}"])
+
+
 def main(argv: list[str] | None = None) -> int:
+    """CLI: fit, compare, write ``link_abstraction_fit.csv`` / ``bler_points_ci.csv``, print the cost estimate.
+
+    PT-BR: CLI: ajusta, compara, grava ``link_abstraction_fit.csv`` / ``bler_points_ci.csv``, imprime a estimativa
+    de custo.
+    """
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ref", type=Path, default=REF)
+    ap.add_argument("--n-boot", type=int, default=N_BOOT)
+    ap.add_argument("--cost-us-per-bit", type=float, default=None, help="default: median of timing.csv")
+    ap.add_argument("--cost-preset", choices=sorted(COST_PRESETS), nargs="*", default=sorted(COST_PRESETS))
     a = ap.parse_args(argv)
-    rows = fit_rows(load_points(a.ref / "bler_points.csv"))
+    points = load_points(a.ref / "bler_points.csv")
+    write_point_ci(points, a.ref / "bler_points_ci.csv")
+    rows = fit_rows(points, a.n_boot)
     with open(a.ref / "link_abstraction_fit.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=FIT_FIELDS, lineterminator="\n")
         w.writeheader()
@@ -194,12 +276,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     for k, v in summary(rows).items():
         print(f"{k} = {v:.3f}")
-    timing = a.ref / "timing.csv"
-    if timing.exists():
-        with open(timing, newline="", encoding="utf-8") as fh:
-            us = float(np.median([float(r["us_per_coded_bit"]) for r in csv.DictReader(fh)]))
-        for k, v in full_curveset_cost_h(us).items():
-            print(f"full curveset ({us:.2f} us/coded bit): {k} = {v:.1f}")
+    us = a.cost_us_per_bit
+    if us is None and (a.ref / "timing.csv").exists():
+        us = median_us_per_bit(a.ref / "timing.csv")
+    if us is not None:
+        for name in a.cost_preset:
+            for k, v in full_curveset_cost_h(us, **COST_PRESETS[name]).items():
+                print(f"cost [{name}, {us:.2f} us/coded bit]: {k} = {v:.1f}")
     print(f"wrote {a.ref / 'link_abstraction_fit.csv'}")
     return 0
 

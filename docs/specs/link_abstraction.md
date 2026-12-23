@@ -283,10 +283,10 @@ Chain per (modcod, reference size):
 
 Raw output: `errors[S]`, `trials[S]` per curve. 95% Wilson confidence interval stored.
 
-Cost (measured, §6.5): with Sionna 2.2.1 on CPU the whole chain costs ≈ 10–13 µs per coded bit (4 threads, idle 8-thread
-laptop CPU, 20 BP iterations); with the parameters above (BLER down to 10⁻⁴, `min_errors = 200`,
-`max_blocks = 2·10⁵`) the full set — the 34 modcods with R ≥ 1/5 that the Sionna encoder accepts × 9 sizes — is of
-the order of 10⁵ CPU-hours (≈ 2·10⁴ with `cb_approx`): it needs a GPU or a reduced grid.
+Cost (measured, §6.5): with Sionna 2.2.1 on CPU the whole chain costs 8.2–11.3 µs per coded bit (median 8.9; 4 threads,
+idle 8-thread laptop CPU, 20 BP iterations; `timing.csv`); with the parameters above (BLER down to 10⁻⁴,
+`min_errors = 200`, `max_blocks = 2·10⁵`) the full set — the 34 modcods with R ≥ 1/5 that the Sionna encoder accepts
+× 9 sizes — is ≈ 6.7·10⁴ CPU-hours (≈ 1.4·10⁴ with `cb_approx`): it needs a GPU or a reduced grid.
 Large sizes (273 PRB, C > 1): one may simulate a single code block and use
 BLER_TB ≈ 1 − (1 − BLER_CB)^C (documented approximation, `cb_approx=true`) — CBs in AWGN are
 independent, so the approximation is exact in AWGN except for the difference of K' between CBs.
@@ -350,11 +350,14 @@ For N_s = N_RE·ν symbols, k = TBS + L_CRC information bits:
   BICM information density per symbol, i_k = 1 − log2(Σ_{x'} e^{…}/Σ_{x':b_k=b_k(x)} e^{…});
   computed with the same Gauss–Hermite quadrature as I_m and tabulated (`bicm_mi.npz` contains `C` and `V`).
 - Δ = `implementation_gap_db`: loss of the practical 5G LDPC + demapper; default 1.0 dB, validated in §6.5
-  (fitted Δ 0.72–1.22 dB, mean 0.96 dB; a Δ(modcod) or Δ(Qm) table does not reduce the error, so the fixed Δ stays).
-- Measured error vs NR LDPC (§6.5): SNR of BLER 10 % within ±0.28 dB (mean −0.04 dB) with Δ = 1 dB, ±0.30 dB at
-  BLER 1 %. The analytic waterfall is **steeper** than the real one (the reference SNR(10 %) − SNR(50 %) is 1.2× the
-  analytic one on average, 1.17× at 1 PRB, 1.29× at 16 PRB), for short and long blocks alike; the effect on the BLER
-  1 %–50 % range is ≤ 0.3 dB, so no slope correction is applied.
+  (fitted Δ 0.72–1.22 dB, mean 0.96 dB; a Δ(Qm) table only moves the worst error from 0.26 to 0.23 dB, so the
+  fixed Δ stays; a per-modcod Δ was not evaluated, the grid has 1–3 sizes per modcod).
+- Measured error vs NR LDPC (§6.5): SNR of BLER 10 % within ±0.28 dB (mean −0.04 dB) with Δ = 1 dB; at BLER 1 %
+  within ±0.30 dB, but this figure is a probit extrapolation for the 18 of 28 cases with no point at BLER ≤ 1 %
+  (±0.23 dB over the other 10). The analytic waterfall is **steeper** than the real one: the reference
+  SNR(10 %) − SNR(50 %) is 1.03–1.70× the analytic one (mean 1.20; 1.03–1.39 at 1 PRB, 1.08–1.42 at 4 PRB,
+  1.03–1.70 at 16 PRB, only 4 cases), for short and long blocks alike; the effect on the BLER 1 %–50 % range is
+  ≤ 0.3 dB, so no slope correction is applied.
 
 Test cases (Δ = 0, values computed with the definition above, tolerance ±0.05 dB):
 
@@ -373,11 +376,18 @@ Reference data: `scripts/gen_reference_bler_sionna.py` (Sionna 2.2.1, PyTorch CP
 `sionna.phy.nr`, TS 38.212 LDPC base graphs, rate matching RV0, scrambling, Gray QAM, AWGN, exact APP demapper,
 20 BP iterations) on a reduced grid: 12 modcods of the MCS tables 1–3 × n_PRB ∈ {1, 4} (+ 16 for four of them),
 28 cases, 155 SNR points, 0.25 dB grid around BLER 10 %, ≥ 60 block errors or 2000 blocks per point (133 369 blocks,
-≈ 2.5 h of wall clock on a shared 8-thread laptop CPU). Code rates < 1/5 (table-3 QPSK 30…193/1024) are outside the
-reference: the Sionna 2.2.1 LDPC encoder rejects them (no repetition). Stored in
-`validation/results/link_abstraction_sionna/` (`bler_points.csv`, `meta.json` with versions and seed,
-`timing.csv`; data CC-BY-4.0). Fit and comparison: `python validation/link_abstraction_check.py` (probit curve per
-case by binomial maximum likelihood → `link_abstraction_fit.csv`); checked by `tests/test_standards_studies.py`.
+≈ 2.5 h of per-point wall clock summed over three parallel processes on a shared 8-thread laptop CPU). Code rates
+< 1/5 are outside the reference — the table-3 QPSK rates 30…193/1024 and also MCS table 1 indices 0–2
+(R = 120, 157, 193/1024): the Sionna 2.2.1 LDPC encoder rejects them (no repetition); the lowest validated rate is
+251/1024, and Δ = 1 dB is an extrapolation below it. The Sionna chain checks k = TBS and n = N_RE·Qm for every case;
+the base graph, number of code blocks and K' per case are in `meta.json` (`case_structure`: both base graphs of TS 38.212
+§7.2.2 occur, BG1 and BG2; two code blocks only at 16 PRB for 64QAM 719 and 256QAM 841). The analytic k counts the TB CRC only, not the 24-bit
+CB CRCs of those two multi-CB cases (≈ 0.02 dB). Stored in `validation/results/link_abstraction_sionna/`
+(`bler_points.csv`, `bler_points_ci.csv` with the 95 % Wilson interval of every point, `meta.json` with versions,
+seed and shard layout, `timing.csv`; data CC-BY-4.0). Fit and comparison: `python validation/link_abstraction_check.py`
+(probit curve per case by binomial maximum likelihood, 95 % bootstrap intervals of Δ and SNR@1 % from 200 resamples →
+`link_abstraction_fit.csv`); checked by `tests/test_standards_studies.py`. The bootstrap intervals of Δ are
+±0.01–0.04 dB, those of SNR@1 % 0.04–0.15 dB wide: the spread in the table is case-to-case, not Monte Carlo noise.
 
 | Qm | R×1024 | n_PRB | TBS | SNR@10 % ref [dB] | fitted Δ [dB] | error with Δ = 1 dB [dB] | width ref / analytic [dB] |
 |---|---|---|---|---|---|---|---|
@@ -411,18 +421,19 @@ case by binomial maximum likelihood → `link_abstraction_fit.csv`); checked by 
 | 8 | 948 | 4 | 3904 | +25.27 | +0.89 | -0.11 | 0.38 / 0.27 |
 
 Summary: Δ mean 0.96 dB (0.72–1.22); by modulation 0.98 / 0.94 / 0.92 / 0.98 dB (QPSK/16/64/256QAM). With the default
-Δ = 1 dB the SNR of BLER 10 % is within ±0.28 dB (mean −0.04 dB) and the SNR of BLER 1 % within ±0.30 dB; the best
-single Δ (0.96 dB) gives ±0.26 dB and a per-Qm Δ ±0.23 dB, i.e. the residual is case-to-case scatter (rate matching,
-short-block effects), not a modulation trend. **Decision**: the default stays 1 dB; no Δ(modcod) table. "Width" is
-SNR(10 %) − SNR(50 %): the real waterfall is about 1.2× wider than the analytic one (see §6.4). Defaults and golden
-results are unchanged.
+Δ = 1 dB the SNR of BLER 10 % is within ±0.28 dB (mean −0.04 dB); the SNR of BLER 1 % is within ±0.30 dB, a probit
+extrapolation for the 18 cases with no point at BLER ≤ 1 % (±0.23 dB over the 10 others). The best single Δ
+(0.96 dB) gives ±0.26 dB and a per-Qm Δ ±0.23 dB, i.e. the residual is case-to-case scatter (rate matching,
+short-block effects), not a modulation trend. **Decision**: the default stays 1 dB; no Δ(Qm) table. "Width" is
+SNR(10 %) − SNR(50 %): the real waterfall is 1.03–1.70× wider than the analytic one (mean 1.20, see §6.4). Defaults
+and golden results are unchanged.
 
-Cost (item 33): the measured runs give the cost of the whole chain per coded bit; on an idle machine ≈ 10–13 µs per
-coded bit with 4 threads (`timing.csv` was recorded on a loaded shared machine: 30–210 µs). `full_curveset_cost_h`
-of `validation/link_abstraction_check.py` turns it into the cost of the full §6.1 curveset: ≈ 9·10⁴ CPU-hours with the
-§6.1 parameters (≈ 1.9·10⁴ with `cb_approx`), ≈ 700 CPU-hours (≈ 150 with `cb_approx`) with the reduced parameters of
-this section (60 errors / 2000 blocks, 12 points per curve). A full Sionna curveset therefore needs a GPU; the
-embedded `analytic-v1` curveset with Δ = 1 dB is the validated default.
+Cost (item 33): `python scripts/gen_reference_bler_sionna.py --bench --threads 4` on the same machine while idle gives
+8.2–11.3 µs per coded bit (median 8.9, `timing.csv`). `python validation/link_abstraction_check.py` turns the median
+into the cost of a full curveset (`full_curveset_cost_h`, presets `--cost-preset spec reduced`): ≈ 6.7·10⁴ CPU-hours
+with the §6.1 parameters (≈ 1.4·10⁴ with `cb_approx`), ≈ 520 CPU-hours (≈ 110 with `cb_approx`) with the reduced
+parameters of this section (60 errors / 2000 blocks, 12 points per curve). A full Sionna curveset therefore needs a
+GPU; the embedded `analytic-v1` curveset with Δ = 1 dB is the validated default.
 
 ## 7. CQI choice from the target BLER
 

@@ -343,20 +343,29 @@ class _Tr38901Pathloss(Component):
         fc_ghz: float | None = None,
     ) -> Array:
         """σ_SF [C,U] (Tab. 7.4.1-1; O2I UEs: Tab. 7.5-6 if ``o2i_sigma_from_lsp`` (default, the
-        value the shadowing kinds draw; not InH), 7 dB for ``o2i_model='tr36873'`` per Tab. 7.4.3-3).
+        value the shadowing kinds draw; not InH), 7 dB for ``o2i_model='tr36873'`` per Tab. 7.4.3-3
+        (UMa/UMi only, the scenarios of that table)). This is the shadow-fading σ only: the random part of
+        the O2I penetration loss (σ_P = 4.4 / 6.5 dB low / high loss, Tab. 7.4.3-2; 5 dB in car) is drawn
+        separately by ``o2i_loss_db``, so the total spread of an O2I link is √(σ_SF² + σ_P²).
 
         PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp`` (default, o valor que os
-        kinds de sombreamento sorteiam; não InH), 7 dB para ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3).
+        kinds de sombreamento sorteiam; não InH), 7 dB para ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3 (só
+        UMa/UMi, os cenários dessa tabela)). É só o σ do sombreamento: a parte aleatória da perda de penetração O2I
+        (σ_P = 4,4 / 6,5 dB baixa / alta perda, Tab. 7.4.3-2; 5 dB em carro) é sorteada à parte por ``o2i_loss_db``,
+        então o espalhamento total de um enlace O2I é √(σ_SF² + σ_P²).
         """
         d2d = np.asarray(d2d_m, dtype=float)
         los = np.broadcast_to(np.asarray(los, dtype=bool), d2d.shape)
         sig = self._sigma(d2d, los, h_bs_m, h_ut_m, fc_ghz)
         if indoor is not None:
             ind = np.asarray(indoor, dtype=bool)[None, :]
-            if self.params.o2i_model == "tr36873":
-                sig = np.where(ind, 7.0, sig)
-            elif self.params.o2i_sigma_from_lsp and self.sigma_o2i_db is not None:
-                sig = np.where(ind, self.sigma_o2i_db, sig)
+            # InH has no O2I state; the TR 36.873 option (Tab. 7.4.3-3) covers UMa/UMi only
+            # PT: o InH não tem estado O2I; a opção TR 36.873 (Tab. 7.4.3-3) cobre só UMa/UMi
+            if self.sigma_o2i_db is not None:
+                if self.params.o2i_model == "tr36873" and self.allow_high_loss:
+                    sig = np.where(ind, 7.0, sig)
+                elif self.params.o2i_sigma_from_lsp:
+                    sig = np.where(ind, self.sigma_o2i_db, sig)
         return np.broadcast_to(sig, d2d.shape).astype(float)
 
     def _sigma(self, d2d: Array, los: Array, h_bs: Array | None, h_ut: Array | None, fc: float | None) -> Array:

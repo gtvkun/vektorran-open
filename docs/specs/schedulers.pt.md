@@ -260,13 +260,16 @@ W = H_S^H (H_S H_S^H)^{-1}; colunas normalizadas; potência P_b/|S| por UE
   | ε | SU | 0,1 | 0,2 | 0,3 | **0,4** | 0,5 | 0,6 | 0,8 |
   |---|---|---|---|---|---|---|---|---|
   | RBs com ≥ 2 UEs | 0 % | 6,8 % | 6,8 % | 7,9 % | 8,7 % | 9,8 % | 10,0 % | 11,6 % |
-  | vazão de célula vs SU | — | −1,9 % | −1,9 % | −2,3 % | −2,4 % | −2,6 % | −2,8 % | −3,8 % |
+  | vazão de célula vs SU | — | −1,9 % | −1,9 % | −2,3 % | −2,35 % | −2,6 % | −2,8 % | −3,8 % |
   | vazão do UE no percentil 5 vs SU | — | −3,2 % | −3,2 % | −0,7 % | −0,3 % | −3,5 % | −7,3 % | −8,6 % |
 
-  Com o codebook Type I de 4 portas os feixes PMI são quantizados (resultados idênticos para 0,1/0,2 e 0,5/0,6) e o
-  pareamento MU não supera o SU-MIMO neste cenário full-buffer; 0,3–0,4 é o melhor compromisso (percentil 5 a menos
-  de 1 % do SU, vazão de célula −2,3 %), ε maior pareia mais e perde mais. Com mais portas ou CSI específica para MU
-  o ótimo muda: rode o script de novo para a configuração em uso.
+  Dispersão entre sementes (desvio-padrão nas 3 sementes, as mesmas em todas as colunas): vazão de célula
+  ≈ 1,5–1,7 Mbit/s (≈ 2,6 % de ≈ 61 Mbit/s), percentil 5 0,11–0,24 Mbit/s (≈ 10–20 %); então a tendência da vazão de
+  célula é consistente entre sementes, mas as diferenças do percentil 5 estão dentro do ruído entre sementes. Com o
+  codebook Type I de 4 portas os feixes PMI são quantizados (0,1 e 0,2 dão resultados idênticos) e nenhum ε supera o
+  SU-MIMO neste cenário full-buffer; 0,4 mantém o percentil 5 a menos de 1 % do SU com −2,35 % de vazão de célula, ε
+  maior pareia mais e perde mais. Com mais portas ou CSI específica para MU o ótimo muda: rode o script de novo para a
+  configuração em uso.
 - Saída: `rb_users[C,B,K]`, `precoder` por RB; SINR real calculada no passo 7 com o canal **atual**
   (interferência residual por CSI imperfeito aparece naturalmente).
 - Testes: M1 canais ortogonais h1=[1,0], h2=[0,1], ε=0.3 → S={1,2}; M2 h2 = h1 (paralelos) → |S|=1;
@@ -296,7 +299,8 @@ perfeito, taxa de Shannon limitada a 7,41 b/s/Hz, contra OMA com metade do recur
 | taxa do UE fraco vs OMA | −29 % | −7 % | +3 % | +12 % | +20 % | +27 % | +37 % | +46 % |
 | UEs fracos abaixo da sua taxa OMA | 100 % | 39 % | 30 % | 25 % | 21 % | 18 % | 14 % | 11 % |
 
-Só 0,3 ≤ α_F ≤ 0,5 dá ganho sobre o OMA tanto à taxa soma do par quanto ao UE fraco; 0,4 é o meio dessa faixa
+A base OMA mantém a SINR da banda toda (visão limitada por interferência); para UEs limitados por ruído, que ganhariam
+3 dB de SNR em metade da banda, os ganhos NOMA são estimativas superiores. Só 0,3 ≤ α_F ≤ 0,5 dá ganho sobre o OMA tanto à taxa soma do par quanto ao UE fraco; 0,4 é o meio dessa faixa
 (+18 % de taxa soma, +12 % para o UE fraco). O PF-NOMA em si ainda não está implementado: este é um estudo de
 orçamento de enlace, a refazer com o escalonador quando ele existir.
 SINRs pós-SIC estimadas:
