@@ -9,7 +9,7 @@ are on the [GitHub releases](https://github.com/gtvkun/vektorran-open/releases) 
     versions. Check the [FAQ](faq.md) (items still to be confirmed against the standards) and
     the [validation report](validation.md) before you rely on a number.
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-23
 
 First public release.
 
@@ -25,6 +25,9 @@ First public release.
 | CSI prediction | `csi_predictor` kind (last value, linear, AR, Wiener, Kalman, GRU) and `csi/predictive` | [CSI prediction](specs/csi_prediction.md), [Tutorial 12](tutorials/12-csi-prediction.md) |
 | DRL toolkit | Gymnasium / PettingZoo environments, observations / actions / rewards, `vektor new drl-scheduler`, benchmark v2 with baselines and paired CIs, ONNX export | [Tutorial 8](tutorials/08-rl.md), [Tutorial 10](tutorials/10-drl-from-scratch.md), [DRL benchmark](benchmark_drl.md) |
 | LLM clients | MCP server with workspace, budgets and subprocess sandbox | [MCP server](mcp.md), [Tutorial 9](tutorials/09-llm-mcp.md) |
+| 6G: RIS | reconfigurable intelligent surfaces: far-field cascaded path, phase control (random, aligned, codebook, agent-controlled), RL action | [RIS](specs/ris.md), [Tutorial 13](tutorials/13-ris.md) |
+| 6G: NTN | LEO / GEO satellite beams, TR 38.811 channel, K_offset HARQ, calibrated against TR 38.821 Table 6.1.1.2-1 | [NTN](specs/ntn.md), [Tutorial 14](tutorials/14-ntn.md) |
+| LLM design loops | `vektor llm evolve-scheduler` (FunSearch-style) and `design-reward` (Eureka-style), sandboxed | [LLM design](specs/llm_design.md), [Tutorial 15](tutorials/15-llm-design.md) |
 | GUI | Panel interface: scenario editor, live run, comparisons | [Getting started](getting-started.md) |
 | Calibration and validation | TR 38.901 §7.8.1 (9 of 9 campaigns pass) and §7.8.2 against 3GPP R1-165975 | [Calibration reference](calibration_reference.md), [Validation](validation.md) |
 
@@ -39,7 +42,8 @@ The details are in the CHANGELOG.
 
 * TR 38.901 §7.8.2: DS / ASA / ZSA do not pass with the default parameters (explained in
   [Validation §2.1](validation.md#21-investigation-of-the-dsasazsa-failures)); system-level
-  calibration is pending.
+  the optional 2016 tables with independent shadow fading pass every metric except UMi ZSA (marginal).
+* The sandboxed evaluation of the LLM design loops is not yet working on macOS.
 * Several values are still marked *to be confirmed* against the standards ([FAQ](faq.md)).
 
 ### Install

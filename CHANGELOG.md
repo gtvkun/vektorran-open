@@ -9,51 +9,7 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
-### Changed
-- Engine layering (interfaces v1.6): the DL and UL paths share one TB pipeline
-  (`vektorran.core.tb_pipeline.TbPipeline`: TB → HARQ → abstraction → ACK → traffic/OLLA); the
-  MIMO path moved to `vektorran.phy.mimo_path` and the uplink path to `vektorran.uplink.path`
-  (`vektorran.core.mimo` / `vektorran.core.uplink` remain as deprecated shims); `core/` no longer
-  imports leaf packages at module level. Results are bit-exact with the previous version.
-- `SlotContext.ul` (`UlInfo`) groups the UL-only fields; `phr_db` / `bsr_bits` stay as aliases.
-- Component registry (interfaces v1.7): the `@register` decorator is the single source of truth
-  (generated index `core/_builtin_index.py`; built-in entry points removed from `pyproject.toml`);
-  components and third-party plugins are imported lazily, so `import vektorran` takes ~10 ms
-  instead of ~1.2 s; a `Registry` class backs the module-level functions.
-
-### Added
-- LLM-assisted design loops (`vektorran.llm`, CLI `vektor llm`, docs/specs/llm_design.md, tutorial 15):
-  `evolve-scheduler` evolves a scheduling metric `metric(v)` in the spirit of FunSearch (Romera-Paredes et al.,
-  Nature 2024) — top-k "best-shot" prompts, mutation/crossover, static check + contract tests + paired short runs
-  vs PF in the subprocess sandbox, SQLite program database with lineage and resume, export of the best program
-  as a `vektor new`-style component (`--export`, `vektor llm export`); `design-reward` designs `CellRewardTerm`
-  rewards in the spirit of Eureka (Ma et al., ICLR 2024) — short sandboxed trainings with the scaffold's
-  TorchDDPG or SB3, fitness on human-chosen KPIs vs PF, text reward reflection fed back to the LLM. Providers:
-  `LLMClient` protocol with `anthropic` (new extra `[llm]`, default `claude-opus-5-6`), OpenAI-compatible
-  (OpenAI, Ollama, vLLM via `--base-url`) and a deterministic offline `mock`; budgets (`--max-calls`,
-  `--max-tokens`, `--max-wall-s`); keys from environment variables only. Generated code runs only through
-  `mcp/sandbox.py` (new sandbox operation `llm_reward`; `vektorran.llm.*` except `vektorran.llm.program` is denied
-  to generated code).
-- Reconfigurable intelligent surfaces (interfaces v1.8, docs/specs/ris.md): optional scenario section `ris:`
-  (explicit or per-cell panels), new kind `ris_control` (`random`, `aligned`, `codebook`, `external`), far-field
-  cascaded BS→RIS→UE path (Tang et al. 2021) added in power to the TR 38.901 link plus Rician small-scale mixing;
-  scenarios without `ris:` are bit-exact. RL action `ris_phase` (scheduling action + RIS phases/beam), catalog
-  scenarios `6g_ris_uma` and `6g_ris_drl`, tutorial 13.
-- Non-terrestrial networks (`vektorran.ntn`, docs/specs/ntn.md): beam-grid deployment (`ntn_beams`), Bessel
-  satellite antenna (`ntn_satellite`), TR 38.811 LOS/pathloss/shadowing (`ntn_38811`), NTN-TDL fading
-  (`ntn_tdl`), Earth-moving beams (`ntn_earth_moving`), K_offset HARQ with feedback disabling (`harq/nr_ntn`),
-  K_offset-delayed CSI (`csi/ntn_delayed`); scenarios `ntn_leo600` and `ntn_geo`; reduced TR 38.821 §6.1.1
-  calibration (`vektorran.ntn.calibration`); tutorial 14.
-- Optional `interface_version` and `capabilities` fields on component cards, checked at
-  registration and used by the engine to decide which optional keywords a method accepts.
-- A one-time warning when mobility re-draws the LOS state independently (LOS model without
-  `sample`, or `draw: rng`).
-
-### Known issues
-- The sandboxed evaluation of the LLM design loops fails on macOS CI runners; the two end-to-end
-  tests are skipped on macOS until it is diagnosed (Linux and Windows pass).
-
-## [0.1.0] — unreleased
+## [0.1.0] — 2026-12-23
 
 First public release, **pre-alpha / work in progress**. The APIs, defaults and results can still
 change between minor versions until 1.0, and several models are still being validated (see the
@@ -83,6 +39,32 @@ change between minor versions until 1.0, and several models are still being vali
 The detailed list follows, grouped by development phase.
 
 ### Added
+- LLM-assisted design loops (`vektorran.llm`, CLI `vektor llm`, docs/specs/llm_design.md, tutorial 15):
+  `evolve-scheduler` evolves a scheduling metric `metric(v)` in the spirit of FunSearch (Romera-Paredes et al.,
+  Nature 2024) — top-k "best-shot" prompts, mutation/crossover, static check + contract tests + paired short runs
+  vs PF in the subprocess sandbox, SQLite program database with lineage and resume, export of the best program
+  as a `vektor new`-style component (`--export`, `vektor llm export`); `design-reward` designs `CellRewardTerm`
+  rewards in the spirit of Eureka (Ma et al., ICLR 2024) — short sandboxed trainings with the scaffold's
+  TorchDDPG or SB3, fitness on human-chosen KPIs vs PF, text reward reflection fed back to the LLM. Providers:
+  `LLMClient` protocol with `anthropic` (new extra `[llm]`, default `claude-opus-5-6`), OpenAI-compatible
+  (OpenAI, Ollama, vLLM via `--base-url`) and a deterministic offline `mock`; budgets (`--max-calls`,
+  `--max-tokens`, `--max-wall-s`); keys from environment variables only. Generated code runs only through
+  `mcp/sandbox.py` (new sandbox operation `llm_reward`; `vektorran.llm.*` except `vektorran.llm.program` is denied
+  to generated code).
+- Reconfigurable intelligent surfaces (interfaces v1.8, docs/specs/ris.md): optional scenario section `ris:`
+  (explicit or per-cell panels), new kind `ris_control` (`random`, `aligned`, `codebook`, `external`), far-field
+  cascaded BS→RIS→UE path (Tang et al. 2021) added in power to the TR 38.901 link plus Rician small-scale mixing;
+  scenarios without `ris:` are bit-exact. RL action `ris_phase` (scheduling action + RIS phases/beam), catalog
+  scenarios `6g_ris_uma` and `6g_ris_drl`, tutorial 13.
+- Non-terrestrial networks (`vektorran.ntn`, docs/specs/ntn.md): beam-grid deployment (`ntn_beams`), Bessel
+  satellite antenna (`ntn_satellite`), TR 38.811 LOS/pathloss/shadowing (`ntn_38811`), NTN-TDL fading
+  (`ntn_tdl`), Earth-moving beams (`ntn_earth_moving`), K_offset HARQ with feedback disabling (`harq/nr_ntn`),
+  K_offset-delayed CSI (`csi/ntn_delayed`); scenarios `ntn_leo600` and `ntn_geo`; reduced TR 38.821 §6.1.1
+  calibration (`vektorran.ntn.calibration`); tutorial 14.
+- Optional `interface_version` and `capabilities` fields on component cards, checked at
+  registration and used by the engine to decide which optional keywords a method accepts.
+- A one-time warning when mobility re-draws the LOS state independently (LOS model without
+  `sample`, or `draw: rng`).
 #### Phase 0 — Foundation
 - Component registry with `ComponentCard` (parameters with units and bounds, references,
   status, version, lineage); entry-point plugins (`vektorran.<kind>`).
@@ -181,6 +163,16 @@ The detailed list follows, grouped by development phase.
   pull-request templates, release guide.
 
 ### Changed
+- Engine layering (interfaces v1.6): the DL and UL paths share one TB pipeline
+  (`vektorran.core.tb_pipeline.TbPipeline`: TB → HARQ → abstraction → ACK → traffic/OLLA); the
+  MIMO path moved to `vektorran.phy.mimo_path` and the uplink path to `vektorran.uplink.path`
+  (`vektorran.core.mimo` / `vektorran.core.uplink` remain as deprecated shims); `core/` no longer
+  imports leaf packages at module level. Results are bit-exact with the previous version.
+- `SlotContext.ul` (`UlInfo`) groups the UL-only fields; `phr_db` / `bsr_bits` stay as aliases.
+- Component registry (interfaces v1.7): the `@register` decorator is the single source of truth
+  (generated index `core/_builtin_index.py`; built-in entry points removed from `pyproject.toml`);
+  components and third-party plugins are imported lazily, so `import vektorran` takes ~10 ms
+  instead of ~1.2 s; a `Registry` class backs the module-level functions.
 #### Standards alignment (docs/standards_check.md)
 - CQI CSI (`csi/cqi`, `csi/mimo`): default `delay_slots` is now 4·2^μ slots (4 ms, TS 38.214
   §5.2.2.5) instead of 4 slots; `3gpp_uma` and the scenarios that extend it use 8 slots at μ = 1.
@@ -224,8 +216,11 @@ Fixes from the pre-release architecture review:
   `package` job builds the wheel and tests it in a clean environment.
 
 ### Known issues
-- TR 38.901 §7.8.2: DS / ASA / ZSA do not pass with the default (V17) parameters; 60 / 70 GHz
-  and InH are not run yet. System-level calibration is pending.
+- The sandboxed evaluation of the LLM design loops fails on macOS CI runners; the two end-to-end
+  tests are skipped on macOS until it is diagnosed (Linux and Windows pass).
+- TR 38.901 §7.8.2: with the default (V17) parameters the DS / ASA / ZSA distributions deviate from
+  the calibration curves; the optional `table_version: "2016"` with independent shadow fading passes
+  every metric except UMi ZSA (marginal). 60 / 70 GHz and InH are not run yet.
 - The project is a work in progress: several values are still marked *to be confirmed* against
   the standards (list in `docs/faq.md`).
 - PyTorch 2.15 + Stable-Baselines3 2.9: `<Algo>.load()` fails on SB3 checkpoints

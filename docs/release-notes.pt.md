@@ -9,7 +9,7 @@ pacotes ficam na página de [releases do GitHub](https://github.com/gtvkun/vekto
     menores. Consulte o [FAQ](faq.md) (itens ainda a confirmar com as normas) e o
     [relatório de validação](validation.md) antes de confiar num número.
 
-## 0.1.0 — ainda não lançada
+## 0.1.0 — 2026-12-23
 
 Primeira versão pública.
 
@@ -25,6 +25,9 @@ Primeira versão pública.
 | Predição de CSI | tipo `csi_predictor` (último valor, linear, AR, Wiener, Kalman, GRU) e `csi/predictive` | [Predição de CSI](specs/csi_prediction.md), [Tutorial 12](tutorials/12-csi-prediction.md) |
 | Kit de DRL | ambientes Gymnasium / PettingZoo, observações / ações / recompensas, `vektor new drl-scheduler`, benchmark v2 com baselines e ICs pareados, exportação ONNX | [Tutorial 8](tutorials/08-rl.md), [Tutorial 10](tutorials/10-drl-from-scratch.md), [Benchmark DRL](benchmark_drl.md) |
 | Clientes LLM | servidor MCP com workspace, orçamentos e sandbox em subprocesso | [Servidor MCP](mcp.md), [Tutorial 9](tutorials/09-llm-mcp.md) |
+| 6G: RIS | superfícies inteligentes reconfiguráveis: caminho em cascata de campo distante, controle de fase (aleatório, alinhado, codebook, controlado por agente), ação de RL | [RIS](specs/ris.md), [Tutorial 13](tutorials/13-ris.md) |
+| 6G: NTN | feixes de satélites LEO / GEO, canal TR 38.811, HARQ com K_offset, calibrado contra a TR 38.821 Tabela 6.1.1.2-1 | [NTN](specs/ntn.md), [Tutorial 14](tutorials/14-ntn.md) |
+| Laços de projeto com LLM | `vektor llm evolve-scheduler` (estilo FunSearch) e `design-reward` (estilo Eureka), no sandbox | [Projeto com LLM](specs/llm_design.md), [Tutorial 15](tutorials/15-llm-design.md) |
 | GUI | interface Panel: editor de cenários, execução ao vivo, comparações | [Primeiros passos](getting-started.md) |
 | Calibração e validação | TR 38.901 §7.8.1 (9 de 9 campanhas passam) e §7.8.2 contra o 3GPP R1-165975 | [Referência de calibração](calibration_reference.md), [Validação](validation.md) |
 
@@ -38,7 +41,8 @@ padrão agora vai no wheel). Os detalhes estão no CHANGELOG.
 ### Problemas conhecidos
 
 * TR 38.901 §7.8.2: DS / ASA / ZSA não passam com os parâmetros padrão (explicado em
-  [Validação §2.1](validation.md)); a calibração de nível de sistema está pendente.
+  [Validação §2.1](validation.md)); as tabelas opcionais de 2016 com sombreamento independente passam em todas as métricas, exceto ZSA no UMi (marginal).
+* A avaliação no sandbox dos laços de projeto com LLM ainda não funciona no macOS.
 * Vários valores ainda estão marcados como *a confirmar* com as normas ([FAQ](faq.md)).
 
 ### Instalação
