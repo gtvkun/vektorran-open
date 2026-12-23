@@ -209,7 +209,13 @@ def test_extract_hash_and_static_check():
 def test_one_iteration_end_to_end_and_export(tmp_path):
     cfg = EvolveConfig(generations=1, candidates_per_generation=1, eval=FAST)
     out = evolve_scheduler(cfg, MockClient(), tmp_path / "run")
-    assert out["stopped"] == "done" and out["programs"] == {"ok": 2}
+    if out["programs"] != {"ok": 2}:
+        # Surface the sandbox errors (helps diagnose platform-specific failures).
+        # PT: Mostra os erros do sandbox (ajuda a diagnosticar falhas específicas de plataforma).
+        with ProgramDB(tmp_path / "run" / "programs.sqlite") as db:
+            errors = [r.error for r in db.all("scheduler") if r.error]
+        pytest.fail(f"programs={out['programs']}; errors={errors}")
+    assert out["stopped"] == "done"
     with ProgramDB(tmp_path / "run" / "programs.sqlite") as db:
         seed, child = db.all("scheduler")
         assert (seed.operator, child.operator) == ("seed", "mutation") and child.parents == [seed.id]
