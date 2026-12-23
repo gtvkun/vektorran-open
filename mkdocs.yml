@@ -56,6 +56,7 @@ plugins:
             Plugin packages: Pacotes de plugin
             Reproducibility: Reprodutibilidade
             Performance: Desempenho
+            Speed for DRL training: Velocidade para treino de DRL
             Analyse results (xarray): Analisar resultados (xarray)
             MCP server: Servidor MCP
             Extending (catalog, inheritance, vektor new): Extensão (catálogo, herança, vektor new)
@@ -109,6 +110,7 @@ nav:
       - Plugin packages: howto/plugins.md
       - Reproducibility: howto/reproducibility.md
       - Performance: howto/performance.md
+      - Speed for DRL training: performance.md
       - Analyse results (xarray): howto/analyze-results.md
   - MCP server: mcp.md
   - Extending (catalog, inheritance, vektor new): extending.md

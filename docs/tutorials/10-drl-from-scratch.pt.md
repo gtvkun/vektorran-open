@@ -289,23 +289,29 @@ vektor rl bench -s drl_small --n-envs 1,2,4,8
 Medido num notebook (Intel Core i5-1135G7, 4 núcleos / 8 threads, Windows 11, Python 3.12),
 `AsyncVectorEnv` do gymnasium com `spawn`, ações aleatórias, 15 s por linha. A linha com 1
 ambiente roda no próprio processo (sem IPC). Execuções repetidas variam cerca de ±15 % (clock
-turbo, temperatura).
+turbo, temperatura). O último bloco usa as opções de velocidade opcionais de
+[Velocidade para treino de DRL](../performance.md) (desvanecimento em bloco e menos enlaces
+detalhados): cerca de 1,6× por ambiente, e escala melhor porque cada slot movimenta menos dados.
 
 | cenário | n_envs | passos de ambiente/s | aceleração | eficiência | passo vetorial (ms) | partida (s) |
 |---|---:|---:|---:|---:|---:|---:|
-| `drl_small` (21 células, 84 UEs) | 1 | 72 | 1,00x | 100 % | 13,9 | 4,0 |
-| | 2 | 139 | 1,94x | 97 % | 14,4 | 5,9 |
-| | 4 | 234 | 3,26x | 81 % | 17,1 | 7,3 |
-| | 8 | 318 | 4,42x | 55 % | 25,2 | 11,5 |
-| `3gpp_uma` (57 células, 570 UEs) | 1 | 29 | 1,00x | 100 % | 34,0 | 4,6 |
-| | 2 | 42 | 1,41x | 71 % | 48,1 | 9,8 |
-| | 4 | 49 | 1,68x | 42 % | 80,8 | 13,4 |
-| | 8 | 54 | 1,84x | 23 % | 147,4 | 22,7 |
+| `drl_small` (21 células, 84 UEs) | 1 | 82 | 1,00x | 100 % | 12,1 | 3,3 |
+|  | 2 | 155 | 1,88x | 94 % | 12,9 | 5,5 |
+|  | 4 | 238 | 2,89x | 72 % | 16,8 | 6,5 |
+|  | 8 | 334 | 4,05x | 51 % | 23,9 | 10,1 |
+| `3gpp_uma` (57 células, 570 UEs) | 1 | 32 | 1,00x | 100 % | 31,3 | 5,2 |
+|  | 2 | 51 | 1,58x | 79 % | 39,6 | 8,1 |
+|  | 4 | 66 | 2,06x | 52 % | 60,8 | 10,8 |
+|  | 8 | 71 | 2,23x | 28 % | 112,4 | 18,4 |
+| `3gpp_uma` + `update_period_slots: 4` + `top_k_cells: 4` | 1 | 53 | 1,00x | 100 % | 18,9 | 4,2 |
+|  | 2 | 89 | 1,69x | 85 % | 22,4 | 6,2 |
+|  | 4 | 135 | 2,55x | 64 % | 29,7 | 7,5 |
+|  | 8 | 160 | 3,04x | 38 % | 49,9 | 12,1 |
 
 O que a tabela diz:
 
 * Cenários pequenos escalam quase linearmente até o número de núcleos físicos. Hyper-threads
-  acrescentam bem menos (8 ambientes em 4 núcleos: 4,4x).
+  acrescentam bem menos (8 ambientes em 4 núcleos: 4,0x).
 * Cenários grandes são limitados pela banda de memória (arrays grandes por slot), não pelos
   núcleos. Acima de 2–4 ambientes ganham pouco, e cada ambiente custa memória. Use mais
   ambientes só se `vektor rl bench` mostrar ganho.

@@ -1,5 +1,8 @@
 # How-to: performance tips
 
+For DRL training (block fading, `top_k_cells`, N parallel environments and their measured error) see
+[Speed for DRL training](../performance.md).
+
 VektorRAN is vectorized. A slot costs a fixed number of NumPy operations on arrays of size
 about C × U, U × B, or (detailed links) × B. So most of the time is spent in a few large
 array operations, and the knobs below change the size of those arrays. Measure with:

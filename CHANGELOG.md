@@ -63,8 +63,36 @@ release is in the release notes page of the documentation.
   `k_factor_db(scenario, fc_ghz, version)`; `lsp_dcor_m` takes an optional `version`.
 - InH calibration: with `--variant 2016_sf_indep` InH coupling gain, SIR, DS, ASD and ASA pass C-3 at
   6/30/70 GHz and ZSD at 6/30 GHz; ZSA stays 0.04–0.07 dex low (open). docs/validation.md §2.1 item 7.
-
+- Parallel DRL training environments: `vektorran.rl.make_vec_env` / `make_env_fns` (`vektorran/rl/vec.py`)
+  build N scheduling environments as gymnasium `AsyncVectorEnv`/`SyncVectorEnv` or SB3
+  `SubprocVecEnv`/`DummyVecEnv`: picklable factories (Windows `spawn`), disjoint per-environment training-seed
+  shards from `SeedSequence(seed)` (repeated seeds rejected, evaluation-range seeds warn), optional `seed_pool`
+  with per-environment post-warm-up snapshots, BLAS threads capped to 1 per worker, worker exceptions re-raised
+  as `VecEnvWorkerError` / `VecEnvAttributeError` with environment index, scenario, episode seed and traceback
+  (pipes stay in sync after an error), clean `close()`; the SB3 backend's workers do not import PyTorch.
+- `vektor rl bench --n-envs 1,2,4,8` (environment steps/s scaling table), `vektor rl train --n-envs N` and
+  `vektorran.rl.sb3.train(..., n_envs=N)` (off-policy algorithms default to `gradient_steps=-1`; episodes in
+  `monitor.csv` via `VecMonitor`). The `vektor new drl-scheduler` template takes `train.py --n-envs N`;
+  `ckpt.json` stores per-environment episode counters and `n_envs`, and a resume with another `--n-envs` is
+  refused. The `[rl]` extra adds `threadpoolctl>=3.1`. Tutorial 10: "Train with N parallel environments".
+- `channel.fading.params.update_period_slots` (TDL, CDL, `stochastic_38901`): opt-in block fading. The
+  small-scale channel is re-evaluated every N slots and held in between; the hold ends at once on a
+  large-scale or serving-cell change (handover). Off by default (1 = exact). On `3gpp_uma`, N = 4 gives 1.36×
+  (paired runs; about 1.7× for a lone simulator) and 1.61× together with `top_k_cells: 4`, with KPI changes
+  well inside the fading-realization noise (docs/performance.md).
+- `benchmarks/perf/`: throughput benchmark (`bench.py`), paired A/B comparison (`ab_compare.py`),
+  bit-exactness check of the default path (`check_bitexact.py` and reference digests: 9 scenarios including
+  `3gpp_uma_mobility`, RL step of `drl_small` / `drl_slicing`), speed/KPI-error table of the speed options
+  (`approx_error.py`), parallel-environment throughput (`parallel_envs.py`).
+- docs/performance.md (EN + pt-BR): speed options for DRL training and their measured error.
 ### Changed
+- Faster default path (1.00–1.09× depending on the scenario) with bit-identical results (golden tests and the
+  SHA-256 of every slot report unchanged): sparse `RxPower` builds `delta` in one buffer, converts the fading
+  gains to float64 lazily, reuses `delta` while the read-only fading output is unchanged and skips the `[K,B]`
+  gather when every cell transmits on every RB; MI/BLER-curve lookups use `fmax`/`fmin` instead of
+  `nan_to_num` + `clip` (`vektorran.phy._fastnp.uclip`). `RxPower.gk` is now a lazy property (it raises
+  `AttributeError` outside the sparse form) and the sparse `RxPower.delta` is read-only; writable
+  `FadingOutput.gain` buffers may still be updated in place.
 - macOS is no longer a supported platform and is no longer tested in CI (Linux and Windows only).
 - The `bler` metric, the `bler` reward and the RL episode statistics count the transport blocks of every
   component carrier; single-carrier results are unchanged.

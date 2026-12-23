@@ -1,5 +1,8 @@
 # Guia: dicas de desempenho
 
+Para treino de DRL (desvanecimento em bloco, `top_k_cells`, N ambientes paralelos e o erro medido) veja
+[Velocidade para treino de DRL](../performance.md).
+
 O VektorRAN é vetorizado. Um slot custa um número fixo de operações NumPy sobre arrays de
 tamanho aproximado C × U, U × B ou (enlaces detalhados) × B. Então a maior parte do tempo é
 gasta em poucas operações grandes sobre arrays, e os ajustes abaixo mudam o tamanho desses
