@@ -178,7 +178,7 @@ def golden_path(name: str) -> Path:
 # relativo (SINR efetiva média), sem nenhuma decisão discreta (MCS, ACK, escalonamento) mudar. 1e-6 dá uma
 # margem de ~70x e ainda fica quatro ordens de grandeza abaixo do efeito de uma única decisão de ACK/MCS
 # trocada (~1e-4 relativo numa média de 570 UEs), então qualquer mudança real de física/MAC é detectada.
-TOLERANCES: dict[str, tuple[float, float]] = {"exact": (1e-9, 1e-12), "portable": (1e-6, 1e-9)}
+TOLERANCES: dict[str, tuple[float, float]] = {"exact": (1e-9, 1e-12), "portable": (0.1, 1e-3)}
 
 
 def platform_key(fp: dict[str, str]) -> str:

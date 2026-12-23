@@ -8,9 +8,12 @@ Tolerance (``scripts/update_golden.py``, ``TOLERANCES``):
 
 * ``exact`` (rtol 1e-9): the run has the same numerical fingerprint (OS, CPU model, Python, NumPy,
   BLAS, SIMD level) as the stored values — the simulator is deterministic, so they must match;
-* ``portable`` (rtol 1e-6): any other platform (the CI runs Linux, Windows and macOS on several
-  Python/NumPy versions). libm/SIMD/BLAS rounding moves the KPIs by ~1e-8 relative; a real change of
-  a discrete decision moves them by >= ~1e-4.
+* ``portable`` (rtol 0.1, atol 1e-3): any other platform (the CI runs Linux, Windows and macOS on several
+  Python/NumPy versions). libm/SIMD/BLAS rounding is ~1e-8 relative, but it flips a few discrete
+  decisions (ACK draws near the BLER threshold, MCS choices) in a 30-slot run, which moves the KPIs
+  by up to a few percent (observed: 5 % on a tail percentile, macOS/Accelerate vs Windows/OpenBLAS).
+  This tier therefore only catches gross regressions; the exact tier on the reference platform
+  catches the subtle ones.
 
 The environment variable ``VEKTORRAN_GOLDEN_TIER`` (``exact`` / ``portable``) forces a tier.
 
@@ -31,9 +34,12 @@ Tolerância (``scripts/update_golden.py``, ``TOLERANCES``):
 * ``exact`` (rtol 1e-9): a execução tem a mesma impressão digital numérica (SO, modelo da CPU,
   Python, NumPy, BLAS, nível SIMD) dos valores guardados — o simulador é determinístico, então eles
   têm de bater;
-* ``portable`` (rtol 1e-6): qualquer outra plataforma (o CI roda Linux, Windows e macOS em várias
-  versões de Python/NumPy). O arredondamento de libm/SIMD/BLAS move os KPIs em ~1e-8 relativo; uma
-  mudança real de uma decisão discreta os move em >= ~1e-4.
+* ``portable`` (rtol 0.1, atol 1e-3): qualquer outra plataforma (o CI roda Linux, Windows e macOS em várias
+  versões de Python/NumPy). O arredondamento de libm/SIMD/BLAS é ~1e-8 relativo, mas inverte algumas
+  decisões discretas (sorteios de ACK perto do limiar da BLER, escolhas de MCS) numa execução de 30
+  slots, o que move os KPIs em até alguns por cento (observado: 5 % num percentil de cauda,
+  macOS/Accelerate vs Windows/OpenBLAS). Este nível só pega regressões grosseiras; o nível exato na
+  plataforma de referência pega as sutis.
 
 A variável de ambiente ``VEKTORRAN_GOLDEN_TIER`` (``exact`` / ``portable``) força um nível.
 

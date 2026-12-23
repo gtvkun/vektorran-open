@@ -108,7 +108,19 @@ def load_model(path: str | Path, algo: str | None = None, env: Any = None, **kwa
     if algo is None:
         raise ValueError(f"cannot infer the algorithm of {path}; pass algo= (one of {', '.join(ALGOS)})")
     cls = algo_class(algo)
-    return cls.load(readable_checkpoint(path), env=env, **kwargs)
+    # Try the checkpoint as saved first; fall back to the sequential-format copy only when this
+    # PyTorch release cannot read the zip members directly. Releases that reject the sequential
+    # format under ``weights_only=True`` read the original file.
+    # PT: Tenta primeiro o checkpoint como salvo; só usa a cópia em formato sequencial quando esta
+    # versão do PyTorch não consegue ler os membros do zip. Versões que recusam o formato sequencial
+    # com ``weights_only=True`` leem o arquivo original.
+    try:
+        return cls.load(path, env=env, **kwargs)
+    except Exception as first:
+        try:
+            return cls.load(readable_checkpoint(path), env=env, **kwargs)
+        except Exception:
+            raise first from None
 
 
 def make_model(
