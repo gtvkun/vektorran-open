@@ -169,6 +169,8 @@ class BeamPath:
             raise ValueError("beam_management needs the SISO path (one analog beam per RF chain): set phy.mimo.mode")
         if sim.ris is not None:
             raise ValueError("beam_management cannot be combined with a ris: section")
+        if getattr(sim.config, "carriers", None) is not None:
+            raise ValueError("beam_management cannot be combined with carrier aggregation (carriers: section)")
         if not isinstance(sim.antenna, Tr38901Panel):
             raise ValueError("beam_management needs antenna: tr38901_panel (the panel the beams are formed on)")
         self.sim = sim

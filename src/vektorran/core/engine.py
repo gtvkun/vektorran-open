@@ -29,6 +29,10 @@ computes the per-RB, per-layer post-receiver SINR (MMSE/ZF/MRC) with the precode
 of the actual allocations (``phy.precoder``, MU groups with ``phy.mimo.mu_precoder``). The SISO
 path is untouched.
 
+Carrier aggregation (``carriers:``, ``docs/specs/carrier_aggregation.md``): the path above is the PCell; the
+secondary component carriers run in :mod:`vektorran.ca.path` (pathloss at their frequency, own fading, CSI, LA,
+HARQ entity, scheduler and TB pipeline over the shared traffic buffer) and the slot report is the aggregate.
+
 Interfaces v1.1 hooks: optional keywords (``pathloss.compute(ue_idx=, cell_site=)``,
 ``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) are only
 passed to components whose signature accepts them; ``link_adaptation.reset_offset(ue)`` is called
@@ -63,6 +67,11 @@ Caminho MIMO (interfaces v1.2, :mod:`vektorran.phy.mimo_path`): quando ``phy.mim
 espacial), o passo 5 entrega o canal servidor branqueado ao modelo de CSI (RI/PMI/CQI) e o passo 7 calcula a
 SINR pós-receptor por RB e por camada (MMSE/ZF/MRC) com a interferência precodificada das alocações reais
 (``phy.precoder``, grupos MU com ``phy.mimo.mu_precoder``). O caminho SISO não é alterado.
+
+Agregação de portadoras (``carriers:``, ``docs/specs/carrier_aggregation.md``): o caminho acima é a PCell; as
+portadoras componentes secundárias rodam em :mod:`vektorran.ca.path` (perda de percurso na sua frequência,
+desvanecimento, CSI, LA, entidade HARQ, escalonador e pipeline de TB próprios sobre o buffer de tráfego
+compartilhado) e o report do slot é o agregado.
 
 Hooks das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
 ``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) só são passadas a
@@ -488,6 +497,14 @@ class Simulator:
 
             self.bm = BeamPath(self, cfg.beam_management)
         # ---- END BEAM MANAGEMENT / PT: ---- FIM GESTÃO DE FEIXES
+        # ---- BEGIN CA (docs/specs/carrier_aggregation.md): optional SCells; ``None`` = single carrier (bit-exact)
+        # PT: ---- INÍCIO CA (docs/specs/carrier_aggregation.md): SCells opcionais; ``None`` = portadora única
+        self.ca: Any = None
+        if cfg.carriers is not None:
+            from vektorran.ca.path import CarrierAggregationPath
+
+            self.ca = CarrierAggregationPath(self, cfg.carriers)
+        # ---- END CA / PT: ---- FIM CA
 
         self.slot = 0
         self.t_s = 0.0
@@ -512,7 +529,13 @@ class Simulator:
 
         self.recorder: ResultsRecorder | None = None
         if cfg.results.record:
-            self.recorder = ResultsRecorder(info, cfg.results.ue_fields, cfg.results.cell_fields, cfg.results.every)
+            ue_f, cell_f = list(cfg.results.ue_fields), list(cfg.results.cell_fields)
+            if self.ca is not None:  # CA: per-CC fields with a ``cc`` dimension / PT: CA: campos por CC (dim. ``cc``)
+                from vektorran.ca.path import CA_CELL_FIELDS, CA_UE_FIELDS
+
+                ue_f += [f for f in CA_UE_FIELDS if f not in ue_f]
+                cell_f += [f for f in CA_CELL_FIELDS if f not in cell_f]
+            self.recorder = ResultsRecorder(info, ue_f, cell_f, cfg.results.every)
         for obs in self._observers:
             hook = getattr(obs, "on_reset", None)
             if hook is not None:
@@ -645,6 +668,8 @@ class Simulator:
             getattr(L, name)[:, cols] = val
         self._links_version += 1
         L.version = self._links_version
+        if self.ca is not None:  # CA: pathloss at every SCell frequency / PT: CA: perda de percurso em cada SCell
+            self.ca.update_large_scale(cols)
 
     def _warn_los_redraw(self, p_los: np.ndarray) -> None:
         """COR-09: warn once when a partial (mobility) refresh re-draws a random LOS state independently
@@ -724,6 +749,8 @@ class Simulator:
             self._csi_invalidate(ue)
         if self.ul is not None:
             self.ul.on_serving_change(ue)
+        if self.ca is not None:  # CA: the SCells follow the PCell / PT: CA: as SCells seguem a PCell
+            self.ca.on_serving_change(ue)
 
     def _update_geometry_sinr(self) -> None:
         rx = self.links.rx_rb_mw
@@ -854,6 +881,8 @@ class Simulator:
             link_adaptation=self.la,
             link_abstraction=self.link,
         )
+        if self.ca is not None:  # CA: SCell fading/CSI/contexts / PT: CA: desvanecimento/CSI/contextos das SCells
+            ctx = self.ca.begin(slot, ctx)
         if self.ul is not None:  # link: both
             self.ul_ctx = self.ul.begin(slot, self.t_s, fo)
         self._ctx = ctx
@@ -899,6 +928,9 @@ class Simulator:
         alloc, fixes = validate_allocation(
             alloc, info, serv, self.la, ctx.csi, ctx.retx if dl_on else None, self.allocation_check
         )
+        # CA: the SCells are scheduled and validated before any TB of the slot is simulated
+        # PT: CA: as SCells são escalonadas e validadas antes de qualquer TB do slot ser simulado
+        cc_allocs = self.ca.schedule(ctx, alloc, dl_on) if self.ca is not None else None
         T = info.slot_duration_s
 
         # 7. SINR per RB with the interference of the actual allocations
@@ -955,6 +987,9 @@ class Simulator:
         if fixes:  # "clamp" policy: what was corrected
             # PT: política "clamp": o que foi corrigido
             report.extra["allocation_fixes"] = fixes
+        if self.ca is not None:  # CA: SCells over the shared buffer, aggregated report
+            # PT: CA: SCells sobre o buffer compartilhado, report agregado
+            report = self.ca.end(slot, ctx, report, cc_allocs, dl_on)
         if self.ul is not None:  # link: both
             report.extra["ul_report"] = self.ul.end(ul_allocation)
         if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
@@ -968,8 +1003,17 @@ class Simulator:
         """
         T = self.info.slot_duration_s
         ul_rep = report.extra.get("ul_report")
+        cc_reps = report.extra.get("cc_reports") if self.ca is not None else None
         for path, c in self.components.items():
-            c.observe(ul_rep if ul_rep is not None and path.startswith("uplink.") else report)
+            if ul_rep is not None and path.startswith("uplink."):
+                c.observe(ul_rep)
+            elif cc_reps is not None and path.startswith(("phy.", "mac.", "channel.fading")):
+                # CA: the PCell components observe the PCell report / PT: CA: os componentes da PCell observam o dela
+                c.observe(cc_reps[0])
+            else:
+                c.observe(report)
+        if self.ca is not None:
+            self.ca.observe(report)
         for m in self.metrics:
             m.on_slot(report)
         if self.recorder is not None:
@@ -1041,7 +1085,8 @@ class Simulator:
         return out
 
     def provenance(self) -> dict[str, Any]:
-        prov = build_provenance(self.config, self.components, self.rng.describe(), self.info)
+        comps = self.components if self.ca is None else {**self.components, **self.ca.components()}
+        prov = build_provenance(self.config, comps, self.rng.describe(), self.info)
         from vektorran.core.interfaces import INTERFACE_VERSION
 
         prov["interface_version"] = INTERFACE_VERSION
@@ -1057,6 +1102,8 @@ class Simulator:
                 "cell_y_m": ("cell", self.cells.pos_m[:, 1]),
                 "cell_azimuth_deg": ("cell", np.asarray(self.cells.azimuth_deg, dtype=float)),
             }
+            if self.ca is not None:  # CA: per-CC coordinates / PT: CA: coordenadas por CC
+                static.update(self.ca.static_coords())
             ds = self.recorder.to_dataset(static)
         return Results(summary=self.summary(), provenance=self.provenance(), dataset=ds)
 
