@@ -201,10 +201,14 @@ def make_env(scenario: Any = "drl_small", n_envs: int = 1, vectorization: str = 
     """One environment, or ``n_envs`` in a ``gymnasium.vector`` Sync/AsyncVectorEnv.
 
     ``AsyncVectorEnv`` uses subprocesses (``spawn`` on Windows: call it under
-    ``if __name__ == "__main__":``).
+    ``if __name__ == "__main__":``). Episode seeds are not managed (gymnasium's ``s + i`` or
+    unseeded); for training use :func:`vektorran.rl.vec.make_vec_env` (disjoint seed shards,
+    SB3 backend, worker errors).
 
     PT-BR: Um ambiente, ou ``n_envs`` num Sync/AsyncVectorEnv do ``gymnasium.vector``. O ``AsyncVectorEnv`` usa
-    subprocessos (``spawn`` no Windows: chame-o sob ``if __name__ == "__main__":``).
+    subprocessos (``spawn`` no Windows: chame-o sob ``if __name__ == "__main__":``). As sementes de episódio não são
+    gerenciadas (``s + i`` do gymnasium ou sem semente); para treinar use :func:`vektorran.rl.vec.make_vec_env`
+    (fatias disjuntas de sementes, backend SB3, erros de worker).
     """
     if n_envs == 1 and vectorization == "none":
         return VektorRanEnv(scenario, **kwargs)

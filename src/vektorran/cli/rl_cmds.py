@@ -91,6 +91,7 @@ def rl_train(
     eval_seeds: int = typer.Option(5, "--eval-seeds", help="Evaluate on seeds 1000.. after training (0 = skip)."),
     baselines: str = typer.Option("rr,pf,max_ci", "--baselines", help="Schedulers to compare with."),
     onnx: bool = typer.Option(True, "--onnx/--no-onnx", help="Export the actor to ONNX (needs `onnx`)."),
+    n_envs: int = typer.Option(1, "--n-envs", "-n", help="Parallel training environments (subprocesses)."),
     env: list[str] = RlEnvOpt,
     sets: list[str] = RlSetOpt,
     allow_plugins: bool = AllowPluginsOpt,
@@ -108,12 +109,18 @@ def rl_train(
     if algo.lower() not in ALGOS:
         raise _fail(f"unknown algorithm {algo!r}.{did_you_mean(algo.lower(), ALGOS)}")
     out = out or Path("runs") / f"{algo.lower()}_{Path(scenario).stem}"
-    typer.echo(f"training {algo.upper()} on {scenario} for {steps} steps ...", err=True)
+    if n_envs < 1:
+        raise _fail("--n-envs must be >= 1")
+    par = f" with {n_envs} parallel envs" if n_envs > 1 else ""
+    typer.echo(f"training {algo.upper()} on {scenario} for {steps} steps{par} ...", err=True)
     try:
-        info = train(kw, algo, steps, out, seed=seed, gamma=gamma, noise=noise, onnx=onnx)
+        info = train(kw, algo, steps, out, seed=seed, gamma=gamma, noise=noise, onnx=onnx, n_envs=n_envs)
     except (ValueError, TypeError) as exc:
         raise _fail(str(exc))
-    typer.echo(f"trained in {info['seconds']:.0f} s ({steps / max(info['seconds'], 1e-9):.1f} steps/s)", err=True)
+    done = int(getattr(info["model"], "num_timesteps", steps) or steps)  # vector rollouts can overshoot
+    # PT: rollouts vetoriais podem passar do pedido
+    typer.echo(f"trained {done} steps in {info['seconds']:.0f} s ({done / max(info['seconds'], 1e-9):.1f} steps/s)",
+               err=True)  # fmt: skip
     typer.echo(f"model: {info['path']}", err=True)
     if info.get("onnx"):
         typer.echo(
@@ -247,6 +254,55 @@ def rl_record_dataset(
         VektorRanEnv(**kw), beh, episodes, out, seeds=range(first_seed, first_seed + episodes), epsilon=epsilon
     )
     typer.echo(f"dataset written to {path}")
+
+
+@rl_app.command("bench")
+def rl_bench(
+    scenario: str = typer.Option("drl_small", "--scenario", "-s", help="Scenario (name or YAML)."),
+    n_envs: str = typer.Option("1,2,4,8", "--n-envs", "-n", help="Comma-separated numbers of parallel envs."),
+    seconds: float = typer.Option(10.0, "--seconds", help="Measurement time per row."),
+    backend: str = typer.Option("gymnasium", "--backend", help="gymnasium | sb3."),
+    vectorization: str = typer.Option("auto", "--vectorization", help="auto | async | sync."),
+    start_method: str = typer.Option(None, "--start-method", help="spawn | forkserver | fork."),
+    as_json: bool = typer.Option(False, "--json"),
+    env: list[str] = RlEnvOpt,
+    sets: list[str] = RlSetOpt,
+    allow_plugins: bool = AllowPluginsOpt,
+) -> None:
+    """Environment throughput (env steps/s, random actions) with 1..N parallel envs.
+
+    PT-BR: Vazão do ambiente (passos de ambiente/s, ações aleatórias) com 1..N ambientes paralelos.
+    """
+    _allow_plugins(allow_plugins)
+    kw = _rl_env_kwargs(scenario, env, sets)
+    from vektorran.rl.vec import bench_markdown, bench_vec_env
+
+    if backend == "sb3":
+        import importlib.util
+
+        if importlib.util.find_spec("stable_baselines3") is None:
+            raise _fail("--backend sb3 needs stable-baselines3: pip install 'vektorran[rl]'")
+
+    try:
+        ns = [int(x) for x in _split(n_envs)]
+    except ValueError:
+        raise _fail(f"--n-envs must be integers, got {n_envs!r}")
+    if not ns or min(ns) < 1:
+        raise _fail("--n-envs needs positive integers")
+    scen = kw.pop("scenario")
+
+    def show(r: dict[str, Any]) -> None:
+        typer.echo(f"n_envs={r['n_envs']}: {r['steps_per_s']:.1f} env steps/s ({r['speedup']:.2f}x)", err=True)
+
+    try:
+        rows = bench_vec_env(scen, ns, seconds=seconds, backend=backend, vectorization=vectorization,
+                             start_method=start_method, callback=show, **kw)  # fmt: skip
+    except (ValueError, TypeError) as exc:
+        raise _fail(str(exc))
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2, default=float))
+    else:
+        typer.echo(bench_markdown(rows, f"{scen}: {backend}, {vectorization}"))
 
 
 _rl_tools.register(rl_app)

@@ -349,7 +349,9 @@ Format: **Minari** (Farama Foundation; HDF5) — an open standard for offline RL
   with a=0) and also the actual allocation (`rb_owner`), allowing behaviour cloning in any mode.
 
 ## 11. Integration with libraries
-- **Stable-Baselines3**: `make_vec_env("VektorRan-v0", n_envs=8, seed=0, env_kwargs=...)`; PPO,
+- **Stable-Baselines3**: `vektorran.rl.make_vec_env(scenario, n_envs=8, seed=0, backend="sb3", **env_kwargs)`
+  (`SubprocVecEnv` subclass with disjoint per-env training seeds; `backend="gymnasium"` gives an
+  `AsyncVectorEnv`; see Tutorial 10); PPO,
   A2C, DQN (Discrete), DDPG/TD3/SAC (Box); `sb3_contrib.MaskablePPO` for `rb_discrete`. Examples
   `examples/rl/sb3_ppo_rb.py`, `examples/rl/sb3_ddpg_scores.py`.
 - **CleanRL**: single-file scripts in `examples/rl/cleanrl_*.py` (PPO, DDPG, TD3, SAC) using
@@ -365,7 +367,7 @@ Format: **Minari** (Farama Foundation; HDF5) — an open standard for offline RL
 - `vektorran.rl.marl.ParallelVecEnv` passes the per-agent infos through, fills `reset_infos`,
   adds `skipped` to `info["episode"]` and answers `env_method("action_masks")` per agent.
 - Versions (**corrected**, as in the current `pyproject.toml`): `gymnasium>=0.29`, `pettingzoo>=1.24`,
-  `stable-baselines3>=2.2`, `torch>=2.1`. This spec used to say Gymnasium ≥ 1.0 and SB3 ≥ 2.3; align them if the
+  `stable-baselines3>=2.2`, `torch>=2.1`, `threadpoolctl>=3.1`. This spec used to say Gymnasium ≥ 1.0 and SB3 ≥ 2.3; align them if the
   Gymnasium 1.x API is needed.
 
 ## 12. Environment contract tests

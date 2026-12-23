@@ -213,6 +213,91 @@ every evaluation after the first restores them in tens of ms with exactly the sa
 memory per seed, so `--seed-pool 32` needs about 1.5 GB). The agent then sees only `N`
 channel realizations: use it for fast iterations, and confirm on the full seed range.
 
+### Train with N parallel environments
+
+The simulator is single-threaded NumPy, so one environment uses one CPU core. With
+`--n-envs N`, `train.py` collects experience from `N` environments in subprocesses:
+
+```bash
+python train.py --algo ddpg --steps 100000 --n-envs 4
+```
+
+* Each environment cycles its own disjoint share of the training seeds, so two environments
+  never simulate the same channel realization at the same time. The run is still a
+  deterministic function of `--seed`.
+* `--steps` still counts transitions of all environments. Off-policy algorithms (DDPG, TD3, SAC)
+  take one gradient step per collected transition (`gradient_steps=-1`): the update-to-data
+  ratio is the same as with one environment, so `--n-envs` speeds up the data collection, not
+  the learning updates. With PPO, a rollout has `n_steps × N` transitions.
+* `monitor.csv` gathers the episodes of all environments, so the **Training monitor** tab works
+  as before. Resume with the same `--n-envs` (`train.py` refuses another value, because the
+  replay buffer and the per-env episode counters depend on it; `--fresh` starts over). A resumed
+  run restores the episode counter of each environment. `--algo custom` steps one environment
+  (`--n-envs 1`).
+* With `--seed-pool P`, the `P` seeds are split between the environments, and each environment
+  keeps snapshots of its share.
+
+`vektor rl train --n-envs 4` does the same for the CLI trainer. In your own script, use
+`vektorran.rl.make_vec_env`. On Windows and macOS (`spawn` start method), create the vector env
+under `if __name__ == "__main__":`:
+
+```python
+from stable_baselines3 import DDPG
+
+from vektorran.rl import make_vec_env
+
+if __name__ == "__main__":
+    venv = make_vec_env("env.yaml", n_envs=4, seed=0, backend="sb3", monitor="runs/x/monitor.csv")
+    model = DDPG("MlpPolicy", venv, gradient_steps=-1)   # SubprocVecEnv-compatible
+    model.learn(100_000)
+    venv.close()
+    # gymnasium: make_vec_env(..., backend="gymnasium") -> AsyncVectorEnv
+```
+
+An exception in a worker is raised in your process as `VecEnvWorkerError`. The message gives the
+environment index, the scenario, the episode seed and the worker traceback.
+`make_env_fns(...)` returns the picklable factories for other libraries.
+
+**How far does it scale?** Measure it on your machine:
+
+```bash
+vektor rl bench -s drl_small --n-envs 1,2,4,8
+```
+
+Measured on a laptop (Intel Core i5-1135G7, 4 cores / 8 threads, Windows 11, Python 3.12),
+gymnasium `AsyncVectorEnv` with `spawn`, random actions, 15 s per row. The row with 1 env runs
+in-process (no IPC). Repeated runs vary by about ±15 % (turbo clock, temperature).
+
+| scenario | n_envs | env steps/s | speedup | efficiency | vector step (ms) | startup (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| `drl_small` (21 cells, 84 UEs) | 1 | 72 | 1.00x | 100 % | 13.9 | 4.0 |
+| | 2 | 139 | 1.94x | 97 % | 14.4 | 5.9 |
+| | 4 | 234 | 3.26x | 81 % | 17.1 | 7.3 |
+| | 8 | 318 | 4.42x | 55 % | 25.2 | 11.5 |
+| `3gpp_uma` (57 cells, 570 UEs) | 1 | 29 | 1.00x | 100 % | 34.0 | 4.6 |
+| | 2 | 42 | 1.41x | 71 % | 48.1 | 9.8 |
+| | 4 | 49 | 1.68x | 42 % | 80.8 | 13.4 |
+| | 8 | 54 | 1.84x | 23 % | 147.4 | 22.7 |
+
+What the table tells you:
+
+* Small scenarios scale almost linearly up to the number of physical cores. Hyper-threads add
+  much less (8 envs on 4 cores: 4.4x).
+* Large scenarios are limited by memory bandwidth (large per-slot arrays), not by the cores.
+  Beyond 2–4 envs they gain little, and every env costs memory. Use more envs only if
+  `vektor rl bench` shows a gain.
+* The SB3 backend (`SubprocVecEnv`) gave 72 / 122 / 226 / 267 steps/s on `drl_small` with
+  1 / 2 / 4 / 8 envs: the same at 1 and 4 envs, 12 % and 16 % below gymnasium at 2 and 8. Its
+  workers do not import PyTorch. Observations are a few kB, so the transport is not the
+  bottleneck: with 8 envs on `drl_small`, gymnasium measured 259 steps/s with shared memory and
+  294 without, a difference inside the run-to-run spread.
+* `worker_threads=1` (default) asks each worker for one BLAS thread: on `3gpp_uma` with 4 envs
+  this was 10 % faster (49.5 vs 44.8 steps/s) than the default BLAS threading. It is reliable
+  with `spawn` (Windows, macOS). With Linux `fork` it needs `threadpoolctl` (part of the `[rl]`
+  extra); otherwise set `OMP_NUM_THREADS=1` before starting Python.
+* Startup: each worker imports VektorRAN and builds its simulator, and gymnasium builds one more
+  environment to read the spaces. This costs seconds once per run.
+
 Follow the training live:
 
 ```bash

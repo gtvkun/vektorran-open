@@ -240,7 +240,7 @@ optional; the engine is unchanged.
 | Card aliases | `ComponentCard.aliases` (e.g. `scheduler/proportional_fair`: `pf`; `round_robin`: `rr`; `max_ci`: `maxci`, `max_c/i`, `max_rate`; `mlwdf`: `m-lwdf`; `exp_pf`: `exp/pf`), case-insensitive, not inherited by child cards. `registry.get/create` accept them, `registry.canonical_name(kind, name)` and `registry.aliases(kind)` expose them; a config stores the canonical name. |
 | Config | `ScenarioConfig.resolved()` (provenance, `--show-config`) reloads with `load_scenario(dict)`: the derived `simulation.slot_duration_s` is accepted (must match the numerology) and the stored `lineage` is kept. `apply_overrides` / `with_overrides` apply shorter paths first and read a string for a component section as `{name: ...}`, so `{"x": "name", "x.params.p": v}` works in any order. `find_scenario`: a bare name is looked up in the declaring file's folder, the search paths, the catalog and only then the CWD (`./name.yaml` or `name.yaml` = explicit path, CWD first); `extends:` never resolves to the declaring file itself. |
 | Results | static coordinate `cell_azimuth_deg [cell]` (sector boresight) next to `cell_x_m`, `cell_y_m`. |
-| RL tooling | `vektorran.rl.sb3` (`load_model`, `make_model`, `train`), CLI `vektor rl train / evaluate / record-dataset`; catalog scenario `drl_fullbuffer` (DRL benchmark). |
+| RL tooling | `vektorran.rl.sb3` (`load_model`, `make_model`, `train`), `vektorran.rl.make_vec_env` / `make_env_fns` (parallel training envs), CLI `vektor rl train / evaluate / record-dataset / bench`; catalog scenario `drl_fullbuffer` (DRL benchmark). |
 
 ## Changes in v1.4
 
