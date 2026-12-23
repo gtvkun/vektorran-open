@@ -4,6 +4,8 @@ evaluation of every link and UE, and ``phy.mimo.matrix_top_k`` keeps the SISO-eq
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -39,6 +41,10 @@ def _trace(overrides: dict, eager: bool, n: int = 12) -> list[dict[str, np.ndarr
         {"channel.fading.params.top_k_cells": 6, "phy.mimo.matrix_top_k": 2},
     ],
     ids=["su", "mu", "mobile", "svd", "matrix_top_k"],
+)
+@pytest.mark.skipif(
+    sys.platform == "darwin",
+    reason="macOS Accelerate BLAS reorders reductions; last-bit differences then flip discrete decisions",
 )
 def test_lazy_mimo_path_is_bit_identical(overrides: dict) -> None:
     lazy = _trace(overrides, eager=False)
