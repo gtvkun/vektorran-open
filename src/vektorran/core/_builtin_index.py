@@ -158,6 +158,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "uplink": "vektorran.uplink.metrics:UplinkMetric",
     },
     "observation": {
+        "beam_features": "vektorran.beam.rl_observation:BeamFeatures",
         "graph": "vektorran.rl.observations:GraphObservation",
         "slice_features": "vektorran.slicing.rl:SliceFeatures",
         "ue_features": "vektorran.rl.observations:UeFeatures",
@@ -166,6 +167,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "ul_ue_features": "vektorran.rl.ul_observations:UlUeFeatures",
     },
     "action": {
+        "beam_select": "vektorran.beam.rl_action:BeamSelectAction",
         "hierarchical": "vektorran.rl.actions:HierarchicalAction",
         "la_offset": "vektorran.rl.actions:LaOffsetAction",
         "metric_weights": "vektorran.rl.actions:MetricWeightsAction",
@@ -205,6 +207,11 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "codebook": "vektorran.ris.control:CodebookRis",
         "external": "vektorran.ris.control:ExternalRis",
         "random": "vektorran.ris.control:RandomRis",
+    },
+    "beam_scheduler": {
+        "external": "vektorran.beam.scheduler:ExternalBeams",
+        "max_weight": "vektorran.beam.scheduler:MaxWeightBeams",
+        "round_robin": "vektorran.beam.scheduler:RoundRobinBeams",
     },
     "slice_allocator": {
         "external": "vektorran.slicing.allocators:ExternalAllocator",

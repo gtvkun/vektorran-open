@@ -494,6 +494,14 @@ class Simulator:
 
             self.ris = RisPath(self, cfg.ris)
         # ---- END RIS / PT: ---- FIM RIS
+        # ---- BEGIN BEAM MANAGEMENT (docs/specs/beam_management.md): optional; ``None`` = default path untouched
+        # PT: ---- INÍCIO GESTÃO DE FEIXES (docs/specs/beam_management.md): opcional; ``None`` = caminho padrão intacto
+        self.bm: Any = None
+        if cfg.beam_management is not None:
+            from vektorran.beam.path import BeamPath
+
+            self.bm = BeamPath(self, cfg.beam_management)
+        # ---- END BEAM MANAGEMENT / PT: ---- FIM GESTÃO DE FEIXES
         # ---- BEGIN CA (docs/specs/carrier_aggregation.md): optional SCells; ``None`` = single carrier (bit-exact)
         # PT: ---- INÍCIO CA (docs/specs/carrier_aggregation.md): SCells opcionais; ``None`` = portadora única
         self.ca: Any = None
@@ -642,6 +650,8 @@ class Simulator:
             dtype=float,
         )
         g = np.asarray(self.antenna.gain_db(theta, phi, self.cell_orientation_deg), dtype=float)
+        if self.bm is not None:  # beam management: gain of the best beam pair / PT: ganho do melhor par de feixes
+            g = self.bm.large_scale(cols, theta, phi)
         coupling = g - pl + sf
         if self.ris is not None:  # v1.8 RIS: + cascaded path / PT: v1.8 RIS: + caminho em cascata
             coupling = self.ris.combine(cols, coupling)
@@ -704,7 +714,8 @@ class Simulator:
         PT-BR: [C,U] SINR wideband a plena carga se cada célula fosse a servidora.
         """
         rx = self.links.rx_rb_mw
-        return lin2db(rx / (rx.sum(axis=0) - rx + self.noise_rb_mw))
+        ri = rx if self.bm is None else self.bm.interference_rx(rx)  # BM: expected beams / PT: GF: feixes esperados
+        return lin2db(rx / (ri.sum(axis=0) - ri + self.noise_rb_mw))
 
     def _set_serving(self, new_serving: np.ndarray) -> None:
         """Change the serving cells (v1.1): updates ``links.serving_cell``, bumps
@@ -751,6 +762,10 @@ class Simulator:
         rx = self.links.rx_rb_mw
         u = np.arange(self.info.n_ues)
         s = rx[self.ues.serving_cell, u]
+        if self.bm is not None:  # BM: interferers on their expected beams / PT: GF: interferentes nos feixes esperados
+            ri = self.bm.interference_rx(rx, self.ues.serving_cell)
+            self.wideband_sinr_db = lin2db(s / (ri.sum(axis=0) - ri[self.ues.serving_cell, u] + self.noise_rb_mw))
+            return
         self.wideband_sinr_db = lin2db(s / (rx.sum(axis=0) - s + self.noise_rb_mw))
 
     # ================================================================== slot
@@ -819,6 +834,10 @@ class Simulator:
         # 4. traffic
         # PT: 4. tráfego
         self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])
+        elig = self.eligible_base
+        if self.bm is not None:  # beam management: beams of the slot / PT: gestão de feixes: feixes do slot
+            self._rxp = self.bm.begin_slot(slot, self._rxp, fo, elig)
+            elig = self.bm.eligible(elig)
 
         # 5. CSI (measurement with the previous slot's load or full load) -> LA estimates
         # PT: 5. CSI (medição com a carga do slot anterior ou plena carga) -> estimativas da LA
@@ -854,7 +873,7 @@ class Simulator:
             t_s=self.t_s,
             info=info,
             serving_cell=ues.serving_cell,
-            eligible_base=self.eligible_base,
+            eligible_base=elig,
             csi=csi,
             sinr_est_db=est.sinr_db,
             mcs_rb=est.mcs,
@@ -867,7 +886,7 @@ class Simulator:
             deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(self.t_s)),
             qos=self.traffic.qos(),
             harq_free=np.asarray(self.harq.free_process(slot), dtype=bool),
-            retx=pending_retx(self.harq, slot, self.eligible_base),
+            retx=pending_retx(self.harq, slot, elig),
             rng=self.rng["scheduler"],
             link_adaptation=self.la,
             link_abstraction=self.link,
@@ -928,6 +947,8 @@ class Simulator:
         # PT: 7. SINR por RB com a interferência das alocações reais
         mask = alloc.ue_rb_mask(serv)  # [U,B]
         active = alloc.cell_active()
+        if self.bm is not None:  # beam management: RB -> beam / PT: gestão de feixes: RB -> feixe
+            self.bm.on_allocation(alloc)
         if self._mimo is None:
             sinr_rb = self._sinr_rb(active)
 
@@ -981,6 +1002,8 @@ class Simulator:
             report = self.ca.end(slot, ctx, report, cc_allocs, dl_on)
         if self.ul is not None:  # link: both
             report.extra["ul_report"] = self.ul.end(ul_allocation)
+        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+            self.bm.end_slot(report)
         return self._finish(report)
 
     def _finish(self, report: SlotReport) -> SlotReport:
@@ -1067,6 +1090,8 @@ class Simulator:
         out: dict[str, float] = {"n_slots": float(self.slot)}
         for m in self.metrics:
             out.update(m.summary())
+        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+            out.update(self.bm.summary())
         return out
 
     def provenance(self) -> dict[str, Any]:

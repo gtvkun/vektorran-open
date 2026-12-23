@@ -475,6 +475,188 @@ class RisConfig(_Section):
 # PT: ---------------------------------------------------------- FIM RIS
 
 
+# ---------------------------------------------------------------- BEGIN BEAM MANAGEMENT (docs/specs/beam_management.md)
+# PT: ---------------------------------------------------------- INÍCIO GESTÃO DE FEIXES (docs/specs/beam_management.md)
+#: Maximum number of candidate SS/PBCH blocks in a half frame above 6 GHz (TS 38.213 V17 §4.1: L_max = 64).
+# PT: Número máximo de blocos SS/PBCH candidatos num meio quadro acima de 6 GHz (TS 38.213 V17 §4.1: L_max = 64).
+SSB_L_MAX_FR2 = 64
+#: beamFailureRecoveryTimer values (TS 38.331 BeamFailureRecoveryConfig, ms).
+# PT: Valores do beamFailureRecoveryTimer (TS 38.331 BeamFailureRecoveryConfig, ms).
+BFR_TIMER_MS = (10.0, 20.0, 40.0, 60.0, 80.0, 100.0, 150.0, 200.0)
+
+
+class BeamCodebookConfig(_Section):
+    """Grid of fixed analog beams of every BS panel, in the panel LCS (``beam_management.md`` §2.1).
+
+    PT-BR: Grade de feixes analógicos fixos de todo painel de BS, no LCS do painel (``beam_management.md`` §2.1).
+    """
+
+    n_az: int = Field(8, ge=1, le=64, description="Beams along the LCS azimuth.")
+    n_zen: int = Field(4, ge=1, le=64, description="Beams along the LCS zenith.")
+    az_min_deg: float = Field(-60.0, ge=-180, le=180, description="First LCS azimuth of the grid (deg).")
+    az_max_deg: float = Field(60.0, ge=-180, le=180, description="Last LCS azimuth of the grid (deg).")
+    zen_min_deg: float = Field(95.0, ge=0, le=180, description="First LCS zenith of the grid (deg, 90 = horizon).")
+    zen_max_deg: float = Field(125.0, ge=0, le=180, description="Last LCS zenith of the grid (deg).")
+
+    @model_validator(mode="after")
+    def _ranges(self) -> BeamCodebookConfig:
+        if self.az_max_deg < self.az_min_deg or self.zen_max_deg < self.zen_min_deg:
+            raise ValueError("beam_management.codebook: max angle below min angle")
+        return self
+
+    @property
+    def n_beams(self) -> int:
+        return self.n_az * self.n_zen
+
+
+class UeBeamConfig(_Section):
+    """Optional UE-side analog beams: a uniform panel of isotropic elements with a beam grid (``§2.2``).
+
+    PT-BR: Feixes analógicos opcionais do lado do UE: um painel uniforme de elementos isotrópicos com uma grade de
+    feixes (``§2.2``).
+    """
+
+    m: int = Field(1, ge=1, le=16, description="Element rows of the UE panel.")
+    n: int = Field(4, ge=1, le=16, description="Element columns of the UE panel.")
+    d_h: float = Field(0.5, gt=0, le=4, description="Horizontal element spacing (wavelengths).")
+    d_v: float = Field(0.5, gt=0, le=4, description="Vertical element spacing (wavelengths).")
+    n_az: int = Field(4, ge=1, le=64, description="UE beams along the LCS azimuth.")
+    n_zen: int = Field(1, ge=1, le=64, description="UE beams along the LCS zenith.")
+    az_min_deg: float = Field(-60.0, ge=-180, le=180, description="First LCS azimuth of the UE grid (deg).")
+    az_max_deg: float = Field(60.0, ge=-180, le=180, description="Last LCS azimuth of the UE grid (deg).")
+    zen_min_deg: float = Field(90.0, ge=0, le=180, description="First LCS zenith of the UE grid (deg).")
+    zen_max_deg: float = Field(90.0, ge=0, le=180, description="Last LCS zenith of the UE grid (deg).")
+    element: Literal["isotropic", "tr38901"] = Field(
+        "isotropic",
+        description=(
+            "UE element pattern: isotropic (a planar array then has a mirror back lobe) or the TR 38.901 "
+            "Tab. 7.3-1 pattern (30 dB front-to-back)."
+        ),
+    )
+    orientation: Literal["random", "fixed", "motion"] = Field(
+        "random",
+        description=(
+            "UE bearing: uniform in [0, 360) (TR 38.901 Tab. 7.8-1), 0 deg for every UE, or the direction of "
+            "motion (updated at every large-scale refresh; random while static)."
+        ),
+    )
+
+
+class BeamReportConfig(_Section):
+    """L1-RSRP beam reporting (TS 38.214 §5.2.1.4, ``beam_management.md`` §3.2).
+
+    PT-BR: Report de feixe por L1-RSRP (TS 38.214 §5.2.1.4, ``beam_management.md`` §3.2).
+    """
+
+    period_slots: int = Field(40, ge=1, description="Periodic report periodicity (slots).")
+    delay_slots: int = Field(4, ge=0, description="Measurement-to-use delay at the gNB (slots).")
+    n_reported: int = Field(1, ge=1, le=4, description="nrofReportedRS: best beams per report (1..4).")
+    quantize: bool = Field(True, description="7-bit absolute + 4-bit differential L1-RSRP (TS 38.214 §5.2.1.4.3).")
+    meas_error_db: float = Field(0.0, ge=0, description="Std of a Gaussian L1-RSRP measurement error (dB).")
+
+
+class BeamFailureConfig(_Section):
+    """Beam failure detection and recovery (TS 38.213 §6, TS 38.321 §5.17, ``beam_management.md`` §5).
+
+    PT-BR: Detecção e recuperação de falha de feixe (TS 38.213 §6, TS 38.321 §5.17, ``beam_management.md`` §5).
+    """
+
+    enabled: bool = Field(True, description="Run beam failure detection / recovery.")
+    rs_period_ms: float | None = Field(
+        None, gt=0, description="Period of the BFD reference signal (None = the SSB periodicity)."
+    )
+    q_out_db: float = Field(
+        -8.0, description="Q_out,LR as a wideband SINR of the serving beam (dB; ~10 % hypothetical PDCCH BLER)."
+    )
+    max_count: int = Field(3, ge=1, le=10, description="beamFailureInstanceMaxCount (TS 38.331: n1..n10).")
+    detection_timer: int = Field(
+        4, ge=1, le=10, description="beamFailureDetectionTimer in BFD indication periods (TS 38.331: pbfd1..pbfd10)."
+    )
+    candidate_rsrp_dbm: float = Field(
+        -110.0, description="rsrp-ThresholdSSB: minimum L1-RSRP of a candidate beam (dBm)."
+    )
+    recovery_delay_ms: float = Field(
+        10.0, ge=0, description="Candidate beam → recovered link (RACH + gNB response) delay (ms)."
+    )
+    recovery_timer_ms: float = Field(
+        100.0,
+        description=(
+            "beamFailureRecoveryTimer (TS 38.331: 10, 20, 40, 60, 80, 100, 150, 200 ms): at expiry without a "
+            "candidate the UE declares radio link failure and re-establishes on the best SSB."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _timer(self) -> BeamFailureConfig:
+        if self.recovery_timer_ms not in BFR_TIMER_MS:
+            raise ValueError(
+                "beam_management.failure.recovery_timer_ms must be one of 10, 20, 40, 60, 80, 100, 150, 200 "
+                "(TS 38.331 beamFailureRecoveryTimer)"
+            )
+        return self
+
+
+class BeamBlockageConfig(_Section):
+    """Simplified dynamic blockage: a two-state Markov chain per BS–UE link (``beam_management.md`` §4).
+
+    PT-BR: Bloqueio dinâmico simplificado: uma cadeia de Markov de dois estados por enlace BS–UE
+    (``beam_management.md`` §4).
+    """
+
+    mean_blocked_ms: float = Field(200.0, gt=0, description="Mean duration of a blockage event (ms).")
+    mean_unblocked_ms: float = Field(2000.0, gt=0, description="Mean time between blockage events (ms).")
+    loss_db: float = Field(20.0, ge=0, description="Attenuation of a blocked link (dB).")
+    links: Literal["all", "los"] = Field("los", description="Links that can be blocked: all, or only LOS links.")
+
+
+class BeamManagementConfig(_Section):
+    """Analog beamforming and beam management (FR2, ``docs/specs/beam_management.md``). ``None`` (default) =
+    no beam management: the engine runs the unchanged (bit-exact) path.
+
+    PT-BR: Beamforming analógico e gestão de feixes (FR2, ``docs/specs/beam_management.md``). ``None`` (padrão) =
+    sem gestão de feixes: o motor roda o caminho inalterado (idêntico bit a bit).
+    """
+
+    codebook: BeamCodebookConfig = Field(default_factory=BeamCodebookConfig)
+    ue_beams: UeBeamConfig | None = Field(None, description="UE-side beams (None = isotropic UE antenna).")
+    n_rf_chains: int = Field(1, ge=1, le=8, description="Simultaneous beams per cell and slot (RF chains).")
+    scheduler: ComponentSpec = _spec("round_robin")
+    ssb_period_ms: float = Field(
+        20.0, description="SSB burst periodicity (TS 38.331 ssb-periodicityServingCell: 5, 10, 20, 40, 80, 160 ms)."
+    )
+    ssb_scs_khz: Literal[15, 30, 120, 240] | None = Field(
+        None,
+        description=(
+            "SSB subcarrier spacing (TS 38.213 §4.1: 15/30 kHz in FR1, 120/240 kHz in FR2; None = 30 / 120). "
+            "Checked against the carrier; the SSB burst itself is instantaneous."
+        ),
+    )
+    p2_period_slots: int | None = Field(
+        None, ge=1, description="CSI-RS beam refinement (P2/P3) around the serving beam every n slots (None = off)."
+    )
+    p3: bool = Field(
+        True, description="UE receive-beam refinement (P3) at the P2/P3 occasions (P1 always selects the UE beam)."
+    )
+    report: BeamReportConfig = Field(default_factory=BeamReportConfig)
+    failure: BeamFailureConfig = Field(default_factory=BeamFailureConfig)
+    blockage: BeamBlockageConfig | None = Field(None, description="Dynamic blockage (None = off).")
+
+    @model_validator(mode="after")
+    def _check(self) -> BeamManagementConfig:
+        if self.ssb_period_ms not in (5.0, 10.0, 20.0, 40.0, 80.0, 160.0):
+            raise ValueError("beam_management.ssb_period_ms must be one of 5, 10, 20, 40, 80, 160 (TS 38.331)")
+        if self.codebook.n_beams > SSB_L_MAX_FR2:
+            raise ValueError(
+                f"beam_management.codebook: {self.codebook.n_beams} beams > L_max = {SSB_L_MAX_FR2} SSBs "
+                "(TS 38.213 §4.1)"
+            )
+        if self.n_rf_chains > self.codebook.n_beams:
+            raise ValueError("beam_management.n_rf_chains exceeds the number of beams")
+        return self
+
+
+# ---------------------------------------------------------------- END BEAM MANAGEMENT
+# PT: ---------------------------------------------------------- FIM GESTÃO DE FEIXES
 # ---------------------------------------------------------------- BEGIN SLICING (docs/specs/slicing.md)
 # PT: ---------------------------------------------------------- INÍCIO FATIAMENTO (docs/specs/slicing.md)
 #: Standardized SST values (TS 23.501 §5.15.2.2, Table 5.15.2.2-1) of the slice types; ``mMTC`` is an alias of
@@ -789,6 +971,9 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     ("uplink.traffic", "traffic"),
     # v1.8 RIS (only when ScenarioConfig.ris is set) / PT: v1.8 RIS (só quando ScenarioConfig.ris está definido)
     ("ris.control", "ris_control"),
+    # beam management (only when ScenarioConfig.beam_management is set)
+    # PT: gestão de feixes (só quando ScenarioConfig.beam_management está definido)
+    ("beam_management.scheduler", "beam_scheduler"),
     # RAN slicing (only when ScenarioConfig.slicing is set)
     # PT: fatiamento da RAN (só quando ScenarioConfig.slicing está definido)
     ("slicing.allocator", "slice_allocator"),
@@ -835,6 +1020,15 @@ class ScenarioConfig(_Section):
     # BEGIN RIS (v1.8) / PT: INÍCIO RIS (v1.8)
     ris: RisConfig | None = Field(None, description="v1.8: reconfigurable intelligent surfaces (docs/specs/ris.md).")
     # END RIS / PT: FIM RIS
+    # BEGIN BEAM MANAGEMENT / PT: INÍCIO GESTÃO DE FEIXES
+    # omitted from every dump while unset, so configs without the section serialize as before
+    # PT: omitida de todo dump enquanto não definida, para que configs sem a seção serializem como antes
+    beam_management: BeamManagementConfig | None = Field(
+        None,
+        description="Analog beamforming and beam management, FR2 (docs/specs/beam_management.md).",
+        exclude_if=lambda v: v is None,
+    )
+    # END BEAM MANAGEMENT / PT: FIM GESTÃO DE FEIXES
     # BEGIN SLICING / PT: INÍCIO FATIAMENTO
     slicing: SlicingConfig | None = Field(None, description="RAN slicing (docs/specs/slicing.md).")
     # END SLICING / PT: FIM FATIAMENTO
@@ -883,6 +1077,11 @@ class ScenarioConfig(_Section):
                     _check_slice_scheduler(self.mac.scheduler.name, f"mac.scheduler (scheduler of slice {sl.name!r})")
         if self.carriers is not None and self.mac.scheduler.name == "sliced":  # slicing x CA / PT: fatiamento x CA
             raise ValueError("mac.scheduler: sliced is not supported together with carrier aggregation (carriers:)")
+        if self.beam_management is not None:  # not combined yet / PT: ainda não combinados
+            if self.carriers is not None:
+                raise ValueError("beam_management: not supported together with carrier aggregation (carriers:)")
+            if self.slicing is not None or self.mac.scheduler.name == "sliced":
+                raise ValueError("beam_management: not supported together with RAN slicing (slicing: / sliced)")
         if self.carriers is not None:  # CA: per-CC choices and numerology / PT: CA: escolhas por CC e numerologia
             self._resolve_carriers(self.carriers)
         if self.channel.scenario is not None:
@@ -1012,6 +1211,8 @@ class ScenarioConfig(_Section):
             d.pop("uplink", None)
         if d.get("ris") is None:  # v1.8 key only when used / PT: chave da v1.8 só quando usada
             d.pop("ris", None)
+        if d.get("beam_management") is None:  # key only when used / PT: chave só quando usada
+            d.pop("beam_management", None)
         if d.get("slicing") is None:  # slicing key only when used / PT: chave de fatiamento só quando usada
             d.pop("slicing", None)
         if d.get("carriers") is None:  # CA key only when used / PT: chave de CA só quando usada

@@ -37,6 +37,17 @@ from vektorran.testing.contracts.base import (
     run_contracts,
     scheduler_fixture,
 )
+
+# BEGIN BEAM MANAGEMENT / PT: INÍCIO GESTÃO DE FEIXES
+from vektorran.testing.contracts.beam import (
+    beam_scheduler_deterministic,
+    beam_scheduler_idle_without_demand,
+    beam_scheduler_no_starvation,
+    beam_scheduler_serves_demand,
+    beam_scheduler_shapes,
+)
+
+# END BEAM MANAGEMENT / PT: FIM GESTÃO DE FEIXES
 from vektorran.testing.contracts.link import (
     bler_range_monotonic_and_decode,
     effective_sinr_bounds,
@@ -110,6 +121,11 @@ __all__ = [
     "assert_contracts",
     "association_picks_dominant_cell",
     "association_valid",
+    "beam_scheduler_deterministic",
+    "beam_scheduler_idle_without_demand",
+    "beam_scheduler_no_starvation",
+    "beam_scheduler_serves_demand",
+    "beam_scheduler_shapes",
     "bler_range_monotonic_and_decode",
     "bsr_known_buffer",
     "card_and_params",
