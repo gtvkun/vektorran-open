@@ -12,6 +12,7 @@ from vektorran.channel.fading.cluster_tables import cluster_params
 from vektorran.channel.shadowing.lsp import LspGenerator, lsp_dcor_m
 from vektorran.channel.shadowing.lsp_tables import (
     LSP_ORDER,
+    TABLE_VERSIONS,
     cholesky_factor,
     correlation_matrix,
     k_factor_db,
@@ -85,27 +86,44 @@ def test_2016_inh_values() -> None:
     q = cluster_params("inh_office", "NLOS", 30.0, "2016")
     assert (q.n_clusters, q.r_tau, q.xpr_mu_db, q.xpr_sigma_db, q.c_asd_deg) == (10, 1.84, 12.0, 7.0, 3.0)
     assert (q.c_asa_deg, q.c_zsa_deg) == pytest.approx((-13.0 * L + 30.53, -3.72 * L + 10.25))
-    for a, b, v in (("DS", "SF", 0.8), ("ASA", "SF", 0.5), ("ZSD", "ZSA", 0.2), ("ZSA", "ASA", 0.3)):
+    for a, b, v in (("DS", "SF", -0.8), ("ASA", "SF", -0.5), ("ASD", "SF", -0.4), ("ZSA", "SF", -0.1),
+                    ("ZSD", "ZSA", 0.2), ("ZSA", "ASA", 0.3), ("ZSD", "ASD", 0.2), ("DS", "K", -0.5)):  # fmt: skip
         assert _c("inh_office", "LOS", "2016", a, b) == v
-    assert _c("inh_office", "NLOS", "2016", "ZSD", "ZSA") == 0.4
+    for a, b, v in (("DS", "SF", -0.5), ("ASA", "SF", -0.4), ("ASD", "SF", 0.0), ("ZSD", "ZSA", 0.4),
+                    ("ZSA", "ASA", 0.0), ("ZSD", "DS", -0.1)):  # fmt: skip
+        assert _c("inh_office", "NLOS", "2016", a, b) == v
     assert lsp_dcor_m("inh_office", "LOS", "ZSA", "2016") == 3.0 and lsp_dcor_m("inh_office", "LOS", "ZSA") == 4.0
 
 
-def test_2016_inh_los_matrix_regularized() -> None:
-    """The printed V14.0.0 InH LOS matrix is not PD; the Cholesky factor uses the nearest PD one.
+@pytest.mark.parametrize("version", TABLE_VERSIONS)
+@pytest.mark.parametrize("scen", ["uma", "umi", "rma", "inh_office"])
+@pytest.mark.parametrize("state", ["LOS", "NLOS", "O2I"])
+def test_every_shipped_matrix_pd_and_signs(version: str, scen: str, state: str) -> None:
+    """Every shipped cross-correlation matrix is positive definite (no regularization anywhere),
+    its Cholesky factor reproduces it, and DS–SF is never positive (SF > 0 = more power, lower DS).
 
-    PT-BR: A matriz LOS de InH impressa na V14.0.0 não é PD; o fator de Cholesky usa a PD mais próxima.
+    PT-BR: Toda matriz de correlação cruzada fornecida é positiva definida (sem regularização), o seu
+    fator de Cholesky a reproduz e DS–SF nunca é positivo (SF > 0 = mais potência, DS menor).
     """
-    assert min_eigenvalue("inh_office", "LOS", "2016") < 0.0
-    assert min_eigenvalue("inh_office", "NLOS", "2016") > 0.0
-    lc = cholesky_factor("inh_office", "LOS", "2016")
-    c = lc @ lc.T
-    np.testing.assert_allclose(np.diag(c), 1.0, atol=1e-12)
-    assert np.linalg.eigvalsh(c).min() > 0.0
-    assert np.abs(c - correlation_matrix("inh_office", "LOS", "2016")).max() < 0.2
-    # v17 untouched / PT: v17 inalterada
-    l17 = cholesky_factor("inh_office", "LOS")
-    np.testing.assert_allclose(l17 @ l17.T, correlation_matrix("inh_office", "LOS"), atol=1e-12)
+    assert min_eigenvalue(scen, state, version) > 0.0
+    c = correlation_matrix(scen, state, version)
+    lc = cholesky_factor(scen, state, version)
+    act = [i for i in range(7) if state == "LOS" or i != 1]
+    np.testing.assert_allclose((lc @ lc.T)[np.ix_(act, act)], c[np.ix_(act, act)], atol=1e-12)
+    assert _c(scen, state, version, "DS", "SF") <= 0.0
+
+
+def test_unknown_version_rejected_everywhere() -> None:
+    """Every versioned table function rejects an unknown version.
+
+    PT-BR: Toda função de tabela com versão rejeita uma versão desconhecida.
+    """
+    with pytest.raises(ValueError):
+        k_factor_db("inh_office", 6.0, "v14")
+    with pytest.raises(ValueError):
+        lognormal_params("inh_office", "LOS", 6.0, "v14")
+    with pytest.raises(ValueError):
+        zsd_params("inh_office", np.array([True]), 5.0, 1.0, 3.0, 6.0, version="v14")
 
 
 def test_v17_inh_unchanged() -> None:

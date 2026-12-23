@@ -468,6 +468,45 @@ def test_full_calibration_6ghz_2016_variant_spreads(scen: str) -> None:
         assert np.all(np.abs(c["delta"]) <= 1.5 * c["tol"]), (m, c["delta"], c["tol"])
 
 
+def test_stochastic_inh_2016_plumbing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``stochastic_38901`` with ``table_version="2016"`` in InH uses the TR 38.900 V14.0.0 cluster
+    counts (N = 8 LOS / 10 NLOS) in C_φ/C_θ and the 3 m ZSA/ZSD LSP correlation distance.
+
+    PT-BR: ``stochastic_38901`` com ``table_version="2016"`` em InH usa os números de clusters da
+    TR 38.900 V14.0.0 (N = 8 LOS / 10 NLOS) em C_φ/C_θ e a distância de correlação de 3 m de ZSA/ZSD."""
+    import vektorran.channel.fading.stochastic as sto
+    import vektorran.channel.shadowing.lsp as lsp
+    from vektorran.core.engine import Simulator
+
+    seen_n: set[int] = set()
+    seen_d: dict[str, set[float]] = {}
+    real_phi, real_th, real_d = sto.c_phi, sto.c_theta, lsp.lsp_dcor_m
+
+    def spy_phi(n: int, los: bool, k: float = 0.0):  # type: ignore[no-untyped-def]
+        seen_n.add(n)
+        return real_phi(n, los, k)
+
+    def spy_th(n: int, los: bool, k: float = 0.0):  # type: ignore[no-untyped-def]
+        seen_n.add(n)
+        return real_th(n, los, k)
+
+    def spy_d(scenario: str, state: str, name: str, version: str = "v17") -> float:
+        v = real_d(scenario, state, name, version)
+        seen_d.setdefault(name, set()).add(v)
+        return v
+
+    monkeypatch.setattr(sto, "c_phi", spy_phi)
+    monkeypatch.setattr(sto, "c_theta", spy_th)
+    monkeypatch.setattr(lsp, "lsp_dcor_m", spy_d)
+    sim = Simulator("3gpp_uma", seed=1, overrides=cf._campaign_overrides("inh", 6.0, 3, "2016"))
+    fad = sim.fading
+    fad._seed = int(sim.rng["fading"].integers(0, 2**63 - 1))
+    fad._refresh(sim.links, 0.0)
+    assert fad._n_max == 10
+    assert seen_n <= {8, 10} and 8 in seen_n
+    assert seen_d["ZSA"] == {3.0} and seen_d["ZSD"] == {3.0}
+
+
 @pytest.mark.slow
 def test_full_calibration_inh_2016_variant_spreads() -> None:
     """InH 6 GHz config 1 with the TR 38.900 V14.0.0 InH-Office column and an independent

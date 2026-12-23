@@ -126,8 +126,9 @@ tolerância; DS/ASA/ZSA precisam do conjunto de parâmetros de 2016 com SF do ga
 independente (aí o ZSA em UMi erra o KS, 0,053–0,062, e a SIR de UMa 70 GHz erra o KS, 0,052);
 InH passa o ganho de acoplamento, exceto InH 30 GHz configuração 1 (pior |Δ|/tol 1,07), mas não os
 espalhamentos angulares; com a coluna InH da TR 38.900 V14.0.0 e SF do ganho de acoplamento
-independente passam ganho de acoplamento, SIR, DS, ASD, ASA e ZSD de InH (60 GHz: DS e ZSD erram só
-o KS), o ZSA fica ≈ 0,05 dex abaixo (percentis dentro da tolerância, KS 0,13–0,26) e σ2, σ1/σ2
+independente passam ganho de acoplamento, SIR, DS, ASD, ASA e ZSD de InH (falhas só de KS: DS a
+60 GHz, ZSD a 60/70 GHz), o ZSA fica 0,04–0,07 dex abaixo (percentis dentro da tolerância, KS
+0,14–0,25) e σ2, σ1/σ2
 erram o KS na configuração 2. Tabelas
 completas: [Validação](validation.md), §2.
 

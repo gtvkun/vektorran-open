@@ -12,7 +12,9 @@ Frequency rules (Tab. 7.5-6 notes 6/7, Tab. 7.5-7..10 note 4): UMa and InH use f
 6 GHz; UMi uses fc = 2 GHz below 2 GHz. fc in GHz, angles in degrees, d2D in metres.
 
 An optional ``version="2016"`` (:data:`TABLE_VERSIONS`) selects the TR 38.900 V14.0.0 values of
-the 2016 calibration campaigns (UMa/UMi O2I column and InH-Office column; calibration only).
+the 2016 calibration campaigns (UMa/UMi O2I column and InH-Office column; calibration only). TR 38.900
+V14.0.0 defines its InH-Office column for fc > 6 GHz only; the fc < 6 GHz → 6 GHz floor above is the
+V17 convention, reused unchanged for ``"2016"``.
 
 PT-BR: Estatísticas dos parâmetros de grande escala (LSP) da 3GPP TR 38.901 V17.0.0 (valores como transcritos em
 ``docs/specs/fading.md`` §3.2 e ``docs/specs/shadowing.md`` §5.2).
@@ -28,7 +30,9 @@ Regras de frequência (Tab. 7.5-6 notas 6/7, Tab. 7.5-7..10 nota 4): UMa e InH u
 UMi usa fc = 2 GHz abaixo de 2 GHz. fc em GHz, ângulos em graus, d2D em metros.
 
 Um ``version="2016"`` opcional (:data:`TABLE_VERSIONS`) seleciona os valores da TR 38.900 V14.0.0 das campanhas de
-calibração de 2016 (coluna O2I de UMa/UMi e coluna InH-Office; só para calibração).
+calibração de 2016 (coluna O2I de UMa/UMi e coluna InH-Office; só para calibração). A TR 38.900 V14.0.0
+define a coluna InH-Office só para fc > 6 GHz; o piso fc < 6 GHz → 6 GHz acima é a convenção da V17, reusada sem
+mudança em ``"2016"``.
 """
 
 from __future__ import annotations
@@ -299,16 +303,14 @@ _XCORR: dict[tuple[str, str], tuple[float | None, ...]] = {
 TABLE_VERSIONS: tuple[str, ...] = ("v17", "2016")
 _O2I_2016 = (0.4, 0, 0.53, 0, -0.5, 0, _N, _N, _N, _N,
              0, 0.4, _N, _N, 0, -0.53, 0, 0.42, 0, 0, 0)  # fmt: skip
-# TR 38.900 V14.0.0 Tab. 7.5-6 Part-2, InH-Office (signs as printed; the LOS matrix is not
-# positive definite, see cholesky_factor).
-# PT: TR 38.900 V14.0.0 Tab. 7.5-6 Parte 2, InH-Office (sinais como impressos; a matriz LOS não é
-# positiva definida, ver cholesky_factor).
+# TR 38.900 V14.0.0 Tab. 7.5-6 Part-2, InH-Office (both matrices positive definite).
+# PT: TR 38.900 V14.0.0 Tab. 7.5-6 Parte 2, InH-Office (as duas matrizes são positivas definidas).
 _XCORR_2016: dict[tuple[str, str], tuple[float | None, ...]] = {
     ("umi", "O2I"): _O2I_2016,
     ("uma", "O2I"): _O2I_2016,
-    ("inh_office", "LOS"): (0.6, 0.8, 0.5, 0.4, 0.8, 0.4, 0, 0, -0.5, 0.5,
+    ("inh_office", "LOS"): (0.6, 0.8, -0.5, -0.4, -0.8, 0.4, 0, 0, -0.5, 0.5,
                             0.2, -0.1, 0, 0.1, 0.1, 0.2, 0.2, 0.2, 0.1, 0.3, 0.2),
-    ("inh_office", "NLOS"): (0.4, 0, 0.4, 0, 0.5, 0, _N, _N, _N, _N,
+    ("inh_office", "NLOS"): (0.4, 0, -0.4, 0, -0.5, 0, _N, _N, _N, _N,
                              0, -0.1, _N, _N, -0.1, -0.1, 0.3, 0.2, 0.1, 0, 0.4),
 }  # fmt: skip
 
@@ -357,23 +359,11 @@ def active_lsps(state: str) -> tuple[int, ...]:
 def cholesky_factor(scenario: str, state: str, version: str = "v17") -> np.ndarray:
     """Lower-triangular L with L Lᵀ = C (7×7; K row zero-mixing for NLOS/O2I). Read-only.
 
-    Every ``"v17"`` matrix is positive definite. The ``"2016"`` InH-Office LOS matrix as printed
-    in TR 38.900 V14.0.0 is not (smallest eigenvalue ≈ −0.29); it is replaced by the nearest
-    positive-definite correlation matrix (eigenvalues clipped at 1e-3, unit diagonal restored), as
-    a simulator must do to draw from it.
-
     PT-BR: L triangular inferior com L Lᵀ = C (7×7; linha de K sem mistura para NLOS/O2I). Somente leitura.
-
-    Toda matriz ``"v17"`` é positiva definida. A matriz LOS de InH-Office ``"2016"`` como impressa na TR 38.900
-    V14.0.0 não é (menor autovalor ≈ −0,29); ela é substituída pela matriz de correlação positiva definida mais
-    próxima (autovalores cortados em 1e-3, diagonal unitária restaurada), como um simulador precisa fazer para
-    sortear a partir dela.
     """
     c = correlation_matrix(scenario, state, version)
     act = list(active_lsps(_state_key(scenario, state)[1]))
     sub = c[np.ix_(act, act)]
-    if version == "2016" and np.linalg.eigvalsh(sub).min() <= 0.0:
-        sub = nearest_correlation(sub)
     ls = np.linalg.cholesky(sub)
     out = np.zeros((7, 7))
     out[np.ix_(act, act)] = ls
@@ -382,20 +372,6 @@ def cholesky_factor(scenario: str, state: str, version: str = "v17") -> np.ndarr
         # PT: componente K não usada (mantém o vetor bem definido)
     out.flags.writeable = False
     return out
-
-
-def nearest_correlation(c: np.ndarray, floor: float = 1e-3) -> np.ndarray:
-    """Positive-definite correlation matrix close to the symmetric matrix ``c``: eigenvalues
-    clipped at ``floor``, then rescaled to a unit diagonal.
-
-    PT-BR: Matriz de correlação positiva definida próxima da matriz simétrica ``c``: autovalores cortados em
-    ``floor`` e depois reescalada para diagonal unitária.
-    """
-    w, v = np.linalg.eigh(np.asarray(c, dtype=float))
-    a = (v * np.maximum(w, floor)) @ v.T
-    d = np.sqrt(np.diag(a))
-    out = a / np.outer(d, d)
-    return np.asarray((out + out.T) / 2.0)
 
 
 def min_eigenvalue(scenario: str, state: str, version: str = "v17") -> float:

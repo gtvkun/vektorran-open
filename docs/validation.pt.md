@@ -153,13 +153,13 @@ de LSPs correlacionados):
   por pouco na cauda superior, o DS falha a 6 e 60 GHz, os quatro espalhamentos angulares falham
   claramente (ASA por 3–5 tolerâncias) e na configuração 2 o σ1 falha na cauda inferior. A causa é
   o conjunto de parâmetros: a coluna InH-Office da 3GPP TR 38.900 V14.0.0 (2016-06), usada nas
-  campanhas de 2016, difere da V17 em quase todos os valores (§2.1 item 7). Com ela e um SF do
-  ganho de acoplamento independente (`--variant 2016_sf_indep`, configuração 1, 20 drops) passam
-  ganho de acoplamento, SIR, DS, ASD, ASA e ZSD a 6/30/70 GHz (a 60 GHz, 5 empresas, DS e ZSD
-  erram só o KS, 0,067/0,074); o ZSA tem os percentis dentro da tolerância, mas fica ≈ 0,05 dex
-  abaixo e falha no KS (0,13–0,26). Na configuração 2 (10 drops) ganho de acoplamento e SIR
-  passam, σ1 passa a 30–70 GHz, σ2 e σ1/σ2 têm os percentis dentro da tolerância (σ1/σ2 a 60 GHz:
-  1,00) e falham no KS.
+  campanhas de 2016, difere da V17 na maioria dos valores (§2.1 item 7). Com ela e um SF do ganho
+  de acoplamento independente (`--variant 2016_sf_indep`, configuração 1, 20 drops) passam ganho
+  de acoplamento, SIR, DS, ASD e ASA a 6/30/70 GHz e ZSD a 6/30 GHz (falhas só de KS: DS 0,056 a
+  60 GHz, ZSD 0,081/0,059 a 60/70 GHz; 60 GHz tem 5 empresas); o ZSA tem os percentis dentro da
+  tolerância, mas fica 0,04–0,07 dex abaixo e falha no KS (0,14–0,25). Na configuração 2
+  (10 drops) ganho de acoplamento e SIR passam, σ1 passa a 30–70 GHz, σ2 e σ1/σ2 falham no KS (a
+  60 GHz também nos percentis, 1,02/1,01).
 
 O modelo padrão não mudou (a V17 é a norma atual).
 
@@ -253,30 +253,31 @@ drops):
 | umi:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.062 |  |  |  |
 | umi:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
 | umi:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
-| inh:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.135 |  |  |  |
-| inh:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.171 |  |  |  |
-| inh:60:1 | ✓ | ✓ | ✗ ks 0.067 | ✓ | ✓ | ✗ ks 0.074 | ✗ ks 0.256 |  |  |  |
-| inh:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.180 |  |  |  |
-| inh:6:2 | ✓ | ✓ |  |  |  |  |  | ✗ ks 0.078 | ✗ ks 0.180 | ✗ ks 0.129 |
-| inh:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.168 | ✗ ks 0.134 |
-| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.185 | ✗ 1.00 / 0.163 |
-| inh:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.144 | ✗ ks 0.115 |
+| inh:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.139 |  |  |  |
+| inh:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.166 |  |  |  |
+| inh:60:1 | ✓ | ✓ | ✗ ks 0.056 | ✓ | ✓ | ✗ ks 0.081 | ✗ ks 0.252 |  |  |  |
+| inh:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.059 | ✗ ks 0.171 |  |  |  |
+| inh:6:2 | ✓ | ✓ |  |  |  |  |  | ✗ ks 0.077 | ✗ ks 0.173 | ✗ ks 0.121 |
+| inh:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.169 | ✗ ks 0.138 |
+| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ 1.02 / 0.186 | ✗ 1.01 / 0.163 |
+| inh:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.146 | ✗ ks 0.119 |
 
 Variante `2016` em InH (coluna InH-Office da TR 38.900 V14.0.0 com o SF acoplado do vetor de
-LSPs; mesmos drops): os espalhamentos angulares também passam, o ZSA erra os percentis por pouco
-(1,02–1,06) e o DS erra o KS a 6/30/70 GHz (0,059–0,079); também em InH a referência fica mais
-perto de um SF do ganho de acoplamento independente:
+LSPs; mesmos drops): o DS falha no KS (0,10–0,14; a 60 GHz também no p5, 2,08), ASD/ASA falham no
+KS (0,05–0,10), o ZSA falha e a SIR falha por pouco a 6/30 GHz; a anticorrelação SF–DS/AS do
+vetor de LSPs enviesa os enlaces servidores escolhidos, como em UMa/UMi (§2.1 item 4). Também em
+InH a referência corresponde a um SF do ganho de acoplamento independente:
 
 | campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| inh:6:1 | ✓ | ✓ | ✗ ks 0.079 | ✓ | ✓ | ✓ | ✗ 1.02 / 0.167 |  |  |  |
-| inh:30:1 | ✓ | ✓ | ✗ ks 0.059 | ✓ | ✓ | ✓ | ✗ ks 0.194 |  |  |  |
-| inh:60:1 | ✓ | ✓ | ✓ | ✗ ks 0.066 | ✗ ks 0.079 | ✗ ks 0.063 | ✗ 1.06 / 0.278 |  |  |  |
-| inh:70:1 | ✓ | ✓ | ✗ ks 0.062 | ✓ | ✓ | ✓ | ✗ ks 0.194 |  |  |  |
-| inh:6:2 | ✓ | ✓ |  |  |  |  |  | ✗ ks 0.067 | ✗ ks 0.118 | ✗ ks 0.083 |
-| inh:30:2 | ✓ | ✓ |  |  |  |  |  | ✗ ks 0.051 | ✗ ks 0.116 | ✗ ks 0.090 |
-| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.127 | ✗ ks 0.108 |
-| inh:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.092 | ✗ ks 0.071 |
+| inh:6:1 | ✓ | ✗ 1.13 / 0.038 | ✗ ks 0.133 | ✗ ks 0.063 | ✗ ks 0.099 | ✓ | ✗ 1.08 / 0.175 |  |  |  |
+| inh:30:1 | ✓ | ✗ 1.11 / 0.036 | ✗ ks 0.127 | ✗ ks 0.072 | ✗ ks 0.102 | ✓ | ✗ ks 0.203 |  |  |  |
+| inh:60:1 | ✓ | ✓ | ✗ 2.08 / 0.144 | ✗ ks 0.052 | ✗ ks 0.068 | ✗ ks 0.065 | ✗ 1.07 / 0.290 |  |  |  |
+| inh:70:1 | ✓ | ✓ | ✗ ks 0.097 | ✗ ks 0.072 | ✗ ks 0.094 | ✓ | ✗ ks 0.205 |  |  |  |
+| inh:6:2 | ✓ | ✗ 1.26 / 0.054 |  |  |  |  |  | ✗ ks 0.085 | ✗ ks 0.134 | ✗ ks 0.088 |
+| inh:30:2 | ✓ | ✗ 1.06 / 0.051 |  |  |  |  |  | ✗ ks 0.060 | ✗ ks 0.135 | ✗ ks 0.102 |
+| inh:60:2 | ✓ | ✓ |  |  |  |  |  | ✗ 1.18 / 0.049 | ✗ ks 0.151 | ✗ ks 0.126 |
+| inh:70:2 | ✓ | ✗ ks 0.051 |  |  |  |  |  | ✗ ks 0.061 | ✗ ks 0.117 | ✗ ks 0.088 |
 
 Os CSVs por campanha (todos os percentis) e o `summary.csv` (deltas, tolerâncias, KS, variante,
 downtilt do UE) estão em `validation/results/full_calibration/`. As métricas de valores singulares
@@ -364,35 +365,39 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
      −0,15L+1,04 / −0,15L+1,387, σlgZSA −0,09L+0,24 / −0,09L+0,746; lgZSD 1,37±0,38 /
      1,08±0,36; N = 10 / 19; r_τ 1,84 / 3,0; XPR 12±7 / 10±4 dB; ASD de cluster 3° / 5°, ASA de
      cluster −13,0L+30,53 / 11°, ZSA de cluster −3,72L+10,25 / 9°;
-   * correlações cruzadas, LOS: ASA–SF +0,5 (V17 −0,5), ASD–SF +0,4 (−0,4), DS–SF +0,8 (−0,8),
-     ZSA–SF −0,1 (0,3), ZSD–ASD 0,2 (0,5), ZSA–ASD 0,2 (0), ZSD–ASA 0,1 (0), ZSA–ASA 0,3 (0,5),
-     ZSD–ZSA 0,2 (0); NLOS: ASA–SF 0,4 (−0,4), DS–SF 0,5 (−0,5), ZSA–SF −0,1 (0), ZSD–DS −0,1
-     (−0,27), ZSA–DS −0,1 (−0,06), ZSD–ASD 0,3 (0,35), ZSA–ASD 0,2 (0,23), ZSD–ASA 0,1 (−0,08),
-     ZSA–ASA 0 (0,43), ZSD–ZSA 0,4 (0,42). A matriz LOS como impressa não é positiva definida
-     (menor autovalor −0,29); a implementação sorteia a partir da matriz de correlação positiva
-     definida mais próxima (autovalores cortados em 10⁻³, diagonal unitária; maior mudança de
-     elemento 0,17);
-   * distâncias de correlação de ZSA/ZSD 3 m (V17: 4 m). Iguais: perda de percurso e σ_SF
+   * correlações cruzadas (DS/ASD/ASA vs SF e os pares com K são iguais à V17), LOS: ZSA–SF
+     −0,1 (V17 0,3), ZSD–ASD 0,2 (0,5), ZSA–ASD 0,2 (0), ZSD–ASA 0,1 (0), ZSA–ASA 0,3 (0,5),
+     ZSD–ZSA 0,2 (0); NLOS: ZSA–SF −0,1 (0), ZSD–DS −0,1 (−0,27), ZSA–DS −0,1 (−0,06), ZSD–ASD
+     0,3 (0,35), ZSA–ASD 0,2 (0,23), ZSD–ASA 0,1 (−0,08), ZSA–ASA 0 (0,43), ZSD–ZSA 0,4 (0,42).
+     As duas matrizes são positivas definidas (menores autovalores 3·10⁻⁴ LOS, 0,22 NLOS). Uma
+     transcrição anterior deste trabalho tinha perdido os sinais de menos (travessão U+2013) de
+     cinco células (LOS ASA–SF −0,5, ASD–SF −0,4, DS–SF −0,8; NLOS ASA–SF −0,4, DS–SF −0,5), o que
+     fazia a matriz LOS parecer não positiva definida; os valores foram relidos das partes de texto
+     do documento e todos os resultados abaixo foram refeitos;
+   * distâncias de correlação de ZSA/ZSD 3 m (V17: 4 m). A V14.0.0 define a coluna InH para
+     fc > 6 GHz; o piso fc < 6 GHz → 6 GHz é a convenção da V17, reusada. Iguais: perda de percurso e σ_SF
      (Tab. 7.4.1-1), probabilidade de LOS (Tab. 7.4.2-1), offset de ZOD 0, as tabelas C_φ/C_θ, o
      layout da Tab. 7.2-2 e os ajustes InH das Tab. 7.8-1/7.8-2.
 
    Implementado como parte de `table_version: "2016"` (só para calibração; padrão `"v17"` e
    goldens inalterados; testes em `tests/validation/test_table_versions.py`). **Resultado: a
-   hipótese se confirma.** Com a coluna InH da V14.0.0 e um SF do ganho de acoplamento
-   independente, DS, ASD, ASA e ZSD passam na C-3 a 6/30/70 GHz (deltas das medianas ≤ 0,02 dex),
-   onde o ASA falhava por 3–5 tolerâncias com a V17; o fator K menor remove a maior parte da
-   compressão pelo raio LOS. A 60 GHz (5 empresas) DS e ZSD erram só o KS (0,067/0,074). O **ZSA**
-   continua 0,03–0,09 dex (≈ 0,05) abaixo da referência em todos os percentis e frequências:
-   percentis dentro da tolerância (pior 0,92), KS 0,13–0,26. A causa não foi identificada: os
-   passos de ZOA da V14.0.0 (eqs. 7.13–7.17, C_θ^LOS = C_θ·(1,3086 + 0,0339K − 0,0077K² +
-   0,0002K³)) são os implementados. Pendências restantes de InH: este offset do ZSA e o KS de σ2 e
-   σ1/σ2 na configuração 2.
+   hipótese se confirma para DS, ASD, ASA e ZSD, não para o ZSA.** Com a coluna InH da V14.0.0 e
+   um SF do ganho de acoplamento independente, DS, ASD e ASA passam na C-3 a 6/30/70 GHz (deltas
+   das medianas ≤ 0,017 dex), onde o ASA falhava por 3–5 tolerâncias com a V17, e o ZSD passa a
+   6/30 GHz; o fator K menor remove a maior parte da compressão pelo raio LOS. Falhas só de KS: DS
+   a 60 GHz (0,056), ZSD a 60/70 GHz (0,081/0,059; mediana −0,075/−0,039 dex). O **ZSA** continua
+   0,04–0,07 dex abaixo da referência na mediana em todas as frequências: percentis dentro da
+   tolerância (pior 0,94), KS 0,14–0,25. A causa não foi identificada: os passos de ZOA da
+   V14.0.0 (numeração da V14.0.0: eqs. 7.13–7.17, C_θ^LOS = C_θ·(1,3086 + 0,0339K − 0,0077K² +
+   0,0002K³), conferidos nos objetos de equação do documento) são os implementados. Pendências de
+   InH: este offset do ZSA, o KS do ZSD a 60/70 GHz e o KS de σ2 e σ1/σ2 na configuração 2.
 8. **ZSA em UMi (variante 2016).** A falha restante é a cauda inferior (p5 0,63 vs 0,74). 69 %
    dos UEs no decil inferior de ZSA são enlaces LOS externos (11 % de todos os UEs; ZSA mediano
    0,67, µlgZSA LOS de UMi na V17 = 0,645 a 6 GHz), isto é, a mesma população de enlaces LOS de
    InH.
-9. **Ganho de acoplamento e SIR em InH.** Com a coluna InH de 2016 ambos passam em todas as
-   campanhas e nas duas variantes. Com as tabelas V17 e o SF acoplado padrão o ganho de acoplamento passa,
+9. **Ganho de acoplamento e SIR em InH.** Com a coluna InH de 2016 e SF independente ambos passam em
+   todas as campanhas; com o SF acoplado o ganho de acoplamento passa em todas e a SIR falha por
+   pouco a 6/30 GHz (configuração 2: também KS 0,051 a 70 GHz). Com as tabelas V17 e o SF acoplado padrão o ganho de acoplamento passa,
    exceto em InH 30 GHz (pior 1,07); com SF independente passa em todas as frequências
    (KS ≤ 0,033) e a SIR passa a 60/70 GHz (6/30 GHz: pior 1,0–1,2 na cauda superior). Uma sonda
    que alarga o ZSD em +0,2 dex não muda o ganho de acoplamento, então ele não é consequência do
@@ -481,10 +486,11 @@ wrap-around.
 
 1. **§7.8.2** (§2.1): DS/ASA/ZSA de UMa/UMi explicados pelo conjunto de parâmetros de 2016 (O2I)
    e pelo acoplamento do SF; com `--variant 2016_sf_indep` só o ZSA em UMi (cauda inferior LOS)
-   erra o KS por ≤ 0,012. InH: explicado pela coluna InH-Office da TR 38.900 V14.0.0 (§2.1 item
-   7); com `--variant 2016_sf_indep` tudo passa, exceto o ZSA de InH (≈ 0,05 dex abaixo, KS
-   0,13–0,26), o KS de DS/ZSD a 60 GHz e o KS de σ2 e σ1/σ2 na configuração 2. A C-4 de
-   `docs/specs/calibration.md` deve citar o Anexo A da TR 25.996 para o AS da §7.8.2.
+   erra o KS por ≤ 0,012. InH: DS/ASD/ASA/ZSD explicados pela coluna InH-Office da TR 38.900
+   V14.0.0 (§2.1 item 7); com `--variant 2016_sf_indep` ficam abertos o ZSA de InH (0,04–0,07 dex
+   abaixo, KS 0,14–0,25), o KS do DS a 60 GHz e do ZSD a 60/70 GHz e o KS de σ2 e σ1/σ2 na
+   configuração 2. A C-4 de `docs/specs/calibration.md` deve citar o Anexo A da TR 25.996 para o AS
+   da §7.8.2.
 2. **BLER com CSI envelhecida sem OLLA** (§1.3): os escalonadores oportunistas do VektorRAN são bem
    mais sensíveis a um atraso de 1 slot no CQI a 30 km/h do que a referência. Fisicamente
    coerente, mas vale olhar como o CQI é quantizado por sub-banda (diferencial de 2 bits) e se

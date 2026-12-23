@@ -125,8 +125,9 @@ UMi 6 GHz (0.057) and UMi 70 GHz (0.055) with the percentiles within tolerance; 
 the 2016 parameter set with an independent coupling-gain SF (then UMi ZSA misses KS, 0.053–0.062,
 and UMa 70 GHz SIR misses KS, 0.052); InH passes the coupling gain except InH 30 GHz config 1
 (worst |Δ|/tol 1.07), but not the angle spreads; with the TR 38.900 V14.0.0 InH column and an
-independent coupling-gain SF the InH coupling gain, SIR, DS, ASD, ASA and ZSD pass (60 GHz: DS
-and ZSD miss KS only), ZSA stays ≈ 0.05 dex low (percentiles within tolerance, KS 0.13–0.26)
+independent coupling-gain SF the InH coupling gain, SIR, DS, ASD, ASA and ZSD pass (KS-only
+misses: DS at 60 GHz, ZSD at 60/70 GHz), ZSA stays 0.04–0.07 dex low (percentiles within
+tolerance, KS 0.14–0.25)
 and σ2, σ1/σ2 miss KS in config 2.
 Full tables: [Validation §2](validation.md#2-full-calibration-tr-38901-782).
 
