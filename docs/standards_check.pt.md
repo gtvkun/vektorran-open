@@ -8,7 +8,7 @@ Status: **confirmado** (valor correto), **corrigido** (valor ou referência alte
 especificação), **em aberto** (nenhuma fonte primária pública decide; o valor fica como
 parâmetro documentado).
 
-Resumo: 83 itens: 54 confirmados, 20 corrigidos, 9 em aberto. As mudanças de código marcadas
+Resumo: 83 itens: 58 confirmados, 23 corrigidos, 2 em aberto (o documento O-RAN de temporização dos laços, itens 39 e 51). As mudanças de código marcadas
 com **sim** estão aplicadas (veja a lista de mudanças de código abaixo).
 
 Fontes usadas (todas públicas): 3GPP TS 38.211 V17.4.0, TS 38.214 V17.5.0, TS 38.101-1/-2
@@ -17,7 +17,9 @@ V17.8.0, TS 23.501 V17.7.0 e V19.5.0, TR 38.901 V17.0.0, TR 36.873 V12.7.0, TR 3
 TR 36.839 V11.1.0, TR 36.872 V12.1.0, TR 36.889 V13.0.0, TR 38.838 V17.0.0, TR 37.910 V16.1.0,
 TS 28.312 V18.6.0; TDocs do 3GPP R1-165974, R1-165975 (RAN1#85) e R1-1700990 (NR AH#1);
 ITU-R M.2412-0, M.2410-0, M.2135-1; IEEE 802.16m-08/004r5 (EMD); NGMN Radio Access
-Performance Evaluation Methodology v1.0 (2008); os artigos de periódicos citados.
+Performance Evaluation Methodology v1.0 (2008); os artigos de periódicos citados. Os itens 31, 33–35 usam também
+pontos de referência simulados pelo projeto com a biblioteca aberta Sionna 2.2.1 (Hoydis et al., arXiv:2203.11854,
+Apache-2.0) como ferramenta externa; os itens 67–68 usam estudos de sensibilidade do próprio projeto em `validation/`.
 
 | # | Especificação | Item | Status | Valor | Fonte | Mudança no código |
 |---|---|---|---|---|---|---|
@@ -51,20 +53,20 @@ Performance Evaluation Methodology v1.0 (2008); os artigos de periódicos citado
 | 28 | link_abstraction | figura de ruído do UE por cenário | corrigido | 9 dB (calibração 38.901); IMT-2020: 7 dB (≤ 6 GHz), 10 dB (30/70 GHz) | TR 38.901 Tab. 7.8-1; M.2412-0 Tab. 5 | só presets |
 | 29 | link_abstraction | mapeamento Gray das QAM do NR | confirmado | Gray por eixo | TS 38.211 V17.4.0 §5.1.3–5.1.5 | não |
 | 30 | link_abstraction | J(·) e coeficientes de MI de 16/64QAM | corrigido | eq. (52) e valores da Tab. 29 do EMD | IEEE 802.16m-08/004r5 §4.3.2 | não (não está no código) |
-| 31 | link_abstraction | gap de implementação analítico de 1 dB | em aberto | empírico | precisa das curvas do Sionna | — |
+| 31 | link_abstraction | gap de implementação analítico de 1 dB | confirmado | Δ ajustado 0,72–1,22 dB (média 0,96) em 28 casos LDPC do NR; erro da SNR@BLER 10 % com 1 dB dentro de ±0,28 dB | pontos de referência Sionna 2.2.1, `validation/link_abstraction_check.py`; [link_abstraction §6.5](specs/link_abstraction.md) | não (marcador removido) |
 | 32 | link_abstraction | API TBEncoder do Sionna | confirmado | `sionna.phy.nr.TBEncoder` (1.x), `sionna.nr` (0.x) | documentação do Sionna | não (o script aceita as duas; remover a linha CONFERIR) |
-| 33 | link_abstraction | custo de geração das tabelas de BLER | em aberto | precisa ser medido | — | — |
-| 34 | link_abstraction | offsets Δ(modcod) | em aberto | empírico | precisa das curvas do Sionna | — |
-| 35 | link_abstraction | inclinação para blocos curtos | em aberto | empírico | precisa das curvas do Sionna | — |
+| 33 | link_abstraction | custo de geração das tabelas de BLER | confirmado (medido) | ≈ 10–13 µs por bit codificado em CPU (4 threads); curveset completo do §6.1 ≈ 9·10⁴ CPU-h (≈ 1,9·10⁴ com `cb_approx`): precisa de GPU | pontos de referência Sionna 2.2.1, `validation/link_abstraction_check.py`; [link_abstraction §6.5](specs/link_abstraction.md), `timing.csv` | não |
+| 34 | link_abstraction | offsets Δ(modcod) | confirmado (desnecessário) | Δ por Qm 0,98/0,94/0,92/0,98 dB; uma tabela Δ(Qm) só leva o erro máximo de 0,26 a 0,23 dB (dispersão, não tendência) | pontos de referência Sionna 2.2.1, `validation/link_abstraction_check.py`; [link_abstraction §6.5](specs/link_abstraction.md) | não |
+| 35 | link_abstraction | inclinação para blocos curtos | corrigido | a curva analítica é *mais íngreme*, não menos: largura SNR(10 %)−SNR(50 %) da referência 1,2× a analítica em todos os tamanhos; ≤ 0,3 dB em BLER 1 % com Δ = 1 dB; sem correção | pontos de referência Sionna 2.2.1, `validation/link_abstraction_check.py`; [link_abstraction §6.5](specs/link_abstraction.md) | só a especificação |
 | 36 | link_abstraction | detalhes do recurso de referência de CSI | confirmado | como na especificação | TS 38.214 V17.5.0 §5.2.2.5 | não |
 | 37 | llm_mcp | API `FastMCP` | confirmado | `mcp.server.fastmcp.FastMCP` | SDK Python do MCP | não |
 | 38 | llm_mcp | versão do protocolo MCP | confirmado | 2025-06-18 ou posterior (atual 2026-07-28) | especificação do MCP | não |
-| 39 | llm_mcp | documento O-RAN de temporização dos laços | em aberto | RT < 10 ms, near-RT 10 ms–1 s, non-RT > 1 s (fontes secundárias) | documentos O-RAN.WG1 exigem aceitar licença | — |
+| 39 | llm_mcp | documento O-RAN de temporização dos laços | em aberto | RT < 10 ms, near-RT 10 ms–1 s, non-RT > 1 s (fontes secundárias) | documentos O-RAN.WG1 exigem aceitar licença; propositalmente não baixados (o projeto não aceita essa licença em nome dos contribuidores) | — |
 | 40 | llm_mcp | título da TS 28.312 | confirmado | "Intent driven management services for mobile networks" | TS 28.312 V18.6.0 | não |
 | 41 | mobility | velocidades do Dense Urban | confirmado | 3 km/h indoor, 30 km/h em carro | M.2412-0 Tab. 5b | só descrições |
 | 42 | pathloss_los | PL1(d_BP) em P-15 | confirmado | como na especificação | TR 38.901 V17.0.0 Tab. 7.4.1-1 | não |
 | 43 | pathloss_los | constantes do LOS suave | confirmado | 1/2 + (1/π)·arctan(20·(G + F(d))/λ) | TR 38.901 V17.0.0 eq. 7.6-18 | não (remover marcador) |
-| 44 | pathloss_los | σ_SF do O2I no modo de larga escala | em aberto | não especificado pelo TR nem pelos TDocs | — | — |
+| 44 | pathloss_los | σ_SF do O2I no modo de larga escala | corrigido (decisão) | valor O2I da Tab. 7.5-6 (UMa/UMi 7 dB, RMa 8 dB; não InH) em todos os modos: o único σ_SF O2I da TR; o §7.4.3.1 soma a perda O2I a uma única realização de SF por enlace; a Tab. 7.4.3-3 também substitui o σ externo para O2I. Os kinds de sombreamento já sorteavam assim | TR 38.901 V17.0.0 §7.4.3.1, Tab. 7.4.1-1, 7.4.3-3, 7.5-6 | **sim** (só o default do auxiliar de `pathloss`; resultados do motor inalterados) |
 | 45 | phy_tables | μ = 5, 6 | confirmado | presentes | TS 38.211 V17.4.0 Tab. 4.2-1 | não |
 | 46 | phy_tables | N_RB de 35/45 MHz | confirmado | a tabela inteira confere | TS 38.101-1 V17.7.0 Tab. 5.3.2-1 | não |
 | 47 | phy_tables | N_RB da FR2 | confirmado | 60 kHz: 66/132/264; 120 kHz: 32/66/132/264 | TS 38.101-2 V17.7.0 Tab. 5.3.2-1 | não |
@@ -87,8 +89,8 @@ Performance Evaluation Methodology v1.0 (2008); os artigos de periódicos citado
 | 64 | schedulers | constantes da regra LOG | corrigido | a_u = 5/τ_u, c = 1,1, sem o fator 0,99 | idem | **sim** |
 | 65 | schedulers | tratamento de NRT no EXP/PF | confirmado (desvio) | simplificação documentada | Rhee et al. 2003 | não |
 | 66 | schedulers | coeficientes do FLS | corrigido | c(0) = 0, c(n) = 1 − (n−1)/M, M = τ/T_f − 1 | Piro et al., IEEE TMM 13(5), 2011, eqs. (4)–(11) | opcional |
-| 67 | schedulers | ε padrão do SUS | em aberto | artigo sem acesso aberto; ajustável | Yoo & Goldsmith, JSAC 2006 | — |
-| 68 | schedulers | NOMA FTPA α_F = 0,4 | em aberto | sem valor padronizado | — | — |
+| 67 | schedulers | ε padrão do SUS | corrigido (ajustável) | sem valor padronizado; 0,4 mantido (a especificação dizia 0,3, alinhada ao código); estudo de sensibilidade: 0,3–0,4 melhor em 4T2R Type I | Yoo & Goldsmith, JSAC 24(3), 2006; Wang, Samarasinghe, Evans, arXiv:1412.0883; `validation/sus_epsilon_study.py` | só a especificação |
+| 68 | schedulers | NOMA FTPA α_F = 0,4 | confirmado (ajustável) | sem valor do 3GPP; 0,4 é o meio da faixa 0,3–0,5 em que tanto a taxa soma do par (+18 %) quanto o UE fraco (+12 %) ganham sobre o OMA | Saito et al. 2013; Benjebbour et al. 2013; `validation/noma_ftpa_study.py` | não (PF-NOMA não implementado) |
 | 69 | schedulers | licença do SCIP | confirmado | Apache-2.0 desde a 8.0.3 (2022-11-04) | scipopt.org | não |
 | 70 | schedulers | versão mínima do cvxpy | corrigido | ≥ 1.6 (HiGHS nativo) | notas de versão do CVXPY | **sim** (pyproject) |
 | 71 | shadowing | fonte do 0,5 entre sítios | corrigido | TR 36.814 (não M.2135-1); padrão 0 confirmado | TR 36.814 V9.0.0 Tab. A.2.1.1.2-3; TR 38.901 §7.5 passo 4 | não |
@@ -125,6 +127,8 @@ Todas as mudanças abaixo estão **aplicadas** no código.
 | `src/vektorran/phy/mimo_path.py` | correlação exponencial, sem fonte | descrita como o modelo exponencial (Loyka), não o Anexo B da TS 36.101 | item 27 |
 | `pyproject.toml` (`optim`) | `cvxpy>=1.4` | `cvxpy>=1.6` | notas de versão do CVXPY |
 | `scripts/gen_curves_sionna.py` | "CONFERIR: the API names…" | marcador removido | documentação do Sionna |
+| `src/vektorran/channel/pathloss/tr38901.py` (`o2i_sigma_from_lsp`, auxiliar `sigma_sf_db`) | padrão `false` (Tab. 7.4.1-1 para UEs O2I) | padrão `true` (σ O2I da Tab. 7.5-6, como os kinds de sombreamento sorteiam; InH excluído); o motor não chama o auxiliar, resultados inalterados | item 44 |
+| `src/vektorran/phy/abstraction/analytic.py`, `scripts/gen_curves_analytic.py` | "CONFERIR" no gap de 1 dB | referência da validação; novo auxiliar `snr_at_bler` | itens 31, 33–35 |
 | marcadores CONFERIR de itens confirmados (itens 2, 11, 25, 29, 41, 43, 46–48, 50, 53–62) em `channel/los/consistent.py`, `channel/shadowing/lsp_tables.py`, `antenna/codebook.py`, `mobility/models.py`, `rrm/handover.py`, `rrm/l3.py`, `mac/rules/qos.py`, `mac/rules/external.py`, `rl/actions.py`, `rl/onnx_scheduler.py`, `phy/mi.py`, `phy/numerology.py` | CONFERIR | substituído pela citação da fonte | esta página |
 
 Não aplicado (opcional): o PDB do núcleo por 5QI (item 75) exige o mapeamento NOTE→5QI da
@@ -145,5 +149,4 @@ o marcador permanece e aponta para esta página.
 | `src/vektorran/antenna/codebook.py` (postos 3/4, estrutura em blocos para P ≥ 16) | estrutura ṽ_{l,m} / θ_p da TS 38.214 §5.2.2.2.1 não rededuzida aqui |
 | `src/vektorran/antenna/tr38901.py` (pesos de tilt elétrico sem conjugação) | não coberto |
 | `src/vektorran/channel/fading/stochastic.py` (variáveis de raio por enlace com consistência espacial) | não coberto |
-| `src/vektorran/phy/abstraction/analytic.py`, `scripts/gen_curves_analytic.py` (gap de 1 dB) | item 31 (em aberto) |
 | `src/vektorran/rrm/handover.py` (`rlm_period_ms`, `mro_window_ms`) | não coberto (valores de engenharia) |

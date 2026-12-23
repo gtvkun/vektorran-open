@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         "--gap-db",
         type=float,
         default=1.0,
-        help="implementation gap Δ [dB] (CONFERIR, see docs/standards_check.md item 31)",
+        help="implementation gap Δ [dB] (1 dB validated against Sionna, docs/standards_check.md item 31)",
     )
     ap.add_argument("--seed", type=int, default=20260101)
     ap.add_argument("--no-beta", action="store_true", help="skip EESM β calibration")

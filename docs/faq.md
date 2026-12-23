@@ -78,21 +78,26 @@ the intended use.
 unit tests. `validated`: agreement with a published reference has been documented and
 reviewed.
 
-### Items still to be confirmed against the standards ("CONFERIR")
+### Items checked against the standards ("CONFERIR")
 
 The implementation specs (`docs/specs/`, originally written in Portuguese) used to mark with **CONFERIR** ("to be
 confirmed") every value written without the exact standard at hand. All 83 items were checked
-against public primary sources: 54 confirmed, 20 corrected, 9 open. The full table, with
+against public primary sources: 58 confirmed, 23 corrected, 2 open. The full table, with
 document, version, section and the code changes it implies, is in
-[Standards check](standards_check.md). The items still open are:
+[Standards check](standards_check.md).
 
-| spec | open item | why |
-|---|---|---|
-| link_abstraction | analytic implementation gap (1 dB), Δ(modcod) offsets, short-block slope, BLER-table generation cost | empirical; need the Sionna reference curves |
-| llm_mcp, rl | O-RAN document for the RT / near-RT / non-RT loop timing | the O-RAN WG1 documents require accepting a licence to download |
-| pathloss_los | σ_SF of the outdoor part for O2I links in large-scale-only mode | not specified by TR 38.901 or the calibration TDocs |
-| schedulers | SUS ε default (Yoo & Goldsmith 2006) | paper not openly available; kept as a tunable parameter |
-| schedulers | NOMA FTPA α_F = 0.4 | no standardized value |
+The items closed last, and how:
+
+| spec | item | outcome | evidence |
+|---|---|---|---|
+| link_abstraction | analytic implementation gap (1 dB), Δ(modcod) offsets, short-block slope, BLER-table cost | 1 dB confirmed (fitted Δ mean 0.96 dB, error ±0.28 dB at BLER 10 %); no Δ(modcod) table needed; the analytic curve is slightly *steeper* than real LDPC (≤ 0.3 dB at BLER 1 %); a full Sionna curveset costs ≈ 10⁵ CPU-hours | 28 NR LDPC cases simulated with Sionna 2.2.1, [link_abstraction §6.5](specs/link_abstraction.md) |
+| pathloss_los | σ_SF for O2I links in large-scale-only mode | Tab. 7.5-6 O2I value (7 dB UMa/UMi, 8 dB RMa) in every mode | TR 38.901 V17.0.0 §7.4.3.1, Tab. 7.4.3-3, 7.5-6; [pathloss_los §4.11](specs/pathloss_los.md) |
+| schedulers | SUS ε default | 0.4, tunable (no standard value) | `validation/sus_epsilon_study.py`; [schedulers §5](specs/schedulers.md) |
+| schedulers | NOMA FTPA α_F | 0.4, tunable (no standard value) | `validation/noma_ftpa_study.py`; [schedulers §6](specs/schedulers.md) |
+
+Still open: the O-RAN document for the RT / near-RT / non-RT loop timing (llm_mcp, rl). The
+O-RAN WG1 documents require accepting a licence to download, and the project has not downloaded
+them; the values in use come from secondary sources.
 
 Help is very welcome here. If you have access to the cited documents, please open an issue
 with the template "Standards conformance". Give the document, version, section and the

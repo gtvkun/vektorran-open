@@ -248,9 +248,24 @@ W = H_S^H (H_S H_S^H)^{-1}; normalized columns; power P_b/|S| per UE
 ```
 - Accept the group S only if Σ_{k∈S} w_k r_k(S) > max_k w_k r_k(single) (comparison with SU; r_k(S) with the
   estimated ZF SINR `p/|S| · 1/[(H_S H_S^H)^{-1}]_{kk} / N`) — `compare_su=true`.
-- Parameters: `epsilon` = 0.3 (range 0–1; Yoo & Goldsmith explore several; open: the paper is not in an open source,
-  and the code uses 0.4 — align them; the optimal value depends on U, T), `K_max` = T,
-  `csi_source="pmi"|"delayed_channel"|"perfect"`.
+- Parameters: `epsilon` = 0.4 (range 0–1), `K_max` = T, `csi_source="pmi"|"delayed_channel"|"perfect"`.
+  ε has no standardized value: Yoo & Goldsmith (2006) introduce it as a free design parameter (their α), and the best
+  value depends on the number of antennas, users and the SNR (e.g. M. Wang, T. Samarasinghe, J. S. Evans,
+  "Optimizing user selection schemes in vector broadcast channels", arXiv:1412.0883: flat sum rate for α ≈ 0.6–0.8
+  with ZF, 2 antennas, 10 users). The default stays the code value 0.4 (this spec said 0.3; aligned) and is a tunable
+  parameter. Sensitivity study (`python validation/sus_epsilon_study.py`; `3gpp_uma_mimo`, 4T2R Type I PMI beams,
+  one ring of sites, 10 UEs/cell, PF base, 3 seeds × 200 slots; `validation/results/sus_epsilon/sus_epsilon.csv`):
+
+  | ε | SU | 0.1 | 0.2 | 0.3 | **0.4** | 0.5 | 0.6 | 0.8 |
+  |---|---|---|---|---|---|---|---|---|
+  | RBs with ≥ 2 UEs | 0 % | 6.8 % | 6.8 % | 7.9 % | 8.7 % | 9.8 % | 10.0 % | 11.6 % |
+  | cell throughput vs SU | — | −1.9 % | −1.9 % | −2.3 % | −2.4 % | −2.6 % | −2.8 % | −3.8 % |
+  | 5th-pct UE throughput vs SU | — | −3.2 % | −3.2 % | −0.7 % | −0.3 % | −3.5 % | −7.3 % | −8.6 % |
+
+  With the 4-port Type I codebook the PMI beams are quantized (identical results for 0.1/0.2 and 0.5/0.6) and MU
+  pairing does not beat SU-MIMO in this full-buffer setup; 0.3–0.4 is the best compromise (5th percentile within
+  1 % of SU, cell throughput −2.3 %), larger ε pairs more and loses more. With more ports or MU-specific CSI the
+  optimum moves: re-run the script for the configuration at hand.
 - Output: `rb_users[C,B,K]`, `precoder` per RB; the real SINR is computed in step 7 with the **current** channel
   (residual interference from imperfect CSI appears naturally).
 - Tests: M1 orthogonal channels h1=[1,0], h2=[0,1], ε=0.3 → S={1,2}; M2 h2 = h1 (parallel) → |S|=1;
@@ -265,9 +280,25 @@ ISPACS 2013.
 
 Per RB b, candidates = single UEs and pairs {i, j} (limit `max_pair_candidates`: top-N by single PF).
 SIC ordering by normalized gain ĝ_k = γ̂_k (estimated SINR without NOMA): ĝ_i ≥ ĝ_j (i strong).
-Power (fraction of the RB): FTPA `P_k = P·ĝ_k^{−α_F} / Σ_{l∈S} ĝ_l^{−α_F}` (α_F default 0.4,
-open: there is no standardized value; the FTPA literature treats α_F as an efficiency × fairness trade-off) or a
+Power (fraction of the RB): FTPA `P_k = P·ĝ_k^{−α_F} / Σ_{l∈S} ĝ_l^{−α_F}` (α_F default 0.4, tunable) or a
 fixed set `power_split ∈ {(0.2,0.8), (0.3,0.7)}` (exhaustive search).
+
+α_F has no standardized value: no 3GPP specification defines FTPA, and the FTPA papers cited above present α_F as an
+efficiency × fairness parameter (α_F = 0: equal power; larger α_F: more power to the weak UE). We could not verify in
+an open source which value those papers used, so the default rests on this sensitivity study
+(`python validation/noma_ftpa_study.py`; `validation/results/noma_ftpa/noma_ftpa.csv`): wideband SINR geometry of
+5 `3gpp_uma` drops, strongest-with-weakest pairing per cell (1349 pairs), perfect SIC, Shannon rate capped at
+7.41 b/s/Hz, against OMA with half of the resource per UE:
+
+| α_F | 0 | 0.2 | 0.3 | **0.4** | 0.5 | 0.6 | 0.8 | 1.0 |
+|---|---|---|---|---|---|---|---|---|
+| pair sum rate vs OMA | +49 % | +37 % | +28 % | +18 % | +8 % | −2 % | −20 % | −33 % |
+| weak-UE rate vs OMA | −29 % | −7 % | +3 % | +12 % | +20 % | +27 % | +37 % | +46 % |
+| weak UEs below their OMA rate | 100 % | 39 % | 30 % | 25 % | 21 % | 18 % | 14 % | 11 % |
+
+Only 0.3 ≤ α_F ≤ 0.5 gives a gain over OMA to both the pair sum rate and the weak UE; 0.4 is the middle of that
+range (+18 % sum rate, +12 % weak-UE rate). PF-NOMA itself is not implemented yet: this is a link-budget study, to be
+redone with the scheduler when it lands.
 Estimated post-SIC SINRs:
 
     γ_i = P_i·ĝ_i                              (strong, after cancelling j; perfect SIC)

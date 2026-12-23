@@ -248,8 +248,25 @@ W = H_S^H (H_S H_S^H)^{-1}; colunas normalizadas; potência P_b/|S| por UE
 ```
 - Aceitar o grupo S só se Σ_{k∈S} w_k r_k(S) > max_k w_k r_k(single) (comparação com SU; r_k(S) com
   SINR ZF estimada `p/|S| · 1/[(H_S H_S^H)^{-1}]_{kk} / N`) — `compare_su=true`.
-- Parâmetros: `epsilon` = 0.3 (faixa 0–1; Yoo & Goldsmith exploram vários; em aberto: o artigo não está em fonte aberta, e o código usa 0,4 — alinhar;
-  valor ótimo depende de U, T), `K_max` = T, `csi_source="pmi"|"delayed_channel"|"perfect"`.
+- Parâmetros: `epsilon` = 0.4 (faixa 0–1), `K_max` = T, `csi_source="pmi"|"delayed_channel"|"perfect"`.
+  ε não tem valor padronizado: Yoo & Goldsmith (2006) o introduzem como parâmetro livre de projeto (o α deles), e o
+  melhor valor depende do número de antenas, de usuários e da SNR (p.ex. M. Wang, T. Samarasinghe, J. S. Evans,
+  "Optimizing user selection schemes in vector broadcast channels", arXiv:1412.0883: taxa soma plana para
+  α ≈ 0,6–0,8 com ZF, 2 antenas, 10 usuários). O padrão fica no valor do código, 0,4 (esta especificação dizia 0,3;
+  alinhado), e é um parâmetro ajustável. Estudo de sensibilidade (`python validation/sus_epsilon_study.py`;
+  `3gpp_uma_mimo`, feixes PMI Type I 4T2R, um anel de sites, 10 UEs/célula, base PF, 3 sementes × 200 slots;
+  `validation/results/sus_epsilon/sus_epsilon.csv`):
+
+  | ε | SU | 0,1 | 0,2 | 0,3 | **0,4** | 0,5 | 0,6 | 0,8 |
+  |---|---|---|---|---|---|---|---|---|
+  | RBs com ≥ 2 UEs | 0 % | 6,8 % | 6,8 % | 7,9 % | 8,7 % | 9,8 % | 10,0 % | 11,6 % |
+  | vazão de célula vs SU | — | −1,9 % | −1,9 % | −2,3 % | −2,4 % | −2,6 % | −2,8 % | −3,8 % |
+  | vazão do UE no percentil 5 vs SU | — | −3,2 % | −3,2 % | −0,7 % | −0,3 % | −3,5 % | −7,3 % | −8,6 % |
+
+  Com o codebook Type I de 4 portas os feixes PMI são quantizados (resultados idênticos para 0,1/0,2 e 0,5/0,6) e o
+  pareamento MU não supera o SU-MIMO neste cenário full-buffer; 0,3–0,4 é o melhor compromisso (percentil 5 a menos
+  de 1 % do SU, vazão de célula −2,3 %), ε maior pareia mais e perde mais. Com mais portas ou CSI específica para MU
+  o ótimo muda: rode o script de novo para a configuração em uso.
 - Saída: `rb_users[C,B,K]`, `precoder` por RB; SINR real calculada no passo 7 com o canal **atual**
   (interferência residual por CSI imperfeito aparece naturalmente).
 - Testes: M1 canais ortogonais h1=[1,0], h2=[0,1], ε=0.3 → S={1,2}; M2 h2 = h1 (paralelos) → |S|=1;
@@ -264,8 +281,24 @@ ISPACS 2013.
 
 Por RB b, candidatos = UEs únicos e pares {i, j} (limite `max_pair_candidates`: top-N por PF single).
 Ordenação SIC por ganho normalizado ĝ_k = γ̂_k (SINR estimada sem NOMA): ĝ_i ≥ ĝ_j (i forte).
-Potência (fração do RB): FTPA `P_k = P·ĝ_k^{−α_F} / Σ_{l∈S} ĝ_l^{−α_F}` (α_F default 0.4,
-em aberto: não há valor padronizado; a literatura de FTPA trata α_F como compromisso eficiência × justiça) ou conjunto fixo `power_split ∈ {(0.2,0.8), (0.3,0.7)}` (busca exaustiva).
+Potência (fração do RB): FTPA `P_k = P·ĝ_k^{−α_F} / Σ_{l∈S} ĝ_l^{−α_F}` (α_F default 0.4, ajustável) ou conjunto fixo `power_split ∈ {(0.2,0.8), (0.3,0.7)}` (busca exaustiva).
+
+α_F não tem valor padronizado: nenhuma especificação do 3GPP define o FTPA, e os artigos de FTPA citados acima
+apresentam α_F como parâmetro de eficiência × justiça (α_F = 0: potência igual; α_F maior: mais potência para o UE
+fraco). Não conseguimos verificar em fonte aberta qual valor esses artigos usaram, então o padrão se apoia neste estudo
+de sensibilidade (`python validation/noma_ftpa_study.py`; `validation/results/noma_ftpa/noma_ftpa.csv`): geometria de
+SINR de banda larga de 5 drops do `3gpp_uma`, pareamento do mais forte com o mais fraco por célula (1349 pares), SIC
+perfeito, taxa de Shannon limitada a 7,41 b/s/Hz, contra OMA com metade do recurso por UE:
+
+| α_F | 0 | 0,2 | 0,3 | **0,4** | 0,5 | 0,6 | 0,8 | 1,0 |
+|---|---|---|---|---|---|---|---|---|
+| taxa soma do par vs OMA | +49 % | +37 % | +28 % | +18 % | +8 % | −2 % | −20 % | −33 % |
+| taxa do UE fraco vs OMA | −29 % | −7 % | +3 % | +12 % | +20 % | +27 % | +37 % | +46 % |
+| UEs fracos abaixo da sua taxa OMA | 100 % | 39 % | 30 % | 25 % | 21 % | 18 % | 14 % | 11 % |
+
+Só 0,3 ≤ α_F ≤ 0,5 dá ganho sobre o OMA tanto à taxa soma do par quanto ao UE fraco; 0,4 é o meio dessa faixa
+(+18 % de taxa soma, +12 % para o UE fraco). O PF-NOMA em si ainda não está implementado: este é um estudo de
+orçamento de enlace, a refazer com o escalonador quando ele existir.
 SINRs pós-SIC estimadas:
 
     γ_i = P_i·ĝ_i                              (forte, após cancelar j; SIC perfeito)

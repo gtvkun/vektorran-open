@@ -77,21 +77,26 @@ como indicativos. Comparações entre escalonadores no mesmo cenário são o uso
 obrigatórios e nos testes unitários. `validated`: a concordância com uma referência publicada
 foi documentada e revisada.
 
-### Itens ainda a confirmar contra as normas ("CONFERIR")
+### Itens conferidos contra as normas ("CONFERIR")
 
 As especificações de implementação (`docs/specs/`, escritas originalmente em português)
 marcavam com **CONFERIR** cada valor escrito sem a norma exata em mãos. Os 83 itens foram
-conferidos contra fontes primárias públicas: 54 confirmados, 20 corrigidos, 9 em aberto. A
+conferidos contra fontes primárias públicas: 58 confirmados, 23 corrigidos, 2 em aberto. A
 tabela completa, com documento, versão, seção e as mudanças de código que implica, está em
-[Conferência com as normas](standards_check.md). Os itens ainda em aberto são:
+[Conferência com as normas](standards_check.md).
 
-| especificação | item em aberto | motivo |
-|---|---|---|
-| link_abstraction | gap de implementação analítico (1 dB), offsets Δ(modcod), inclinação para blocos curtos, custo de geração das tabelas de BLER | empíricos; precisam das curvas de referência do Sionna |
-| llm_mcp, rl | documento O-RAN para a temporização dos laços RT / near-RT / non-RT | os documentos do O-RAN WG1 exigem aceitar uma licença para baixar |
-| pathloss_los | σ_SF da parte externa em enlaces O2I no modo só de larga escala | não especificado pelo TR 38.901 nem pelos TDocs de calibração |
-| schedulers | valor padrão de ε do SUS (Yoo & Goldsmith 2006) | artigo sem acesso aberto; mantido como parâmetro ajustável |
-| schedulers | NOMA FTPA α_F = 0,4 | sem valor padronizado |
+Os itens fechados por último, e como:
+
+| especificação | item | resultado | evidência |
+|---|---|---|---|
+| link_abstraction | gap de implementação analítico (1 dB), offsets Δ(modcod), inclinação para blocos curtos, custo das tabelas de BLER | 1 dB confirmado (Δ ajustado médio de 0,96 dB, erro de ±0,28 dB em BLER 10 %); sem necessidade de tabela Δ(modcod); a curva analítica é um pouco *mais íngreme* que o LDPC real (≤ 0,3 dB em BLER 1 %); um curveset Sionna completo custa ≈ 10⁵ CPU-horas | 28 casos LDPC do NR simulados com o Sionna 2.2.1, [link_abstraction §6.5](specs/link_abstraction.md) |
+| pathloss_los | σ_SF de enlaces O2I no modo só de larga escala | valor O2I da Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa) em todos os modos | TR 38.901 V17.0.0 §7.4.3.1, Tab. 7.4.3-3, 7.5-6; [pathloss_los §4.11](specs/pathloss_los.md) |
+| schedulers | valor padrão de ε do SUS | 0,4, ajustável (sem valor padronizado) | `validation/sus_epsilon_study.py`; [schedulers §5](specs/schedulers.md) |
+| schedulers | α_F do FTPA do NOMA | 0,4, ajustável (sem valor padronizado) | `validation/noma_ftpa_study.py`; [schedulers §6](specs/schedulers.md) |
+
+Ainda em aberto: o documento O-RAN para a temporização dos laços RT / near-RT / non-RT (llm_mcp,
+rl). Os documentos do O-RAN WG1 exigem aceitar uma licença para baixar, e o projeto não os
+baixou; os valores em uso vêm de fontes secundárias.
 
 Ajuda é muito bem-vinda aqui. Se você tem acesso aos documentos citados, abra uma issue com o
 modelo "Standards conformance". Informe o documento, a versão, a seção e o valor correto.

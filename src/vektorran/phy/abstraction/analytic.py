@@ -6,7 +6,8 @@ the embedded ``analytic-v1`` curveset (``docs/specs/link_abstraction.md`` §6.4,
 Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime",
 IEEE Trans. IT 56(5), 2010 (normal approximation), applied to the BICM information density
 (A. Martinez et al., IEEE Trans. IT 55(6), 2009). Δ = implementation gap of practical LDPC
-decoding (engineering default 1 dB — CONFERIR against Sionna curves when available, see
+decoding (default 1 dB, validated against Sionna NR LDPC reference points: mean fitted Δ 0.96 dB,
+SNR error of BLER 10 % within ±0.3 dB over 28 cases — ``validation/link_abstraction_check.py``,
 ``docs/standards_check.md`` item 31).
 
 PT-BR: BLER analítica (aproximação normal de blocklength finito para BICM) e os construtores do curveset embutido
@@ -14,8 +15,9 @@ PT-BR: BLER analítica (aproximação normal de blocklength finito para BICM) e 
 
 Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime", IEEE Trans. IT
 56(5), 2010 (aproximação normal), aplicada à densidade de informação BICM (A. Martinez et al., IEEE Trans. IT
-55(6), 2009). Δ = gap de implementação da decodificação LDPC prática (default de engenharia 1 dB — CONFERIR
-com as curvas do Sionna quando disponíveis, ver ``docs/standards_check.md`` item 31).
+55(6), 2009). Δ = gap de implementação da decodificação LDPC prática (default 1 dB, validado contra pontos de
+referência LDPC do NR simulados com o Sionna: Δ ajustado médio de 0,96 dB, erro de SNR de BLER 10 % dentro de
+±0,3 dB em 28 casos — ``validation/link_abstraction_check.py``, ``docs/standards_check.md`` item 31).
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ __all__ = [
     "build_analytic_curves",
     "calibrate_eesm_beta",
     "freq_selective_sinr",
+    "snr_at_bler",
 ]
 
 DEFAULT_REF_N_PRB: tuple[int, ...] = (1, 2, 4, 8, 16, 32, 64, 128, 273)
@@ -72,6 +75,29 @@ def bler_normal_approx(
     p = 0.5 * erfc(num / den / np.sqrt(2.0))
     p = np.where(np.isnan(snr_b), 1.0, p)
     return np.clip(np.nan_to_num(p, nan=1.0), 0.0, 1.0)
+
+
+def snr_at_bler(
+    target: float, qm: int, n_s: float, k_bits: float, gap_db: float = 0.0, lo_db: float = -30.0, hi_db: float = 50.0
+) -> float:
+    """SNR [dB] at which :func:`bler_normal_approx` equals ``target`` (bisection to 1e-4 dB;
+    the BLER is non-increasing in SNR). Used to compare against reference link-level curves.
+
+    PT-BR: SNR [dB] em que :func:`bler_normal_approx` vale ``target`` (bisseção até 1e-4 dB; a BLER é não
+    crescente em SNR). Usado para comparar com curvas de nível de enlace de referência.
+    """
+    if not 0.0 < target < 1.0:
+        raise ValueError("target must be in (0, 1)")
+    lo, hi = float(lo_db), float(hi_db)
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if float(bler_normal_approx(mid, qm, n_s, k_bits, gap_db)) > target:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-4:
+            break
+    return 0.5 * (lo + hi)
 
 
 @dataclass

@@ -231,7 +231,11 @@ class _PathlossParams(ParamsModel):
     )
     car_sigma_db: float = Field(5.0, ge=0, description="Car penetration loss std.", json_schema_extra={"unit": "dB"})
     o2i_sigma_from_lsp: bool = Field(
-        False, description="sigma_sf_db for O2I UEs from Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa) instead of Tab. 7.4.1-1."
+        True,
+        description=(
+            "sigma_sf_db for O2I UEs from Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa), as the shadowing kinds draw it; "
+            "False = Tab. 7.4.1-1 by the LOS state of the outdoor part (docs/standards_check.md item 44)."
+        ),
     )
 
 
@@ -246,7 +250,7 @@ class _Tr38901Pathloss(Component):
 
     Params = _PathlossParams
     allow_high_loss = True
-    sigma_o2i_db = 7.0
+    sigma_o2i_db: float | None = 7.0
 
     def compute(
         self,
@@ -338,11 +342,11 @@ class _Tr38901Pathloss(Component):
         h_ut_m: Array | None = None,
         fc_ghz: float | None = None,
     ) -> Array:
-        """σ_SF [C,U] (Tab. 7.4.1-1; O2I UEs: Tab. 7.5-6 if ``o2i_sigma_from_lsp``, 7 dB for
-        ``o2i_model='tr36873'`` per Tab. 7.4.3-3).
+        """σ_SF [C,U] (Tab. 7.4.1-1; O2I UEs: Tab. 7.5-6 if ``o2i_sigma_from_lsp`` (default, the
+        value the shadowing kinds draw; not InH), 7 dB for ``o2i_model='tr36873'`` per Tab. 7.4.3-3).
 
-        PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp``, 7 dB para
-        ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3).
+        PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp`` (default, o valor que os
+        kinds de sombreamento sorteiam; não InH), 7 dB para ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3).
         """
         d2d = np.asarray(d2d_m, dtype=float)
         los = np.broadcast_to(np.asarray(los, dtype=bool), d2d.shape)
@@ -351,7 +355,7 @@ class _Tr38901Pathloss(Component):
             ind = np.asarray(indoor, dtype=bool)[None, :]
             if self.params.o2i_model == "tr36873":
                 sig = np.where(ind, 7.0, sig)
-            elif self.params.o2i_sigma_from_lsp:
+            elif self.params.o2i_sigma_from_lsp and self.sigma_o2i_db is not None:
                 sig = np.where(ind, self.sigma_o2i_db, sig)
         return np.broadcast_to(sig, d2d.shape).astype(float)
 
@@ -560,6 +564,9 @@ class PathlossInhOffice(_Tr38901Pathloss):
     params: Params
 
     nlos_optional = False
+    # InH has no O2I state (Tab. 7.5-6 has no O2I column for InH): σ_SF stays Tab. 7.4.1-1
+    # PT: o InH não tem estado O2I (a Tab. 7.5-6 não tem coluna O2I para InH): σ_SF fica na Tab. 7.4.1-1
+    sigma_o2i_db = None
 
     def _clamp(self, d2d: Array, d3d: Array, h_bs: Array, h_ut: Array) -> tuple[Array, Array]:
         d2d, d3d = super()._clamp(d2d, d3d, h_bs, h_ut)
@@ -636,7 +643,7 @@ class PathlossTr38901(Component):
         car_sigma_db: float = Field(
             5.0, ge=0, description="Car penetration loss std.", json_schema_extra={"unit": "dB"}
         )
-        o2i_sigma_from_lsp: bool = Field(False, description="O2I σ_SF from Tab. 7.5-6.")
+        o2i_sigma_from_lsp: bool = Field(True, description="O2I σ_SF from Tab. 7.5-6 (False: Tab. 7.4.1-1).")
         h_building_m: float = Field(
             5.0, ge=5, le=50, description="RMa building height.", json_schema_extra={"unit": "m"}
         )

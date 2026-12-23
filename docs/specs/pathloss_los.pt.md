@@ -212,9 +212,22 @@ por UE; válido em 0.6–60 GHz.
 ### 4.11 Desvio-padrão de SF a reportar (`sigma_sf_db`)
 Tab. 7.4.1-1: UMa 4/6 (LOS/NLOS); UMi 4/7.82; RMa LOS 4 (d2D ≤ d_BP) ou 6 (d2D > d_BP), NLOS 8; InH 3/8.03;
 opcionais 7.8 (UMa), 8.2 (UMi), 8.29 (InH). Para UEs **O2I** em UMa/UMi, Tab. 7.5-6 dá σ_SF = 7 dB (coluna O2I) e
-RMa O2I 8 dB — usar estes quando `indoor=True` e o modelo de fading estocástico estiver ativo; no modo só-grande-escala
-usar σ da Tab. 7.4.1-1 conforme o estado LOS do trecho externo (decisão de projeto; em aberto: a TR não dá σ_SF para O2I no modo só-grande-escala e R1-165974
-não documenta a hipótese usada por cada empresa).
+RMa O2I 8 dB — usar estes para todo UE com `indoor=True` (exceto InH), tanto no modo só-grande-escala quanto com o
+modelo de fading estocástico.
+
+**Decisão (fecha o item 44 da [Conferência com as normas](../standards_check.md))**. A TR 38.901 V17.0.0 não tem
+σ_SF separado de "só larga escala" para enlaces O2I, então a questão é qual das suas duas tabelas vale. Raciocínio:
+(1) o §7.4.3.1 soma a perda de penetração O2I à perda de percurso externa básica PL_b e diz que a parte aleatória O2I
+é gerada por UT e somada à realização do SF — o SF continua um único termo log-normal por enlace, não existe um "SF do
+trecho externo" separado; (2) SF é um parâmetro de larga escala, e o único σ_SF que a TR dá para um enlace O2I é a
+coluna O2I da Tab. 7.5-6 (UMa/UMi 7 dB, RMa 8 dB); a Tab. 7.4.1-1 é indexada por LOS/NLOS de um UT externo e não tem
+entrada O2I; (3) a opção O2I compatível com a TR 36.873 (Tab. 7.4.3-3) substitui explicitamente o σ_SF da
+Tab. 7.4.1-1 por 7 dB para UTs O2I, ou seja, a própria TR nunca usa o σ LOS/NLOS externo para um UT indoor; (4) o
+gerador de fato já fazia isso: os kinds de sombreamento (`shadowing/spatial`, `shadowing/iid`) sorteiam UEs O2I com
+o σ da Tab. 7.5-6, e só o auxiliar de relatório `pathloss.sigma_sf_db` usava a Tab. 7.4.1-1 por padrão. Esse auxiliar
+agora usa por padrão o valor da Tab. 7.5-6 (`o2i_sigma_from_lsp: true`; `false` mantém o comportamento antigo). O
+motor não chama o auxiliar, então nenhum resultado de simulação muda. Os TDocs de calibração (R1-165974/-165975) não
+informam o valor usado por cada empresa, então as CDFs entre empresas não decidem além desta leitura da TR.
 
 ## 5. Algoritmo
 

@@ -371,6 +371,15 @@ def test_sigma_sf():
     assert np.allclose(PathlossUma(o2i_sigma_from_lsp=True).sigma_sf_db(d, los, ind), [[7.0, 6.0]])
     assert np.allclose(PathlossRma(o2i_sigma_from_lsp=True).sigma_sf_db(d, los, ind), [[8.0, 8.0]])
 
+    # item 44 of docs/standards_check.md: O2I UEs report the Tab. 7.5-6 σ_SF by default, as drawn
+    # by the shadowing kinds; the outdoor-state value only on request; InH has no O2I state
+    # PT: item 44 do docs/standards_check.md: UEs O2I reportam o σ_SF da Tab. 7.5-6 por default, como
+    # sorteado pelos kinds de sombreamento; o valor do estado outdoor só a pedido; InH não tem estado O2I
+    assert np.allclose(PathlossUma().sigma_sf_db(d, los, ind), [[7.0, 6.0]])
+    assert np.allclose(PathlossUmi().sigma_sf_db(d, los, ind), [[7.0, 7.82]])
+    assert np.allclose(PathlossUma(o2i_sigma_from_lsp=False).sigma_sf_db(d, los, ind), [[4.0, 6.0]])
+    assert np.allclose(PathlossInhOffice().sigma_sf_db(d, los, ind), [[3.0, 8.03]])
+
 
 # ----------------------------------------------------------------------------- 6.8 properties
 @pytest.mark.parametrize(

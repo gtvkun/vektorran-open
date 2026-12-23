@@ -213,9 +213,22 @@ per UE; valid in 0.6–60 GHz.
 ### 4.11 SF standard deviation to report (`sigma_sf_db`)
 Tab. 7.4.1-1: UMa 4/6 (LOS/NLOS); UMi 4/7.82; RMa LOS 4 (d2D ≤ d_BP) or 6 (d2D > d_BP), NLOS 8; InH 3/8.03;
 optional 7.8 (UMa), 8.2 (UMi), 8.29 (InH). For **O2I** UEs in UMa/UMi, Tab. 7.5-6 gives σ_SF = 7 dB (O2I column) and
-RMa O2I 8 dB — use these when `indoor=True` and the stochastic fading model is active; in large-scale-only mode
-use σ from Tab. 7.4.1-1 according to the LOS state of the outdoor part (design decision; open: the TR gives no σ_SF for
-O2I in large-scale-only mode and R1-165974 does not document the assumption used by each company).
+RMa O2I 8 dB — use these for every `indoor=True` UE (not InH), in large-scale-only mode as well as with the
+stochastic fading model.
+
+**Decision (closes item 44 of [Standards check](../standards_check.md))**. TR 38.901 V17.0.0 has no separate
+"large-scale-only" σ_SF for O2I links, so the question is which of its two tables applies. Reasoning:
+(1) §7.4.3.1 adds the O2I penetration loss to the basic outdoor path loss PL_b and states that the O2I random part
+is generated UT-specifically and added to the SF realization — the SF stays one log-normal term per link, there is no
+"SF of the outdoor part" to keep apart; (2) SF is a large-scale parameter, and the only σ_SF the TR gives for an O2I
+link is the O2I column of Tab. 7.5-6 (UMa/UMi 7 dB, RMa 8 dB); Tab. 7.4.1-1 is indexed by LOS/NLOS of an outdoor
+UT and has no O2I entry; (3) the TR 36.873-compatible O2I option (Tab. 7.4.3-3) explicitly replaces the Tab. 7.4.1-1
+σ_SF by 7 dB for O2I UTs, i.e. the TR itself never uses the outdoor LOS/NLOS σ for an indoor UT; (4) the generator of
+record already did this: the shadowing kinds (`shadowing/spatial`, `shadowing/iid`) draw O2I UEs with the Tab. 7.5-6
+σ, and only the reporting helper `pathloss.sigma_sf_db` defaulted to Tab. 7.4.1-1. That helper now defaults to the
+Tab. 7.5-6 value (`o2i_sigma_from_lsp: true`; `false` keeps the old behaviour). The engine does not call the helper,
+so no simulation result changes. The calibration TDocs (R1-165974/-165975) do not state the value each company used,
+so the across-company CDFs cannot settle it beyond this reading of the TR.
 
 ## 5. Algorithm
 
