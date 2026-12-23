@@ -175,6 +175,39 @@ class UlInfo:
     bsr_bits: Array | None = None
 
 
+@dataclass(frozen=True)
+class CaInfo:
+    """Carrier-aggregation part of a :class:`SlotContext` (``ctx.ca``; ``None`` without a ``carriers:``
+    section, ``docs/specs/carrier_aggregation.md`` §5).
+
+    ``cc`` index of the component carrier of this context (0 = PCell); ``n_cc`` configured CCs;
+    ``configured`` [U] bool, the UE has this CC as an activated serving cell; ``policy`` cross-CC policy
+    (``independent`` / ``cross_cc_pf``); ``avg_tput_cc_bps`` [U] EWMA on this CC; ``avg_tput_agg_bps`` [U]
+    EWMA of the throughput aggregated over all CCs; ``granted_bits`` [U] new-data bits already granted to
+    the UE on the lower-index CCs in this slot (zeros on the PCell; filled just before this CC is
+    scheduled); ``fc_hz`` carrier frequency of the CC.
+
+    PT-BR: Parte de agregação de portadoras de um :class:`SlotContext` (``ctx.ca``; ``None`` sem uma seção
+    ``carriers:``, ``docs/specs/carrier_aggregation.md`` §5).
+
+    ``cc`` índice da portadora componente deste contexto (0 = PCell); ``n_cc`` CCs configuradas; ``configured``
+    [U] bool, o UE tem esta CC como célula servidora ativada; ``policy`` política entre CCs (``independent`` /
+    ``cross_cc_pf``); ``avg_tput_cc_bps`` [U] EWMA nesta CC; ``avg_tput_agg_bps`` [U] EWMA da vazão agregada
+    sobre todas as CCs; ``granted_bits`` [U] bits de dados novos já concedidos ao UE nas CCs de índice menor neste
+    slot (zeros na PCell; preenchido logo antes de esta CC ser escalonada); ``fc_hz`` frequência da portadora da
+    CC.
+    """
+
+    cc: int
+    n_cc: int
+    configured: Array
+    policy: str
+    avg_tput_cc_bps: Array
+    avg_tput_agg_bps: Array
+    granted_bits: Array
+    fc_hz: float
+
+
 @dataclass
 class SlotContext:
     """Everything a scheduler (or RL agent) may look at in slot ``slot`` (read-only).
@@ -242,6 +275,10 @@ class SlotContext:
     # PT: v1.6: campos só de UL agrupados (:class:`UlInfo`); ``None`` no DL. Os campos planos ``phr_db`` /
     # ``bsr_bits`` acima continuam como aliases: qualquer das formas dada na construção preenche a outra.
     ul: UlInfo | None = None
+    #: Carrier aggregation (:class:`CaInfo`, ``docs/specs/carrier_aggregation.md``); ``None`` with one carrier.
+    # PT: Agregação de portadoras (:class:`CaInfo`, ``docs/specs/carrier_aggregation.md``); ``None`` com uma
+    # portadora.
+    ca: CaInfo | None = None
 
     def __post_init__(self) -> None:
         if self.ul is not None:

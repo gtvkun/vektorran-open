@@ -105,7 +105,8 @@ If the integrator bumps to 1.9, the cards of the new components may add `interfa
   original PRBs wherever these lie.
 - SLA checks use the framework EWMA throughput and the HOL delay at scheduling time (not packet delays); EWMAs
   need a warm-up.
-- Slicing together with carrier aggregation: see the note after the merge with `main` below.
+- Slicing together with carrier aggregation (`carriers:`) is rejected at load time (both `slicing:` and a direct
+  `mac.scheduler: sliced`): the hook wraps only the PCell scheduler, and per-CC budgets are not specified yet.
 - An RB kept by a metric pass and trimmed later is not re-offered by the base `MetricScheduler`; inside a small
   region this leaves a PRB idle in rare slots (same behaviour as the plain scheduler restricted to those PRBs).
 - TS 28.541 / TS 23.003 section numbers are marked "to be confirmed" in the docs and cards.

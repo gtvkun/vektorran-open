@@ -109,6 +109,20 @@ _NRB_FR2: dict[int, dict[float, int]] = {
 }
 
 
+def tabulated_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int | None:
+    """N_RB of TS 38.101-1/-2 Table 5.3.2-1 for a channel bandwidth/SCS (FR by ``fc_ghz`` > 7.125 GHz), or
+    ``None`` when the combination is not in the table.
+
+    PT-BR: N_RB da Tabela 5.3.2-1 da TS 38.101-1/-2 para uma largura de banda de canal/SCS (FR por ``fc_ghz`` >
+    7,125 GHz), ou ``None`` quando a combinação não está na tabela.
+    """
+    table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
+    n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
+    if n is None:
+        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))
+    return None if n is None else int(n)
+
+
 def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     """N_RB for a channel bandwidth/SCS (3GPP tables); falls back to a 90 % occupancy
     estimate when the combination is not tabulated.
@@ -116,12 +130,9 @@ def max_n_rb(bandwidth_mhz: float, scs_khz: float, fc_ghz: float) -> int:
     PT-BR: N_RB para uma largura de banda de canal/SCS (tabelas da 3GPP); recai numa estimativa de 90 % de ocupação
     quando a combinação não está tabelada.
     """
-    table = _NRB_FR2 if fc_ghz > 7.125 else _NRB_FR1
-    n = table.get(int(scs_khz), {}).get(float(bandwidth_mhz))
-    if n is None:
-        n = table.get(int(scs_khz), {}).get(int(bandwidth_mhz))
+    n = tabulated_n_rb(bandwidth_mhz, scs_khz, fc_ghz)
     if n is not None:
-        return int(n)
+        return n
     return max(1, math.floor(0.9 * bandwidth_mhz * 1e6 / (12 * scs_khz * 1e3)))
 
 
@@ -645,6 +656,95 @@ class SlicingConfig(_Section):
 # PT: ---------------------------------------------------------- FIM FATIAMENTO
 
 
+# ------------------------------------------------- BEGIN CA (docs/specs/carrier_aggregation.md)
+# PT: -------------------------------------------- INÍCIO CA (docs/specs/carrier_aggregation.md)
+#: Per-CC component choices that default to the PCell's (``phy.*``, ``mac.scheduler``, ``channel.fading``).
+# PT: Escolhas de componente por CC cujo padrão é a da PCell (``phy.*``, ``mac.scheduler``, ``channel.fading``).
+CC_COMPONENT_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("fading", "channel.fading", "fading"),
+    ("csi", "phy.csi", "csi"),
+    ("link_abstraction", "phy.link_abstraction", "link_abstraction"),
+    ("link_adaptation", "phy.link_adaptation", "link_adaptation"),
+    ("harq", "phy.harq", "harq"),
+    ("scheduler", "mac.scheduler", "scheduler"),
+)
+
+
+class ComponentCarrierConfig(_Section):
+    """One secondary component carrier (SCell) of the ``carriers:`` section
+    (``docs/specs/carrier_aggregation.md`` §3). It is co-located with the PCell (same sites, sectors and
+    antennas, TS 36.300 Annex J scenarios 1/2); pathloss uses ``fc_ghz``. Component sections left at
+    ``None`` take the PCell's choice (a *new* instance with the same spec).
+
+    PT-BR: Uma portadora componente secundária (SCell) da seção ``carriers:``
+    (``docs/specs/carrier_aggregation.md`` §3). Ela é co-localizada com a PCell (mesmos sítios, setores e antenas,
+    cenários 1/2 do Anexo J da TS 36.300); a perda de percurso usa ``fc_ghz``. Seções de componente deixadas em
+    ``None`` usam a escolha da PCell (uma instância *nova* com a mesma spec).
+    """
+
+    name: str | None = Field(None, description="Label of the CC (default: scell<k>).")
+    fc_ghz: float = Field(..., gt=0, description="Carrier frequency of the CC [GHz].")
+    bandwidth_mhz: float = Field(20.0, gt=0, description="Channel bandwidth of the CC [MHz].")
+    n_rb: int | None = Field(None, ge=1, description="RBs; derived from bandwidth/SCS (TS 38.101-1/-2) if omitted.")
+    numerology: int | None = Field(
+        None, ge=0, le=6, description="Numerology of the CC; must equal simulation.numerology (None = the same)."
+    )
+    bs_tx_power_dbm: float | None = Field(
+        None,
+        ge=-30.0,
+        le=80.0,
+        description="Total BS power on this CC [dBm] (power_split: per_cc only); None = carrier's.",
+    )
+    ue_noise_figure_db: float | None = Field(
+        None, ge=0, description="UE noise figure on this CC [dB]; None = carrier's."
+    )
+    fading: ComponentSpec | None = None
+    csi: ComponentSpec | None = None
+    link_abstraction: ComponentSpec | None = None
+    link_adaptation: ComponentSpec | None = None
+    harq: ComponentSpec | None = None
+    scheduler: ComponentSpec | None = None
+
+
+class CarrierAggregationConfig(_Section):
+    """Carrier aggregation section (``docs/specs/carrier_aggregation.md``). The base ``carrier:`` /
+    ``phy:`` / ``mac:`` sections are the PCell (CC 0); ``secondary`` lists the SCells. ``None`` (default)
+    = single carrier: the engine runs the unchanged (bit-exact) path.
+
+    PT-BR: Seção de agregação de portadoras (``docs/specs/carrier_aggregation.md``). As seções base ``carrier:`` /
+    ``phy:`` / ``mac:`` são a PCell (CC 0); ``secondary`` lista as SCells. ``None`` (padrão) = portadora única: o
+    motor roda o caminho inalterado (idêntico bit a bit).
+    """
+
+    secondary: list[ComponentCarrierConfig] = Field(
+        ..., min_length=1, max_length=15, description="SCells (CC 1..K-1); at most 16 serving cells in all."
+    )
+    policy: Literal["independent", "cross_cc_pf"] = Field(
+        "independent",
+        description=(
+            "Cross-CC scheduling: independent (per-CC EWMA in ctx.avg_tput_bps) or cross_cc_pf (every CC sees the "
+            "EWMA of the throughput aggregated over all CCs; Wang et al., IEEE TWC 2010)."
+        ),
+    )
+    max_ccs_per_ue: int | None = Field(
+        None, ge=1, le=16, description="UE capability: serving cells per CA-capable UE (None = every CC)."
+    )
+    capable_fraction: float = Field(
+        1.0, ge=0.0, le=1.0, description="Fraction of CA-capable UEs; the others use the PCell only."
+    )
+    power_split: Literal["per_cc", "shared"] = Field(
+        "per_cc",
+        description=(
+            "BS power over the CCs: per_cc (every CC has the full carrier power or its own bs_tx_power_dbm, "
+            "separate power amplifiers) or shared (one budget: P_k = P_cell·BW_k/ΣBW, PCell included)."
+        ),
+    )
+
+
+# ---------------------------------------------------------------- END CA
+# PT: ---------------------------------------------------------- FIM CA
+
+
 DEFAULT_UE_FIELDS = ["served_bits", "n_rb", "sinr_eff_db", "wideband_sinr_db", "serving_cell"]
 DEFAULT_CELL_FIELDS = ["rb_used", "served_bits"]
 
@@ -738,6 +838,11 @@ class ScenarioConfig(_Section):
     # BEGIN SLICING / PT: INÍCIO FATIAMENTO
     slicing: SlicingConfig | None = Field(None, description="RAN slicing (docs/specs/slicing.md).")
     # END SLICING / PT: FIM FATIAMENTO
+    # BEGIN CA / PT: INÍCIO CA
+    carriers: CarrierAggregationConfig | None = Field(
+        None, description="Carrier aggregation: secondary CCs and cross-CC policy (docs/specs/carrier_aggregation.md)."
+    )
+    # END CA / PT: FIM CA
     rl: dict[str, Any] = Field(
         default_factory=dict,
         description=(
@@ -768,18 +873,92 @@ class ScenarioConfig(_Section):
                 warnings.warn("slicing: with link: both only the downlink is sliced", UserWarning, stacklevel=2)
             if self.mac.scheduler.name == "sliced":
                 raise ValueError("slicing: give the slices either in the slicing: section or as mac.scheduler: sliced")
+            if self.carriers is not None:  # not combined yet / PT: ainda não combinados
+                raise ValueError("slicing: not supported together with carrier aggregation (carriers:)")
             for i, sl in enumerate(self.slicing.slices):
                 if sl.scheduler is not None:
                     _validate_spec(sl.scheduler, "scheduler", f"slicing.slices[{i}].scheduler")
                     _check_slice_scheduler(sl.scheduler.name, f"slicing.slices[{i}].scheduler")
                 else:
                     _check_slice_scheduler(self.mac.scheduler.name, f"mac.scheduler (scheduler of slice {sl.name!r})")
+        if self.carriers is not None and self.mac.scheduler.name == "sliced":  # slicing x CA / PT: fatiamento x CA
+            raise ValueError("mac.scheduler: sliced is not supported together with carrier aggregation (carriers:)")
+        if self.carriers is not None:  # CA: per-CC choices and numerology / PT: CA: escolhas por CC e numerologia
+            self._resolve_carriers(self.carriers)
         if self.channel.scenario is not None:
             from vektorran.core import scenarios as scn
 
             if scn.canonical(self.channel.scenario) is None:
                 raise ValueError(f"channel.scenario {self.channel.scenario!r} unknown; known: {sorted(scn.ALIASES)}")
         return self
+
+    def _resolve_carriers(self, ca: CarrierAggregationConfig) -> None:
+        """Validate the SCells (``docs/specs/carrier_aggregation.md`` §3): same numerology as the PCell (one slot
+        grid); unique names; no two CCs (PCell included) whose channels ``[fc − BW/2, fc + BW/2]`` overlap
+        (adjacent is allowed); ``n_rb`` derived from or at most the N_RB of TS 38.101-1/-2 Table 5.3.2-1 (a
+        bandwidth/SCS outside that table warns and is bounded by ``⌊BW/(12·SCS)⌋``); ``bs_tx_power_dbm`` only with
+        ``power_split: per_cc``; a warning when ``max_ccs_per_ue`` leaves SCells unused; valid component specs.
+
+        PT-BR: Valida as SCells (``docs/specs/carrier_aggregation.md`` §3): mesma numerologia da PCell (uma grade de
+        slots); nomes únicos; nenhuma dupla de CCs (PCell incluída) cujos canais ``[fc − BW/2, fc + BW/2]`` se
+        sobreponham (adjacentes são permitidos); ``n_rb`` derivado do, ou no máximo o, N_RB da Tabela 5.3.2-1 da
+        TS 38.101-1/-2 (uma banda/SCS fora da tabela gera aviso e é limitada por ``⌊BW/(12·SCS)⌋``);
+        ``bs_tx_power_dbm`` só com ``power_split: per_cc``; um aviso quando ``max_ccs_per_ue`` deixa SCells sem uso;
+        specs de componente válidas.
+        """
+        mu = int(self.simulation.numerology or 0)
+        scs = float(self.simulation.scs_khz or 15)
+        names: set[str] = set()
+        bands = [("PCell", self.carrier.fc_ghz, self.carrier.bandwidth_mhz)]
+        for i, cc in enumerate(ca.secondary):
+            where = f"carriers.secondary[{i}]"
+            if cc.numerology is not None and cc.numerology != mu:
+                raise ValueError(
+                    f"{where}.numerology={cc.numerology} != simulation.numerology={mu}: "
+                    "component carriers with different numerologies are not supported (one slot grid)"
+                )
+            name = cc.name or f"scell{i + 1}"
+            if name in names:
+                raise ValueError(f"{where}.name={name!r}: duplicate component-carrier name")
+            names.add(name)
+            bands.append((where, cc.fc_ghz, cc.bandwidth_mhz))
+            n_tab = tabulated_n_rb(cc.bandwidth_mhz, scs, cc.fc_ghz)
+            if n_tab is None:
+                warnings.warn(
+                    f"{where}: bandwidth {cc.bandwidth_mhz} MHz with SCS {scs:g} kHz is not a channel bandwidth of "
+                    "TS 38.101-1/-2 Table 5.3.2-1; n_rb is estimated",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            n_max = n_tab if n_tab is not None else max(1, math.floor(cc.bandwidth_mhz * 1e3 / (12 * scs)))
+            if cc.n_rb is None:
+                cc.n_rb = max_n_rb(cc.bandwidth_mhz, scs, cc.fc_ghz)
+            elif cc.n_rb > n_max:
+                raise ValueError(
+                    f"{where}.n_rb={cc.n_rb} exceeds N_RB={n_max} of {cc.bandwidth_mhz} MHz at SCS {scs:g} kHz "
+                    "(TS 38.101-1/-2 Table 5.3.2-1)"
+                )
+            if ca.power_split == "shared" and cc.bs_tx_power_dbm is not None:
+                raise ValueError(f"{where}.bs_tx_power_dbm is set but carriers.power_split is 'shared'")
+            for field_name, _, kind in CC_COMPONENT_FIELDS:
+                spec = getattr(cc, field_name)
+                if spec is not None:
+                    _validate_spec(spec, kind, f"{where}.{field_name}")
+        for a in range(len(bands)):
+            for b in range(a + 1, len(bands)):
+                (na, fa, wa), (nb, fb, wb) = bands[a], bands[b]
+                if abs(fa - fb) * 1e3 < (wa + wb) / 2.0 - 1e-9:  # MHz; adjacent channels touch / PT: adjacentes
+                    raise ValueError(
+                        f"carriers: the channels of {na} ({fa} GHz, {wa} MHz) and {nb} ({fb} GHz, {wb} MHz) overlap"
+                    )
+        n_cc = 1 + len(ca.secondary)
+        if ca.max_ccs_per_ue is not None and ca.max_ccs_per_ue < n_cc:
+            warnings.warn(
+                f"carriers.max_ccs_per_ue={ca.max_ccs_per_ue} < {n_cc} CCs: SCells {ca.max_ccs_per_ue}..{n_cc - 1} "
+                "serve no UE but are still simulated",
+                UserWarning,
+                stacklevel=2,
+            )
 
     # ------------------------------------------------------------------ helpers / auxiliares
     def get_path(self, dotted: str) -> Any:
@@ -835,6 +1014,8 @@ class ScenarioConfig(_Section):
             d.pop("ris", None)
         if d.get("slicing") is None:  # slicing key only when used / PT: chave de fatiamento só quando usada
             d.pop("slicing", None)
+        if d.get("carriers") is None:  # CA key only when used / PT: chave de CA só quando usada
+            d.pop("carriers", None)
         return d
 
     def to_yaml(self) -> str:

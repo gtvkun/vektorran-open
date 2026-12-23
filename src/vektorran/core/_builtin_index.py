@@ -149,6 +149,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
     },
     "metric": {
         "bler": "vektorran.metrics.basic:BlerMetric",
+        "carrier_aggregation": "vektorran.ca.metrics:CarrierAggregationMetric",
         "handover": "vektorran.rrm.metrics:HandoverMetric",
         "jain": "vektorran.metrics.basic:JainMetric",
         "sinr": "vektorran.metrics.basic:SinrMetric",
@@ -221,5 +222,8 @@ ALIASES: dict[str, dict[str, str]] = {
         "maxci": "max_ci",
         "pf": "proportional_fair",
         "rr": "round_robin",
+    },
+    "metric": {
+        "ca": "carrier_aggregation",
     },
 }

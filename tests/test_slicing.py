@@ -683,3 +683,13 @@ def test_study_jobs_with_and_without_slicing():
     )
     assert jobs[0]["config"]["slicing"]["slices"][0]["name"] == "a"
     assert load_scenario(jobs[0]["config"]).slicing is not None
+
+
+def test_slicing_with_carrier_aggregation_rejected():
+    ca = {"secondary": [{"fc_ghz": 3.5, "bandwidth_mhz": 20.0}]}
+    with pytest.raises(ValueError, match="carrier aggregation"):
+        load_scenario("minimal", {"carriers": ca, "slicing": {"slices": [{"name": "a"}]}})
+    with pytest.raises(ValueError, match="carrier aggregation"):
+        load_scenario(
+            "minimal", {"carriers": ca, "mac.scheduler": {"name": "sliced", "params": {"slices": [{"name": "a"}]}}}
+        )

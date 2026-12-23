@@ -257,10 +257,13 @@ class GbrDeficitReward(RewardTerm):
 class BlerReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
         u = self._ues(report, view)
-        s = np.asarray(report.ue["scheduled"], dtype=bool)[u]
-        if not s.any():
+        # carrier aggregation: the TBs of every CC / PT: agregação de portadoras: os TBs de toda CC
+        reps = report.extra.get("cc_reports") or (report,)
+        nack = [~np.asarray(r.ue["ack"], dtype=bool)[u][np.asarray(r.ue["scheduled"], dtype=bool)[u]] for r in reps]
+        n = sum(x.size for x in nack)
+        if not n:
             return 0.0
-        return -float(np.mean(~np.asarray(report.ue["ack"], dtype=bool)[u][s]))
+        return -float(sum(int(x.sum()) for x in nack) / n)
 
 
 @register(

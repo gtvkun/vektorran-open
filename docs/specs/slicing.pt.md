@@ -61,7 +61,8 @@ Validação, além da tabela:
 - em `Simulator.reset`, quando o sistema é conhecido: índices de UE abaixo de `n_ues`, nomes de grupos de tráfego
   do modelo `mix` e índices de grupo no intervalo;
 - no primeiro slot, um aviso quando um mapeamento `groups` / `five_qi` não casa com nenhum UE;
-- `link: ul` é rejeitado; com `link: both` só o downlink é fatiado (aviso).
+- `link: ul` é rejeitado; com `link: both` só o downlink é fatiado (aviso). Fatiamento junto com agregação de
+  portadoras (`carriers:`) é rejeitado por enquanto.
 
 Um UE que nenhuma fatia mapeia vai para `default_slice`. Quando `default_slice` não é dado, ele vai para a primeira
 fatia sem mapeamento, ou então para a primeira fatia. O mapeamento é avaliado a cada slot, então grupos de tráfego

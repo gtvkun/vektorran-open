@@ -61,7 +61,8 @@ Validation, beyond the table:
 - at `Simulator.reset`, when the system is known: UE indices below `n_ues`, traffic group names of the `mix`
   model and group indices in range;
 - at the first slot, a warning when a `groups` / `five_qi` mapping matches no UE;
-- `link: ul` is rejected; with `link: both` only the downlink is sliced (warning).
+- `link: ul` is rejected; with `link: both` only the downlink is sliced (warning). Slicing together with
+  carrier aggregation (`carriers:`) is rejected for now.
 
 A UE that no slice maps goes to `default_slice`. When `default_slice` is not set, it goes to the first slice
 without a mapping, or else to the first slice. The mapping is evaluated every slot, so traffic groups that are
