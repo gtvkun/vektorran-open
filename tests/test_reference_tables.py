@@ -115,6 +115,7 @@ def test_tr37910_oh1_gives_n_re_overhead():
         # the rounded value matches its expression / PT: o valor arredondado bate com a sua expressão
         assert re.fullmatch(r"[\d\s.*/+-]+", r["expression"]), r  # digits and operators only
         # PT: só dígitos e operadores
+        assert "**" not in r["expression"], r  # no power operator / PT: sem operador de potência
         expr = eval(r["expression"], {"__builtins__": {}}, {})
         assert float(r["re_per_prb_per_slot"]) == pytest.approx(expr, abs=0.005), r
     total = sum(float(r["re_per_prb_per_slot"]) for r in rows)

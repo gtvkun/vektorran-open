@@ -75,7 +75,7 @@ conferidos estão na página [Conferência com as normas](standards_check.md).
 | 3GPP TR 38.838, *Study on XR evaluations for NR* | V17.0.0 | §5.1, 5.3, 5.4, 7.2.2 | O modelo de tráfego de vídeo de realidade estendida (XR). | [pasta 38.838](https://www.3gpp.org/ftp/Specs/archive/38_series/38.838/) |
 | 3GPP TS 28.312, *Intent driven management services for mobile networks* | V18.6.0 | título e conceitos | Terminologia da interface de LLM / intenção. | [pasta 28.312](https://www.3gpp.org/ftp/Specs/archive/28_series/28.312/) |
 | 3GPP R1-031303 (RAN1#35, Ericsson), *System-level evaluation of OFDM – further considerations* | como submetida (2003) | fórmula do EESM | A opção de abstração de enlace por mapeamento de SINR efetiva (EESM). | [pasta Docs da TSGR1_35](https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/TSGR1_35/Docs/) |
-| Relatório ITU-R M.2135-1 | M.2135-1 | Anexo 2, Tab. A2-1 (VoIP) | O modelo de tráfego VoIP. | [página da ITU](https://www.itu.int/pub/R-REP-M.2135) |
+| Relatório ITU-R M.2135-1 | M.2135-1 | Anexo 2, Tab. A2-1 (VoIP) | O modelo de tráfego VoIP. | [página da ITU](https://www.itu.int/pub/R-REP-M.2135-2009) |
 
 As fontes que não são documentos da 3GPP ou da ITU (IEEE 802.16m EMD, NGMN, artigos de periódicos)
 estão listadas, com os itens que sustentam, na página [Conferência com as normas](standards_check.md).

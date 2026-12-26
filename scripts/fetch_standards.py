@@ -286,7 +286,9 @@ def fetch(entry: Entry, dest: Path, *, timeout: float = TIMEOUT_S, log=print) ->
     if entry.url is None or entry.filename is None:
         raise FetchError(f"{entry.id}: no direct URL (manual download, see --list)")
     check_url(entry.url)
-    if os.path.basename(urllib.parse.urlsplit(entry.url).path) != entry.filename or "/" in entry.filename:
+    url_name = os.path.basename(urllib.parse.urlsplit(entry.url).path)
+    bare = Path(entry.filename).name == entry.filename and ".." not in entry.filename
+    if url_name != entry.filename or not bare:
         raise FetchError(f"{entry.id}: file name does not match the URL")
     dest.mkdir(parents=True, exist_ok=True)
     lock = load_lock(dest)
