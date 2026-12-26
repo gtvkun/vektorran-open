@@ -472,11 +472,21 @@ def ks_one_sigma(ref: dict) -> float:
     from the mean reference CDF: s(p50) · 0.8 / (x̄(p90) − x̄(p10)). It is the KS that a company one
     standard deviation away from the mean would get, used to express a KS miss in units of the
     spread between the reference companies (docs/validation.md §2.1 item 11).
+    0.8 / (x̄(p90) − x̄(p10)) is the mean CDF density between p10 and p90, not its peak (about 22 %
+    lower for a Gaussian), so the result is an under-estimate and KS / ks_one_sigma is
+    conservative (over-stated). It ignores the sampling noise of our own run (10 drops: KS ±0.01)
+    and the small number of companies (5 at InH 60 GHz), and is not meaningful when the companies
+    agree more closely than that noise.
 
     PT-BR: Distância KS de uma CDF deslocada de um desvio-padrão entre empresas (tomado na mediana)
     em relação à CDF média de referência: s(p50) · 0,8 / (x̄(p90) − x̄(p10)). É o KS que uma empresa a
     um desvio-padrão da média teria; serve para exprimir uma falha de KS em unidades da dispersão
-    entre as empresas de referência (docs/validation.md §2.1 item 11)."""
+    entre as empresas de referência (docs/validation.md §2.1 item 11). 0,8 / (x̄(p90) − x̄(p10)) é a
+    densidade média da CDF entre p10 e p90, não o seu pico (cerca de 22 % menor para uma
+    gaussiana), então o resultado é subestimado e KS / ks_one_sigma é conservador (superestimado).
+    Ignora o ruído de amostragem da nossa rodada (10 drops: KS ±0,01) e o número pequeno de
+    empresas (5 em InH 60 GHz), e não tem sentido quando as empresas concordam mais do que esse
+    ruído."""
     m = lambda q: float(np.interp(q, ref["p"], ref["mean"]))  # noqa: E731
     return float(np.interp(50.0, ref["p"], ref["std"])) * 0.8 / abs(m(90.0) - m(10.0))
 

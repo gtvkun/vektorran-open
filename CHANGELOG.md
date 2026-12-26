@@ -65,9 +65,9 @@ release is in the release notes page of the documentation.
   6/30/70 GHz and ZSD at 6/30 GHz; ZSA stays 0.04–0.07 dex low (open). docs/validation.md §2.1 item 7.
 - §7.8.2 follow-up (docs/validation.md §2.1 item 11): `validation/calibrate_full.py --sigma-report VARIANT`
   and `ks_one_sigma` express a KS miss in across-company standard deviations of R1-165975. With
-  `2016_sf_indep`, the UMi ZSA, InH DS 60 GHz, InH ZSD 60/70 GHz and InH config-2 σ2 and σ1/σ2 misses are
-  0.9–1.8 standard deviations, i.e. within the spread of the reference companies (σ2 also depends on the reading
-  of Ω_UT,β). UMa/UMi config 2 was run with `2016_sf_indep` (all pass except UMa 6 GHz σ2, KS 0.056).
+  `2016_sf_indep`, the UMi ZSA misses are 0.91–1.15 standard deviations and the InH DS 60 GHz, ZSD 60/70 GHz
+  and config-2 σ2 and σ1/σ2 misses 1.05–1.84 (marginal: consistent with the spread of the reference companies,
+  not proven; σ2 also depends on the reading of Ω_UT,β). UMa/UMi config 2 was run with `2016_sf_indep` (all pass except UMa 6 GHz σ2, KS 0.056).
 - Calibration probe `los_zenith_scaling` of `fading/stochastic_38901` (default `true` = standard; `false` uses
   C_θ^NLOS for LOS links) and variant `2016_sf_indep_cnlos`. Tested for the InH ZSA offset and rejected (it
   breaks ZSD). Simulations are unchanged.
@@ -129,8 +129,10 @@ release is in the release notes page of the documentation.
 - Carrier aggregation, slicing and beam management cannot be combined with one another yet, and carrier
   aggregation and beam management also reject `ris:` (all rejected at validation).
 - TR 38.901 §7.8.2: with the default V17 tables the InH angle spreads do not pass; the TR 38.900 V14.0.0 InH
-  set (`2016_sf_indep`) explains DS/ASD/ASA/ZSD, but InH ZSA stays 0.04–0.07 dex low (1.3–2.2 across-company
-  standard deviations; cause not identified) and InH 6 GHz config-2 σ1 misses KS (2.1 standard deviations). Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
+  set (`2016_sf_indep`) explains DS/ASD/ASA/ZSD, but InH ZSA stays 0.04–0.07 dex low (1.32–2.20
+  across-company standard deviations; cause not identified) and InH 6 GHz config-2 σ1 misses KS (2.13). The
+  InH DS 60 GHz, ZSD 60/70 GHz and config-2 σ2, σ1/σ2 KS misses are marginal (1.05–1.84). Most campaigns use
+  10 drops (KS values near 0.05 are within sampling noise).
 - Link-abstraction validation does not cover code rates below 1/5 (the Sionna 2.2.1 LDPC encoder rejects them)
   nor sizes of 32 PRB or more.
 
