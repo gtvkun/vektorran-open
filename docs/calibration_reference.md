@@ -150,6 +150,6 @@ data rate 100 / 50 Mbit/s in Dense Urban (§4.3); area traffic capacity 10 Mbit/
 
 ITU-R M.2412-0 sets the evaluation configurations (test environments, antennas, bandwidths)
 but gives no reference CDFs. These requirements need a full system-level run (PHY/MAC) and
-are not part of the large-scale calibration. A system-level IMT-2020 calibration
-reference (3GPP TR 37.910 / the RAN1 IMT-2020 self-evaluation calibration) is not digitized
-yet.
+are not part of the large-scale calibration. The full-buffer evaluation against these
+requirements, with the 3GPP TR 37.910 NR results as reference ranges, is on the
+[IMT-2020 evaluation](imt2020.md) page.

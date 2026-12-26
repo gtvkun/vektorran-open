@@ -64,6 +64,7 @@ plugins:
             Interfaces v1.9: Interfaces v1.9
             Calibration reference: Referência de calibração
             Validation: Validação
+            IMT-2020 evaluation: Avaliação IMT-2020
             Benchmarks: Benchmarks
             DRL scheduler benchmark: Benchmark de escalonadores DRL
             FAQ: Perguntas frequentes
@@ -118,6 +119,7 @@ nav:
   - Interfaces v1.9: INTERFACES.md
   - Calibration reference: calibration_reference.md
   - Validation: validation.md
+  - IMT-2020 evaluation: imt2020.md
   - Benchmarks: benchmarks.md
   - DRL scheduler benchmark: benchmark_drl.md
   - FAQ: faq.md
