@@ -64,3 +64,32 @@ def test_smoke_evaluation(env):
     assert 0.0 < r["avg_se"] < 52 * 144 * 2 * 7.41 / 1e-3 / 10e6
     assert set(r["geometry_pct"]) == {"coupling_gain_db", "geometry_sinr_db"}
     assert np.isfinite(r["geometry_pct"]["geometry_sinr_db"]["p50"])
+
+
+def test_bit_counter_and_se_definitions():
+    """Synthetic reports: warm-up slots are skipped, r_i = R_i / (T · W) and SE_avg divides by M.
+
+    PT-BR: Relatórios sintéticos: os slots de aquecimento são ignorados, r_i = R_i / (T · W) e SE_avg divide
+    por M.
+    """
+    from types import SimpleNamespace
+
+    ctr = ev._BitCounter(n_ues=3, warmup=2)
+    for _ in range(5):  # 2 warm-up + 3 measured slots / PT: 2 de aquecimento + 3 medidos
+        ctr.on_slot(SimpleNamespace(ue={"served_bits": np.array([1000.0, 2000.0, 0.0])}))
+    assert ctr.measured == 3
+    np.testing.assert_allclose(ctr.bits, [3000.0, 6000.0, 0.0])
+    t_s, w_hz = 3 * 1e-3, 10e6  # 3 slots of 1 ms, 10 MHz / PT: 3 slots de 1 ms, 10 MHz
+    se_u, se_avg = ev.spectral_efficiency(ctr.bits, t_s, w_hz, n_trxp=2)
+    np.testing.assert_allclose(se_u, [0.1, 0.2, 0.0])  # 3000 bit / (3 ms · 10 MHz) = 0.1
+    # PT: 3000 bit / (3 ms · 10 MHz) = 0,1
+    assert se_avg == pytest.approx(0.15)  # (0.1 + 0.2 + 0) / M, M = 2 / PT: (0,1 + 0,2 + 0) / M, M = 2
+
+
+def test_warmup_must_be_shorter_than_drop():
+    """``evaluate`` rejects warmup >= slots (no measured slot).
+
+    PT-BR: ``evaluate`` rejeita warmup >= slots (nenhum slot medido).
+    """
+    with pytest.raises(ValueError):
+        ev.evaluate("inh", drops=1, slots=10, warmup=10, smoke=True)

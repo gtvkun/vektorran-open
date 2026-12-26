@@ -193,6 +193,15 @@ class _BitCounter:
             self.measured += 1
 
 
+def spectral_efficiency(bits: np.ndarray, t_s: float, w_hz: float, n_trxp: int) -> tuple[np.ndarray, float]:
+    """Per-UE SE r_i = R_i / (T · W) (§7.1.2) and the drop's average SE sum_i R_i / (T · W · M) (§7.1.1).
+
+    PT-BR: SE por UE r_i = R_i / (T · W) (§7.1.2) e a SE média do drop soma_i R_i / (T · W · M) (§7.1.1).
+    """
+    se_u = np.asarray(bits, dtype=float) / (t_s * w_hz)
+    return se_u, float(se_u.sum() / n_trxp)
+
+
 def geometry(sim, env: Environment) -> dict[str, np.ndarray]:
     """Coupling gain and wideband geometry SINR of the serving TRxP (all TRxPs at full power) of the drop.
 
@@ -231,6 +240,8 @@ def evaluate(
     """
     from vektorran.core.engine import Simulator
 
+    if not 0 <= warmup < slots:
+        raise ValueError(f"need 0 <= warmup < slots, got warmup={warmup}, slots={slots}")
     env = ENVIRONMENTS[env_name]
     ov = overrides(env, n_tx=n_tx, n_rx=n_rx, layers=layers, n_re=n_re, mu_users=mu_users, smoke=smoke)
     t0 = time.perf_counter()
@@ -250,9 +261,9 @@ def evaluate(
         sim.run(slots)
         sim.remove_observer(ctr)
         t_meas = ctr.measured * sim.info.slot_duration_s
-        se_u = ctr.bits / (t_meas * w_hz)  # R_i / (T · W), §7.1.2 / PT: R_i / (T · W), §7.1.2
+        se_u, se_c = spectral_efficiency(ctr.bits, t_meas, w_hz, n_cells)
         se_user.append(se_u)
-        se_cell.append(float(se_u.sum() / n_cells))  # §7.1.1 per drop / PT: §7.1.1 por drop
+        se_cell.append(se_c)
         if verbose:
             print(
                 f"  [{env_name}] drop {d + 1}/{drops} seed {seed + d}: SE_avg {se_cell[-1]:.3f}, "
@@ -295,6 +306,11 @@ def evaluate(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: run the selected environments and print the M.2410 comparison table.
+
+    PT-BR: Ponto de entrada de linha de comando: roda os ambientes escolhidos e imprime a tabela de comparação
+    com a M.2410.
+    """
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("envs", nargs="*", help=f"any of {list(ENVIRONMENTS)} (default: all three)")
     ap.add_argument("--drops", type=int, default=10)
@@ -309,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--smoke", action="store_true", help="tiny layout (CI)")
     ap.add_argument("--json", help="write the results to this JSON file")
     a = ap.parse_args(argv)
+    if not 0 <= a.warmup < a.slots:
+        ap.error(f"need 0 <= --warmup < --slots (got {a.warmup}, {a.slots})")
     envs = a.envs or list(ENVIRONMENTS)
     bad = [e for e in envs if e not in ENVIRONMENTS]
     if bad:
