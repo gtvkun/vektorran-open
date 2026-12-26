@@ -1,0 +1,34 @@
+environment,parameter,value,unit,script_field,document,version,table_clause,page,note
+dense_urban,carrier_frequency,4,GHz,ENVIRONMENTS.dense_urban.fc_ghz,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,bs_tx_power_per_trxp,41,dBm,ENVIRONMENTS.dense_urban.tx_power_dbm,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,for a 10 MHz carrier
+dense_urban,inter_site_distance,200,m,ENVIRONMENTS.dense_urban.deployment.params.isd_m,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,macro layer only
+dense_urban,ues_per_trxp,10,UE,ENVIRONMENTS.dense_urban.deployment.params.ue_per_cell,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,bs_element_gain,8,dBi,ENVIRONMENTS.dense_urban.g_max_dbi,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,ue_speed_indoor,3,km/h,ENVIRONMENTS.dense_urban.speed_indoor_kmh,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,ue_speed_in_car,30,km/h,ENVIRONMENTS.dense_urban.speed_outdoor_kmh,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,ue_noise_figure,7,dB,UE_NOISE_FIGURE_DB,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,
+dense_urban,fdd_dl_bandwidth,10,MHz,BANDWIDTH_MHZ,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,10+10 MHz FDD option; only the DL carrier is simulated
+dense_urban,bs_height,25,m,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,as listed in docs/imt2020.md section 2 (deployment default)
+dense_urban,indoor_ue_ratio,80,%,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,as listed in docs/imt2020.md section 2; the rest in car
+dense_urban,o2i_high_loss_ratio,20,%,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5b (configuration A),,as listed in docs/imt2020.md section 2
+inh,carrier_frequency,4,GHz,ENVIRONMENTS.inh.fc_ghz,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,
+inh,bs_tx_power_per_trxp,21,dBm,ENVIRONMENTS.inh.tx_power_dbm,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,for a 10 MHz carrier
+inh,ues_per_trxp,10,UE,ENVIRONMENTS.inh.deployment.params.ue_per_cell,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,
+inh,ue_height,1.5,m,ENVIRONMENTS.inh.deployment.params.h_ut_m,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,
+inh,bs_element_gain,5,dBi,ENVIRONMENTS.inh.g_max_dbi,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,
+inh,ue_speed_indoor,3,km/h,ENVIRONMENTS.inh.speed_indoor_kmh,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,all UEs indoor
+inh,ue_noise_figure,7,dB,UE_NOISE_FIGURE_DB,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,
+inh,fdd_dl_bandwidth,10,MHz,BANDWIDTH_MHZ,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,10+10 MHz FDD option; only the DL carrier is simulated
+inh,bs_height,3,m,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,as listed in docs/imt2020.md section 2 (deployment default)
+inh,indoor_ue_ratio,100,%,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5a (configuration A),,as listed in docs/imt2020.md section 2
+rural,carrier_frequency,0.7,GHz,ENVIRONMENTS.rural.fc_ghz,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,bs_tx_power_per_trxp,46,dBm,ENVIRONMENTS.rural.tx_power_dbm,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,for a 10 MHz carrier
+rural,inter_site_distance,1732,m,ENVIRONMENTS.rural.deployment.params.isd_m,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,ues_per_trxp,10,UE,ENVIRONMENTS.rural.deployment.params.ue_per_cell,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,bs_element_gain,8,dBi,ENVIRONMENTS.rural.g_max_dbi,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,ue_speed_indoor,3,km/h,ENVIRONMENTS.rural.speed_indoor_kmh,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,ue_speed_in_car,120,km/h,ENVIRONMENTS.rural.speed_outdoor_kmh,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,ue_noise_figure,7,dB,UE_NOISE_FIGURE_DB,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,
+rural,fdd_dl_bandwidth,10,MHz,BANDWIDTH_MHZ,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,10+10 MHz FDD option; only the DL carrier is simulated
+rural,bs_height,35,m,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,as listed in docs/imt2020.md section 2 (deployment default)
+rural,indoor_ue_ratio,50,%,,Report ITU-R M.2412,M.2412-0 (10/2017),Table 5c (configuration A),,as listed in docs/imt2020.md section 2; the rest in car

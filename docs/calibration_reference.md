@@ -4,6 +4,8 @@ Public reference numbers used by `scripts/calibrate.py` and `tests/calibration/`
 [calibration](specs/calibration.md)). Every value below comes from a public document cited
 next to it. No simulator code or data from any other simulator was used.
 
+Versions, sections and official download links of every standard used here, and the reference values as CSV with their source: [Standards used](standards.md) and `validation/reference/`.
+
 ## 1. TR 38.901 §7.8.1 large-scale calibration (3GPP R1-165974)
 
 **Source.** 3GPP TSG RAN WG1 #85 (Nanjing, May 2016), **R1-165974**, Samsung, *"E-mail

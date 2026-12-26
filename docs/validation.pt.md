@@ -8,6 +8,8 @@ está documentada em [Referência de calibração](calibration_reference.md). A 
 espectral IMT-2020 (ITU-R M.2412 / M.2410, com os resultados de NR da 3GPP TR 37.910 como faixas de
 referência) tem página própria, [Avaliação IMT-2020](imt2020.md).
 
+Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
+
 Tudo aqui pode ser reexecutado a partir do repositório:
 
 | o quê | comando | saídas |

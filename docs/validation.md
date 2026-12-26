@@ -8,6 +8,8 @@ calibration. The large-scale calibration itself (all 9 campaigns pass) is docume
 (ITU-R M.2412 / M.2410, with the 3GPP TR 37.910 NR results as reference ranges) has its own page,
 [IMT-2020 evaluation](imt2020.md).
 
+Versions, sections and official download links of every standard used here, and the reference values as CSV with their source: [Standards used](standards.md) and `validation/reference/`.
+
 Everything here can be re-run from the repository:
 
 | what | command | outputs |
