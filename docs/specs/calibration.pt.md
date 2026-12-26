@@ -127,13 +127,17 @@ Propriedades esperadas qualitativas (verificação automática):
 ### 4.2 Métricas (Tab. 7.8-2)
 1) Coupling loss da servidora (C-1, mas com RSRP: média de |H|² sobre portas/RBs da porta 0 incluindo fading);
 2) SIR wideband antes do receptor, sem ruído: $\sum$ potências médias por célula, como (C-2) sem N;
-3) CDF de DS e de AS (ASD, ZSD, ASA, ZSA) da servidora, **definição circular** (TR 25.996 / TR 38.901 Anexo A):
+3) CDF de DS e de AS (ASD, ZSD, ASA, ZSA) da servidora, **definição circular da TR 25.996 Anexo A**:
    **Definição usada: TR 25.996 Anexo A** (exigida pela Tab. 7.8-2): rms ponderado pela potência de
    $\theta_{n,m}(\Delta)=\bmod(\phi_{n,m}+\Delta+\pi,2\pi)-\pi$, minimizado no deslocamento Δ. É a métrica principal de
    `validation/calibrate_full.py`. A forma da eq. (A-1) da TR 38.901, abaixo, fica só como coluna de diagnóstico
-   `*_circ_*`, porque subestima as caudas do ASA (ver `docs/validation.md`):
+   `*_circ_*`, porque superestima a cauda superior do ASA (ver `docs/validation.md`). TR 25.996 Anexo A
+   (P_{n,m} normalizadas para soma 1):
+$$\mu_\theta(\Delta)=\sum_{n,m}P_{n,m}\,\theta_{n,m}(\Delta),\qquad
+AS=\min_{\Delta}\sqrt{\sum_{n,m}P_{n,m}\big(\bmod(\theta_{n,m}(\Delta)-\mu_\theta(\Delta)+\pi,2\pi)-\pi\big)^2} \tag{C-4}$$
+   e as formas de diagnóstico:
 $$AS_{A\text{-}1} = \sqrt{-2\ln\left|\frac{\sum_{n,m}P_{n,m}e^{j\phi_{n,m}}}{\sum_{n,m}P_{n,m}}\right|}\ [\text{rad}],\qquad
-DS = \sqrt{\frac{\sum_p P_p\tau_p^2}{\sum_p P_p} - \left(\frac{\sum_p P_p\tau_p}{\sum_p P_p}\right)^2} \tag{C-4}$$
+DS = \sqrt{\frac{\sum_p P_p\tau_p^2}{\sum_p P_p} - \left(\frac{\sum_p P_p\tau_p}{\sum_p P_p}\right)^2} \tag{C-4b}$$
    (P_{n,m} = potência do raio; em LOS inclui o raio LOS com K_R/(K_R+1) e os NLOS escalados por 1/(K_R+1);
    DS sobre os caminhos de (F-15/F-17) de `fading.md`.)
 4) CDF (em 10log10) do maior e do menor valor singular por PRB (autovalores da matriz de covariância média no PRB,

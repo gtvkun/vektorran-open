@@ -209,6 +209,11 @@ class Stochastic38901Fading(RayFadingBase):
             "of the 2016 calibration campaigns; UMa/UMi O2I and InH-Office). Must match shadowing/lsp_coupled. "
             "Calibration only.",
         )
+        los_zenith_scaling: bool = Field(
+            True,
+            description="Apply the LOS K-factor correction of C_θ (eq. 7.5-15) to ZOA/ZOD. False = C_θ^NLOS also "
+            "for LOS links (not the standard; probe reproducing the 2016 calibration campaigns). Calibration only.",
+        )
 
     params: Params
 
@@ -387,7 +392,10 @@ class Stochastic38901Fading(RayFadingBase):
         # PT: ---- passo 7: ângulos
         kk = np.where(is_los, k_db, 0.0)
         cphi = np.array([c_phi(int(n), bool(lo), float(k)) for n, lo, k in zip(n_tab, is_los, kk, strict=True)])
-        cth = np.array([c_theta(int(n), bool(lo), float(k)) for n, lo, k in zip(n_tab, is_los, kk, strict=True)])
+        # C_θ: LOS correction of eq. 7.5-15 unless the calibration probe disables it
+        # PT: C_θ: correção LOS da eq. 7.5-15, salvo se a sonda de calibração a desativa
+        los_th = is_los & self.params.los_zenith_scaling
+        cth = np.array([c_theta(int(n), bool(lo), float(k)) for n, lo, k in zip(n_tab, los_th, kk, strict=True)])
         ln_r = np.log(np.clip(ratio, 1e-300, 1.0))
         spreads = {"aoa": asa, "aod": asd, "zoa": zsa, "zod": zsd}
         los_dir = {"aoa": geo.aoa_los, "aod": geo.aod_los, "zoa": geo.zoa_los, "zod": geo.zod_los}

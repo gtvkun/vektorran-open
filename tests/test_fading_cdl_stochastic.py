@@ -284,6 +284,30 @@ def test_los_cluster_direction_t10_and_zenith_range_t11():
         assert z.min() >= 0.0 and z.max() <= 180.0
 
 
+def test_los_zenith_scaling_probe():
+    """``los_zenith_scaling=False`` (calibration probe) widens only the LOS zenith clusters.
+
+    PT-BR: ``los_zenith_scaling=False`` (sonda de calibração) alarga só os clusters zenitais LOS.
+    """
+    _i, _l, f1 = _pairs(n_ues=300, los=True)
+    _i, _l, f2 = _pairs(n_ues=300, los=True, los_zenith_scaling=False)
+    a, b = f1.pair_parameters(), f2.pair_parameters()
+    np.testing.assert_array_equal(a["aoa"], b["aoa"])
+    np.testing.assert_array_equal(a["p"], b["p"])
+    # spread of the cluster ZOAs around the LOS cluster: wider where the LOS factor of C_θ is > 1
+    # PT: espalhamento dos ZOAs dos clusters em torno do cluster LOS: maior onde o fator LOS de C_θ é > 1
+    k = a["k_db"]
+    factor = 1.3086 + 0.0339 * k - 0.0077 * k**2 + 0.0002 * k**3
+    wa = np.where(a["keep"], a["p"], 0.0)
+    da = np.sqrt((wa * np.where(a["keep"], a["zoa"] - a["zoa"][:, :1], 0.0) ** 2).sum(axis=1))
+    db = np.sqrt((wa * np.where(b["keep"], b["zoa"] - b["zoa"][:, :1], 0.0) ** 2).sum(axis=1))
+    ok = da > 0
+    wide, narrow = ok & (factor > 1.1), ok & (factor < 0.95)
+    assert wide.sum() > 20 and narrow.sum() > 20
+    assert np.median(db[wide] / da[wide]) > 1.1
+    assert np.median(db[narrow] / da[narrow]) < 0.97
+
+
 def test_pruning_t16_and_k_factor_power():
     _info, _links, f = _pairs(n_ues=500, los=True)
     pp = f.pair_parameters()
