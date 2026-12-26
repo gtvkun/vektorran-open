@@ -1,0 +1,7 @@
+environment,metric,value,unit,script_field,document,version,table_clause,page,note
+inh,avg_spectral_efficiency_dl,9,bit/s/Hz/TRxP,REQUIREMENTS.inh[0],Report ITU-R M.2410,M.2410-0 (11/2017),Table 2 (section 4.5),,Indoor Hotspot-eMBB
+inh,p5_user_spectral_efficiency_dl,0.3,bit/s/Hz,REQUIREMENTS.inh[1],Report ITU-R M.2410,M.2410-0 (11/2017),Table 1 (section 4.4),,Indoor Hotspot-eMBB
+dense_urban,avg_spectral_efficiency_dl,7.8,bit/s/Hz/TRxP,REQUIREMENTS.dense_urban[0],Report ITU-R M.2410,M.2410-0 (11/2017),Table 2 (section 4.5),,Dense Urban-eMBB (macro layer)
+dense_urban,p5_user_spectral_efficiency_dl,0.225,bit/s/Hz,REQUIREMENTS.dense_urban[1],Report ITU-R M.2410,M.2410-0 (11/2017),Table 1 (section 4.4),,Dense Urban-eMBB (macro layer)
+rural,avg_spectral_efficiency_dl,3.3,bit/s/Hz/TRxP,REQUIREMENTS.rural[0],Report ITU-R M.2410,M.2410-0 (11/2017),Table 2 (section 4.5),,Rural-eMBB
+rural,p5_user_spectral_efficiency_dl,0.12,bit/s/Hz,REQUIREMENTS.rural[1],Report ITU-R M.2410,M.2410-0 (11/2017),Table 1 (section 4.4),,Rural-eMBB

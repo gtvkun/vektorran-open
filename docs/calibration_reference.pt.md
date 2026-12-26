@@ -4,6 +4,8 @@ Números de referência públicos usados por `scripts/calibrate.py` e `tests/cal
 (especificação: [calibration](specs/calibration.md)). Todo valor abaixo vem de um documento
 público citado ao lado. Nenhum código ou dado de outro simulador foi usado.
 
+Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
+
 ## 1. Calibração de grande escala da TR 38.901 §7.8.1 (3GPP R1-165974)
 
 **Fonte.** 3GPP TSG RAN WG1 #85 (Nanjing, maio de 2016), **R1-165974**, Samsung, *"E-mail

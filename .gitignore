@@ -64,3 +64,6 @@ benchmarks/drl/release/
 
 # hypothesis example database
 .hypothesis/
+
+# official standards fetched by scripts/fetch_standards.py (never committed) / PT: normas baixadas, nunca versionadas
+standards_cache/
