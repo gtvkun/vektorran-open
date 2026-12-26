@@ -151,6 +151,6 @@ experimentada pelo usuário 100 / 50 Mbit/s em Dense Urban (§4.3); capacidade d
 
 A ITU-R M.2412-0 define as configurações de avaliação (ambientes de teste, antenas, bandas), mas
 não traz CDFs de referência. Esses requisitos exigem uma rodada completa de nível de sistema
-(PHY/MAC) e não fazem parte da calibração de grande escala. Uma referência de calibração de nível
-de sistema IMT-2020 (3GPP TR 37.910 / a calibração de autoavaliação IMT-2020 do RAN1) ainda não
-foi digitalizada.
+(PHY/MAC) e não fazem parte da calibração de grande escala. A avaliação com buffer cheio contra
+esses requisitos, com os resultados de NR da 3GPP TR 37.910 como faixas de referência, está na página
+[Avaliação IMT-2020](imt2020.md).

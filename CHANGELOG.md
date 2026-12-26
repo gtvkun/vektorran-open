@@ -10,6 +10,11 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Added
+- IMT-2020 downlink spectral-efficiency evaluation (docs/imt2020.md): `scripts/imt2020_eval.py` runs full-buffer
+  drops of the ITU-R M.2412-0 Table 5 configuration-A eMBB environments (Dense Urban 4 GHz / ISD 200 m, Indoor
+  Hotspot 4 GHz, Rural 700 MHz / ISD 1732 m; FDD 10 MHz). It reports the average and 5th-percentile user spectral
+  efficiency of M.2412-0 §7.1.1-7.1.2, applies the TR 37.910 Table B.3.1.1-2 (OH1) overhead, and compares with the
+  M.2410-0 requirements and the TR 37.910 NR FDD results. Smoke test `tests/test_imt2020_eval.py`.
 - Interfaces v1.9 (additive): `SlotContext.ca` (`CaInfo`), new kinds `beam_scheduler` and `slice_allocator`,
   `MetricScheduler.rb_allowed`, new optional scenario sections `carriers:`, `slicing:` and `beam_management:` and
   their report keys. Scenarios without these sections are bit-exact (goldens unchanged).

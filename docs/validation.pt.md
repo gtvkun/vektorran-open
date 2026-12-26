@@ -4,7 +4,9 @@ Esta página relata como o VektorRAN foi verificado além dos testes unitários:
 caixa-preta com um simulador de referência independente, (2) a calibração completa da TR 38.901
 §7.8.2 contra as curvas 3GPP R1-165975 e (3) a investigação do desvio de ~0,6 dB na SIR da
 calibração de grande escala (§7.8.1). A calibração de grande escala em si (as 9 campanhas passam)
-está documentada em [Referência de calibração](calibration_reference.md).
+está documentada em [Referência de calibração](calibration_reference.md). A avaliação de eficiência
+espectral IMT-2020 (ITU-R M.2412 / M.2410, com os resultados de NR da 3GPP TR 37.910 como faixas de
+referência) tem página própria, [Avaliação IMT-2020](imt2020.md).
 
 Tudo aqui pode ser reexecutado a partir do repositório:
 
@@ -13,6 +15,7 @@ Tudo aqui pode ser reexecutado a partir do repositório:
 | comparação com um simulador de referência (exige os dados da referência, ver §1.1) | `python validation/compare_reference.py --reference DIR` | `validation/results/<setup>/`, `validation/results/comparison.csv` |
 | estudo de sensibilidade do desvio de SIR | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | calibração completa (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
+| eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
 | testes | `pytest tests/validation` (`VEKTORRAN_SLOW=1` para os testes de campanha) | |
 
 A pasta `validation/` não faz parte do pacote instalado.

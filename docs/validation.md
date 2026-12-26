@@ -4,7 +4,9 @@ This page reports how VektorRAN was checked beyond its unit tests: (1) a black-b
 with an independent reference simulator, (2) the TR 38.901 §7.8.2 full calibration against
 the 3GPP R1-165975 curves, and (3) the investigation of the ~0.6 dB SIR offset of the §7.8.1 large-scale
 calibration. The large-scale calibration itself (all 9 campaigns pass) is documented in
-[Calibration reference](calibration_reference.md).
+[Calibration reference](calibration_reference.md). The IMT-2020 spectral-efficiency evaluation
+(ITU-R M.2412 / M.2410, with the 3GPP TR 37.910 NR results as reference ranges) has its own page,
+[IMT-2020 evaluation](imt2020.md).
 
 Everything here can be re-run from the repository:
 
@@ -13,6 +15,7 @@ Everything here can be re-run from the repository:
 | comparison with a reference simulator (needs reference data, see §1.1) | `python validation/compare_reference.py --reference DIR` | `validation/results/<setup>/`, `validation/results/comparison.csv` |
 | SIR-offset sensitivity study | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | full calibration (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
+| IMT-2020 spectral efficiency (ITU-R M.2412 / M.2410), see [IMT-2020 evaluation](imt2020.md) | `python scripts/imt2020_eval.py` | stdout table, `--json FILE` |
 | tests | `pytest tests/validation` (`VEKTORRAN_SLOW=1` for the campaign test) | |
 
 The `validation/` folder is not part of the installed package.

@@ -297,7 +297,7 @@ def evaluate(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("envs", nargs="*", help=f"any of {list(ENVIRONMENTS)} (default: all three)")
-    ap.add_argument("--drops", type=int, default=5)
+    ap.add_argument("--drops", type=int, default=10)
     ap.add_argument("--slots", type=int, default=400, help="slots per drop (1 ms each at 15 kHz)")
     ap.add_argument("--warmup", type=int, default=100, help="slots discarded at the start of each drop")
     ap.add_argument("--seed", type=int, default=1)
