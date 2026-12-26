@@ -148,6 +148,8 @@ de LSPs correlacionados):
   (§2.1): a referência de 2016 usou os parâmetros O2I da TR 38.900 V14.0.0 e um SF do ganho de
   acoplamento independente de DS/AS. Com essa configuração (`--variant 2016_sf_indep`) DS, ASA e
   ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz erra o KS por 0,002).
+  As falhas do ZSA de UMi estão dentro de cerca de um desvio-padrão entre as empresas da referência
+  (§2.1 item 11); a falha da SIR está dentro do ruído de amostragem do KS.
 * **InH (escritório aberto), todas as frequências:** com o modelo V17 padrão o ganho de
   acoplamento passa (InH 30 GHz configuração 1 falha por pouco, pior |Δ|/tol 1,07), a SIR falha
   por pouco na cauda superior, o DS falha a 6 e 60 GHz, os quatro espalhamentos angulares falham
@@ -159,7 +161,10 @@ de LSPs correlacionados):
   60 GHz, ZSD 0,081/0,059 a 60/70 GHz; 60 GHz tem 5 empresas); o ZSA tem os percentis dentro da
   tolerância, mas fica 0,04–0,07 dex abaixo e falha no KS (0,14–0,25). Na configuração 2
   (10 drops) ganho de acoplamento e SIR passam, σ1 passa a 30–70 GHz, σ2 e σ1/σ2 falham no KS (a
-  60 GHz também nos percentis, 1,02/1,01).
+  60 GHz também nos percentis, 1,02/1,01). As falhas de KS de DS/ZSD e σ2, σ1/σ2 da configuração
+  2 estão dentro da dispersão entre as empresas da referência (≤ 1,8 desvio-padrão entre empresas;
+  σ2 depende da leitura de Ω_UT,β); o ZSA (1,3–2,2 desvios-padrão) e o σ1 a 6 GHz na configuração 2 (2,1) continuam abertos (§2.1
+  item 11).
 
 O modelo padrão não mudou (a V17 é a norma atual).
 
@@ -207,7 +212,8 @@ cache em `validation/results/full_calibration/cache/` (não versionado), então 
 interrompida continua ao ser repetida com os mesmos argumentos.
 `python validation/calibrate_full.py --report v17` imprime a matriz abaixo a partir do
 `summary.csv`. `--merge` e `--report` usam só as linhas de resumo do `--ue-beta`
-selecionado (padrão 90). Ainda em aberto: a variante `2016_sf_indep` não foi rodada para a config 2.
+selecionado (padrão 90). `--sigma-report VARIANTE` lista as falhas de KS em unidades da dispersão
+entre empresas (§2.1 item 11).
 
 Modelo padrão (v17). ✓ = passa na C-3; ✗ a / b = pior |Δ|/tol em p5..p95 (≤ 1 passa) /
 distância KS; "✗ ks" = só o critério KS falha. σ1, σ2 = maior/menor valor singular do PRB:
@@ -240,7 +246,7 @@ distância KS; "✗ ks" = só o critério KS falha. σ1, σ2 = maior/menor valor
 | inh:70:2 | ✓ | ✗ 1.10 / 0.069 |  |  |  |  |  | ✗ 1.25 / 0.106 | ✗ ks 0.073 | ✓ |
 
 Variante `2016_sf_indep` (parâmetros O2I da TR 38.900 V14.0.0, SF do ganho de acoplamento
-independente de DS/AS; UMa/UMi configuração 1, 10 drops). Em InH as tabelas 2016 são a coluna
+independente de DS/AS; UMa/UMi configurações 1 e 2, 10 drops). Em InH as tabelas 2016 são a coluna
 InH-Office da TR 38.900 V14.0.0 (§2.1 item 7; configuração 1 com 20 drops, configuração 2 com 10
 drops):
 
@@ -250,10 +256,18 @@ drops):
 | uma:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | uma:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | uma:70:1 | ✓ | ✗ ks 0.052 | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| uma:6:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.056 | ✓ |
+| uma:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| uma:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| uma:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
 | umi:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.053 |  |  |  |
 | umi:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.062 |  |  |  |
 | umi:60:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
 | umi:70:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.061 |  |  |  |
+| umi:6:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:30:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:60:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
+| umi:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ | ✓ |
 | inh:6:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.139 |  |  |  |
 | inh:30:1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ ks 0.166 |  |  |  |
 | inh:60:1 | ✓ | ✓ | ✗ ks 0.056 | ✓ | ✓ | ✗ ks 0.081 | ✗ ks 0.252 |  |  |  |
@@ -314,9 +328,8 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    calibração de fábrica interna (§7.8.4). Para espalhamentos grandes as duas diferem (a A-1
    cresce mais rápido), o que inflava a cauda superior do ASA. **Era um bug em
    `validation/calibrate_full.py` e foi corrigido** (a TR 25.996 agora é a métrica principal;
-   `test_annex_a_as_matches_circular_for_small_spreads`). Observação: o texto da especificação
-   em `docs/specs/calibration.md` (C-4) traz a fórmula da eq. A-1 para essa métrica e deve ser
-   alinhado (responsabilidade da verificação de normas).
+   `test_annex_a_as_matches_circular_for_small_spreads`). A (C-4) de `docs/specs/calibration.md`
+   agora traz a fórmula do Anexo A da TR 25.996; a eq. A-1 é a (C-4b), só diagnóstico.
 4. **Acoplamento do SF.** O deslocamento uniforme de −0,1 dex no DS vem da seleção da célula
    servidora combinada com a anticorrelação SF–DS do vetor de LSPs (−0,5 em O2I, −0,4 em
    LOS/NLOS): os enlaces escolhidos (fortes) têm DS baixo. Com o SF do ganho de acoplamento
@@ -390,8 +403,9 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    0,04–0,07 dex abaixo da referência na mediana em todas as frequências: percentis dentro da
    tolerância (pior 0,94), KS 0,14–0,25. A causa não foi identificada: os passos de ZOA da
    V14.0.0 (numeração da V14.0.0: eqs. 7.13–7.17, C_θ^LOS = C_θ·(1,3086 + 0,0339K − 0,0077K² +
-   0,0002K³), conferidos nos objetos de equação do documento) são os implementados. Pendências de
-   InH: este offset do ZSA, o KS do ZSD a 60/70 GHz e o KS de σ2 e σ1/σ2 na configuração 2.
+   0,0002K³), conferidos nos objetos de equação do documento) são os implementados. Continuação no
+   item 11 (o KS do ZSD a 60/70 GHz e σ2, σ1/σ2 da configuração 2 estão dentro da dispersão entre
+   empresas; o ZSA continua aberto).
 8. **ZSA em UMi (variante 2016).** A falha restante é a cauda inferior (p5 0,63 vs 0,74). 69 %
    dos UEs no decil inferior de ZSA são enlaces LOS externos (11 % de todos os UEs; ZSA mediano
    0,67, µlgZSA LOS de UMi na V17 = 0,645 a 6 GHz), isto é, a mesma população de enlaces LOS de
@@ -406,6 +420,44 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
 10. **60/70 GHz** se comportam como 6/30 GHz em UMa/UMi (as mesmas métricas passam/falham, mesmos
     deltas dentro do ruído de amostragem); nada específico da frequência foi encontrado. A
     referência de InH 60 GHz tem só 5 empresas.
+11. **Falhas de KS restantes de `2016_sf_indep` medidas contra a dispersão entre empresas.** O
+    critério de KS compara com a CDF média entre empresas. Uma empresa cuja CDF esteja deslocada de
+    um desvio-padrão entre empresas s(p50) tem, contra essa média, KS ≈ s(p50) · 0,8 /
+    (x̄(p90) − x̄(p10)) (`ks_one_sigma` em `validation/calibrate_full.py`; `--sigma-report
+    2016_sf_indep` imprime o KS e a razão KS / esse valor). Na maioria das células abertas esse
+    "KS de um σ de empresa" já passa de 0,05: ZSA de UMi 0,054–0,061, DS de InH a 60 GHz 0,053, ZSD
+    de InH a 60/70 GHz 0,049/0,051, σ2 e σ1/σ2 de InH 0,086–0,123, ZSA de InH 0,063–0,146. Nessas
+    unidades:
+    * ZSA de UMi 0,91–1,15 σ, DS de InH a 60 GHz 1,07 σ, ZSD de InH 1,66 σ (60 GHz, 5 empresas) e
+      1,16 σ (70 GHz). Em p1–p95 as curvas de ZSA de UMi, DS de InH a 60 GHz e ZSD de InH a 70 GHz
+      ficam dentro do envelope mín–máx das empresas (o p50 do ZSD a 60 GHz fica 0,007 dex e o p5 do
+      DS a 60 GHz 0,017 dex abaixo da menor das 5 empresas). A cauda inferior do ZSA de UMi é onde
+      as empresas mais divergem: s = 0,19/0,11/0,07 dex em p1/p3/p5 (p1 mín–máx 0,25–0,79); o nosso
+      p5 é 0,626 contra o mínimo das empresas 0,605. **Explicado pela dispersão das implementações
+      de referência; o modelo não muda.**
+    * σ2 da configuração 2 de InH 1,4–1,8 σ, σ1/σ2 1,05–1,6 σ: as empresas diferem em 3,3–4,3 dB na
+      mediana (6 GHz mín–máx −24,0 … −10,3 dB). As duas leituras de Ω_UT,β (item 6) ficam dentro
+      dessa faixa e cercam a média: σ2 mediano −14,7 dB (β = 90°) / −22,2 dB (β = 0°) a 6 GHz,
+      referência −19,0 dB; −16,8 / −23,3 dB a 60 GHz, referência −22,3 dB (`--ue-beta 0`, 10 drops:
+      a 60 GHz passam então σ1 e σ2 e σ1/σ2 erra o KS por 0,052; a 6 GHz KS de σ2 0,173 → 0,115,
+      σ1/σ2 0,121 → 0,141). A média das empresas fica entre as duas leituras, como esperado se ambas
+      foram usadas; **explicado pela dispersão da referência e pela ambiguidade de Ω_UT,β**; a
+      leitura literal continua o padrão.
+    * Configuração 2 de UMa/UMi com `2016_sf_indep` (rodada agora, 10 drops): todas as métricas
+      passam, exceto σ2 de UMa 6 GHz (KS 0,056; v17 0,060), dentro do ruído de amostragem do KS.
+    * **O ZSA de InH (1,32–2,20 σ) continua aberto.** A nossa CDF acompanha as empresas mais baixas
+      (no mínimo das empresas em p30–p70 a 6/30/60 GHz). Sondas: (a) C_θ^NLOS também para enlaces
+      LOS, i.e. sem a correção de fator K da eq. 7.5-15 (`fading/stochastic_38901`
+      `los_zenith_scaling: false`, `--variant 2016_sf_indep_cnlos`; InH, UMi, UMa 6 GHz configuração
+      1, 10 drops): KS do ZSA de InH 0,139 → 0,069, mas a mediana passa do alvo em +0,020 dex, e o
+      ZSD, que passava, falha (KS 0,029 → 0,095, mediana +0,055 dex); KS do ZSA de UMi 0,053 → 0,046
+      com o p5 inalterado; UMa inalterada. Rejeitada: não há melhora consistente, e a eq. 7.14 da
+      V14.0.0 (conferida no objeto de equação do documento) prescreve a correção. (b) Um Monte Carlo
+      independente dos passos 5–7 para um enlace LOS de InH: um ZSA de cluster × 1,3 só eleva a
+      cauda inferior (+0,036 dex em p5, +0,008 em p95); um deslocamento de +0,06–0,08 dex em µlgZSA
+      reproduziria o desvio a 60 GHz, mas nenhum dos dois tem apoio no texto da V14.0.0. Resolver
+      isso exige as curvas por empresa ou as versões preliminares anteriores à V14.0.0. Também
+      aberto: σ1 da configuração 2 de InH a 6 GHz (KS 0,077 = 2,13 σ; 0,087 com β = 0°).
 
 Estudo de variantes (configuração 1, 10 drops cada, downtilt do UE 90°; worst |Δ|/tol / KS, ✓ = passa na C-3):
 
@@ -487,11 +539,14 @@ wrap-around.
 
 1. **§7.8.2** (§2.1): DS/ASA/ZSA de UMa/UMi explicados pelo conjunto de parâmetros de 2016 (O2I)
    e pelo acoplamento do SF; com `--variant 2016_sf_indep` só o ZSA em UMi (cauda inferior LOS)
-   erra o KS por ≤ 0,012. InH: DS/ASD/ASA/ZSD explicados pela coluna InH-Office da TR 38.900
-   V14.0.0 (§2.1 item 7); com `--variant 2016_sf_indep` ficam abertos o ZSA de InH (0,04–0,07 dex
-   abaixo, KS 0,14–0,25), o KS do DS a 60 GHz e do ZSD a 60/70 GHz e o KS de σ2 e σ1/σ2 na
-   configuração 2. A C-4 de `docs/specs/calibration.md` deve citar o Anexo A da TR 25.996 para o AS
-   da §7.8.2.
+   erra o KS por ≤ 0,012, i.e. ≤ 1,15 desvio-padrão entre empresas (§2.1 item 11: dentro da
+   dispersão da referência). InH: DS/ASD/ASA/ZSD explicados pela coluna InH-Office da TR 38.900
+   V14.0.0 (§2.1 item 7); as falhas de KS do DS a 60 GHz, do ZSD a 60/70 GHz e de σ2, σ1/σ2 na
+   configuração 2 ficam dentro de 1,8 desvio-padrão entre empresas (σ2: ambiguidade de Ω_UT,β),
+   §2.1 item 11. **Continua aberto: o ZSA de InH** (0,04–0,07 dex abaixo, KS 0,14–0,25 = 1,3–2,2
+   desvios-padrão entre empresas; a sonda de C_θ^LOS foi rejeitada) e o σ1 da configuração 2 de InH
+   a 6 GHz (KS 0,077 = 2,1 σ). Configuração 2 de UMa/UMi com `2016_sf_indep`: tudo passa (σ2 de UMa
+   6 GHz KS 0,056).
 2. **BLER com CSI envelhecida sem OLLA** (§1.3): os escalonadores oportunistas do VektorRAN são bem
    mais sensíveis a um atraso de 1 slot no CQI a 30 km/h do que a referência. Fisicamente
    coerente, mas vale olhar como o CQI é quantizado por sub-banda (diferencial de 2 bits) e se

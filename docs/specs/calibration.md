@@ -130,9 +130,13 @@ Expected qualitative properties (automatic check):
 3) CDF of DS and of AS (ASD, ZSD, ASA, ZSA) of the serving cell, **circular definition of TR 25.996 Annex A**
    (the one Tab. 7.8-2 requires: power-weighted rms of $\theta_{n,m}(\Delta)=\bmod(\phi_{n,m}+\Delta+\pi,2\pi)-\pi$,
    minimized over the shift Δ). This is the primary metric in `validation/calibrate_full.py`. The TR 38.901 eq. (A-1)
-   form below is kept only as the diagnostic column `*_circ_*`; it under-estimates the ASA tails (see `docs/validation.md`):
+   form below is kept only as the diagnostic column `*_circ_*`; it over-estimates the ASA upper tail (see `docs/validation.md`).
+   TR 25.996 Annex A (P_{n,m} normalized to sum 1):
+$$\mu_\theta(\Delta)=\sum_{n,m}P_{n,m}\,\theta_{n,m}(\Delta),\qquad
+AS=\min_{\Delta}\sqrt{\sum_{n,m}P_{n,m}\big(\bmod(\theta_{n,m}(\Delta)-\mu_\theta(\Delta)+\pi,2\pi)-\pi\big)^2} \tag{C-4}$$
+   and the diagnostic forms:
 $$AS_{A\text{-}1} = \sqrt{-2\ln\left|\frac{\sum_{n,m}P_{n,m}e^{j\phi_{n,m}}}{\sum_{n,m}P_{n,m}}\right|}\ [\text{rad}],\qquad
-DS = \sqrt{\frac{\sum_p P_p\tau_p^2}{\sum_p P_p} - \left(\frac{\sum_p P_p\tau_p}{\sum_p P_p}\right)^2} \tag{C-4}$$
+DS = \sqrt{\frac{\sum_p P_p\tau_p^2}{\sum_p P_p} - \left(\frac{\sum_p P_p\tau_p}{\sum_p P_p}\right)^2} \tag{C-4b}$$
    (P_{n,m} = ray power; in LOS it includes the LOS ray with K_R/(K_R+1) and the NLOS rays scaled by 1/(K_R+1);
    DS over the paths of (F-15/F-17) in `fading.md`.)
 4) CDF (in 10log10) of the largest and smallest singular value per PRB (eigenvalues of the mean covariance matrix in

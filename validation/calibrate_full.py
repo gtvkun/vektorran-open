@@ -227,12 +227,15 @@ def prb_eigs(H: np.ndarray) -> np.ndarray:
 #: Model variants (docs/validation.md §2.1): ``v17`` (default: TR 38.901 V17 tables, SF of the
 #: coupling gain = SF of the correlated LSP vector), ``2016`` (TR 38.900 V14.0.0 tables of the 2016
 #: campaigns: UMa/UMi O2I column and the whole InH-Office column), ``*_sf_indep`` (coupling-gain SF
-#: drawn independently of DS/AS, as by a separate shadowing model).
+#: drawn independently of DS/AS, as by a separate shadowing model), ``*_cnlos`` (probe: C_θ^NLOS
+#: also for LOS links, i.e. without the K-factor correction of eq. 7.5-15; §2.1 item 11).
 #: PT: Variantes do modelo (docs/validation.md §2.1): ``v17`` (padrão: tabelas da TR 38.901 V17, SF do
 #: ganho de acoplamento = SF do vetor de LSPs correlacionados), ``2016`` (tabelas da TR 38.900 V14.0.0
 #: das campanhas de 2016: coluna O2I de UMa/UMi e toda a coluna InH-Office), ``*_sf_indep`` (SF do
-#: ganho de acoplamento sorteado independente de DS/AS, como num modelo de sombreamento separado).
-VARIANTS = ("v17", "v17_sf_indep", "2016", "2016_sf_indep")
+#: ganho de acoplamento sorteado independente de DS/AS, como num modelo de sombreamento separado),
+#: ``*_cnlos`` (sonda: C_θ^NLOS também para enlaces LOS, i.e. sem a correção de fator K da eq. 7.5-15;
+#: §2.1 item 11).
+VARIANTS = ("v17", "v17_sf_indep", "2016", "2016_sf_indep", "2016_sf_indep_cnlos")
 
 
 def _campaign_overrides(scen: str, fc: float, top_k: int, variant: str = "v17") -> dict:
@@ -241,13 +244,18 @@ def _campaign_overrides(scen: str, fc: float, top_k: int, variant: str = "v17") 
     tv = "2016" if variant.startswith("2016") else "v17"
     camp = cal.Campaign(scen, fc)
     ov = camp.overrides()
-    if variant.endswith("sf_indep"):
+    if "sf_indep" in variant:
         ov["channel.shadowing"] = {"name": "spatial", "params": {}}
     else:
         ov["channel.shadowing"] = {"name": "lsp_coupled", "params": {"table_version": tv}}
     ov["channel.fading"] = {
         "name": "stochastic_38901",
-        "params": {"top_k_cells": top_k, "antenna_normalization": "none", "table_version": tv},
+        "params": {
+            "top_k_cells": top_k,
+            "antenna_normalization": "none",
+            "table_version": tv,
+            "los_zenith_scaling": not variant.endswith("_cnlos"),
+        },
     }
     return ov
 
@@ -459,6 +467,45 @@ def report(rows: list[dict], variant: str = "v17", ue_beta_deg: float = UE_BETA_
     return "\n".join(out)
 
 
+def ks_one_sigma(ref: dict) -> float:
+    """KS distance of a CDF shifted by one across-company standard deviation (taken at the median)
+    from the mean reference CDF: s(p50) · 0.8 / (x̄(p90) − x̄(p10)). It is the KS that a company one
+    standard deviation away from the mean would get, used to express a KS miss in units of the
+    spread between the reference companies (docs/validation.md §2.1 item 11).
+
+    PT-BR: Distância KS de uma CDF deslocada de um desvio-padrão entre empresas (tomado na mediana)
+    em relação à CDF média de referência: s(p50) · 0,8 / (x̄(p90) − x̄(p10)). É o KS que uma empresa a
+    um desvio-padrão da média teria; serve para exprimir uma falha de KS em unidades da dispersão
+    entre as empresas de referência (docs/validation.md §2.1 item 11)."""
+    m = lambda q: float(np.interp(q, ref["p"], ref["mean"]))  # noqa: E731
+    return float(np.interp(50.0, ref["p"], ref["std"])) * 0.8 / abs(m(90.0) - m(10.0))
+
+
+def sigma_report(rows: list[dict], variant: str, ue_beta_deg: float = UE_BETA_DEG) -> str:
+    """Markdown table of the summary rows of ``variant`` that miss only the KS criterion or fail:
+    KS, ``ks_one_sigma`` of the reference and their ratio (the KS miss in company standard
+    deviations).
+
+    PT-BR: Tabela markdown das linhas de resumo de ``variant`` que falham (ou só no KS): KS,
+    ``ks_one_sigma`` da referência e a razão entre eles (a falha de KS em desvios-padrão entre
+    empresas)."""
+    ref = load_full_reference() or {}
+    out = ["| campaign | metric | KS | KS of 1 company σ | ratio |", "|---|---|---|---|---|"]
+    for r in rows:
+        if r.get("variant", "v17") != variant or r["metric"] not in _SHORT or not r.get("ks"):
+            continue
+        if row_beta(r) != ue_beta_deg or float(r["ks"]) <= 0.05:
+            continue
+        s, f, cfg = r["campaign"].split(":")
+        key = (s, float(f), int(cfg), r["metric"])
+        if key not in ref:
+            continue
+        k1 = ks_one_sigma(ref[key])
+        ks = float(r["ks"])
+        out.append(f"| {r['campaign']} | {_SHORT[r['metric']]} | {ks:.3f} | {k1:.3f} | {ks / k1:.2f} |")
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("campaigns", nargs="*", default=list(CAMPAIGNS), help="scenario:fc_ghz:config")
@@ -467,6 +514,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--top-k", type=int, default=20)
     ap.add_argument("--merge", action="store_true", help="only merge the per-campaign summaries into summary.csv")
     ap.add_argument("--report", metavar="VARIANT", help="print the markdown pass/fail matrix of summary.csv")
+    ap.add_argument("--sigma-report", metavar="VARIANT",
+                    help="print the KS misses of summary.csv in units of the across-company spread")  # fmt: skip
     ap.add_argument("--jobs", type=int, default=1, help="campaigns run in parallel processes (then merged)")
     ap.add_argument("--no-cache", action="store_true", help="do not store/reuse finished drops")
     ap.add_argument("--variant", default="v17", choices=VARIANTS, help="model variant (see VARIANTS)")
@@ -500,6 +549,11 @@ def main(argv: list[str] | None = None) -> int:
             with open(f, encoding="utf-8") as fh:
                 rows += [r for r in csv.DictReader(fh) if row_beta(r) == a.ue_beta]
         summarize(rows, OUT / "summary.csv")
+        return 0
+    if a.sigma_report:
+        with open(OUT / "summary.csv", encoding="utf-8") as fh:
+            txt = sigma_report(list(csv.DictReader(fh)), a.sigma_report, a.ue_beta)
+        sys.stdout.buffer.write((txt + "\n").encode("utf-8"))
         return 0
     if a.report:
         with open(OUT / "summary.csv", encoding="utf-8") as fh:

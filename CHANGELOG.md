@@ -63,6 +63,14 @@ release is in the release notes page of the documentation.
   `k_factor_db(scenario, fc_ghz, version)`; `lsp_dcor_m` takes an optional `version`.
 - InH calibration: with `--variant 2016_sf_indep` InH coupling gain, SIR, DS, ASD and ASA pass C-3 at
   6/30/70 GHz and ZSD at 6/30 GHz; ZSA stays 0.04–0.07 dex low (open). docs/validation.md §2.1 item 7.
+- §7.8.2 follow-up (docs/validation.md §2.1 item 11): `validation/calibrate_full.py --sigma-report VARIANT`
+  and `ks_one_sigma` express a KS miss in across-company standard deviations of R1-165975. With
+  `2016_sf_indep`, the UMi ZSA, InH DS 60 GHz, InH ZSD 60/70 GHz and InH config-2 σ2 and σ1/σ2 misses are
+  0.9–1.8 standard deviations, i.e. within the spread of the reference companies (σ2 also depends on the reading
+  of Ω_UT,β). UMa/UMi config 2 was run with `2016_sf_indep` (all pass except UMa 6 GHz σ2, KS 0.056).
+- Calibration probe `los_zenith_scaling` of `fading/stochastic_38901` (default `true` = standard; `false` uses
+  C_θ^NLOS for LOS links) and variant `2016_sf_indep_cnlos`. Tested for the InH ZSA offset and rejected (it
+  breaks ZSD). Simulations are unchanged.
 - Parallel DRL training environments: `vektorran.rl.make_vec_env` / `make_env_fns` (`vektorran/rl/vec.py`)
   build N scheduling environments as gymnasium `AsyncVectorEnv`/`SyncVectorEnv` or SB3
   `SubprocVecEnv`/`DummyVecEnv`: picklable factories (Windows `spawn`), disjoint per-environment training-seed
@@ -106,6 +114,8 @@ release is in the release notes page of the documentation.
   `--ue-beta` restores the old value). This changes the config-2 singular values (InH σ2 median −25.3 → −21.6 dB,
   reference −19.0 dB). Calibration script only.
 - The schedulers spec gives the SUS ε as 0.4, like the code (it said 0.3).
+- Calibration spec (docs/specs/calibration.md §4.2): (C-4) is now the TR 25.996 Annex A angle spread that
+  Tab. 7.8-2 asks for; the eq. A-1 form is (C-4b), diagnostic only.
 
 ### Known issues
 - Carrier aggregation: downlink and SISO only, one numerology for all CCs, static SCell activation, co-located
@@ -119,8 +129,8 @@ release is in the release notes page of the documentation.
 - Carrier aggregation, slicing and beam management cannot be combined with one another yet, and carrier
   aggregation and beam management also reject `ris:` (all rejected at validation).
 - TR 38.901 §7.8.2: with the default V17 tables the InH angle spreads do not pass; the TR 38.900 V14.0.0 InH
-  set (`2016_sf_indep`) explains DS/ASD/ASA/ZSD, but InH ZSA stays 0.04–0.07 dex low (cause not identified) and
-  the config-2 σ2 and σ1/σ2 miss KS. Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
+  set (`2016_sf_indep`) explains DS/ASD/ASA/ZSD, but InH ZSA stays 0.04–0.07 dex low (1.3–2.2 across-company
+  standard deviations; cause not identified) and InH 6 GHz config-2 σ1 misses KS (2.1 standard deviations). Most campaigns use 10 drops (KS values near 0.05 are within sampling noise).
 - Link-abstraction validation does not cover code rates below 1/5 (the Sionna 2.2.1 LDPC encoder rejects them)
   nor sizes of 32 PRB or more.
 
