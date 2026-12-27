@@ -38,6 +38,8 @@ FAST = [
     ("examples/07_calibration_plot.py", "KS distance"),
     ("examples/analyze_results.py", "UE throughput"),
     ("examples/reproducibility.py", "rerun from provenance identical: True"),
+    ("examples/17_oran/rule_xapp.py", "built-in xApp (oran_slicing YAML)"),
+    ("examples/17_oran/drl_xapp.py", "mean episode return"),
 ]
 SLOW = [
     ("examples/03_new_scheduler/compare.py", "pf_delay w=4"),
