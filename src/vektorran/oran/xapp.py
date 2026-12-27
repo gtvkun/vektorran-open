@@ -51,6 +51,17 @@ from vektorran.oran.model import E2NodeInfo, KpmReport, KpmSubscription, RcContr
 __all__ = ["XApp"]
 
 
+ReportLevel = Literal["cell", "slice", "ue"]
+
+
+def report_levels(*names: ReportLevel) -> list[ReportLevel]:
+    """Typed list of KPM report levels (default factory of the ``levels`` parameter).
+
+    PT-BR: Lista tipada de níveis de relatório KPM (fábrica padrão do parâmetro ``levels``).
+    """
+    return list(names)
+
+
 class XApp(Component):
     """Base class of the xApps (module docstring); not registered itself.
 
@@ -66,7 +77,9 @@ class XApp(Component):
             None, ge=1, description="Granularity period in slots (None = the control period); must divide it."
         )
         levels: list[Literal["cell", "slice", "ue"]] = Field(
-            default_factory=lambda: ["cell", "slice", "ue"], min_length=1, description="Report levels."
+            default_factory=lambda: report_levels("cell", "slice", "ue"),
+            min_length=1,
+            description="Report levels.",
         )
         nodes: int | list[int] | None = Field(
             None,

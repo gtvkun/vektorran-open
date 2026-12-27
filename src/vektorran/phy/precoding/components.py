@@ -205,6 +205,7 @@ class DftGridPrecoder(Component):
 
     def weights(self, H: np.ndarray, csi: Any, ues: Any = None, layers: Any = None) -> np.ndarray:
         assert self.info is not None, "reset(info) must be called first"
+        assert self.info.ports is not None, "dft precoder needs SystemInfo.ports"
         grid = dft_grid(self.info.ports)
         best = best_dft_beam(H, grid)
         return grid.T[best][:, None, :, None].astype(np.complex128)  # [K,1,T,1]

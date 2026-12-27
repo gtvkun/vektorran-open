@@ -1004,11 +1004,11 @@ class VektorTools:
         if what == "nodes":
             if not count(out.get("n_nodes")) or not isinstance(out.get("nodes"), list):
                 raise bad("n_nodes / nodes")
-            if len(out["nodes"]) != out["n_nodes"] or out["n_nodes"] > self.limits.max_cells:
+            if len(out["nodes"]) != out["n_nodes"] or int(out["n_nodes"]) > self.limits.max_cells:
                 raise bad("node count")
             return dict(out)
         n = out.get("n_slots")
-        if not count(n) or not 0 < n <= self.limits.max_slots_per_run:
+        if not (isinstance(n, int) and count(n) and 0 < n <= self.limits.max_slots_per_run):
             raise bad("n_slots")
         summ = out.get("summary")
         if not isinstance(summ, Mapping) or not all(
