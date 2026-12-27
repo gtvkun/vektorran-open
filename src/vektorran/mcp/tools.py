@@ -10,12 +10,13 @@ tests) runs in the subprocess sandbox of :mod:`vektorran.mcp.sandbox`.
 
 PT-BR: Implementação das ferramentas MCP em Python puro (sem import de ``mcp``; testável no mesmo processo).
 
-Todo método público de :class:`VektorTools` recebe argumentos tipo JSON e devolve um dict tipo JSON. Falhas
-devolvem ``{"error": {"code", "message", "details"}}`` (llm_mcp.md §1.1) em vez de levantar exceção. O servidor
+Todo método público de :class:`VektorTools` recebe argumentos tipo JSON e retorna um dict tipo JSON. Falhas
+retornam ``{"error": {"code", "message", "details"}}`` (llm_mcp.md §1.1) em vez de levantar exceção. O servidor
 nunca chama um LLM; nunca escreve fora do seu workspace; referências a cenários são *nomes* do catálogo ou do
-workspace (nunca caminhos de arquivo); ``plugins`` só podem nomear componentes do workspace que passam na
+workspace (nunca caminhos de arquivo); ``plugins`` podem apenas nomear componentes do workspace que passam na
 verificação de AST. Componentes do workspace nunca são importados no processo do servidor: tudo que precisa
-deles (validação, dry runs, planejamento, execuções, testes de contrato) roda no sandbox em subprocesso de
+deles (validação, execuções de teste, planejamento, execuções, testes de contrato) é executado no sandbox em subprocesso
+de
 :mod:`vektorran.mcp.sandbox`.
 """
 
@@ -149,7 +150,8 @@ def _validation_errors(exc: Exception) -> list[dict[str, str]]:
 class _McpJobManager(JobManager):
     """Job queue whose jobs with plugins (workspace components) always run in the subprocess sandbox.
 
-    PT-BR: Fila de jobs cujos jobs com plugins (componentes do workspace) sempre rodam no sandbox em subprocesso.
+    PT-BR: Fila de jobs cujos jobs com plugins (componentes do workspace) são sempre executados no sandbox em
+    subprocesso.
     """
 
     def __init__(self, runs_dir: Path, max_workers: int, mode: str, timeout_s: float, read_roots: list[Path]):
@@ -192,7 +194,7 @@ class VektorTools:
     def _scenario_path(self, name: str) -> Path:
         """Workspace scenario first, then the built-in catalog; names only.
 
-        PT-BR: Cenário do workspace primeiro, depois o catálogo embutido; só nomes.
+        PT-BR: Cenário do workspace primeiro, depois o catálogo embutido; apenas nomes.
         """
         check_name(name, "scenario name")
         p = self.ws.scenarios / f"{name}.yaml"
@@ -286,7 +288,7 @@ class VektorTools:
     def _check_budget(self, cfgs: Mapping[str, ScenarioConfig], n_seeds: int, slots: int | None) -> dict[str, Any]:
         """Raise ``budget_exceeded``/``busy`` if the study is too large; returns the estimate.
 
-        PT-BR: Levanta ``budget_exceeded``/``busy`` se o estudo for grande demais; devolve a estimativa.
+        PT-BR: Levanta ``budget_exceeded``/``busy`` se o estudo for grande demais; retorna a estimativa.
         """
         est = self._estimate(cfgs, n_seeds, slots)
         self._check_session()
@@ -349,7 +351,7 @@ class VektorTools:
     def _sandbox(self, op: str, timeout_s: float | None = None, **payload: Any) -> dict[str, Any]:
         """Run ``op`` in the subprocess sandbox; structured errors of the child are re-raised here.
 
-        PT-BR: Roda ``op`` no sandbox em subprocesso; erros estruturados do filho são relançados aqui.
+        PT-BR: Executa ``op`` no sandbox em subprocesso; erros estruturados do filho são relançados aqui.
         """
         payload.update(workspace=str(self.ws.root), limits=self.limits.to_dict())
         try:
@@ -397,7 +399,7 @@ class VektorTools:
     def _plan_local(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         """Validate the variants and build the study jobs (runs in the sandbox when plugins are involved).
 
-        PT-BR: Valida as variantes e monta os jobs do estudo (roda no sandbox quando há plugins).
+        PT-BR: Valida as variantes e monta os jobs do estudo (executado no sandbox quando há plugins).
         """
         raw = payload["raw"]
         cfg = self._load_local(raw)
@@ -642,7 +644,7 @@ class VektorTools:
     def _validate(self, raw: dict[str, Any], dry_run: bool) -> dict[str, Any]:
         """Validate a sanitized scenario; with workspace plugins the whole check runs in the sandbox.
 
-        PT-BR: Valida um cenário sanitizado; com plugins do workspace a verificação inteira roda no sandbox.
+        PT-BR: Valida um cenário sanitizado; com plugins do workspace a verificação inteira é executada no sandbox.
         """
         if not _has_plugins(raw):
             return self._validate_local(raw, dry_run)
@@ -703,7 +705,8 @@ class VektorTools:
     def validate_scenario(self, yaml_text: str, dry_run: bool = False) -> dict:
         """Validate a scenario YAML: schema + semantic checks + budget (+ optional 10-slot dry run).
 
-        PT-BR: Valida um YAML de cenário: schema + verificações semânticas + orçamento (+ dry run opcional de 10 slots).
+        PT-BR: Valida um YAML de cenário: schema + verificações semânticas + orçamento (+ execução de teste opcional de
+        10 slots).
         """
         out = self._validate(self._parse_yaml(yaml_text), dry_run)
         out["message"] = "valid" if out["valid"] else f"{len(out['errors'])} error(s)"

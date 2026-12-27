@@ -63,7 +63,7 @@ class JobManager:
     """Queue of simulation runs executed in a spawn process pool (``mode="process"``) or in
     threads (``mode="thread"``, used by tests and small hosts).
 
-    PT-BR: Fila de execuções de simulação rodadas num pool de processos spawn (``mode="process"``) ou em threads
+    PT-BR: Fila de execuções de simulação executadas num pool de processos spawn (``mode="process"``) ou em threads
     (``mode="thread"``, usado por testes e hosts pequenos).
     """
 

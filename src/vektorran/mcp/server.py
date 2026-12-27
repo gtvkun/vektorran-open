@@ -8,7 +8,7 @@ PT-BR: Servidor MCP (extra ``[mcp]``): expõe :class:`~vektorran.mcp.tools.Vekto
 
 Funciona com o SDK Python oficial 2.x (``mcp.server.mcpserver.MCPServer``) e 1.x
 (``mcp.server.fastmcp.FastMCP``). Inicie com ``vektor mcp serve`` (stdio) ou ``vektor mcp serve --transport http``
-(HTTP streamable ligado a 127.0.0.1). As descrições de ferramentas/recursos/prompts enviadas aos clientes usam só
+(HTTP streamable ligado a 127.0.0.1). As descrições de ferramentas/recursos/prompts enviadas aos clientes usam apenas
 a parte em inglês das docstrings.
 """
 
@@ -35,7 +35,7 @@ only ever run in an isolated subprocess (no network, no files outside the worksp
 def _en_doc(fn: Any) -> Any:
     """Keep only the English part of ``fn.__doc__`` (MCP clients get it as the tool description).
 
-    PT-BR: Mantém só a parte em inglês de ``fn.__doc__`` (os clientes MCP a recebem como descrição da ferramenta).
+    PT-BR: Mantém apenas a parte em inglês de ``fn.__doc__`` (os clientes MCP a recebem como descrição da ferramenta).
     """
     if fn.__doc__:
         fn.__doc__ = fn.__doc__.split("PT-BR:", 1)[0].rstrip()
@@ -110,7 +110,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         scenario with its YAML. The server does not call an LLM: you write the YAML.
 
         PT-BR: JSON Schema de um cenário, regras de autoria e (para uma descrição) um cenário base sugerido com o seu
-        YAML. O servidor não chama um LLM: você escreve o YAML.
+        YAML. O servidor não chama um LLM: o YAML é escrito pelo cliente.
         """
         return t.scenario_schema(description)
 
@@ -120,8 +120,8 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         """Validate a scenario YAML (schema, semantic checks, size budget; dry_run runs 10 slots).
         Returns {valid, errors[{path, message}], warnings, resolved_config}.
 
-        PT-BR: Valida um YAML de cenário (schema, verificações semânticas, orçamento de tamanho; dry_run roda 10 slots).
-        Devolve {valid, errors[{path, message}], warnings, resolved_config}.
+        PT-BR: Valida um YAML de cenário (schema, verificações semânticas, orçamento de tamanho; dry_run executa 10
+        slots). Retorna {valid, errors[{path, message}], warnings, resolved_config}.
         """
         return t.validate_scenario(yaml, dry_run)
 
@@ -155,7 +155,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         then get_results. record=true also writes per-slot NetCDF to the workspace.
 
         PT-BR: Executa um cenário (nome ou YAML inline) como job assíncrono. overrides usam caminhos pontuados, p.ex.
-        {"mac.scheduler": "round_robin"}; seeds = contagem ou lista. Devolve run_id; consulte job_status e depois
+        {"mac.scheduler": "round_robin"}; seeds = contagem ou lista. Retorna run_id; consulte job_status e depois
         get_results. record=true também grava NetCDF por slot no workspace.
         """
         return t.run_scenario(scenario, yaml, overrides, seeds, slots, record, wait, metrics)
@@ -237,7 +237,7 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         card, contract test, example scenario). Returns the module source to edit.
 
         PT-BR: Cria um novo componente no workspace derivado de um componente do catálogo (módulo com ficha, teste de
-        contrato, cenário de exemplo). Devolve o código-fonte do módulo para editar.
+        contrato, cenário de exemplo). Retorna o código-fonte do módulo para editar.
         """
         return t.scaffold_component(kind, base, name)
 
@@ -249,10 +249,10 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         open/exec/eval/os/subprocess/socket, no file I/O, no private or dunder attributes, <= 400
         lines). The code is never imported by the server: it only runs in an isolated subprocess.
 
-        PT-BR: Substitui o módulo Python de um componente do workspace (verificado estaticamente: imports só de
+        PT-BR: Substitui o módulo Python de um componente do workspace (verificado estaticamente: imports apenas de
         numpy/scipy/math/typing/dataclasses/pydantic e `from vektorran.<módulo> import <Nome>`; sem
         open/exec/eval/os/subprocess/socket, sem E/S de arquivos, sem atributos privados ou dunder, <= 400 linhas). O
-        código nunca é importado pelo servidor: só roda num subprocesso isolado.
+        código nunca é importado pelo servidor: é executado apenas num subprocesso isolado.
         """
         return t.write_component(name, source)
 
@@ -262,8 +262,8 @@ def build_server(tools: VektorTools | None = None, **tool_kw: Any) -> Any:
         """Run the contract tests of a workspace or catalog component in a sandboxed subprocess;
         suggests a status (experimental -> tested, never validated automatically).
 
-        PT-BR: Roda os testes de contrato de um componente do workspace ou do catálogo num subprocesso isolado; sugere
-        um status (experimental -> tested, nunca validated automaticamente).
+        PT-BR: Executa os testes de contrato de um componente do workspace ou do catálogo num subprocesso isolado;
+        sugere um status (experimental -> tested, nunca validated automaticamente).
         """
         return t.test_component(kind, name)
 
@@ -371,7 +371,7 @@ def serve(
 ) -> None:
     """Run the server until the client disconnects.
 
-    PT-BR: Roda o servidor até o cliente desconectar.
+    PT-BR: Executa o servidor até o cliente desconectar.
     """
     tools = VektorTools(workspace, limits, max_workers)
     srv = build_server(tools)

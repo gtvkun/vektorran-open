@@ -30,14 +30,14 @@ código hostil. Duas camadas:
    bloqueia as rotas de fuga conhecidas (``vektorran.core.registry.import_path``, ``numpy.load``/``save``/
    ``ctypeslib``, ``scipy.io``, objetos de módulo reexportados pelos nossos módulos, anotações em string que o
    pydantic avaliaria com ``eval``, atributos privados, ...).
-2. :func:`run_sandboxed` — **a fronteira**: código do workspace só é importado num processo ``python -I``
+2. :func:`run_sandboxed` — **a fronteira**: código do workspace é importado apenas num processo ``python -I``
    separado, com ambiente mínimo (sem segredos herdados, ``stdin`` fechado), diretório de trabalho temporário,
    timeout, limites de CPU/memória (``rlimit`` no POSIX; Job Object no Windows, que também proíbe processos
    filhos) e um audit hook (PEP 578) que bloqueia criação de processos, rede, ``ctypes`` e acesso a arquivos
    fora das pastas permitidas. O processo do servidor MCP nunca importa código do workspace.
 
-Risco residual (ver docs/mcp.md): o filho roda como o mesmo usuário do SO; um audit hook não é um sandbox de
-kernel, e um bug numa extensão C pode contorná-lo. Para clientes não confiáveis rode o servidor num
+Risco residual (ver docs/mcp.md): o filho executa como o mesmo usuário do SO; um audit hook não é um sandbox de
+kernel, e um bug numa extensão C pode contorná-lo. Para clientes não confiáveis execute o servidor num
 contêiner/VM ou como um usuário sem privilégios.
 """
 
@@ -112,7 +112,8 @@ DENIED_MODULES = (
     "vektorran.phy.prediction.evaluation",
     "vektorran.phy.prediction.training",
     # LLM design loops: only ``vektorran.llm.program`` (the public API of evolved programs) is importable
-    # PT: laços de projeto com LLM: só ``vektorran.llm.program`` (a API pública dos programas evoluídos) é importável
+    # PT: laços de projeto com LLM: apenas ``vektorran.llm.program`` (a API pública dos programas evoluídos) é
+    # PT: importável
     "vektorran.llm.client",
     "vektorran.llm.codegen",
     "vektorran.llm.db",
@@ -357,7 +358,7 @@ def _private_ok(value: ast.expr) -> bool:
 def check_source(source: str, max_lines: int = 400) -> list[str]:
     """Problems found in ``source`` (empty list = accepted). Defense in depth only (module docstring).
 
-    PT-BR: Problemas encontrados em ``source`` (lista vazia = aceito). Só defesa em profundidade (docstring do
+    PT-BR: Problemas encontrados em ``source`` (lista vazia = aceito). Apenas defesa em profundidade (docstring do
     módulo).
     """
     problems: list[str] = []
@@ -492,7 +493,7 @@ def run_sandboxed(
     ``read_roots``/``write_roots``: extra folders the child may read/write (the Python installation and
     its own temporary folder are always readable). Raises :class:`SandboxError` on crash/timeout.
 
-    PT-BR: Roda ``op`` de :func:`_child` sobre ``payload`` num processo ``python -I`` isolado; devolve o seu
+    PT-BR: Executa ``op`` de :func:`_child` sobre ``payload`` num processo ``python -I`` isolado; retorna o seu
     resultado JSON.
 
     ``read_roots``/``write_roots``: pastas extras que o filho pode ler/escrever (a instalação do Python e a sua
@@ -502,7 +503,7 @@ def run_sandboxed(
         work = Path(base) / "work"  # child's cwd/TEMP (writable)
         # PT: cwd/TEMP do filho (gravável)
         io_dir = Path(base) / "io"  # payload/result: opened by trusted code only
-        # PT: payload/resultado: abertos só por código confiável
+        # PT: payload/resultado: abertos apenas por código confiável
         work.mkdir()
         io_dir.mkdir()
         spec = {
@@ -559,7 +560,7 @@ def run_sandboxed(
 def run_contracts_sandboxed(kind: str, name: str, module_path: str | Path | None, timeout_s: float = 120.0) -> dict:
     """Run the contract tests of ``kind/name`` (after importing ``module_path``) in the sandbox.
 
-    PT-BR: Roda os testes de contrato de ``kind/name`` (após importar ``module_path``) no sandbox.
+    PT-BR: Executa os testes de contrato de ``kind/name`` (após importar ``module_path``) no sandbox.
     """
     roots = [Path(module_path).resolve().parent] if module_path is not None else []
     payload = {"kind": kind, "name": name, "plugins": [str(Path(module_path).resolve())] if module_path else []}
@@ -588,7 +589,7 @@ def run_job_sandboxed(
     except SandboxError as exc:
         rec = {"error": f"sandbox: {exc}"}
     # the record comes from untrusted code: keep only plain fields, and use the time measured here
-    # PT: o registro vem de código não confiável: manter só campos simples, e usar o tempo medido aqui
+    # PT: o registro vem de código não confiável: manter apenas campos simples, e usar o tempo medido aqui
     out: dict[str, Any] = dict(head, wall_s=time.perf_counter() - t0)
     if not isinstance(rec, Mapping):
         return dict(out, error="sandbox: malformed result")
@@ -628,8 +629,9 @@ class SandboxedExecutor(Executor):
     """Executor for MCP study jobs: jobs with plugins run in :func:`run_job_sandboxed` (one isolated
     process each); jobs that only use built-in components go to ``trusted`` (a process/thread pool).
 
-    PT-BR: Executor para jobs de estudo do MCP: jobs com plugins rodam em :func:`run_job_sandboxed` (um processo
-    isolado cada); jobs que só usam componentes embutidos vão para ``trusted`` (um pool de processos/threads).
+    PT-BR: Executor para jobs de estudo do MCP: jobs com plugins são executados em :func:`run_job_sandboxed` (um
+    processo isolado cada); jobs que usam apenas componentes embutidos vão para ``trusted`` (um pool de
+    processos/threads).
     """
 
     def __init__(
@@ -664,7 +666,7 @@ class SandboxedExecutor(Executor):
 
 # ============================================================================ child side / lado do filho
 #: Audit events that are always refused once untrusted code may run.
-# PT: eventos de auditoria sempre recusados quando código não confiável pode rodar.
+# PT: eventos de auditoria sempre recusados quando código não confiável pode ser executado.
 _BLOCKED_EVENTS = frozenset(
     {
         "os.system",
@@ -822,7 +824,7 @@ def _set_limits(cpu_s: float, memory_bytes: int) -> None:  # pragma: no cover - 
 def _wait_for_job() -> None:  # pragma: no cover - Windows only, runs in the subprocess
     """Refuse to run untrusted code until the parent has put this process in its Job Object.
 
-    PT-BR: Recusa rodar código não confiável até o pai ter colocado este processo no seu Job Object.
+    PT-BR: Recusa-se a executar código não confiável até o pai ter colocado este processo no seu Job Object.
     """
     if sys.platform != "win32" or os.environ.get("VEKTORRAN_SANDBOX_JOB") != "1":
         return
@@ -845,7 +847,7 @@ def _wait_for_job() -> None:  # pragma: no cover - Windows only, runs in the sub
 def _preimport(op: str) -> None:  # pragma: no cover - runs in the subprocess
     """Import trusted code before the guard (only what ``op`` needs: imports are slow).
 
-    PT-BR: Importa código confiável antes da guarda (só o que ``op`` precisa: imports são lentos).
+    PT-BR: Importa código confiável antes da guarda (apenas o que ``op`` precisa: imports são lentos).
     """
     mods = {
         "contracts": ("vektorran.testing.contracts",),
