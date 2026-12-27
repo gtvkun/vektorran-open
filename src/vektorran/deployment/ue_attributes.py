@@ -4,7 +4,7 @@ Draw order (part of the reproducibility contract, ``deployment.md`` §5 step 4),
 horizontal positions: indoor/in-car → floor/height → d2D-in → building type (O2I loss).
 Every random variable is drawn for *all* UEs (common random numbers), then masked.
 
-PT-BR: Atributos de drop por UE compartilhados pelas implantações (``deployment.md`` §4.4–4.6).
+PT-BR: Atributos de realização por UE compartilhados pelas implantações (``deployment.md`` §4.4–4.6).
 
 Ordem dos sorteios (parte do contrato de reprodutibilidade, ``deployment.md`` §5 passo 4), após as posições
 horizontais: indoor/no carro → andar/altura → d2D-in → tipo de prédio (perda O2I). Toda variável aleatória é

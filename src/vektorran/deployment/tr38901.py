@@ -11,8 +11,8 @@ then indoor/in-car/floor/d2D-in/building type are drawn (:mod:`.ue_attributes`).
 InH-Office (§4.7, TR 38.901 Tab. 7.2-2 / Fig. 7.2-1): 120 m × 50 m room, 12 sites on a 6×2
 grid with ISD 20 m at 3 m height.
 
-PT-BR: Layouts sistêmicos da TR 38.901: grade macro hexagonal (presets UMa/UMi/RMa, wrap-around) e a sala InH-Office
-(``docs/specs/deployment.md``).
+PT-BR: Layouts em nível de sistema da TR 38.901: grade macro hexagonal (presets UMa/UMi/RMa, wrap-around) e a sala
+InH-Office (``docs/specs/deployment.md``).
 
 Grade hexagonal (§4.1): sítios no reticulado da eq. (D-1) em ordem canônica, células ``c = s·n_sectors + k``
 com apontamentos 30°/150°/270° (TR 38.901 Tab. 7.8-1). O wrap-around (§4.2, eq. D-3) é exposto como
@@ -168,7 +168,7 @@ class _HexParams(UeAttributeParams):
 class Hex38901(Component):
     """TR 38.901 hexagonal layout with wrap-around (UMa defaults).
 
-    PT-BR: Layout hexagonal da TR 38.901 com wrap-around (defaults de UMa).
+    PT-BR: Layout hexagonal da TR 38.901 com wrap-around (valores padrão de UMa).
     """
 
     class Params(_HexParams):
@@ -267,7 +267,7 @@ class Hex38901(Component):
         PT-BR: Pontos uniformes no hexágono da célula-setor de cada UE, com ``d2D(sítio) >= min_d2d``. O hexágono tem
         circunraio ``r_sec = ISD/3``, centro a ``r_sec`` do sítio na direção do apontamento e vértices em
         ``az + 60°·k`` a partir do centro, de modo que o sítio é um de seus vértices e os 3 hexágonos de um sítio
-        ladrilham a vizinhança do sítio. Os hexágonos de *todos* os sítios só ladrilham o plano na rede
+        ladrilham a vizinhança do sítio. Os hexágonos de *todos* os sítios apenas ladrilham o plano na rede
         'cloverleaf', i.e. com ``site_rotation_deg = 30`` (sítios do anel 1 em 30/90/…/330° para apontamentos
         30/150/270°); na rede padrão (sítios do anel 1 em 0/60/…/300°) os hexágonos de sítios vizinhos se
         sobrepõem e deixam lacunas. Um setor: o próprio hexágono do sítio (raio ISD/√3).
