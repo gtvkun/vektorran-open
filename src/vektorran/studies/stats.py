@@ -38,7 +38,7 @@ def mean_ci(values: Sequence[float] | np.ndarray, level: float = 0.95) -> dict[s
 def fmt_ci(d: dict[str, float], digits: int = 4) -> str:
     """``"1.234 ± 0.05"`` (or just the mean when the CI is undefined).
 
-    PT-BR: ``"1.234 ± 0.05"`` (ou só a média quando o IC é indefinido).
+    PT-BR: ``"1.234 ± 0.05"`` (ou apenas a média quando o IC é indefinido).
     """
     m, h = d.get("mean", math.nan), d.get("ci", math.nan)
     if not math.isfinite(m):
