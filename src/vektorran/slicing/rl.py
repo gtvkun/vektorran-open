@@ -207,7 +207,7 @@ class SliceSharesAction(ActionBase, _SliceRl):
     def from_allocation(self, alloc: Allocation, ctx: SlotContext, view: CellView, scheduler: str = "") -> Any:
         """Action whose shares match the PRBs held by each slice in ``alloc`` (cell of ``view``).
 
-        PT-BR: Ação cujas frações casam com os PRBs de cada fatia em ``alloc`` (célula de ``view``).
+        PT-BR: Ação cujas frações correspondem aos PRBs de cada fatia em ``alloc`` (célula de ``view``).
         """
         sl = self.slicer.slice_of(ctx)
         own = np.asarray(alloc.rb_owner)[view.cell]
@@ -225,7 +225,7 @@ class SliceSharesAction(ActionBase, _SliceRl):
     def to_scheduler(self, action: Any, ctx: SlotContext, *, view: CellView | None = None) -> Decision:
         """Command the shares of the cell and return a rule decision (the sliced scheduler allocates the cell).
 
-        PT-BR: Comanda as frações da célula e devolve uma decisão por regra (o escalonador fatiado aloca a célula).
+        PT-BR: Comanda as frações da célula e retorna uma decisão por regra (o escalonador fatiado aloca a célula).
         """
         v = self.view_of(ctx, view)
         self.slicer.allocator.set_shares(v.cell, self.shares(action))
@@ -287,7 +287,7 @@ class _CellsRule:
 class SliceFeatures(_SliceRl):
     """Per-slice features (module docstring).
 
-    PT-BR: Features por fatia (docstring do módulo).
+    PT-BR: Atributos por fatia (docstring do módulo).
     """
 
     def space(self, info: SystemInfo) -> Any:
@@ -304,7 +304,7 @@ class SliceFeatures(_SliceRl):
     ) -> Any:
         """Per-slice features ``[S, 8]`` of the agent cell.
 
-        PT-BR: Features por fatia ``[S, 8]`` da célula agente.
+        PT-BR: Atributos por fatia ``[S, 8]`` da célula agente.
         """
         c = self.view_of(ctx, view).cell
         sc = self.slicer

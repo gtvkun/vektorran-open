@@ -53,7 +53,7 @@ preenche os PRBs da sua fatia pelo seu próprio ``assign_new``. Por slot, para t
 
 A restrição usa :attr:`~vektorran.mac.base.MetricScheduler.rb_allowed`: a métrica é ``−∞`` fora dos PRBs
 permitidos, então as passadas por métrica, o corte e a reatribuição funcionam inalterados dentro da região. A
-alocação de um slot é calculada uma vez e guardada; uma chamada com ``cells`` devolve as suas linhas. A alocação
+alocação de um slot é calculada uma vez e guardada; uma chamada com ``cells`` retorna as suas linhas. A alocação
 passa pela :func:`~vektorran.core.engine.validate_allocation` usual do motor.
 
 Mapeamento UE → fatia (a cada slot, para respeitar grupos de tráfego atribuídos em tempo de execução): ``ues``
@@ -197,7 +197,7 @@ class SlicedScheduler(MetricScheduler):
         that cannot run inside a slice).
 
         PT-BR: Constrói a tabela de fatias, um escalonador por fatia e o alocador (``ValueError`` para um escalonador
-        que não pode rodar dentro de uma fatia).
+        que não pode ser executado dentro de uma fatia).
         """
         super().__init__(params, **kw)
         from vektorran.core.config import SliceConfig
@@ -441,8 +441,8 @@ class SlicedScheduler(MetricScheduler):
         budget, the slice schedulers and their ``post_allocate`` run once per slot.
 
         PT-BR: Alocação do slot (docstring do módulo). A alocação completa de um slot é calculada uma vez e guardada:
-        uma chamada com ``cells`` (células não agente / agente de RL) devolve as suas linhas dessa alocação, então o
-        orçamento, os escalonadores das fatias e o seu ``post_allocate`` rodam uma vez por slot.
+        uma chamada com ``cells`` (células não agente / agente de RL) retorna as suas linhas dessa alocação, então o
+        orçamento, os escalonadores das fatias e o seu ``post_allocate`` são executados uma vez por slot.
         """
         cache = self._cache
         fresh = (

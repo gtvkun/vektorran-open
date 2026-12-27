@@ -260,7 +260,7 @@ class SliceBudget:
     def check(self, n_rb: int, shape: tuple[int, int] | None = None) -> SliceBudget:
         """Validate the invariants (raises ``ValueError``) and return ``self`` as int64 arrays.
 
-        PT-BR: Valida os invariantes (levanta ``ValueError``) e devolve ``self`` como arrays int64.
+        PT-BR: Valida os invariantes (levanta ``ValueError``) e retorna ``self`` como arrays int64.
         """
         q, c, d = (np.asarray(x) for x in (self.quota, self.cap, self.dedicated))
         if shape is not None and not (q.shape == c.shape == d.shape == shape):

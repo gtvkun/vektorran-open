@@ -6,7 +6,7 @@ intra-slice scheduler of the slices that name none, and hands it the engine's ``
 
 PT-BR: Gancho do motor para a seção de cenário ``slicing:`` (``docs/specs/slicing.md`` §5).
 
-:func:`wrap_scheduler` é a única chamada que o motor faz (em ``Simulator.reset``, só quando ``config.slicing`` está
+:func:`wrap_scheduler` é a única chamada que o motor faz (em ``Simulator.reset``, apenas quando ``config.slicing`` está
 definido): ela constrói o ``scheduler/sliced`` a partir da seção, com ``mac.scheduler`` como escalonador intra-fatia
 das fatias que não nomeiam nenhum, e lhe entrega o componente ``slicing.allocator`` do motor.
 """
@@ -48,7 +48,7 @@ def wrap_scheduler(cfg: Any, comps: Mapping[str, Any], rng: Any = None) -> Any:
     ``"slicing"`` stream.
 
     PT-BR: ``scheduler/sliced`` para ``cfg.slicing`` (ver a docstring do módulo). Com ``mac.scheduler: sliced`` dado
-    diretamente (sem seção ``slicing:``) o escalonador configurado é mantido e só recebe os nomes dos grupos de
+    diretamente (sem seção ``slicing:``) o escalonador configurado é mantido e recebe apenas os nomes dos grupos de
     tráfego e o stream aleatório. ``rng`` (:class:`~vektorran.core.rng.RngStreams`, opcional) dá ao alocador o seu
     próprio stream ``"slicing"``.
     """
