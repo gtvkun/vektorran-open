@@ -10,10 +10,10 @@ Nothing here is imported unless a scenario has a ``carriers:`` section (or the m
 
 PT-BR: Agregação de portadoras (CA), ``docs/specs/carrier_aggregation.md``.
 
-* :mod:`~vektorran.ca.path` — :class:`~vektorran.ca.path.CarrierAggregationPath`, o auxiliar do motor que roda as
+* :mod:`~vektorran.ca.path` — :class:`~vektorran.ca.path.CarrierAggregationPath`, o auxiliar do motor que executa as
   portadoras componentes secundárias (SCells) ao lado da PCell do :class:`~vektorran.core.engine.Simulator`: grande
   escala por CC (perda de percurso na frequência da CC), desvanecimento de pequena escala, CSI, adaptação de
-  enlace, entidade HARQ, escalonador e pipeline de TB sobre um buffer de tráfego compartilhado por UE; o report de
+  enlace, entidade HARQ, escalonador e pipeline de TB sobre um buffer de tráfego compartilhado por UE; o relatório de
   slot agregado;
 * :mod:`~vektorran.ca.metrics` — métrica ``carrier_aggregation`` (KPIs por CC e agregados).
 
