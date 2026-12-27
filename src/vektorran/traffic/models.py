@@ -25,7 +25,7 @@ Comportamento comum (:class:`PacketTraffic`):
 * Números aleatórios: na primeira chamada de ``arrive`` o stream ``traffic`` dado é usado uma vez para sortear
   uma palavra de entropia; o UE ``u`` recebe então seu próprio gerador
   ``SeedSequence(entropy, spawn_key=(u,))`` e a atribuição de grupos de uma mistura usa
-  ``spawn_key=(2**32,)``. As chegadas de um UE dependem, portanto, só da semente (números aleatórios comuns
+  ``spawn_key=(2**32,)``. As chegadas de um UE dependem, portanto, apenas da semente (números aleatórios comuns
   entre escalonadores) e toda execução (``reset``) começa com uma cópia nova e independente do estado do
   tráfego.
 * As chegadas são geradas em tempo contínuo em blocos de ``lookahead_ms`` (grade de tempo fixa) e liberadas no
@@ -34,7 +34,7 @@ Comportamento comum (:class:`PacketTraffic`):
 * QoS: linha do 5QI da TS 23.501 Tabela 5.7.4-1 (``traffic.qos``); PDB da RAN = PDB − ``cn_delay_ms``
   (opcionalmente substituído por ``pdb_ms``). Discard timer (``discard="auto"``): PDB·``discard_factor`` para
   GBR / GBR crítico em atraso, nenhum para non-GBR; ``"on"``/``"off"`` o forçam. Os prazos são
-  ``arrival_slot + ceil(discard_ms·2^μ)`` slots. ``gbr_bps`` tem como default a taxa média da fonte.
+  ``arrival_slot + ceil(discard_ms·2^μ)`` slots. ``gbr_bps`` tem como padrão a taxa média da fonte.
 * ``max_queue_bytes``: descarte na cauda na chegada (``reason="overflow"``).
 """
 
@@ -147,7 +147,7 @@ def _make_source(model: str, ue: np.ndarray, rngs: list[np.random.Generator], p:
 def mean_rate_bps(model: str, p: dict[str, Any]) -> float:
     """Theoretical mean source rate of a model with parameters ``p`` (0 for full buffer).
 
-    PT-BR: Taxa média teórica da fonte de um modelo com parâmetros ``p`` (0 para full buffer).
+    PT-BR: Taxa média teórica da fonte de um modelo com parâmetros ``p`` (0 para buffer cheio).
     """
     if model == "cbr":
         return 8.0 * p.get("size_bytes", 1500) / (p.get("period_ms", 10.0) / 1e3)
@@ -599,7 +599,7 @@ class TrafficGroup(BaseModel):
     def _check(self) -> TrafficGroup:
         lookup(self.five_qi if self.five_qi is not None else _DEFAULT_5QI[self.model])
         if self.model in _MODEL_PARAMS:  # validate model parameters (only model-specific keys)
-            # PT: valida os parâmetros do modelo (só as chaves específicas do modelo)
+            # PT: valida os parâmetros do modelo (apenas as chaves específicas do modelo)
             allowed = set(_MODEL_PARAMS[self.model].model_fields) - set(_QueueParams.model_fields)
             allowed -= {"five_qi", "gbr_bps", "pdb_ms"}
             bad = set(self.params) - allowed

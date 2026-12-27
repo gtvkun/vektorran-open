@@ -10,8 +10,8 @@ Non-standardized 5QIs (128–254) can be added with :func:`define_5qi`.
 PT-BR: Características padronizadas de 5QI (3GPP TS 23.501 Tabela 5.7.4-1) e conversão ms → slot.
 
 A tabela lista, por 5QI: tipo de recurso (``GBR``, ``Non-GBR``, ``DC-GBR`` = GBR crítico em atraso), nível de
-prioridade default, orçamento de atraso de pacote (PDB, CN+AN), taxa de erro de pacote (PER), volume máximo de
-rajada de dados default (MDBV, só DC-GBR) e janela de média default (GBR e DC-GBR). As NOTAS da tabela (p.ex.
+prioridade padrão, orçamento de atraso de pacote (PDB, CN+AN), taxa de erro de pacote (PER), volume máximo de
+rajada de dados padrão (MDBV, apenas DC-GBR) e janela de média padrão (GBR e DC-GBR). As NOTAS da tabela (p.ex.
 quanto do PDB é atribuído à rede núcleo) não são reproduzidas; a parcela da RAN é definida com ``cn_delay_ms``
 (``traffic_qos.md`` §3.1). 5QIs não padronizados (128–254) podem ser adicionados com :func:`define_5qi`.
 """
@@ -164,6 +164,6 @@ def build_qos_arrays(
 def mdbv_bytes(five_qi: np.ndarray) -> np.ndarray:
     """[U] default MDBV in bytes (``nan`` where not defined).
 
-    PT-BR: [U] MDBV default em bytes (``nan`` onde não definido).
+    PT-BR: [U] MDBV padrão em bytes (``nan`` onde não definido).
     """
     return np.array([math.nan if (b := lookup(int(q)).mdbv_bytes) is None else float(b) for q in five_qi])

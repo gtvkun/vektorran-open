@@ -35,7 +35,7 @@ Envolve qualquer componente de tráfego por pacotes (``ftp3``, ``cbr``, ``voip``
 falha ``max_tx`` vezes no HARQ é perdido" pela retransmissão RLC AM (3GPP TS 38.322 §5.3):
 
 * A entidade RLC receptora detecta os dados faltantes quando o ``t-Reassembly`` expira e os reporta numa STATUS
-  PDU (TS 38.322 §5.2.3.2.4, §5.3.4); o transmissor então os retransmite (§5.3.2). Modelado assim: o payload de
+  PDU (TS 38.322 §5.2.3.2.4, §5.3.4); o transmissor então os retransmite (§5.3.2). Modelado assim: a carga útil de
   um TB que falhou no HARQ fica *retido* e se torna disponível para retransmissão
   ``t_reassembly_ms + status_delay_ms`` após a falha de HARQ (no mínimo no slot seguinte); dados pendentes de
   retransmissão são enviados antes dos dados novos (TS 38.322 §5.3.1, prioridade das retransmissões sobre novas
@@ -46,7 +46,7 @@ falha ``max_tx`` vezes no HARQ é perdido" pela retransmissão RLC AM (3GPP TS 3
   camadas superiores (falha de enlace de rádio).
 * Eventos ``requeue`` do HARQ (``harq.on_max_tx_failure = "requeue"``) e outros motivos de perda são passados ao
   componente envolvido sem alteração.
-* ``groups``: com um modelo interno ``mix``, só os UEs dos grupos de tráfego nomeados usam RLC AM (p.ex. FTP
+* ``groups``: com um modelo interno ``mix``, apenas os UEs dos grupos de tráfego nomeados usam RLC AM (p.ex. FTP
   sobre AM, VoIP/vídeo sobre UM); as perdas de HARQ dos outros UEs são repassadas.
 
 Estatísticas (``stats()``): as do componente envolvido, com ``rlc_retx_bits`` / ``rlc_retx_segments`` (dados
@@ -55,8 +55,8 @@ entregues à retransmissão RLC), ``rlc_held_bits`` (aguardando agora) e ``dropp
 Envolver ``full_buffer`` (sem fila) é permitido: as perdas são repassadas.
 
 Simplificações: as fronteiras dos segmentos são as fronteiras dos TBs (sem contabilidade de tamanho de PDU RLC
-/ SO), polling e ``t-PollRetransmit`` não são modelados (supõe-se que o report STATUS chega), e a própria
-STATUS PDU não ocupa recursos de uplink.
+/ SO), polling e ``t-PollRetransmit`` não são modelados (supõe-se que o relatório STATUS chega), e a própria
+STATUS PDU não ocupa recursos de enlace de subida (UL).
 """
 
 from __future__ import annotations

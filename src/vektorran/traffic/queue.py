@@ -46,8 +46,8 @@ próximo dado a enviar é sempre a primeira entrada com ``rem > 0``).
 
 Contabilidade (bits): ``arrived = delivered + dropped + queued + in_flight`` o tempo todo. Atraso de pacote =
 ``(slot_delivered − arr_slot + 1)·slot_s`` (o "+1" conta o fim do slot). Descartes por prazo (discard timer do
-PDCP, TS 38.323 §5.2.2.2, modelado no gNB) removem só pacotes que estão inteiramente na fila (nunca enviados
-parcialmente). UEs full-buffer (flag) têm backlog infinito e nenhuma estatística de atraso.
+PDCP, TS 38.323 §5.2.2.2, modelado no gNB) removem apenas pacotes que estão inteiramente na fila (nunca enviados
+parcialmente). UEs com buffer cheio (flag) têm fila infinita e nenhuma estatística de atraso.
 
 ARQ (RLC AM, TS 38.322 §5.3.2) — usado pelo wrapper ``rlc_am``: :meth:`PacketQueue.arq_hold` guarda os
 segmentos de TBs que falharam no HARQ (em vez de descartá-los) como segmentos *retidos* (``rdy`` = slot a partir
@@ -393,10 +393,10 @@ class PacketQueue:
     def pull(self, bits: np.ndarray, slot: int, tb_id: np.ndarray) -> np.ndarray:
         """Move up to ``bits`` [U] from each queue head into TB ``tb_id`` [U]; return bits taken.
 
-        PT-BR: Move até ``bits`` [U] da cabeça de cada fila para o TB ``tb_id`` [U]; devolve os bits levados.
+        PT-BR: Move até ``bits`` [U] da cabeça de cada fila para o TB ``tb_id`` [U]; retorna os bits levados.
         """
         # whole bits only: keeps every counter an exact integer (no floating-point drift)
-        # PT: só bits inteiros: mantém todo contador como inteiro exato (sem deriva de ponto flutuante)
+        # PT: apenas bits inteiros: mantém todo contador como inteiro exato (sem deriva de ponto flutuante)
         req = np.floor(np.maximum(np.nan_to_num(np.asarray(bits, dtype=float), posinf=0.0), 0.0))
         tb_id = np.asarray(tb_id, dtype=np.int64)
         out = np.zeros(self.n_ue)
@@ -594,7 +594,7 @@ class PacketQueue:
 
         PT-BR: Falha de HARQ dos TBs ``tb_id`` sob RLC AM: seus segmentos ficam retidos para retransmissão a partir de
         ``ready_slot``; segmentos já retransmitidos ``max_retx`` vezes são perdidos (motivo ``"rlc"``, junto com o
-        resto do pacote). Devolve por UE ``(held_bits, lost_bits)``.
+        resto do pacote). Retorna por UE ``(held_bits, lost_bits)``.
         """
         held = np.zeros(self.n_ue)
         gone = np.zeros(self.n_ue)
@@ -605,7 +605,7 @@ class PacketQueue:
         np.add.at(self.inflight_bits, u, -b)
         n = self.seg["nrtx"][sel] + 1
         fb = q < 0  # full-buffer data is synthetic: nothing to retransmit
-        # PT: dados full-buffer são sintéticos: nada a retransmitir
+        # PT: dados com buffer cheio são sintéticos: nada a retransmitir
         out = (n > max_retx) | fb
         k = sel[~out]
         if k.size:
@@ -673,7 +673,7 @@ class PacketQueue:
     def requeue(self, ue: np.ndarray, tb_id: np.ndarray, bits: np.ndarray, slot: int) -> None:
         """Return the TBs' data to their packets (head of the FIFO, original arrival time).
 
-        PT-BR: Devolve os dados dos TBs aos seus pacotes (cabeça da FIFO, instante de chegada original).
+        PT-BR: Retorna os dados dos TBs aos seus pacotes (cabeça da FIFO, instante de chegada original).
         """
         sel = self._segments(ue, tb_id)
         if sel.size == 0:
