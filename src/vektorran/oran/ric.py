@@ -23,16 +23,20 @@ Node scope (``node_scope``): with ``"ran"`` (default) the RAN is one E2 node; wi
 The scope of an xApp is the union of the nodes of its subscriptions (``KpmSubscription.node``; ``None`` = every
 node). Its reports are masked to that scope and its controls are validated against
 ``E2NodeInfo.select(scope)``: a control aimed at a cell or UE of another node, or a RAN-wide control from a
-partial scope, is invalid (handled by ``on_invalid``).
+partial scope, is invalid (handled by ``on_invalid``). A per-UE control is checked again when it is applied (a UE
+may have moved in between; it is then dropped and logged), and a UE that leaves the scope of the xApp that weighted
+it is released: the claim is dropped and its weight goes back to 1 (:attr:`NearRtRic.released`).
 
 Conflicts (``conflict``): every validated xApp control claims its targets (:meth:`RcControl.claims`, e.g. one
 label per cell for a slice quota). A control whose targets were last claimed by another xApp is a conflict,
 logged in :attr:`NearRtRic.conflicts` (:class:`ConflictRecord`) and resolved by the policy: ``last_wins``
 (default, the former behaviour: applied, it takes the claim), ``reject`` (rejected, the earlier xApp keeps the
-claim) or ``priority`` (applied only if the xApp's ``priority`` is higher than every holder's; ties are rejected).
-A rejected conflict is also logged in :attr:`NearRtRic.rejected` with a reason that starts with ``conflict``; it
-never raises. Controls submitted from outside the xApps (``submit(..., xapp=None)``) are neither scoped nor
-conflict-checked.
+claim) or ``priority`` (applied only if the xApp's ``priority`` is higher than every holder's; ties are rejected,
+so with the default priority 0 everywhere it acts like ``reject``). A claim lapses when its holder has not asserted
+it for more than ``claim_ttl_slots`` (default: the holder's shortest report period). At most ``max_log`` conflict
+records are kept (the counters stay exact). A rejected conflict is also logged in :attr:`NearRtRic.rejected` with
+a reason that starts with ``conflict``; it never raises. Controls submitted from outside the xApps
+(``submit(..., xapp=None)``) are neither scoped nor conflict-checked, and claim nothing.
 
 PT-BR: RIC near-RT interno ao processo (``docs/specs/oran.md`` §5).
 
@@ -60,16 +64,23 @@ Escopo de nós (``node_scope``): com ``"ran"`` (padrão) a RAN é um nó E2; com
 de um xApp é a união dos nós das suas assinaturas (``KpmSubscription.node``; ``None`` = todos os nós). Os seus
 relatórios são mascarados para esse escopo e os seus controles são validados contra ``E2NodeInfo.select(escopo)``:
 um controle dirigido a uma célula ou a um UE de outro nó, ou um controle de alcance global vindo de um escopo
-parcial, é inválido (tratado conforme ``on_invalid``).
+parcial, é inválido (tratado conforme ``on_invalid``). Um controle por UE é verificado novamente ao ser aplicado (um
+UE pode ter mudado de célula nesse intervalo; o controle é então descartado e registrado), e um UE que sai do
+escopo do xApp que o ponderou é liberado: a reivindicação é removida e o seu peso volta a 1
+(:attr:`NearRtRic.released`).
 
 Conflitos (``conflict``): todo controle validado de um xApp reivindica os seus alvos (:meth:`RcControl.claims`,
 p.ex. um rótulo por célula para uma cota de fatia). Um controle cujos alvos foram reivindicados por último por
 outro xApp é um conflito, registrado em :attr:`NearRtRic.conflicts` (:class:`ConflictRecord`) e resolvido pela
 política: ``last_wins`` (padrão, o comportamento anterior: é aplicado e assume a reivindicação), ``reject``
 (rejeitado; o xApp anterior mantém a reivindicação) ou ``priority`` (aplicado apenas se a ``priority`` do xApp for
-maior que a de todo detentor; empates são rejeitados). Um conflito rejeitado também é registrado em
+maior que a de todo detentor; empates são rejeitados, de modo que, com a prioridade padrão 0 em todos, ela equivale a
+``reject``). Uma reivindicação caduca quando o seu detentor não a reafirma por mais de ``claim_ttl_slots`` slots
+(padrão: o menor período de relatório do detentor). São mantidos no máximo ``max_log`` registros de conflito (as
+contagens continuam exatas). Um conflito rejeitado também é registrado em
 :attr:`NearRtRic.rejected`, com um motivo que começa com ``conflict``; ele nunca levanta exceção. Controles
-submetidos de fora dos xApps (``submit(..., xapp=None)``) não passam por escopo nem por verificação de conflito.
+submetidos de fora dos xApps (``submit(..., xapp=None)``) não passam por escopo nem por verificação de conflito, e
+não reivindicam nada.
 """
 
 from __future__ import annotations
@@ -88,13 +99,27 @@ from vektorran.oran.model import NODE_SCOPES, ControlError, RcControl, UeWeightC
 
 _log = logging.getLogger(__name__)
 
-__all__ = ["CONFLICT_POLICIES", "NEAR_RT_RANGE_S", "ConflictRecord", "ControlRecord", "NearRtRic"]
+__all__ = [
+    "CONFLICT_POLICIES",
+    "DEFAULT_MAX_LOG",
+    "MAX_TARGET_LABELS",
+    "NEAR_RT_RANGE_S",
+    "ConflictRecord",
+    "ControlRecord",
+    "NearRtRic",
+]
 
 #: Near-RT control-loop range (s). / PT: Faixa do laço de controle near-RT (s).
 NEAR_RT_RANGE_S: tuple[float, float] = (0.010, 1.0)
 
 #: Values of ``oran.conflict``. / PT: Valores de ``oran.conflict``.
 CONFLICT_POLICIES: tuple[str, ...] = ("last_wins", "reject", "priority")
+
+#: Target labels kept per :class:`ConflictRecord`. / PT: Rótulos de alvo guardados por :class:`ConflictRecord`.
+MAX_TARGET_LABELS = 16
+
+#: Default of ``oran.max_log`` (conflict and release records kept). / PT: Padrão de ``oran.max_log``.
+DEFAULT_MAX_LOG = 10_000
 
 
 @dataclass(frozen=True)
@@ -113,15 +138,17 @@ class ControlRecord:
     reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        """Plain-data form (JSON-like, for the MCP tools and the GUI).
+        """Plain-data form (JSON-like, for the MCP tools and the GUI); a vector or mapping longer than
+        :data:`MAX_TARGET_LABELS` is summarized as ``{"head": first entries, "len": n}``.
 
-        PT-BR: Forma em dados simples (tipo JSON, para as ferramentas MCP e a GUI).
+        PT-BR: Forma em dados simples (tipo JSON, para as ferramentas MCP e a GUI); um vetor ou mapeamento com mais
+        de :data:`MAX_TARGET_LABELS` entradas é resumido como ``{"head": primeiras entradas, "len": n}``.
         """
         return {
             "report_slot": self.report_slot,
             "apply_slot": self.apply_slot,
             "xapp": self.xapp,
-            "control": _plain(self.control.to_dict()),
+            "control": _summary(_plain(self.control.to_dict())),
             "reason": self.reason,
         }
 
@@ -129,10 +156,12 @@ class ControlRecord:
 @dataclass(frozen=True)
 class ConflictRecord:
     """One conflict in the RIC log: the control of ``xapp`` touched ``targets`` last claimed by ``holders``;
-    ``resolution`` is ``"applied"`` or ``"rejected"`` under ``policy``.
+    ``resolution`` is ``"applied"`` or ``"rejected"`` under ``policy``. At most :data:`MAX_TARGET_LABELS` labels
+    are kept in ``targets``; ``n_targets`` is the total.
 
     PT-BR: Um conflito no log do RIC: o controle de ``xapp`` atingiu ``targets`` reivindicados por último por
-    ``holders``; ``resolution`` vale ``"applied"`` ou ``"rejected"`` sob a política ``policy``.
+    ``holders``; ``resolution`` vale ``"applied"`` ou ``"rejected"`` sob a política ``policy``. No máximo
+    :data:`MAX_TARGET_LABELS` rótulos são guardados em ``targets``; ``n_targets`` é o total.
     """
 
     report_slot: int
@@ -143,6 +172,7 @@ class ConflictRecord:
     control: RcControl
     resolution: str
     policy: str
+    n_targets: int = -1
 
     def to_dict(self, max_targets: int = 16) -> dict[str, Any]:
         """Plain-data form; at most ``max_targets`` target labels (``n_targets`` gives the total).
@@ -155,8 +185,8 @@ class ConflictRecord:
             "xapp": self.xapp,
             "holders": list(self.holders),
             "targets": list(self.targets[:max_targets]),
-            "n_targets": len(self.targets),
-            "control": _plain(self.control.to_dict()),
+            "n_targets": self.n_targets if self.n_targets >= 0 else len(self.targets),
+            "control": _summary(_plain(self.control.to_dict())),
             "resolution": self.resolution,
             "policy": self.policy,
         }
@@ -173,6 +203,21 @@ def _plain(x: Any) -> Any:
         return [_plain(v) for v in x]
     if isinstance(x, np.generic):
         return x.item()
+    return x
+
+
+def _summary(x: Any, k: int = MAX_TARGET_LABELS) -> Any:
+    """Bound the size of plain data: a list or dict longer than ``k`` becomes ``{"head": first k, "len": n}``.
+
+    PT-BR: Limita o tamanho de dados simples: uma lista ou dict com mais de ``k`` entradas vira
+    ``{"head": primeiras k, "len": n}``.
+    """
+    if isinstance(x, dict):
+        items = {kk: _summary(v, k) for kk, v in list(x.items())[:k]}
+        return items if len(x) <= k else {"head": items, "len": len(x)}
+    if isinstance(x, list):
+        head = [_summary(v, k) for v in x[:k]]
+        return head if len(x) <= k else {"head": head, "len": len(x)}
     return x
 
 
@@ -198,6 +243,8 @@ class NearRtRic:
         on_invalid: str = "raise",
         node_scope: str = "ran",
         conflict: str = "last_wins",
+        claim_ttl_slots: int | None = None,
+        max_log: int = DEFAULT_MAX_LOG,
     ):
         if int(control_delay_slots) < 0:
             raise ValueError(f"control_delay_slots must be >= 0, got {control_delay_slots}")
@@ -207,12 +254,18 @@ class NearRtRic:
             raise ValueError(f"node_scope must be one of {NODE_SCOPES}, got {node_scope!r}")
         if conflict not in CONFLICT_POLICIES:
             raise ValueError(f"conflict must be one of {CONFLICT_POLICIES}, got {conflict!r}")
+        if claim_ttl_slots is not None and int(claim_ttl_slots) < 1:
+            raise ValueError(f"claim_ttl_slots must be >= 1 or None, got {claim_ttl_slots}")
+        if int(max_log) < 0:
+            raise ValueError(f"max_log must be >= 0, got {max_log}")
         self.xapps = list(xapps)
         self.control_delay_slots = int(control_delay_slots)
         self.near_rt_bounds = bool(near_rt_bounds)
         self.on_invalid = on_invalid
         self.node_scope = node_scope
         self.conflict = conflict
+        self.claim_ttl_slots = None if claim_ttl_slots is None else int(claim_ttl_slots)
+        self.max_log = int(max_log)
         #: Priority of every xApp (its ``priority`` parameter, default 0). / PT: Prioridade de cada xApp.
         self.priorities = [_priority(x) for x in self.xapps]
         self.sim: Any = None
@@ -221,13 +274,23 @@ class NearRtRic:
         self.applied: list[ControlRecord] = []
         self.rejected: list[ControlRecord] = []
         self.conflicts: list[ConflictRecord] = []
+        #: UE ownerships released by a handover out of the holder's scope (at most ``max_log`` kept).
+        # PT: Posses de UE liberadas por um handover para fora do escopo do detentor (no máximo ``max_log``).
+        self.released: list[dict[str, Any]] = []
+        self.n_conflicts = 0
+        self.n_released = 0
         self.n_reports = 0
         self._pending = 0
         self._levels: set[str] = set()
         self._collectors: list[list[KpmCollector]] = []
         #: Node scope of every xApp (``None`` = the whole RAN). / PT: Escopo de nós de cada xApp.
         self.scopes: list[tuple[int, ...] | None] = []
-        self._claims: dict[str, int] = {}
+        #: label -> (holder xApp, last slot the holder asserted it). / PT: rótulo -> (detentor, último slot).
+        self._claims: dict[str, tuple[int, int]] = {}
+        self._ttl: list[float] = []
+        self._scope_cells: list[frozenset[int] | None] = []
+        #: UE -> partial-scope xApp whose ue_weight set it. / PT: UE -> xApp de escopo parcial que o ponderou.
+        self._ue_owner: dict[int, int] = {}
 
     # ------------------------------------------------------------------ construction / construção
     @classmethod
@@ -246,6 +309,8 @@ class NearRtRic:
             cfg.on_invalid,
             node_scope=getattr(cfg, "node_scope", "ran"),
             conflict=getattr(cfg, "conflict", "last_wins"),
+            claim_ttl_slots=getattr(cfg, "claim_ttl_slots", None),
+            max_log=getattr(cfg, "max_log", DEFAULT_MAX_LOG),
         )
 
     @classmethod
@@ -272,10 +337,14 @@ class NearRtRic:
         self.node = E2Node(sim, self.node_scope)
         info = self.node.info
         self.applied, self.rejected, self.conflicts, self.n_reports = [], [], [], 0
+        self.released, self.n_conflicts, self.n_released = [], 0, 0
         self._pending = 0
         self._collectors = []
         self.scopes = []
         self._claims = {}
+        self._ttl = []
+        self._scope_cells = []
+        self._ue_owner = {}
         levels: set[str] = set()
         lo, hi = NEAR_RT_RANGE_S
         for i, x in enumerate(self.xapps):
@@ -306,6 +375,11 @@ class NearRtRic:
                     ids.update(sub.node)
             self._collectors.append(cols)
             self.scopes.append(None if whole else tuple(sorted(ids)))
+            self._scope_cells.append(None if whole else frozenset(info.select(self.scopes[-1]).scope_cells))
+            if self.claim_ttl_slots is not None:
+                self._ttl.append(float(self.claim_ttl_slots))
+            else:
+                self._ttl.append(float(min(s.period_slots for s in subs)) if subs else float("inf"))
         self._levels = levels
 
     def on_slot(self, report: Any, ctx: Any) -> None:
@@ -318,6 +392,8 @@ class NearRtRic:
         assert self.node is not None
         sample = self.node.sample(report, ctx, self._levels)
         slot = int(report.slot)
+        if self._ue_owner:
+            self._release_moved(slot)
         for i, x in enumerate(self.xapps):
             got = False
             for col in self._collectors[i]:
@@ -354,18 +430,26 @@ class NearRtRic:
                     raise ControlError(f"xApp {name}: {exc}") from None
                 self.rejected.append(ControlRecord(base, apply, name, c, str(exc)))
                 continue
-            if xapp is not None and not self._resolve(xapp, v, info, base, apply):
-                continue
-            self.sim.events.schedule(apply, self._apply, payload=(base, apply, name, v), tag="oran")
+            if xapp is not None:
+                if not self._resolve(xapp, v, info, base, apply):
+                    continue
+                if isinstance(v, UeWeightControl):
+                    self._own_ues(xapp, v, info)
+            self.sim.events.schedule(apply, self._apply, payload=(base, apply, name, v, xapp), tag="oran")
             self._pending += 1
             out.append(v)
         return out
 
-    def _apply(self, sim: Any, payload: tuple[int, int, str, RcControl]) -> None:
-        base, _, name, c = payload
+    def _apply(self, sim: Any, payload: tuple[Any, ...]) -> None:
+        base, _, name, c = payload[:4]
+        xapp = payload[4] if len(payload) > 4 else None
         assert self.node is not None
         self._pending -= 1
         try:
+            if xapp is not None and isinstance(c, UeWeightControl) and self._scope_cells[xapp] is not None:
+                # The UEs may have moved since validation: re-check the scope now.
+                # PT: Os UEs podem ter mudado de célula desde a validação: verifica o escopo de novo agora.
+                self._check_ues(c, self.view(xapp))
             self.node.apply(c)
         except (ValueError, TypeError) as exc:  # e.g. state changed since validation / PT: estado mudou
             # Always drop here (raising would abort the slot half-way); validation errors raise at submit.
@@ -400,30 +484,48 @@ class NearRtRic:
 
     def _resolve(self, xapp: int, c: RcControl, info: Any, base: int, apply: int) -> bool:
         """Conflict check of a validated control of xApp ``xapp``; returns True if it goes ahead (module docstring).
+        A claim lapses when its holder has not asserted it for more than its TTL (``claim_ttl_slots``, default the
+        holder's shortest report period). With a single xApp there is nothing to check.
 
         PT-BR: Verificação de conflito de um controle validado do xApp ``xapp``; devolve True se ele segue adiante
-        (docstring do módulo).
+        (docstring do módulo). Uma reivindicação caduca quando o detentor não a reafirma por mais que o seu TTL
+        (``claim_ttl_slots``; padrão: o menor período de relatório do detentor). Com um único xApp não há o que
+        verificar.
         """
+        if len(self.xapps) < 2:
+            return True
         targets = c.claims(info)
-        holders = sorted({h for k in targets if (h := self._claims.get(k, xapp)) != xapp})
+        hit_set = []
+        for k in targets:
+            h = self._claims.get(k)
+            if h is None or h[0] == xapp:
+                continue
+            if base - h[1] > self._ttl[h[0]]:
+                del self._claims[k]  # lapsed / PT: caducou
+                continue
+            hit_set.append(k)
+        holders = sorted({self._claims[k][0] for k in hit_set})
         ok = True
         if holders:
             if self.conflict == "reject":
                 ok = False
             elif self.conflict == "priority":
                 ok = self.priorities[xapp] > max(self.priorities[h] for h in holders)
-            hit = tuple(sorted((k for k in targets if self._claims.get(k, xapp) != xapp), key=_target_key))
+            hit = tuple(sorted(hit_set, key=_target_key))
+            self.n_conflicts += 1
             rec = ConflictRecord(
                 base,
                 apply,
                 self.names[xapp],
                 tuple(self.names[h] for h in holders),
-                hit,
+                hit[:MAX_TARGET_LABELS],
                 c,
                 "applied" if ok else "rejected",
                 self.conflict,
+                len(hit),
             )
-            self.conflicts.append(rec)
+            if len(self.conflicts) < self.max_log:
+                self.conflicts.append(rec)
             _log.info(
                 "O-RAN conflict at slot %d: xApp %s vs %s on %s (%s: %s)",
                 base,
@@ -434,12 +536,52 @@ class NearRtRic:
                 rec.resolution,
             )
             if not ok:
-                reason = f"conflict with {', '.join(rec.holders)} on {', '.join(hit[:4])} (policy {self.conflict})"
+                more = f" (+{len(hit) - 4} more)" if len(hit) > 4 else ""
+                reason = (
+                    f"conflict with {', '.join(rec.holders)} on {', '.join(hit[:4])}{more} (policy {self.conflict})"
+                )
                 self.rejected.append(ControlRecord(base, apply, self.names[xapp], c, reason))
                 return False
         for k in targets:
-            self._claims[k] = xapp
+            self._claims[k] = (xapp, base)
         return True
+
+    def _own_ues(self, xapp: int, c: UeWeightControl, info: Any) -> None:
+        """Record which partial-scope xApp set the weight of each UE of ``c`` (released on a handover out of it).
+
+        PT-BR: Registra qual xApp de escopo parcial definiu o peso de cada UE de ``c`` (liberado num handover para
+        fora dele).
+        """
+        ues = c.weights.keys() if isinstance(c.weights, dict) else range(info.n_ues)
+        partial = self._scope_cells[xapp] is not None
+        for u in ues:
+            if partial:
+                self._ue_owner[int(u)] = xapp
+            else:
+                self._ue_owner.pop(int(u), None)
+
+    def _release_moved(self, slot: int) -> None:
+        """UEs that left the scope of the xApp that weighted them: the claim is released and the weight is reset
+        to 1 (the xApp can no longer see nor control that UE).
+
+        PT-BR: UEs que saíram do escopo do xApp que os ponderou: a reivindicação é liberada e o peso volta a 1 (o
+        xApp não pode mais ver nem controlar esse UE).
+        """
+        assert self.node is not None
+        serving = np.asarray(self.sim.ues.serving_cell)
+        moved = [(u, h) for u, h in self._ue_owner.items() if int(serving[u]) not in self._scope_cells[h]]  # type: ignore[operator]
+        for u, h in moved:
+            del self._ue_owner[u]
+            label = f"ue_weight/ue{u}"
+            if self._claims.get(label, (None,))[0] == h:
+                del self._claims[label]
+            w = self.node._ue_w
+            if w is not None:
+                w[u] = 1.0
+            self.n_released += 1
+            if len(self.released) < self.max_log:
+                self.released.append({"slot": slot, "xapp": self.names[h], "ue": u, "cell": int(serving[u])})
+            _log.info("O-RAN: UE %d left the scope of xApp %s at slot %d: weight reset to 1", u, self.names[h], slot)
 
     @property
     def pending(self) -> int:
@@ -461,20 +603,36 @@ class NearRtRic:
             r["xapps"] = [n for n, sc in zip(self.names, self.scopes, strict=True) if sc is None or r["id"] in sc]
         return rows
 
-    def log(self, max_rows: int | None = 200) -> dict[str, Any]:
+    def log(self, max_rows: int | None = 200, tail: bool = False) -> dict[str, Any]:
         """JSON-like summary of the RIC log: counts, the policies, the node scopes of the xApps and at most
-        ``max_rows`` rows (the first ones) of ``applied``, ``rejected`` and ``conflicts`` (``None`` = all).
+        ``max_rows`` rows of ``applied``, ``rejected``, ``conflicts`` and ``released`` (``None`` = all): the first
+        ones, or with ``tail=True`` the first and the last halves. ``truncated`` tells whether rows were left out
+        (here or by ``max_log``).
 
         PT-BR: Resumo tipo JSON do log do RIC: contagens, as políticas, os escopos de nós dos xApps e no máximo
-        ``max_rows`` linhas (as primeiras) de ``applied``, ``rejected`` e ``conflicts`` (``None`` = todas).
+        ``max_rows`` linhas de ``applied``, ``rejected``, ``conflicts`` e ``released`` (``None`` = todas): as
+        primeiras ou, com ``tail=True``, a primeira e a última metades. ``truncated`` indica se linhas ficaram de
+        fora (aqui ou por ``max_log``).
         """
         n = None if max_rows is None else max(0, int(max_rows))
+
+        def rows(xs: list[Any]) -> list[Any]:
+            if n is None or len(xs) <= n:
+                keep = xs
+            elif tail and n >= 2:
+                keep = xs[: n - n // 2] + xs[len(xs) - n // 2 :]
+            else:
+                keep = xs[:n]
+            return [r.to_dict() if hasattr(r, "to_dict") else dict(r) for r in keep]
+
+        lists = (self.applied, self.rejected, self.conflicts, self.released)
         return {
             "counts": {
                 "reports": self.n_reports,
                 "applied": len(self.applied),
                 "rejected": len(self.rejected),
-                "conflicts": len(self.conflicts),
+                "conflicts": self.n_conflicts,
+                "released": self.n_released,
                 "pending": self.pending,
             },
             "node_scope": self.node_scope,
@@ -483,10 +641,13 @@ class NearRtRic:
                 {"name": nm, "scope": None if sc is None else list(sc), "priority": pr}
                 for nm, sc, pr in zip(self.names, self.scopes, self.priorities, strict=True)
             ],
-            "applied": [r.to_dict() for r in self.applied[:n]],
-            "rejected": [r.to_dict() for r in self.rejected[:n]],
-            "conflicts": [r.to_dict() for r in self.conflicts[:n]],
-            "truncated": n is not None and max(len(self.applied), len(self.rejected), len(self.conflicts)) > n,
+            "applied": rows(self.applied),
+            "rejected": rows(self.rejected),
+            "conflicts": rows(self.conflicts),
+            "released": rows(self.released),
+            "truncated": len(self.conflicts) < self.n_conflicts
+            or len(self.released) < self.n_released
+            or (n is not None and max(len(x) for x in lists) > n),
         }
 
 

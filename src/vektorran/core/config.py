@@ -858,13 +858,14 @@ class SlicingConfig(_Section):
 class OranConfig(_Section):
     """O-RAN-style near-RT RIC section (``docs/specs/oran.md``): the xApps (kind ``xapp``) run by the in-process
     RIC, the control delay, the policy for invalid controls, the E2 node scope (one node for the RAN or one per
-    gNB) and the policy for conflicting controls. ``None`` (default) = no RIC: the engine runs unchanged and
-    ``vektorran.oran`` is not imported.
+    gNB), the policy for conflicting controls (with a claim lifetime) and the size of the conflict log. ``None``
+    (default) = no RIC: the engine runs unchanged and ``vektorran.oran`` is not imported.
 
     PT-BR: Seção do RIC near-RT no estilo O-RAN (``docs/specs/oran.md``): os xApps (kind ``xapp``) executados pelo
     RIC interno ao processo, o atraso de controle, a política para controles inválidos, o escopo dos nós E2 (um nó
-    para a RAN ou um por gNB) e a política para controles conflitantes. ``None`` (padrão) = sem RIC: o motor
-    executa sem alterações e ``vektorran.oran`` não é importado.
+    para a RAN ou um por gNB), a política para controles conflitantes (com um tempo de vida das reivindicações) e o
+    tamanho do log de conflitos. ``None`` (padrão) = sem RIC: o motor executa sem alterações e ``vektorran.oran``
+    não é importado.
     """
 
     enabled: bool = Field(True, description="Run the RIC (false keeps the section but switches it off).")
@@ -894,6 +895,17 @@ class OranConfig(_Section):
             "xApp with the higher priority parameter wins (ties are rejected). Every conflict is logged in "
             "ric.conflicts."
         ),
+    )
+    claim_ttl_slots: int | None = Field(
+        None,
+        ge=1,
+        description=(
+            "A claimed target lapses when its xApp has not re-asserted it for more than this many slots "
+            "(default: that xApp's shortest report period)."
+        ),
+    )
+    max_log: int = Field(
+        10_000, ge=0, description="Conflict and UE-release records kept in the RIC log (the counters stay exact)."
     )
 
 

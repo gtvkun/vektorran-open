@@ -42,6 +42,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Literal
 
+import numpy as np
 from pydantic import Field, field_validator
 
 from vektorran.core.component import Component, ParamsModel
@@ -76,11 +77,15 @@ class XApp(Component):
         )
         priority: int = Field(0, description="Priority in conflicts with other xApps (oran.conflict: priority).")
 
-        @field_validator("nodes")
+        @field_validator("nodes", mode="before")
         @classmethod
         def _nodes(cls, v: Any) -> Any:
+            # Strict: runs before pydantic's coercion, so True, 1.0 and "1" are rejected.
+            # PT: Estrito: roda antes da coerção do pydantic; True, 1.0 e "1" são rejeitados.
             ids = normalize_nodes(v)
-            return None if ids is None else (ids[0] if isinstance(v, int) else list(ids))
+            if ids is None:
+                return None
+            return ids[0] if isinstance(v, (int, np.integer)) else list(ids)
 
     params: Params
 

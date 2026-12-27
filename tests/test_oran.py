@@ -498,8 +498,9 @@ def test_node_scope_view_and_subscription_nodes():
             KpmSubscription(10, node=bad)
     assert KpmSubscription(10, node=[2, 0, 2]).node == (0, 2) and KpmSubscription(10, node=3).node == (3,)
     assert Recorder({"nodes": [1, 0]}).params.nodes == [0, 1] and Recorder({"nodes": 1}).params.nodes == 1
-    with pytest.raises(ValueError):
-        Recorder({"nodes": []})
+    for bad in ([], True, 1.0, "1", [1, "2"], [False]):
+        with pytest.raises(ValueError):
+            Recorder({"nodes": bad})
 
 
 def test_default_node_scope_and_conflict_are_bit_exact():
@@ -631,7 +632,7 @@ def test_per_gnb_controls_outside_the_scope_are_rejected():
 
 
 # ====================================================================== conflicts / conflitos
-def _duel(policy, prio=(0, 0), cells=(0, 0)):
+def _duel(policy, prio=(0, 0), cells=(0, 0), **kw):
     """Two xApps answering every report with a quota for ``cells[i]``; 3 report periods.
 
     PT-BR: Dois xApps que respondem a cada relatório com uma cota para ``cells[i]``; 3 períodos de relatório.
@@ -641,7 +642,7 @@ def _duel(policy, prio=(0, 0), cells=(0, 0)):
         Recorder({"period_slots": 10, "priority": p}, controls=[SliceQuotaControl(sh, cell=c)])
         for p, c, sh in zip(prio, cells, ((0.2, 0.8), (0.7, 0.3)), strict=True)
     ]
-    ric = NearRtRic.attach(sim, xs, conflict=policy)
+    ric = NearRtRic.attach(sim, xs, conflict=policy, **kw)
     sim.run(31)
     return sim, ric
 
@@ -683,12 +684,114 @@ def test_conflict_policies():
         NearRtRic([], conflict="first_wins")
 
 
+class OnceRecorder(Recorder):
+    """Sends its fixed controls with the first report only.
+
+    PT-BR: Envia os seus controles fixos apenas com o primeiro relatório.
+    """
+
+    def control(self):
+        return list(self.fixed) if len(self.reports) == 1 else []
+
+
+def test_claims_lapse_after_the_ttl():
+    def run(**kw):
+        sim = _sliced()
+        a = OnceRecorder({"period_slots": 10}, controls=[SliceQuotaControl((0.2, 0.8), cell=0)])
+        b = Recorder({"period_slots": 10}, controls=[SliceQuotaControl((0.7, 0.3), cell=0)])
+        ric = NearRtRic.attach(sim, [a, b], conflict="reject", **kw)
+        sim.run(31)
+        return ric
+
+    ric = run()  # TTL = period (10 slots): a's claim of slot 9 still holds at 19, lapses by 29
+    # PT: TTL = período (10 slots): a reivindicação de a no slot 9 ainda vale em 19 e caduca até 29
+    assert [r.report_slot for r in ric.rejected] == [9, 19]
+    assert [(r.xapp, r.report_slot) for r in ric.applied] == [(ric.names[0], 9), (ric.names[1], 29)]
+    ric = run(claim_ttl_slots=5)
+    assert [r.report_slot for r in ric.rejected] == [9] and [r.report_slot for r in ric.applied] == [9, 19, 29]
+    ric = run(claim_ttl_slots=1000)
+    assert [r.report_slot for r in ric.rejected] == [9, 19, 29]
+    with pytest.raises(ValueError, match="claim_ttl_slots"):
+        NearRtRic([], claim_ttl_slots=0)
+
+
+def test_conflict_log_is_capped_with_exact_counters():
+    _, ric = _duel("last_wins", max_log=2)
+    assert ric.n_conflicts == 5 and len(ric.conflicts) == 2
+    log = ric.log()
+    assert log["counts"]["conflicts"] == 5 and len(log["conflicts"]) == 2 and log["truncated"]
+    sim = _sliced()
+    xs = [Recorder({"period_slots": 10}, controls=[SliceQuotaControl(sh)]) for sh in ((0.2, 0.8), (0.7, 0.3))]
+    ric = NearRtRic.attach(sim, xs)  # cell=None: one label per cell / PT: um rótulo por célula
+    sim.run(10)
+    c = ric.conflicts[0]
+    assert len(c.targets) == 16 and c.n_targets == sim.layout.n_cells and c.to_dict()["n_targets"] == c.n_targets
+    sim = _sliced()
+    ric = NearRtRic.attach(sim, [xs[0]])  # a single xApp claims nothing / PT: um único xApp não reivindica nada
+    sim.run(31)
+    assert len(ric.applied) == 3 and not ric._claims and not ric.conflicts
+    from vektorran.oran.ric import ControlRecord
+
+    n = sim.info.n_ues
+    rec = ControlRecord(0, 1, "x", UeWeightControl((1.0,) * n)).to_dict()
+    assert rec["control"]["weights"] == {"head": [1.0] * 16, "len": n}  # vectors summarized / PT: resumidos
+
+
+def _in_site0(sim):
+    return [int(u) for u in np.flatnonzero(np.isin(np.asarray(sim.ues.serving_cell), SITE0))]
+
+
+def _push_out_of_site0(sim):
+    sim.handover.set_cio(np.where(np.isin(np.arange(sim.layout.n_cells), SITE0), 0.0, 24.0))
+
+
+def test_per_ue_controls_are_rechecked_when_applied():
+    sim = Simulator("minimal", overrides={**A3, "results.record": False})
+    a = Recorder({"period_slots": 10, "nodes": 0})
+    ric = NearRtRic.attach(sim, [a], node_scope="per_gnb", control_delay_slots=150, on_invalid="drop")
+    sim.run(5)
+    ues = _in_site0(sim)
+    assert ric.submit([UeWeightControl({u: 50.0 for u in ues})], xapp=0)  # valid now / PT: válido agora
+    _push_out_of_site0(sim)
+    sim.run(200)
+    assert any(u not in _in_site0(sim) for u in ues)
+    assert not ric.applied and len(ric.rejected) == 1 and "outside the scope" in ric.rejected[0].reason
+    assert ric.node.ue_weights is None
+
+
+def test_ue_ownership_is_released_on_handover_out_of_the_scope():
+    sim = Simulator("minimal", overrides={**A3, "results.record": False})
+    a, b = Recorder({"period_slots": 10, "nodes": 0}), Recorder({"period_slots": 10, "nodes": [1, 2, 3, 4, 5, 6]})
+    ric = NearRtRic.attach(
+        sim, [a, b], node_scope="per_gnb", conflict="reject", claim_ttl_slots=10_000, on_invalid="drop"
+    )
+    sim.run(5)
+    ues = _in_site0(sim)
+    ric.submit([UeWeightControl({u: 50.0 for u in ues})], xapp=0)
+    sim.run(2)
+    assert np.allclose(ric.node.ue_weights[ues], 50.0)
+    _push_out_of_site0(sim)
+    sim.run(200)
+    here = set(_in_site0(sim))
+    left = [u for u in ues if u not in here]
+    assert left and ric.n_released == len(left) == len(ric.released)
+    assert {r["ue"] for r in ric.released} == set(left) and ric.log()["counts"]["released"] == len(left)
+    w = ric.node.ue_weights
+    assert np.allclose(w[left], 1.0) and np.allclose(w[[u for u in ues if u in here]], 50.0)
+    u = left[0]
+    assert ric.submit([UeWeightControl({u: 3.0})], xapp=1)  # b now owns it, no conflict / PT: sem conflito
+    assert not ric.conflicts
+
+
 def test_conflict_policy_from_yaml_with_priorities():
     tuners = [
         {"name": "pf_fairness_tuner", "params": {"period_ms": 10, "target_jain": 0.2, "priority": 1}},
         {"name": "pf_fairness_tuner", "params": {"period_ms": 10, "target_jain": 0.99}},
     ]
-    sim = Simulator("minimal", seed=2, overrides={"oran": {"conflict": "priority", "xapps": tuners}})
+    # The tuners send only when beta changes: a long claim TTL keeps the first claim alive.
+    # PT: Os ajustadores só enviam quando beta muda: um TTL longo mantém viva a primeira reivindicação.
+    oran = {"conflict": "priority", "claim_ttl_slots": 10_000, "xapps": tuners}
+    sim = Simulator("minimal", seed=2, overrides={"oran": oran})
     sim.run(60)
     ric = sim.ric
     assert ric.conflict == "priority" and ric.priorities == [1.0, 0.0]
