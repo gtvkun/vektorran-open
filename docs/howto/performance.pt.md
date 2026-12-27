@@ -13,12 +13,12 @@ python scripts/bench.py <scenario> --slots 200 [--scheduler NAME] [--record]
 python -m cProfile -o prof.out scripts/bench.py 3gpp_uma --slots 100    # depois: snakeviz prof.out
 ```
 
-Efeito medido dos principais ajustes (mesma máquina das [medições de desempenho](../benchmarks.pt.md),
+Efeito medido dos principais ajustes (mesma máquina das [avaliações comparativas (benchmarks)](../benchmarks.pt.md),
 em slots/s; quanto maior, melhor):
 
 Medido em um único processo depois das medições do catálogo, com outros processos carregando
 a máquina; por isso, os valores absolutos são menores que os da tabela de
-[medições de desempenho](../benchmarks.pt.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
+[avaliações comparativas (benchmarks)](../benchmarks.pt.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
 mesma carga). O ruído de medição é de cerca de ±15 %.
 
 | cenário | variante | slots/s | vs. padrão |

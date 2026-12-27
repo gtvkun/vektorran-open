@@ -99,7 +99,7 @@ Cenários embutidos (`vektor scenarios`, detalhes no [catálogo](catalog/index.m
 | `drl_fullbuffer` | `drl_small` com tráfego de buffer cheio e a configuração `rl:` da avaliação comparativa com DDPG ([tutorial 8](tutorials/08-rl.pt.md)) |
 
 Velocidade típica em um núcleo de notebook (NumPy, 200 slots após um aquecimento de 10 slots,
-sem gravação, medida na 0.1.0.dev0; veja as [medições de desempenho](benchmarks.pt.md)): `minimal` ≈ 500
+sem gravação, medida na 0.1.0.dev0; veja as [avaliações comparativas (benchmarks)](benchmarks.pt.md)): `minimal` ≈ 500
 slots/s, `drl_small` / `drl_fullbuffer` ≈ 90–100 slots/s, `3gpp_uma` ≈ 22 slots/s,
 `3gpp_uma_cdl` ≈ 20 slots/s, `3gpp_uma_mimo` ≈ 12 slots/s.
 
