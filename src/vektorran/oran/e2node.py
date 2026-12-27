@@ -7,7 +7,10 @@ RC-style controls through hooks that already exist in the engine: ``slice_alloca
 slice weights of ``scheduler/sliced``, the ``params`` of the scheduler components, the metric of
 :class:`~vektorran.mac.base.MetricScheduler` and ``A3Handover.set_cio``.
 
-PT-BR: A RAN simulada vista como um único nó E2 (``docs/specs/oran.md`` §2).
+With ``node_scope="per_gnb"`` the same object serves every gNB: :attr:`E2Node.info` describes the whole RAN and
+:meth:`E2NodeInfo.select` gives the view of one gNB (or of a set of them); :func:`node_table` lists the nodes.
+
+PT-BR: A RAN simulada vista como um nó E2 (``docs/specs/oran.md`` §2).
 
 :class:`E2Node` envolve um :class:`~vektorran.core.engine.Simulator`: descreve a RAN
 (:class:`~vektorran.oran.model.E2NodeInfo`), transforma cada slot numa amostra de medidas (a partir do
@@ -15,6 +18,9 @@ PT-BR: A RAN simulada vista como um único nó E2 (``docs/specs/oran.md`` §2).
 já validados por meio de ganchos que o motor já oferece: ``slice_allocator/external.set_shares``, os pesos das
 fatias do ``scheduler/sliced``, os ``params`` dos componentes de escalonamento, a métrica de
 :class:`~vektorran.mac.base.MetricScheduler` e ``A3Handover.set_cio``.
+
+Com ``node_scope="per_gnb"`` o mesmo objeto atende a todos os gNBs: :attr:`E2Node.info` descreve a RAN inteira e
+:meth:`E2NodeInfo.select` fornece a visão de um gNB (ou de um conjunto deles); :func:`node_table` lista os nós.
 """
 
 from __future__ import annotations
@@ -35,7 +41,7 @@ from vektorran.oran.model import (
     UeWeightControl,
 )
 
-__all__ = ["E2Node"]
+__all__ = ["E2Node", "node_table"]
 
 
 def _scalar_params(params: Any) -> dict[str, Any]:
@@ -53,8 +59,9 @@ class E2Node:
     PT-BR: Visão de nó E2 de um simulador (docstring do módulo).
     """
 
-    def __init__(self, sim: Any):
+    def __init__(self, sim: Any, node_scope: str = "ran"):
         self.sim = sim
+        self.node_scope = str(node_scope)
         self._sliced: Any = None
         if sim.config.slicing is not None or sim.config.mac.scheduler.name == "sliced":
             from vektorran.slicing.scheduler import sliced_of
@@ -125,6 +132,7 @@ class E2Node:
             schedulers=scheds,
             handover_cio=ho,
             controls=tuple(sorted(controls)),
+            node_scope=self.node_scope,
         )
 
     # ------------------------------------------------------------------ measurements / medidas
@@ -292,3 +300,19 @@ class E2Node:
             return m if w is None else m * (w[:, None] if m.ndim == 2 else w)
 
         sched.metric = metric
+
+
+def node_table(info: E2NodeInfo) -> list[dict[str, Any]]:
+    """Plain-data list of the E2 nodes of ``info`` (``id``, ``cells``, ``n_cells``, ``controls``): one entry with
+    ``node_scope="ran"``, one per gNB with ``"per_gnb"``.
+
+    PT-BR: Lista em dados simples dos nós E2 de ``info`` (``id``, ``cells``, ``n_cells``, ``controls``): uma entrada
+    com ``node_scope="ran"``, uma por gNB com ``"per_gnb"``.
+    """
+    out = []
+    for nid in info.node_ids:
+        v = info.select(nid)
+        out.append(
+            {"id": int(nid), "cells": list(v.scope_cells), "n_cells": len(v.scope_cells), "controls": list(v.controls)}
+        )
+    return out

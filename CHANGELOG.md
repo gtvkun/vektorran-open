@@ -16,6 +16,25 @@ release is in the release notes page of the documentation.
 - `scripts/cross_sim_5glena.py`: options `--o2i-loss {tr36873,38901}`, `--channel-site {sector,site}` and
   `--sf-sigma {ns3,38901}` that reproduce the large-scale choices of the ns-3 propagation models (TR 38.901
   Tab. 7.4.3-3 O2I loss, channel state per sector, σ_SF = 7 dB on every UMa link below 6 GHz).
+- O-RAN-style RIC: opt-in E2 node per gNB and a conflict policy for xApps (docs/specs/oran.md §2.1, §5.1, §5.2).
+  `oran.node_scope: per_gnb` makes every gNB (site) an E2 node: the xApp parameter `nodes` (or
+  `KpmSubscription.node`) picks one node or several, reports are masked to the cells in scope and to the UEs served
+  there (UEs move with handover, `KpmReport.ue_mask`), and controls aimed at another node's cells or UEs, or
+  RAN-wide controls from a partial scope, are rejected. `oran.conflict: last_wins | reject | priority` (with the
+  xApp parameter `priority`) resolves controls of different xApps on the same target; every conflict is logged in
+  `NearRtRic.conflicts`. A claim lapses after `oran.claim_ttl_slots` (default: the holder's report period); per-UE
+  controls are re-checked when applied, and a UE that leaves an xApp's scope is released (weight back to 1,
+  `NearRtRic.released`). The conflict log is bounded (`oran.max_log`, 16 target labels per record, long vectors
+  summarized). `NearRtRic.log()` / `nodes()` give the RIC log as plain data. The defaults (`ran`, `last_wins`) are
+  bit-exact with the previous behaviour. Interfaces v1.11 (additive). Note: every xApp's resolved parameters now
+  include `nodes: null` and `priority: 0`, so dumps of resolved scenarios change.
+- MCP tools `list_xapps`, `describe_e2_nodes` and `run_oran` (one seed with the RIC, returns the summary and the RIC
+  log; built-in components run as a job of the pool with provenance, workspace plugins only in the sandbox, with the
+  time measured by the server and the output re-checked and marked `untrusted`) (docs/mcp.md).
+- GUI: an O-RAN card in the Run tab (xApps with their parameters, node scope, conflict policy, control delay) and
+  the RIC log after a run (counts and a table of applied, rejected and conflicting controls), in English and
+  Brazilian Portuguese.
+
 - O-RAN-style (E2-inspired) interface, package `vektorran.oran` (docs/specs/oran.md, tutorial 17): an
   `E2Node` view of the simulated cells and gNBs; KPM-style subscriptions and reports per cell, slice and UE (PRB
   usage, throughput, buffer, HOL delay, CQI, SINR, BLER, active UEs) with report and granularity periods in slots;
@@ -159,6 +178,9 @@ release is in the release notes page of the documentation.
 - Standards check: 83 items, 58 confirmed, 23 corrected, 2 open (O-RAN loop timing documents).
 
 ### Fixed
+- GUI: component and scenario cards rendered without their border and badges, because the page-level `<style>`
+  did not reach Panel's shadow DOM; the HTML panes now carry the stylesheet.
+- `examples/17_oran/drl_xapp.py`: a docstring line over the line-length limit (ruff E501).
 - The engine passes a copy of the traffic buffer in `SlotContext.buffer_bits` and in the slot report (`ue["buffer_bits"]`), and the beam and uplink paths copy it too. Traffic models may return their live
   buffer, so a component or observer holding it saw values change during the slot. Results are unchanged.
 - `validation/calibrate_full.py` applies the Tab. 7.8-2 UE array orientation Ω_UT,β = 90° (it used 0°;

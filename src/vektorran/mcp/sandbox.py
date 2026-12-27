@@ -867,6 +867,13 @@ def _preimport(op: str) -> None:  # pragma: no cover - runs in the subprocess
             "vektorran.rl.sb3",
             "vektorran.llm.sandbox_ops",
         ),
+        "oran": (
+            "vektorran.core.engine",
+            "vektorran.mcp.tools",
+            "vektorran.oran.ric",
+            "vektorran.oran.xapps",
+            "vektorran.oran.service",
+        ),
     }.get(op, ("vektorran.core.engine", "vektorran.studies.runner", "vektorran.mcp.tools"))
     for mod in ("numpy", *mods):
         try:
@@ -933,6 +940,10 @@ def _op_plan(payload: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - r
     return _tools(payload)._plan_local(payload)
 
 
+def _op_oran(payload: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - runs in the subprocess
+    return _tools(payload)._oran_local(payload)
+
+
 def _op_llm_reward(payload: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - runs in the subprocess
     from vektorran.llm.sandbox_ops import train_reward
 
@@ -945,6 +956,7 @@ _OPS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "validate": _op_validate,
     "resolve": _op_resolve,
     "plan": _op_plan,
+    "oran": _op_oran,
     "llm_reward": _op_llm_reward,
 }
 

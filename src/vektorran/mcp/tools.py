@@ -26,8 +26,10 @@ import dataclasses
 import functools
 import json
 import math
+import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor, ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, cast
 
@@ -64,6 +66,9 @@ from vektorran.studies.runner import (
 )
 
 STATUSES = ("validated", "tested", "experimental")
+
+#: Most rows of each RIC log list returned by run_oran. / PT: Máximo de linhas de cada lista do log do RIC no run_oran.
+MAX_ORAN_ROWS = 200
 
 #: keyword -> suggested base scenario (simple lexical search, llm_mcp.md §2 step 1).
 # PT: palavra-chave -> cenário base sugerido (busca léxica simples, llm_mcp.md §2 passo 1).
@@ -939,6 +944,288 @@ class VektorTools:
             "all required contracts pass" if ok else "contract failures"
         ) + f"; status {current} -> {rep['suggested_status']} (never 'validated' automatically)"
         return _clean(rep)
+
+    # ================================================================ O-RAN / O-RAN
+    def _oran_cfg(self, payload: Mapping[str, Any]) -> ScenarioConfig:
+        """The scenario of ``payload`` with its overrides and ``oran`` fields applied (budget checked).
+
+        PT-BR: O cenário de ``payload`` com as suas substituições e os campos de ``oran`` aplicados (orçamento
+        verificado).
+        """
+        from vektorran.oran.service import oran_section
+
+        cfg = self._load_local(payload["raw"])
+        if payload.get("overrides"):
+            cfg = cfg.with_overrides(dict(payload["overrides"]))
+        oran = payload.get("oran")
+        if oran is not None:
+            cfg = cfg.with_overrides({"oran": oran_section(cfg, **oran)})
+        # describe_e2_nodes runs no slot: check only the size of the RAN.
+        # PT: describe_e2_nodes não executa nenhum slot: verifica apenas o tamanho da RAN.
+        self._estimate({cfg.name: cfg}, 1, 1 if payload.get("what") == "nodes" else payload.get("slots"))
+        return cfg
+
+    def _oran_local(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """``describe_e2_nodes`` / ``run_oran`` in this process (or in the sandbox child, plugins already imported).
+
+        PT-BR: ``describe_e2_nodes`` / ``run_oran`` neste processo (ou no filho do sandbox, com os plugins já
+        importados).
+        """
+        from vektorran.oran.service import describe_nodes, run_with_ric
+
+        if payload.get("what") == "nodes":
+            return describe_nodes(self._oran_cfg(payload), str(payload.get("node_scope") or "per_gnb"))
+        cfg = self._oran_cfg(payload)
+        return run_with_ric(cfg, payload.get("slots"), payload.get("seed"), int(payload.get("max_rows") or 50))
+
+    def _oran(self, ref: Any, timeout_s: float, **payload: Any) -> dict[str, Any]:
+        payload["raw"] = ref if isinstance(ref, Mapping) else str(ref)
+        if _has_plugins(ref):  # workspace xApps / components: only in the sandbox / PT: só no sandbox
+            return self._sandbox("oran", timeout_s=timeout_s, plugins=list(ref["plugins"]), **payload)
+        return self._oran_local(payload)
+
+    def _check_oran_out(self, out: Any, what: str, max_rows: int) -> dict[str, Any]:
+        """Re-check, in the server, the output of the ``oran`` op built by (possibly hostile) code in the sandbox:
+        shape and types of every field the tools read; a clean ``sandbox_failed`` error otherwise.
+
+        PT-BR: Reverifica, no servidor, a saída da op ``oran`` montada por código (possivelmente hostil) no
+        sandbox: forma e tipos de todo campo que as ferramentas leem; caso contrário, um erro ``sandbox_failed``
+        limpo.
+        """
+
+        def bad(why: str) -> ToolError:
+            return ToolError("sandbox_failed", f"malformed O-RAN output from the sandbox: {why}")
+
+        def count(x: Any) -> bool:
+            return isinstance(x, int) and not isinstance(x, bool) and x >= 0
+
+        if not isinstance(out, Mapping):
+            raise bad("not a mapping")
+        if what == "nodes":
+            if not count(out.get("n_nodes")) or not isinstance(out.get("nodes"), list):
+                raise bad("n_nodes / nodes")
+            if len(out["nodes"]) != out["n_nodes"] or out["n_nodes"] > self.limits.max_cells:
+                raise bad("node count")
+            return dict(out)
+        n = out.get("n_slots")
+        if not count(n) or not 0 < n <= self.limits.max_slots_per_run:
+            raise bad("n_slots")
+        summ = out.get("summary")
+        if not isinstance(summ, Mapping) or not all(
+            isinstance(k, str) and (v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)))
+            for k, v in summ.items()
+        ):
+            raise bad("summary")
+        ric = out.get("ric")
+        if not isinstance(ric, Mapping) or not isinstance(ric.get("counts"), Mapping):
+            raise bad("ric.counts")
+        keys = ("reports", "applied", "rejected", "conflicts", "pending")
+        if not all(count(ric["counts"].get(k)) for k in keys):
+            raise bad("ric.counts values")
+        if not all(isinstance(ric.get(k), str) for k in ("conflict_policy", "node_scope")):
+            raise bad("ric policies")
+        for k in ("applied", "rejected", "conflicts"):
+            rows = ric.get(k)
+            if not isinstance(rows, list) or len(rows) > max_rows or not all(isinstance(r, Mapping) for r in rows):
+                raise bad(f"ric.{k}")
+        return dict(out)
+
+    def _run_oran_pool(self, cfg: ScenarioConfig, payload: Mapping[str, Any], inputs: dict[str, Any]) -> Any:
+        """Built-in xApps: one job in the server's job pool (counts towards ``max_concurrent_jobs``, provenance in
+        ``runs/<run_id>/job.json`` and ``summary.json``), awaited up to ``max_wait_s``. Returns the output, or the
+        :class:`Job` if it is still running.
+
+        PT-BR: xApps embutidos: um job no pool de jobs do servidor (conta para ``max_concurrent_jobs``, proveniência
+        em ``runs/<run_id>/job.json`` e ``summary.json``), aguardado até ``max_wait_s``. Devolve a saída, ou o
+        :class:`Job` se ele ainda estiver em execução.
+        """
+        from vektorran.oran.service import run_oran_job
+        from vektorran.studies.runner import _job_config
+
+        run_id = self.jobs.new_id("run_oran")
+        folder = self.ws.runs / run_id
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "job.json").write_text(
+            json.dumps(
+                {
+                    "run_id": run_id,
+                    "origin": "mcp",
+                    "tool": "run_oran",
+                    "input": _clean(inputs),
+                    "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                },
+                indent=2,
+                default=str,
+            ),
+            encoding="utf-8",
+        )
+        seed = payload.get("seed")
+        job = Job(run_id, "run_oran", cfg.name, [], [] if seed is None else [int(seed)], None, folder, _clean(inputs))
+        job.records = [None]
+        mgr = self.jobs
+        spec = {
+            "config": _job_config(cfg),
+            "slots": payload.get("slots"),
+            "seed": seed,
+            "max_rows": payload.get("max_rows"),
+        }
+        t0 = time.perf_counter()
+
+        def done(fut: Any) -> None:
+            if fut.cancelled():
+                rec: dict[str, Any] = {"error": "cancelled"}
+            else:
+                exc = fut.exception()
+                rec = fut.result() if exc is None else {"error": repr(exc)}
+            with mgr._lock:
+                job.records[0] = rec
+                mgr.cpu_used_s += max(0.0, time.perf_counter() - t0)
+                data = {k: v for k, v in rec.items() if k != "nodes"}
+                data.update(run_id=run_id, status="failed" if "error" in rec else "done", origin="mcp")
+                try:
+                    (folder / "summary.json").write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+                except Exception:  # pragma: no cover - persisting must never kill the callback thread
+                    pass
+                job.finished = time.time()
+                mgr.jobs.pop(run_id, None)  # finished: job_status / get_results read summary.json
+                # PT: concluído: job_status / get_results leem summary.json
+
+        mgr.jobs[run_id] = job
+        fut = mgr.executor.submit(run_oran_job, spec)
+        job.futures.append(fut)
+        fut.add_done_callback(done)
+        deadline = time.time() + self.limits.max_wait_s
+        while job.finished is None and time.time() < deadline and not job.cancelled:
+            time.sleep(0.02)
+        if job.finished is None:
+            return job
+        rec = job.records[0] or {}
+        if "error" in rec:
+            err = str(rec["error"])
+            user = err.split(":", 1)[0] in ("ValueError", "TypeError", "KeyError", "ValidationError", "ControlError")
+            raise ToolError("invalid_input" if user else "internal", err, {"run_id": run_id})
+        rec = dict(rec)
+        rec["run_id"] = run_id
+        rec["folder"] = str(folder)
+        return rec
+
+    @tool
+    def list_xapps(self) -> dict:
+        """Registered xApps (kind xapp) with their parameters, and the values of the oran: options.
+
+        PT-BR: xApps registrados (kind xapp) com os seus parâmetros, e os valores das opções de oran:.
+        """
+        from vektorran.oran.model import NODE_SCOPES
+        from vektorran.oran.ric import CONFLICT_POLICIES
+        from vektorran.oran.service import xapp_catalog
+
+        xs = xapp_catalog()
+        return {
+            "xapps": xs,
+            "count": len(xs),
+            "node_scopes": list(NODE_SCOPES),
+            "conflict_policies": list(CONFLICT_POLICIES),
+            "on_invalid": ["raise", "drop"],
+            "howto": "Give run_oran a list of {name, params}; with node_scope per_gnb the params `nodes` (an id or a "
+            "list of ids, see describe_e2_nodes) limit an xApp to some gNBs, and `priority` ranks xApps under "
+            "conflict: priority.",
+            "message": f"{len(xs)} xApp(s)",
+        }
+
+    @tool
+    def describe_e2_nodes(
+        self,
+        scenario: str | None = None,
+        yaml_text: str | None = None,
+        node_scope: str = "per_gnb",
+        overrides: dict[str, Any] | None = None,
+    ) -> dict:
+        """E2 nodes of a scenario for a node scope (ran | per_gnb): cells and accepted controls of each node.
+
+        PT-BR: Nós E2 de um cenário para um escopo de nós (ran | per_gnb): células e controles aceitos de cada nó.
+        """
+        ref = self._scenario_ref(scenario, yaml_text)
+        self._check_session()
+        out = self._oran(ref, self.limits.test_timeout_s, what="nodes", node_scope=node_scope, overrides=overrides)
+        if _has_plugins(ref):
+            out = self._check_oran_out(out, "nodes", 0)
+            out["untrusted"] = True
+        out["message"] = f"{out['n_nodes']} E2 node(s) with node_scope={node_scope}"
+        return _clean(out)
+
+    @tool
+    def run_oran(
+        self,
+        scenario: str | None = None,
+        yaml_text: str | None = None,
+        xapps: list[Any] | None = None,
+        node_scope: str | None = None,
+        conflict: str | None = None,
+        control_delay_slots: int | None = None,
+        on_invalid: str | None = "drop",
+        slots: int | None = None,
+        seed: int | None = None,
+        overrides: dict[str, Any] | None = None,
+        max_rows: int = 50,
+    ) -> dict:
+        """Run one seed of a scenario with an O-RAN-style RIC and return the summary metrics plus the RIC log
+        (counts and rows of applied, rejected and conflicting controls). Arguments left out keep the scenario's
+        oran: section.
+
+        PT-BR: Executa uma semente de um cenário com um RIC no estilo O-RAN e devolve as métricas de resumo mais o log
+        do RIC (contagens e linhas dos controles aplicados, rejeitados e conflitantes). Os argumentos omitidos
+        mantêm a seção oran: do cenário.
+        """
+        if not 0 <= int(max_rows) <= MAX_ORAN_ROWS:
+            raise ToolError("invalid_input", f"max_rows must be in 0..{MAX_ORAN_ROWS}")
+        if slots is not None and not 0 < int(slots) <= self.limits.max_slots_per_run:
+            raise ToolError("budget_exceeded", f"slots must be in 1..{self.limits.max_slots_per_run}")
+        ref = self._scenario_ref(scenario, yaml_text)
+        self._check_session()
+        oran = {
+            "xapps": xapps,
+            "node_scope": node_scope,
+            "conflict": conflict,
+            "control_delay_slots": control_delay_slots,
+            "on_invalid": on_invalid,
+        }
+        payload: dict[str, Any] = {
+            "oran": oran,
+            "slots": slots,
+            "seed": seed,
+            "overrides": overrides,
+            "max_rows": int(max_rows),
+        }
+        if _has_plugins(ref):
+            # Workspace code: one sandboxed child; its time is measured here (never trust what it reports).
+            # PT: Código do workspace: um filho no sandbox; o tempo é medido aqui (nunca confiar no que ele relata).
+            t0 = time.perf_counter()
+            try:
+                raw = self._oran(ref, self.limits.max_wait_s, **payload)
+            finally:
+                self.jobs.cpu_used_s += max(0.0, time.perf_counter() - t0)
+            out = self._check_oran_out(raw, "run", int(max_rows))
+            out["untrusted"] = True
+        else:
+            payload["raw"] = ref
+            cfg = self._oran_cfg(payload)
+            inputs = {"scenario": scenario, "yaml_text": yaml_text, **payload}
+            inputs.pop("raw", None)
+            res = self._run_oran_pool(cfg, payload, inputs)
+            if isinstance(res, Job):
+                out = self._status(res)
+                out["message"] = (
+                    f"{res.run_id} still running after max_wait_s={self.limits.max_wait_s:g} s; poll job_status, "
+                    "then read summary.json in its folder"
+                )
+                return _clean(out)
+            out = res
+        c = out["ric"]["counts"]
+        out["message"] = (
+            f"{out['n_slots']} slots: {c['reports']} reports, {c['applied']} controls applied, {c['rejected']} "
+            f"rejected, {c['conflicts']} conflicts ({out['ric']['conflict_policy']}, {out['ric']['node_scope']})"
+        )
+        return _clean(out)
 
     # ================================================================ misc / diversos
     @tool

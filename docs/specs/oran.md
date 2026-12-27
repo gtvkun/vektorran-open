@@ -2,7 +2,8 @@
 
 > Kind: `xapp` (new). Scenario section: `oran:`. Gymnasium wrapper: `vektorran.oran.env.XAppEnv`.
 > Modules: `oran/model.py`, `oran/e2node.py`, `oran/kpm.py`, `oran/xapp.py`, `oran/ric.py`, `oran/xapps.py`,
-> `oran/env.py`, `testing/contracts/oran.py`.
+> `oran/env.py`, `oran/service.py`, `testing/contracts/oran.py`; MCP tools in `mcp/tools.py`, GUI in
+> `gui/backend/oran.py` and `gui/app/tab_run.py`.
 > Dependencies: [slicing](slicing.md) (slice quotas and weights), [schedulers](schedulers.md) (scheduler
 > parameters, per-UE weights), [rrm](rrm.md) (A3 cell individual offsets), [rl](rl.md) (Gymnasium).
 > Clean-room: written from public, general knowledge of the O-RAN architecture. No text, ASN.1 or table of an
@@ -18,17 +19,20 @@ reports, and sends control actions back. The loop runs at 10 ms to 1 s.
 This module reproduces that loop inside the simulator, so that a researcher can write an xApp (rule-based or
 DRL) and test it against the simulated RAN:
 
-- an E2-node view of the simulated gNBs and cells (§2);
+- an E2-node view of the simulated gNBs and cells: one node for the whole RAN, or one node per gNB (§2);
 - KPM-style subscriptions and reports per cell, per slice and per UE, with a report period and a granularity
   period in slots (§3);
 - an `XApp` base class and the registered kind `xapp` (§4);
 - an in-process near-RT RIC with a configurable control delay (§5);
 - RC-style controls validated against the configuration: slice PRB quotas and weights, scheduler parameters,
   per-UE weights and handover offsets (§6);
-- two rule-based built-in xApps (§7) and a Gymnasium wrapper in which the agent is the xApp (§8).
+- a configurable policy for xApps that control the same target (§5.2);
+- two rule-based built-in xApps (§7) and a Gymnasium wrapper in which the agent is the xApp (§8);
+- MCP tools and a GUI panel to run xApps and read the RIC log (§12).
 
 Not modelled: the E2 transport and encodings (E2AP, ASN.1, SCTP), the A1 and O1 interfaces, the non-RT RIC,
-conflict mitigation between xApps, and E2 setup, subscription deletion or failure procedures.
+E2 setup, subscription deletion or failure procedures, and any conflict-mitigation logic beyond the simple
+claim-based policy of §5.2.
 
 A scenario without an `oran:` section runs exactly as before: `Simulator.ric` is `None`, no module of
 `vektorran.oran` is imported, and the golden tests pass unchanged.
@@ -37,7 +41,7 @@ A scenario without an `oran:` section runs exactly as before: `Simulator.ric` is
 
 | O-RAN concept | VektorRAN object | Notes |
 |---|---|---|
-| E2 node (gNB) | `E2Node` (live view), `E2NodeInfo` (static description) | One E2 node for the whole simulated RAN; `E2NodeInfo.cell_site` gives the gNB (site) of every cell. |
+| E2 node (gNB) | `E2Node` (live view), `E2NodeInfo` (static description) | `oran.node_scope: ran` (default): one E2 node for the whole simulated RAN. `per_gnb`: one E2 node per gNB (site of `E2NodeInfo.cell_site`); §2.1. |
 | NR cell | cell index `0..C-1` | Arrays per cell have shape `[C]`. |
 | E2 termination, E2AP messages | Python calls inside the process | No encoding, no transport, no message loss. |
 | Near-RT RIC | `NearRtRic` | Built from `oran:` or attached with `NearRtRic.attach(sim, xapps)`. |
@@ -55,7 +59,27 @@ A scenario without an `oran:` section runs exactly as before: `Simulator.ric` is
 | Mobility control (handover offset) | `HandoverOffsetControl` | `A3Handover.set_cio` (cell individual offsets). |
 | Near-RT loop, 10 ms to 1 s | check of `oran.near_rt_bounds` | §5. |
 | E2 and processing latency | `oran.control_delay_slots` | §5. |
-| Conflict mitigation | not modelled | Controls are applied in order: the last one wins. |
+| Conflict handling between xApps | `oran.conflict`, `NearRtRic.conflicts` | `last_wins` (default), `reject` or `priority`; every conflict is logged (§5.2). |
+
+### 2.1 Node scope
+
+With `oran.node_scope: per_gnb` every gNB is an E2 node whose id is its site index (`E2NodeInfo.node_ids`,
+`E2NodeInfo.node_cells(id)`). An xApp chooses the nodes it subscribes to with the parameter `nodes` (`None` = every
+node, an id, or a list of ids) or, in its own `start`, with `KpmSubscription(..., node=...)`. Its *scope* is the
+union of the cells of those nodes; `XApp.start` stores the view `E2NodeInfo.select(nodes)` in `self.node`
+(`node`, `cells`, `scope_cells`, `full_scope`, `in_scope(cell)`).
+
+- Indices stay global in every view: cells `0..C-1`, UEs `0..U-1`, array shapes `[G,C]`, `[G,C,S]`, `[G,U]`.
+- A report of a partial scope (`report.node`, `report.cells`) is masked: the rows of the cells of other nodes are NaN
+  (weight 0), and so are the UEs whose serving cell at the end of a granularity period is outside the scope.
+  `report.ue_mask [G,U]` marks the UEs in scope. A UE therefore moves to the node of its new serving cell after a
+  handover, and the granularity period that contains the handover already belongs to the new node. This biases the
+  UE-level additive measurements of those periods (the bits served before the handover count for the new node);
+  the cell- and slice-level measurements are exact, since they are indexed by cell. For mobility studies, use a
+  small `granularity_slots`.
+- Controls are validated against the scope (§5.1).
+- With `node_scope: ran` the only node is `0`; `nodes: 0` is the whole RAN. An xApp that subscribes to every node
+  behaves exactly as with `ran`.
 
 ## 3. KPM-style reports
 
@@ -69,7 +93,9 @@ KpmSubscription(period_slots=40, granularity_slots=10, levels=("cell", "slice"),
 - `granularity_slots` (default: the period) must divide the period; the report holds `G = period_slots /
   granularity_slots` rows, the oldest first;
 - `levels`: a non-empty subset of `cell`, `slice`, `ue`; levels that no subscription asks for are not computed;
-- `metrics`: optional subset, as `"level.name"` or a bare `name` for every level.
+- `metrics`: optional subset, as `"level.name"` or a bare `name` for every level;
+- `node`: the E2 node(s) subscribed to, `None` (default, every node), an id or a sequence of ids (stored as a sorted
+  tuple); see §2.1.
 
 `XApp.start` builds one subscription from the parameters `period_ms` (or `period_slots`), `granularity_slots` and
 `levels`. An xApp may return several subscriptions; `control()` is called once after the reports of a slot.
@@ -152,7 +178,59 @@ slot t+1+d           ──►  event applied at the start of the slot, before s
   (`ControlRecord`: report slot, apply slot, xApp, control).
 - The RIC draws no random numbers. Same seed → same reports → same controls.
 - `Simulator.reset` clears the event queue and restarts the RIC: new E2 node view, xApps reset and started again,
-  empty logs.
+  empty logs and conflict claims.
+
+### 5.1 Scope of the controls
+
+A control of an xApp is checked against `E2NodeInfo.select(scope)` of that xApp. With a partial scope (some nodes of
+a `per_gnb` RAN) it is invalid, and handled by `on_invalid` like any invalid control, when it
+
+- names a cell outside the scope (`SliceQuotaControl.cell`, the keys of a `HandoverOffsetControl` mapping);
+- acts on every cell at once: `SliceQuotaControl(cell=None)`, a full `[C]` vector of `HandoverOffsetControl`, a
+  full `[U]` vector of `UeWeightControl`, or the RAN-wide kinds `slice_weight` and `scheduler_params`
+  (`RAN_WIDE_CONTROLS`: one scheduler and one weight table serve every cell; they are dropped from the
+  `controls` of a partial view);
+- names a UE (`UeWeightControl` mapping) that is not served by a cell in scope at submission time.
+
+A per-UE control is checked again when it is applied: if one of its UEs has moved to a cell outside the scope in
+between, the control is dropped and logged in `NearRtRic.rejected` (with a `logging` warning). When a UE whose
+weight was set by an xApp of partial scope leaves that scope (handover), the RIC releases that xApp's claim on the
+UE and resets its weight to 1: the xApp can neither see nor control the UE any more, and the xApp of the new node
+can take it over without a conflict. Each release is logged in `NearRtRic.released` (slot, xApp, UE, new cell).
+
+Controls submitted from outside the xApps (`NearRtRic.submit(..., xapp=None)`) are not scoped, and they do not
+claim targets either (§5.2).
+
+### 5.2 Conflicts between xApps
+
+Every validated control of an xApp *claims* its targets (`RcControl.claims(node)`): one label per cell for
+`slice_quota` and `handover_offset` (`slice_quota/cell3`), per UE for `ue_weight`, per slice scheduler and parameter
+for `scheduler_params` (`scheduler_params/embb/beta`), and one label for `slice_weight`. A control whose targets
+include some last claimed by another xApp is a conflict. `oran.conflict` decides:
+
+| policy | the later control | the claim |
+|---|---|---|
+| `last_wins` (default) | applied (the behaviour before this option) | moves to the later xApp |
+| `reject` | rejected | stays with the earlier xApp |
+| `priority` | applied only if its xApp's `priority` is higher than that of every holder; ties are rejected | moves only when applied |
+
+Since ties are rejected, with every xApp at the default `priority: 0` the policy `priority` behaves like `reject`.
+
+Every conflict is logged in `NearRtRic.conflicts` (`ConflictRecord`: report and apply slots, xApp, holders,
+targets, control, resolution, policy) and with a `logging` INFO message. A rejected conflict is also logged in
+`NearRtRic.rejected`, with a reason that starts with `conflict with`; it never raises. Claims are checked at
+submission, in xApp order within a slot. A claim lapses when its holder has not asserted it again for more than
+`oran.claim_ttl_slots` slots (default: the holder's shortest report period), so an xApp that stopped sending a
+control does not block the others for the rest of the run; an xApp that sends a control only when its value changes
+needs a longer TTL to keep its claim. Claims are cleared by `reset`. With a single xApp there is nothing to check
+and no claim is recorded. Controls from outside the xApps neither claim nor conflict.
+
+The log is bounded: a `ConflictRecord` keeps at most 16 target labels (`n_targets` gives the total), at most
+`oran.max_log` conflict and release records are kept (default 10 000; `n_conflicts` and `n_released` stay exact),
+and the plain-data form of a control (`ControlRecord.to_dict`) summarizes a vector or mapping longer than 16
+entries as `{"head": first 16, "len": n}`. `NearRtRic.log(max_rows, tail=False)` returns counts and rows of the
+lists as plain data (the first rows, or the first and last halves with `tail=True`); `NearRtRic.nodes()` lists the
+E2 nodes and the xApps subscribed to each.
 
 ## 6. RC-style controls
 
@@ -225,6 +303,10 @@ oran:
   control_delay_slots: 2     # control acts on slot t + 1 + 2 after a report ending at slot t
   near_rt_bounds: true       # periods must be within 10 ms .. 1 s
   on_invalid: raise          # or drop (logged in ric.rejected)
+  node_scope: ran            # or per_gnb: one E2 node per gNB (§2.1)
+  conflict: last_wins        # or reject | priority (§5.2)
+  claim_ttl_slots: null      # claim lifetime in slots (null: each xApp's shortest report period; §5.2)
+  max_log: 10000             # conflict and UE-release records kept (the counters stay exact)
   xapps:
     - name: slice_delay_balancer
       params: {period_ms: 20, step: 0.05, target: 0.8}
@@ -232,15 +314,36 @@ oran:
       params: {period_ms: 100, target_jain: 0.6}
 ```
 
+Every xApp also takes `nodes` (`None`, an id or a list of ids; §2.1) and `priority` (integer, default 0; §5.2).
+Two balancers, each in charge of a group of gNBs:
+
+```yaml
+oran:
+  node_scope: per_gnb
+  conflict: reject
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [0, 1, 2]}
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [3, 4, 5, 6]}
+```
+
+`slice_delay_balancer` controls only the cells of its nodes. `pf_fairness_tuner` changes a RAN-wide parameter, so
+it refuses a partial scope.
+
 The xApp specifications are validated like every component (`ValueError` for an unknown name or invalid
 parameters).
 
 ## 10. Limitations
 
-- One E2 node for the whole RAN; the per-gNB split is only the `cell_site` index.
+- A per-gNB E2 node shares the simulator's single scheduler and slice-weight table with the other nodes, so the
+  RAN-wide controls need an xApp subscribed to every node. Reports keep the global array shapes (out-of-scope entries
+  are NaN), and the UE-to-node assignment uses the serving cell at the end of each granularity period (§2.1: the
+  period of a handover counts for the new node).
 - No E2 encoding, transport, loss or jitter: the control delay is a fixed number of slots, and the measurement
   delay is zero (a report is available at the end of its window).
-- No conflict mitigation: several xApps may control the same parameter; controls are applied in order.
+- Conflict handling is per target and first-order: claims, not intents or effects. Two xApps that act on
+  different targets with opposite effects (e.g. the quota of a cell and the CIO of its neighbour) are not detected.
 - Controls act on the primary carrier (downlink, or uplink with `link: ul`); the schedulers of secondary carriers
   (carrier aggregation) are not controlled.
 - `UeWeightControl` and `SchedulerParamsControl` work only on the schedulers that declare `supports_ue_weight` and
@@ -258,6 +361,40 @@ slicing), pooled means of ratio measurements, the `supports_ue_weight` / `runtim
 failures dropped and logged, non-overlapping episode seeds of the Gymnasium wrapper, reports equal to the engine slot reports (throughput, PRBs, slice PRBs, BLER, HOL
 delay), subscription checks, control delay `d ∈ {0, 3}`, near-RT bounds, rejection of invalid controls
 (`raise` and `drop`), each control's effect, the YAML section and the built-in xApps, determinism with the seed and
-after `reset`, and the Gymnasium wrapper. Contracts of the kind `xapp` run for every registered xApp
+after `reset`, and the Gymnasium wrapper. Node scope and conflicts: explicit `node_scope: ran` / `conflict:
+last_wins` and `per_gnb` with xApps subscribed to every node are bit-exact with the default; two balancers on
+complementary gNB sets reproduce one balancer on the RAN; per-node reports equal the full report on the cells and
+UEs in scope and are NaN elsewhere; UEs move between nodes on handover; out-of-scope and RAN-wide controls are
+rejected; per-UE controls are checked again when applied, and the claim and weight of a UE that leaves the scope
+are released; each conflict policy (`last_wins`, `reject`, `priority`, ties), the claim TTL, the bounded conflict
+log and the YAML priorities; determinism of per-gNB runs with conflicts, also after `reset`. MCP tools: `tests/test_mcp.py`; GUI: `tests/test_gui_backend.py`,
+`tests/test_gui_app.py`. Contracts of the kind `xapp` run for every registered xApp
 (`tests/test_contracts.py`). Examples: `examples/17_oran/rule_xapp.py`, `examples/17_oran/drl_xapp.py`
 (`tests/test_examples.py`, `--quick`).
+
+## 12. MCP tools and GUI
+
+MCP server ([mcp](../mcp.md)), built on the plain-data helpers of `vektorran.oran.service`:
+
+- `list_xapps` — registered xApps with their parameter tables, and the values of `node_scope`, `conflict` and
+  `on_invalid`;
+- `describe_e2_nodes(scenario | yaml, node_scope)` — the E2 nodes of a scenario: cells and accepted controls of each
+  node, and the RAN-wide controls; it builds the simulator but runs no slot;
+- `run_oran(scenario | yaml, xapps, node_scope, conflict, control_delay_slots, on_invalid, slots, seed,
+  overrides, max_rows)` — one seed: summary metrics, E2 nodes with their xApps and the RIC log (`NearRtRic.log`,
+  at most `max_rows ≤ 200` rows per list). Omitted arguments keep the scenario's `oran:` section; `on_invalid`
+  defaults to `drop` here so that a rejected control shows up in the log instead of ending the run. With built-in
+  components the run is one job of the server's job pool (it counts towards `max_concurrent_jobs`, writes
+  `job.json` and `summary.json` in `runs/<run_id>/` and is awaited up to `max_wait_s`; past that the tool returns
+  the job status, to poll with `job_status`).
+
+They follow the rules of the other tools: scenario names, never paths; the budget limits; xApps only by registered
+name, with parameters validated by their model; a scenario that names workspace plugins runs only in the sandbox
+subprocess (sandbox operation `oran`). There the server measures the time of the child itself (it never trusts
+a time reported by plugin code), checks the shape and types of the output and marks the result `"untrusted": true`.
+
+GUI (`vektor gui`), Run tab, card "O-RAN near-RT RIC (xApps)": enable the RIC, add xApps and edit their
+parameters (including `nodes` and `priority`), choose the node scope, the conflict policy, the control delay and the
+policy for invalid controls, and show the E2 nodes of the selected scenario. After the run the tab shows the counts
+and a table of the applied, rejected and conflicting controls (the first and the last rows of each list). The logic is in `vektorran.gui.backend.oran`
+(`oran_overrides`, `e2_nodes`, `ric_log`, `ric_rows`).

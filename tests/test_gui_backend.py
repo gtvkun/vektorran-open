@@ -251,6 +251,69 @@ def test_ecdf():
     np.testing.assert_allclose(y, [1 / 3, 2 / 3, 1])
 
 
+# ---------------------------------------------------------------------------- O-RAN (RIC of a run)
+BAL = {"name": "slice_delay_balancer", "params": {"period_ms": 10, "target": 0.3}}
+
+
+def test_oran_overrides_validate_everything():
+    assert {"slice_delay_balancer", "pf_fairness_tuner"} <= set(be.xapp_names())
+    ov = be.oran_overrides([BAL], "per_gnb", "priority", 2, "raise")["oran"]
+    assert ov == {
+        "enabled": True,
+        "xapps": [BAL],
+        "node_scope": "per_gnb",
+        "conflict": "priority",
+        "control_delay_slots": 2,
+        "on_invalid": "raise",
+    }
+    load_scenario("oran_slicing", {"oran": ov})  # the overrides are a valid section / PT: seção válida
+    with pytest.raises(ValueError) as info:
+        be.oran_overrides(
+            [{"name": "nope"}, {"name": "pf_fairness_tuner", "params": {"step": -1}}], "per_cell", "x", -1, "keep"
+        )
+    msg = str(info.value)
+    for part in ("unknown xApp 'nope'", "xapps[1] pf_fairness_tuner: step", "node_scope", "conflict", "on_invalid"):
+        assert part in msg
+    assert "control_delay_slots" in msg
+
+
+def test_oran_run_log_rows_and_nodes():
+    split = [{**BAL, "params": {**BAL["params"], "nodes": [0, 1, 2]}}, {**BAL, "params": {**BAL["params"]}}]
+    ov = be.oran_overrides(split, "per_gnb", "reject")
+    job = be.RunJob("oran_slicing", n_slots=60, overrides=ov, record=False).run_sync()
+    assert job.state == "done", job.error
+    log = be.ric_log(job.sim)
+    assert log["node_scope"] == "per_gnb" and log["conflict_policy"] == "reject"
+    assert [x["scope"] for x in log["xapps"]] == [[0, 1, 2], None] and len(log["nodes"]) == 7
+    c = log["counts"]
+    assert c["applied"] > 0 and c["conflicts"] > 0 and c["rejected"] == c["conflicts"]
+    rows = be.ric_rows(log)
+    assert len(rows) == c["applied"] + c["rejected"] + c["conflicts"]
+    assert {r["event"] for r in rows} == {"applied", "rejected", "conflict"} and set(rows[0]) == set(be.RIC_COLUMNS)
+    assert [r["report_slot"] for r in rows] == sorted(r["report_slot"] for r in rows)
+    conf = next(r for r in rows if r["event"] == "conflict")
+    assert conf["detail"].startswith("rejected (reject) vs 0:slice_delay_balancer: slice_quota/cell")
+    assert conf["control"].startswith("slice_quota shares=[") and "cell=" in conf["control"]
+    from vektorran.gui.i18n import t
+
+    pt = be.ric_rows(log, lambda key, **kw: t(key, "pt", **kw))
+    assert {r["event"] for r in pt} == {"aplicado", "rejeitado", "conflito"}
+    assert next(r for r in pt if r["event"] == "conflito")["detail"].startswith("rejeitado (rejeitar")
+    assert next(r for r in pt if r["event"] == "rejeitado")["detail"].startswith("conflito com 0:")
+    ric = job.sim.ric
+    head_tail = ric.log(4, tail=True)["applied"]
+    assert head_tail == [r.to_dict() for r in (ric.applied[:2] + ric.applied[-2:])]
+    assert be.ric_log(be.RunJob("minimal", n_slots=2, record=False).run_sync().sim) is None
+    assert be.ric_rows(None) == []
+    summarized = {"kind": "ue_weight", "weights": {"head": list(range(16)), "len": 40}}
+    assert be.control_text(summarized) == "ue_weight weights=[0, 1, 2, 3, 4, 5, … (40)]"
+    assert be.control_text({"kind": "ue_weight", "weights": list(range(10))}) == (
+        "ue_weight weights=[0, 1, 2, 3, 4, 5, … (10)]"
+    )
+    nodes = be.e2_nodes("minimal", "per_gnb")
+    assert nodes["n_nodes"] == 7 and nodes["nodes"][6]["cells"] == [18, 19, 20]
+
+
 # ---------------------------------------------------------------------------- i18n (EN / PT-BR)
 def test_i18n_key_parity():
     from vektorran.gui import i18n

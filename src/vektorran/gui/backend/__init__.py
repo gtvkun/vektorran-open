@@ -18,6 +18,8 @@ Sections
 * **Compare** — :func:`compare_schedulers` (same scenario and seed = common random numbers),
   :func:`compare_to_csv`.
 * **Results** — :func:`load_results`, :func:`results_curves`, :func:`list_saved_results`.
+* **O-RAN** — :func:`oran_overrides` (enable the near-RT RIC of a run with chosen xApps, node scope and conflict
+  policy), :func:`e2_nodes`, :func:`ric_log` and :func:`ric_rows` (RIC log of a finished run).
 * :class:`Task` — generic cancellable background task with progress.
 
 PT-BR: Backend da GUI: tudo o que a interface gráfica faz, sem nenhum toolkit gráfico.
@@ -41,6 +43,9 @@ Seções:
 * **Comparação** — :func:`compare_schedulers` (mesmo cenário e mesma semente = números aleatórios comuns),
   :func:`compare_to_csv`.
 * **Resultados** — :func:`load_results`, :func:`results_curves`, :func:`list_saved_results`.
+* **O-RAN** — :func:`oran_overrides` (habilita o RIC near-RT de uma execução com os xApps, o escopo de nós e a
+  política de conflito escolhidos), :func:`e2_nodes`, :func:`ric_log` e :func:`ric_rows` (log do RIC de uma
+  execução concluída).
 * :class:`Task` — tarefa genérica cancelável em segundo plano com progresso.
 """
 
@@ -84,6 +89,18 @@ from vektorran.gui.backend.drafts import (
     save_scenario,
     validate_child,
 )
+from vektorran.gui.backend.oran import (
+    CONFLICT_POLICIES,
+    NODE_SCOPES,
+    RIC_COLUMNS,
+    RIC_MAX_ROWS,
+    control_text,
+    e2_nodes,
+    oran_overrides,
+    ric_log,
+    ric_rows,
+    xapp_names,
+)
 from vektorran.gui.backend.results import list_saved_results, load_results, provenance_overview, results_curves
 from vektorran.gui.backend.tasks import Cancelled, RunJob, Task, layout_dict
 from vektorran.gui.backend.widgets import (
@@ -95,8 +112,12 @@ from vektorran.gui.backend.widgets import (
 )
 
 __all__ = [
+    "CONFLICT_POLICIES",
     "DERIVED_FIELDS",
+    "NODE_SCOPES",
     "OPTIONAL_COMPONENTS",
+    "RIC_COLUMNS",
+    "RIC_MAX_ROWS",
     "SCALAR_SECTIONS",
     "STATUS_ORDER",
     "Cancelled",
@@ -114,8 +135,10 @@ __all__ = [
     "component_names",
     "component_source_file",
     "component_widget_specs",
+    "control_text",
     "create_component",
     "default_workspace",
+    "e2_nodes",
     "ecdf",
     "editor_state",
     "ensure_workspace",
@@ -129,10 +152,13 @@ __all__ = [
     "load_results",
     "load_scenario_file",
     "make_child",
+    "oran_overrides",
     "plugin_file_for",
     "provenance_overview",
     "resolve_ref",
     "results_curves",
+    "ric_log",
+    "ric_rows",
     "run_pytest",
     "save_scenario",
     "scenario_tree",
@@ -142,4 +168,5 @@ __all__ = [
     "validate_child",
     "validate_params",
     "widget_specs",
+    "xapp_names",
 ]

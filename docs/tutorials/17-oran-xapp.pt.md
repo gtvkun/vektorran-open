@@ -186,11 +186,49 @@ base diferentes nunca se repetem entre si.
 Substitua `policy` pelo seu agente. Lembre-se de que cada passo custa `P` slots simulados: com `P = 40`, um treino
 de 10⁴ passos simula 4·10⁵ slots.
 
-## 7. Próximos passos
+## 7. Vários xApps: um nó E2 por gNB e conflitos
+
+Por padrão, a RAN é um único nó E2. Com `node_scope: per_gnb`, cada gNB (site) passa a ser um nó, e o parâmetro
+`nodes` de um xApp escolhe os gNBs que ele observa e controla. Aqui, dois balanceadores compartilham o gNB 2
+(células 6–8):
+
+```yaml
+extends: oran_slicing
+oran:
+  node_scope: per_gnb
+  conflict: reject           # last_wins (padrão) | reject | priority
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [0, 1, 2]}
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [2, 3, 4, 5, 6]}
+```
+
+Cada balanceador enxerga apenas as suas células: as demais linhas dos seus relatórios valem NaN, e um UE conta para
+o nó da sua célula servidora; assim, após um handover, ele passa para outro nó. Um controle dirigido a uma célula de
+outro nó é rejeitado. No gNB 2, os dois balanceadores definem a mesma cota. Em 2000 slots, o segundo esbarra 32
+vezes na reivindicação do primeiro e, com `reject`, esses 32 controles são descartados:
+
+```python
+>>> sim.ric.conflicts[0]
+ConflictRecord(report_slot=39, apply_slot=42, xapp='1:slice_delay_balancer', holders=('0:slice_delay_balancer',),
+               targets=('slice_quota/cell7',), control=SliceQuotaControl(shares=(0.45, 0.55), cell=7),
+               resolution='rejected', policy='reject', n_targets=1)
+```
+
+Com `last_wins`, a mesma sobreposição gera 51 conflitos, todos aplicados (o segundo balanceador sempre sobrepõe o
+primeiro). Com `priority`, vence o xApp com o maior parâmetro `priority` (com a `priority: 0` padrão em
+todos, equivale a `reject`). Uma reivindicação caduca quando o seu xApp não reenvia esse controle dentro do seu
+período de relatório (`oran.claim_ttl_slots` altera isso). `sim.ric.log()` devolve as contagens e as
+linhas em dados simples. As ferramentas MCP `list_xapps`, `describe_e2_nodes` e `run_oran` fazem o mesmo a partir de
+um cliente LLM. Na GUI, a aba Execução tem um cartão "RIC near-RT O-RAN (xApps)" que executa xApps e exibe o log do
+RIC ao fim da execução ([especificação §12](../specs/oran.pt.md#12-ferramentas-mcp-e-gui)).
+
+## 8. Próximos passos
 
 - A [especificação O-RAN](../specs/oran.pt.md) lista todas as medidas, todos os controles e a sua validação, além
-  das limitações: um único nó E2, sem transporte nem variação de atraso na E2 e sem mitigação de conflitos entre
-  xApps.
+  das limitações: sem transporte nem variação de atraso na E2, um único escalonador compartilhado pelos nós por gNB
+  e tratamento de conflitos feito apenas por alvo.
 - O [tutorial 16](16-slicing.pt.md) explica as fatias, os alocadores e as razões da política de RRM sobre as quais o
   `SliceQuotaControl` atua.
 - O [tutorial 10](10-drl-from-scratch.pt.md) mostra como construir um escalonador DRL que decide a cada slot. Um

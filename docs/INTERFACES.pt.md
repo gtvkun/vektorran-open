@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.10)
+# Interfaces v1 (v1.11)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.10"` (também guardado na proveniência dos
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.11"` (também guardado na proveniência dos
 resultados como `interface_version`). Esta página é o contrato que os autores de componentes
 seguem; a fonte da verdade é `src/vektorran/core/interfaces/`, e os contratos executáveis
 estão em `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -41,6 +41,8 @@ A v1.9 (aditiva, veja [Mudanças na v1.9](#mudancas-na-v19)) acrescenta a agrega
 A v1.10 (aditiva, veja [Mudanças na v1.10](#mudancas-na-v110)) acrescenta um RIC near-RT no estilo O-RAN: o kind
 `xapp` (`XAppProtocol`), `Simulator.ric`, a seção opcional de cenário `oran:` e os atributos de escalonador
 `supports_ue_weight` / `runtime_params` (spec [oran](specs/oran.pt.md)).
+A v1.11 (aditiva, veja [Mudanças na v1.11](#mudancas-na-v111)) acrescenta um nó E2 por gNB (`oran.node_scope`) e uma
+política para xApps que controlam o mesmo alvo (`oran.conflict`) (spec [oran](specs/oran.pt.md)).
 
 ## Convenções
 
@@ -353,3 +355,16 @@ bit a bit; `vektorran.oran` não é importado), assim como uma execução cujos 
 | Motor | `Simulator.ric` (`NearRtRic` ou `None`): criado no `reset` a partir da seção `oran:`, ou acoplado com `NearRtRic.attach(sim, xapps)`; chamado ao fim de cada slot, depois dos observadores; os controles são aplicados por meio de `Simulator.events`. Novo stream de RNG `oran` (um por xApp). |
 | MAC | Atributos de classe `MetricScheduler.supports_ue_weight` (padrão `False`) e `MetricScheduler.runtime_params` (padrão vazio), definidos nos escalonadores embutidos que aceitam pesos por UE e mudanças de parâmetros durante a execução; constante `vektorran.mac.base.RUNTIME_BASE`. Eles não alteram nenhuma decisão de escalonamento. |
 | RL | `vektorran.oran.env.XAppEnv` (Gymnasium; um passo = um período de controle; extra `[rl]`). |
+
+## Mudanças na v1.11
+
+Escopo de nós e política de conflito da O-RAN (spec [oran](specs/oran.pt.md) §2.1, §5.1, §5.2, §12). Aditiva: com
+os padrões `node_scope: ran` e `conflict: last_wins`, toda execução é idêntica bit a bit à da v1.10.
+
+| Área | Adição |
+|---|---|
+| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`, `OranConfig.claim_ttl_slots` (tempo de vida das reivindicações; padrão: o período de relatório do xApp), `OranConfig.max_log` (registros de conflito e de liberação mantidos; padrão 10 000). |
+| xApps | Parâmetros `nodes` (`None`, um id ou uma lista de ids) e `priority` (inteiro, padrão 0) em `XApp.Params`; `XApp.start` guarda a visão restrita ao escopo em `self.node`. `nodes` é estrito (`True`, `1.0` e `"1"` são rejeitados). O `pf_fairness_tuner` embutido recusa um escopo parcial (ele altera um parâmetro de alcance global). |
+| Modelo de dados | `KpmSubscription.node`; `E2NodeInfo.node_scope`, `node`, `cells`, `node_ids`, `node_cells()`, `select()`, `scope_cells`, `full_scope`, `in_scope()`; `KpmReport.node`, `cells`, `ue_mask`; `RcControl.claims()`; constantes `NODE_SCOPES`, `RAN_WIDE_CONTROLS`. |
+| RIC | `NearRtRic(node_scope=, conflict=, claim_ttl_slots=, max_log=)`, `NearRtRic.conflicts` (`ConflictRecord`, com `n_targets`), `released`, `n_conflicts`, `n_released`, `scopes`, `priorities`, `view()`, `log(max_rows, tail=)`, `nodes()`; `ControlRecord.to_dict()`, `ConflictRecord.to_dict()`; `CONFLICT_POLICIES`, `MAX_TARGET_LABELS`, `DEFAULT_MAX_LOG`; `vektorran.oran.e2node.node_table()`; `vektorran.oran.service` (inclusive `run_oran_job`). |
+| MCP / GUI | Ferramentas `list_xapps`, `describe_e2_nodes`, `run_oran`; cartão O-RAN e log do RIC na aba Execução. |

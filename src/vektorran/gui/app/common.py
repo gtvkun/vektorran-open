@@ -235,6 +235,18 @@ class ParamsForm:
         return out
 
 
+def _html(obj: str = "", **kw: Any) -> Any:
+    """HTML pane that carries the app stylesheet :data:`CSS`. Panel renders every pane in its own shadow DOM, so a
+    ``<style>`` element elsewhere in the page never reaches the ``vk-*`` classes of the cards; a per-pane
+    stylesheet does.
+
+    PT-BR: Painel HTML que leva a folha de estilos :data:`CSS` da aplicação. O Panel renderiza cada painel no seu
+    próprio shadow DOM; por isso, um elemento ``<style>`` em outro ponto da página nunca alcança as classes ``vk-*``
+    das fichas, ao passo que uma folha de estilos própria do painel alcança.
+    """
+    return pn.pane.HTML(obj, stylesheets=[CSS], **kw)
+
+
 def _alert(text: str, kind: str = "info") -> Any:
     return pn.pane.Alert(text, alert_type=kind, sizing_mode="stretch_width")
 

@@ -16,6 +16,7 @@ from vektorran.gui.app.common import (
     _alert,
     _badge,
     _esc,
+    _html,
     _scenario_options,
     _TabBase,
     _w,
@@ -132,7 +133,7 @@ class EditorTab(_TabBase):
         form = ParamsForm(specs, vals, lang=self.lang)
         e["form"] = form
         card = be.card_dict(be.registry.get_card(e["kind"], name))
-        info = pn.pane.HTML(
+        info = _html(
             f'<span class="vk-muted">{_esc(card["summary"])}</span>{_badge(card["status"], self.lang)}',
             sizing_mode="stretch_width",
         )

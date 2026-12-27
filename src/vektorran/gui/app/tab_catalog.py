@@ -13,6 +13,7 @@ from vektorran.core.interfaces import KINDS
 from vektorran.gui import backend as be
 from vektorran.gui.app.common import (
     _esc,
+    _html,
     _TabBase,
     _w,
     card_html,
@@ -44,7 +45,7 @@ class CatalogTab(_TabBase):
         )
         self.cat_query = _w(pn.widgets.TextInput, self.tr("cat.search"), placeholder=self.tr("cat.search_ph"))
         self.cat_count = pn.pane.Markdown("")
-        self.cat_cards = pn.pane.HTML("", sizing_mode="stretch_width")
+        self.cat_cards = _html("", sizing_mode="stretch_width")
         self.cat_pick = _w(pn.widgets.Select, self.tr("cat.component"), options=[], width=320)
         derive = _w(pn.widgets.Button, self.tr("cat.derive"), button_type="primary")
         derive.on_click(self._catalog_derive)
@@ -53,8 +54,8 @@ class CatalogTab(_TabBase):
         self.cat_query.param.watch(lambda e: self._render_catalog(), "value_input")
         self._render_catalog()
 
-        self.scn_html = pn.pane.HTML("", sizing_mode="stretch_width")
-        self.scn_tree = pn.pane.HTML("", sizing_mode="stretch_width")
+        self.scn_html = _html("", sizing_mode="stretch_width")
+        self.scn_tree = _html("", sizing_mode="stretch_width")
         self.scn_pick = _w(pn.widgets.Select, self.tr("common.scenario"), options={}, width=320)
         use = _w(pn.widgets.Button, self.tr("cat.use_scenario"), button_type="primary")
         use.on_click(self._catalog_use_scenario)

@@ -1,7 +1,9 @@
 """Data model of the O-RAN-style interface (``docs/specs/oran.md`` §2–§3).
 
 * :class:`E2NodeInfo` — static description of the simulated RAN as an E2 node: cells, gNBs (sites), slices, the
-  scheduler parameters that can be controlled and the control kinds the node supports.
+  scheduler parameters that can be controlled and the control kinds the node supports. With
+  ``oran.node_scope: per_gnb`` every gNB is its own E2 node; :meth:`E2NodeInfo.select` gives the view of one node
+  or of a set of nodes (the cells in scope and the controls allowed there).
 * :class:`KpmSubscription` — what an xApp asks for: report period and granularity period in slots, levels
   (cell / slice / UE) and, optionally, a subset of the measurements.
 * :class:`KpmReport` — one periodic measurement report: per granularity period, arrays per cell ``[G,C]``,
@@ -14,7 +16,9 @@ These are E2-inspired data structures, not an implementation of the O-RAN E2AP/E
 PT-BR: Modelo de dados da interface no estilo O-RAN (``docs/specs/oran.md`` §2–§3).
 
 * :class:`E2NodeInfo` — descrição estática da RAN simulada como um nó E2: células, gNBs (sites), fatias, os
-  parâmetros do escalonador que podem ser controlados e os tipos de controle que o nó aceita.
+  parâmetros do escalonador que podem ser controlados e os tipos de controle que o nó aceita. Com
+  ``oran.node_scope: per_gnb`` cada gNB é um nó E2 próprio; :meth:`E2NodeInfo.select` fornece a visão de um nó ou
+  de um conjunto de nós (as células no escopo e os controles permitidos nele).
 * :class:`KpmSubscription` — o que um xApp solicita: período de relatório e período de granularidade em slots,
   níveis (célula / fatia / UE) e, opcionalmente, um subconjunto das medidas.
 * :class:`KpmReport` — um relatório periódico de medidas: para cada período de granularidade, arrays por célula
@@ -30,7 +34,7 @@ from __future__ import annotations
 import math
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 
 import numpy as np
@@ -39,6 +43,8 @@ __all__ = [
     "CELL_METRICS",
     "CIO_RANGE_DB",
     "LEVELS",
+    "NODE_SCOPES",
+    "RAN_WIDE_CONTROLS",
     "SLICE_METRICS",
     "UE_METRICS",
     "UE_WEIGHT_MAX",
@@ -55,6 +61,7 @@ __all__ = [
     "SliceWeightControl",
     "UeWeightControl",
     "as_controls",
+    "normalize_nodes",
 ]
 
 #: Report levels. / PT: Níveis de relatório.
@@ -104,6 +111,15 @@ CIO_RANGE_DB: tuple[float, float] = (-24.0, 24.0)
 
 #: Largest accepted per-UE scheduler weight. / PT: Maior peso por UE aceito no escalonador.
 UE_WEIGHT_MAX: float = 1e6
+
+#: Values of ``oran.node_scope``. / PT: Valores de ``oran.node_scope``.
+NODE_SCOPES: tuple[str, ...] = ("ran", "per_gnb")
+
+#: Controls that act on the whole RAN at once (one scheduler and one slice-weight table for every cell): only an
+#: xApp whose scope covers every cell may send them.
+# PT: Controles que atuam sobre a RAN inteira de uma vez (um escalonador e uma tabela de pesos de fatia para todas
+# PT: as células): só um xApp cujo escopo cobre todas as células pode enviá-los.
+RAN_WIDE_CONTROLS: tuple[str, ...] = ("scheduler_params", "slice_weight")
 
 
 class ControlError(ValueError):
@@ -175,11 +191,23 @@ class E2NodeInfo:
     :attr:`RcControl.kind` values the node accepts. ``slice_delay_budget_s`` is ``inf`` for slices without a delay
     target.
 
-    PT-BR: Visão estática da RAN simulada como um único nó E2 (docstring do módulo).
+    Node scope: ``node_scope`` is ``"ran"`` (one E2 node, id 0, for the whole RAN) or ``"per_gnb"`` (one E2 node
+    per gNB; the node id is the site index of ``cell_site``). ``node`` is ``None`` for the view of the whole RAN,
+    or the ids of the nodes of a view built by :meth:`select`; ``cells`` is then the sorted tuple of the cells in
+    scope. Cell and UE indices stay global (``0..n_cells-1``, ``0..n_ues-1``) in every view, so ``n_cells`` and
+    ``n_ues`` are always those of the RAN.
+
+    PT-BR: Visão estática da RAN simulada como um nó E2 (docstring do módulo).
 
     ``schedulers`` associa ``""`` (sem fatiamento) ou o nome de uma fatia ao seu :class:`SchedulerInfo`.
     ``controls`` lista os valores de :attr:`RcControl.kind` que o nó aceita. ``slice_delay_budget_s`` vale ``inf``
     para fatias sem meta de atraso.
+
+    Escopo de nós: ``node_scope`` vale ``"ran"`` (um nó E2, id 0, para a RAN inteira) ou ``"per_gnb"`` (um nó E2 por
+    gNB; o id do nó é o índice de site de ``cell_site``). ``node`` é ``None`` na visão da RAN inteira, ou os ids dos
+    nós de uma visão construída por :meth:`select`; ``cells`` é então a tupla ordenada das células no escopo. Os
+    índices de célula e de UE continuam globais (``0..n_cells-1``, ``0..n_ues-1``) em toda visão, de modo que
+    ``n_cells`` e ``n_ues`` são sempre os da RAN.
     """
 
     n_cells: int
@@ -195,9 +223,14 @@ class E2NodeInfo:
     schedulers: Mapping[str, SchedulerInfo] = field(default_factory=dict)
     handover_cio: bool = False
     controls: tuple[str, ...] = ()
+    node_scope: str = "ran"
+    node: tuple[int, ...] | None = None
+    cells: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "schedulers", ReadOnlyMap(self.schedulers))
+        if self.node_scope not in NODE_SCOPES:
+            raise ValueError(f"E2NodeInfo: node_scope must be one of {NODE_SCOPES}, got {self.node_scope!r}")
 
     @property
     def n_slices(self) -> int:
@@ -229,25 +262,127 @@ class E2NodeInfo:
         """
         return kind in self.controls
 
+    # ------------------------------------------------------------------ node scope / escopo de nós
+    @property
+    def node_ids(self) -> tuple[int, ...]:
+        """Ids of the E2 nodes of the RAN: ``(0,)`` with ``node_scope="ran"``, the site indices with ``"per_gnb"``.
+
+        PT-BR: Ids dos nós E2 da RAN: ``(0,)`` com ``node_scope="ran"``, os índices de site com ``"per_gnb"``.
+        """
+        if self.node_scope == "ran":
+            return (0,)
+        return tuple(sorted({int(s) for s in self.cell_site}))
+
+    def node_cells(self, node_id: int) -> tuple[int, ...]:
+        """Cells of the E2 node ``node_id`` (``ValueError`` for an unknown id).
+
+        PT-BR: Células do nó E2 ``node_id`` (``ValueError`` para um id desconhecido).
+        """
+        if node_id not in self.node_ids:
+            raise ValueError(f"unknown E2 node {node_id!r} (nodes: {list(self.node_ids)}, scope {self.node_scope})")
+        if self.node_scope == "ran":
+            return tuple(range(self.n_cells))
+        return tuple(c for c, s in enumerate(self.cell_site) if int(s) == int(node_id))
+
+    @property
+    def scope_cells(self) -> tuple[int, ...]:
+        """Cells in the scope of this view (every cell for the whole RAN).
+
+        PT-BR: Células no escopo desta visão (todas as células para a RAN inteira).
+        """
+        return tuple(range(self.n_cells)) if self.cells is None else self.cells
+
+    @property
+    def full_scope(self) -> bool:
+        """True if the view covers every cell of the RAN (RAN-wide controls allowed).
+
+        PT-BR: True se a visão cobre todas as células da RAN (controles de alcance global permitidos).
+        """
+        return self.cells is None or len(self.cells) == self.n_cells
+
+    def in_scope(self, cell: int) -> bool:
+        """True if ``cell`` is in the scope of this view.
+
+        PT-BR: True se ``cell`` está no escopo desta visão.
+        """
+        return self.cells is None or int(cell) in self.cells
+
+    def select(self, nodes: int | Sequence[int] | None) -> E2NodeInfo:
+        """View of the E2 node ``nodes`` (an id) or of the union of several nodes (a sequence of ids); ``None`` =
+        the whole RAN (``self`` unchanged). The view keeps the global indices; it sets ``node`` and ``cells`` and,
+        unless it covers every cell, drops the :data:`RAN_WIDE_CONTROLS` from ``controls``. ``ValueError`` for an
+        unknown node id.
+
+        PT-BR: Visão do nó E2 ``nodes`` (um id) ou da união de vários nós (uma sequência de ids); ``None`` = a RAN
+        inteira (``self`` inalterado). A visão mantém os índices globais; define ``node`` e ``cells`` e, a menos que
+        cubra todas as células, retira os :data:`RAN_WIDE_CONTROLS` de ``controls``. ``ValueError`` para um id de
+        nó desconhecido.
+        """
+        ids = normalize_nodes(nodes)
+        if ids is None:
+            return self
+        cells = tuple(sorted({c for n in ids for c in self.node_cells(n)}))
+        controls = self.controls
+        if len(cells) < self.n_cells:
+            controls = tuple(k for k in self.controls if k not in RAN_WIDE_CONTROLS)
+        return replace(self, node=ids, cells=cells, controls=controls)
+
+    def _require_scope(self, what: str) -> None:
+        if not self.full_scope:
+            raise ControlError(
+                f"{what}: acts on every cell of the RAN, outside the scope of E2 node(s) {list(self.node or ())} "
+                f"(cells {list(self.scope_cells)}); give the cells / UEs explicitly or subscribe to every node"
+            )
+
+
+def normalize_nodes(nodes: Any) -> tuple[int, ...] | None:
+    """``None`` (the whole RAN), an E2 node id or a sequence of ids -> ``None`` or a sorted tuple of unique ids
+    (``ValueError`` for anything else, e.g. an empty list or a negative id).
+
+    PT-BR: ``None`` (a RAN inteira), um id de nó E2 ou uma sequência de ids -> ``None`` ou uma tupla ordenada de ids
+    únicos (``ValueError`` para qualquer outra coisa, p.ex. uma lista vazia ou um id negativo).
+    """
+    if nodes is None:
+        return None
+    seq = [nodes] if isinstance(nodes, (int, np.integer)) and not isinstance(nodes, bool) else nodes
+    try:
+        items = list(seq)
+    except TypeError:
+        raise ValueError(f"E2 node(s) must be an id or a list of ids, got {nodes!r}") from None
+    if not items:
+        raise ValueError("E2 node list must not be empty (use None for the whole RAN)")
+    out = set()
+    for n in items:
+        if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or int(n) < 0:
+            raise ValueError(f"E2 node ids must be integers >= 0, got {n!r}")
+        out.add(int(n))
+    return tuple(sorted(out))
+
 
 # ====================================================================== KPM / KPM
 @dataclass(frozen=True)
 class KpmSubscription:
     """KPM-style subscription: one report every ``period_slots`` slots, with one value per ``granularity_slots``
     slots (``None`` = the period), for the ``levels`` and, optionally, only the ``metrics`` named
-    (``"level.name"`` or a bare name for every level).
+    (``"level.name"`` or a bare name for every level). ``node`` is the E2 node subscribed to: ``None`` (default)
+    = every node (the whole RAN), an id, or a sequence of ids whose union is reported together; it is stored as
+    ``None`` or a sorted tuple.
 
     PT-BR: Assinatura no estilo KPM: um relatório a cada ``period_slots`` slots, com um valor a cada
     ``granularity_slots`` slots (``None`` = o período), para os ``levels`` e, opcionalmente, só as ``metrics``
-    citadas (``"nível.nome"`` ou um nome simples para todos os níveis).
+    citadas (``"nível.nome"`` ou um nome simples para todos os níveis). ``node`` é o nó E2 assinado: ``None``
+    (padrão) = todos os nós (a RAN inteira), um id, ou uma sequência de ids cuja união é relatada em conjunto; é
+    armazenado como ``None`` ou como uma tupla ordenada.
     """
 
     period_slots: int
     granularity_slots: int | None = None
     levels: tuple[str, ...] = LEVELS
     metrics: tuple[str, ...] | None = None
+    node: int | tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "node", normalize_nodes(self.node))
         if int(self.period_slots) < 1:
             raise ValueError(f"KpmSubscription: period_slots must be >= 1, got {self.period_slots}")
         g = self.granularity
@@ -304,6 +439,18 @@ class KpmReport:
     PT-BR: ``weights`` guarda, por nível, os denominadores ``[G,...]`` das medidas que são razões (pares UE-slot
     ativos para ``hol_delay_s``, blocos de transporte enviados para ``bler``, amostras de CQI para ``cqi``, pares
     UE-slot para a ``sinr_db`` da célula), de modo que :meth:`mean` os agrega em vez de tirar a média das razões.
+
+    Node scope: ``node`` is ``None`` for a report of the whole RAN, else the ids of the subscribed E2 nodes, and
+    ``cells`` the cells in scope. The arrays keep the global shapes; entries outside the scope are NaN (weight 0):
+    the rows of the cells of other nodes, and the UEs not served by a cell in scope at the end of the granularity
+    period. ``ue_mask`` ``[G,U]`` is True for the UEs in scope (``None`` = all, or no UE level), so a UE moves to
+    the node of its new serving cell after a handover.
+
+    PT-BR: Escopo de nós: ``node`` é ``None`` num relatório da RAN inteira; caso contrário, os ids dos nós E2
+    assinados, e ``cells`` as células no escopo. Os arrays mantêm as formas globais; as entradas fora do escopo
+    valem NaN (peso 0): as linhas das células de outros nós e os UEs que não estavam servidos por uma célula do
+    escopo ao fim do período de granularidade. ``ue_mask`` ``[G,U]`` vale True para os UEs no escopo (``None`` =
+    todos, ou sem nível de UE); assim, após um handover, o UE passa para o nó da sua nova célula servidora.
     """
 
     xapp: str
@@ -318,6 +465,9 @@ class KpmReport:
     slice: dict[str, np.ndarray] = field(default_factory=dict)
     ue: dict[str, np.ndarray] = field(default_factory=dict)
     weights: dict[str, dict[str, np.ndarray]] = field(default_factory=dict)
+    node: tuple[int, ...] | None = None
+    cells: tuple[int, ...] | None = None
+    ue_mask: np.ndarray | None = None
     kind: ClassVar[str] = "kpm"
 
     @property
@@ -409,7 +559,16 @@ def _cell(cell: int | None, node: E2NodeInfo, what: str) -> int | None:
         return None
     if isinstance(cell, bool) or not isinstance(cell, (int, np.integer)) or not 0 <= int(cell) < node.n_cells:
         raise ControlError(f"{what}: cell {cell!r} out of range [0, {node.n_cells})")
+    if not node.in_scope(int(cell)):
+        raise ControlError(
+            f"{what}: cell {int(cell)} is outside the scope of E2 node(s) {list(node.node or ())} "
+            f"(cells {list(node.scope_cells)})"
+        )
     return int(cell)
+
+
+def _cells_label(kind: str, cells: Any, n: int) -> frozenset[str]:
+    return frozenset(f"{kind}/cell{c}" for c in (range(n) if cells is None else cells))
 
 
 @dataclass(frozen=True)
@@ -428,7 +587,19 @@ class RcControl:
 
     def _require(self, node: E2NodeInfo) -> None:
         if not node.supports(self.kind):
+            if self.kind in RAN_WIDE_CONTROLS and not node.full_scope:
+                node._require_scope(self.kind)
             raise ControlError(f"{self.kind}: not supported by this E2 node (supported: {list(node.controls)})")
+
+    def claims(self, node: E2NodeInfo) -> frozenset[str]:
+        """Targets the control sets, as labels such as ``"slice_quota/cell3"`` (two controls of different xApps
+        that share a target are in conflict, ``docs/specs/oran.md`` §5.2). Call it on a validated control.
+
+        PT-BR: Alvos que o controle define, como rótulos do tipo ``"slice_quota/cell3"`` (dois controles de xApps
+        diferentes que compartilham um alvo estão em conflito, ``docs/specs/oran.md`` §5.2). Chame-o sobre um
+        controle já validado.
+        """
+        return frozenset({self.kind})
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form (for logs).
@@ -462,7 +633,12 @@ class SliceQuotaControl(RcControl):
             raise ControlError(f"slice_quota: expected {node.n_slices} shares {node.slice_names}, got {sh.shape}")
         if np.any(sh < 0) or sh.sum() <= 0:
             raise ControlError(f"slice_quota: shares must be >= 0 with a positive sum, got {sh.tolist()}")
+        if self.cell is None:
+            node._require_scope("slice_quota with cell=None")
         return SliceQuotaControl(tuple(float(x) for x in sh), _cell(self.cell, node, "slice_quota"))
+
+    def claims(self, node: E2NodeInfo) -> frozenset[str]:
+        return _cells_label(self.kind, None if self.cell is None else (self.cell,), node.n_cells)
 
 
 @dataclass(frozen=True)
@@ -544,6 +720,9 @@ class SchedulerParamsControl(RcControl):
                 raise ControlError(f"scheduler_params: invalid for scheduler {s.name!r}: {exc}") from None
         return SchedulerParamsControl(clean, self.slice)
 
+    def claims(self, node: E2NodeInfo) -> frozenset[str]:
+        return frozenset(f"{self.kind}/{key or 'default'}/{p}" for key in self.targets(node) for p in self.params)
+
 
 @dataclass(frozen=True)
 class UeWeightControl(RcControl):
@@ -573,12 +752,17 @@ class UeWeightControl(RcControl):
             if not out:
                 raise ControlError("ue_weight: empty mapping")
             return UeWeightControl(dict(sorted(out.items())))
+        node._require_scope("ue_weight with a full [U] vector")
         w = _finite(self.weights, "ue_weight.weights")
         if w.shape != (node.n_ues,) or np.any(w <= 0) or np.any(w > UE_WEIGHT_MAX):
             raise ControlError(
                 f"ue_weight: expected {node.n_ues} weights in (0, {UE_WEIGHT_MAX:g}], got shape {w.shape}"
             )
         return UeWeightControl(tuple(float(x) for x in w))
+
+    def claims(self, node: E2NodeInfo) -> frozenset[str]:
+        ues = self.weights if isinstance(self.weights, Mapping) else range(node.n_ues)
+        return frozenset(f"{self.kind}/ue{u}" for u in ues)
 
 
 @dataclass(frozen=True)
@@ -608,10 +792,15 @@ class HandoverOffsetControl(RcControl):
             if not out:
                 raise ControlError("handover_offset: empty mapping")
             return HandoverOffsetControl(dict(sorted(out.items())))
+        node._require_scope("handover_offset with a full [C] vector")
         a = _finite(self.cio_db, "handover_offset.cio_db")
         if a.shape != (node.n_cells,) or np.any(a < lo) or np.any(a > hi):
             raise ControlError(f"handover_offset: expected {node.n_cells} values in [{lo}, {hi}] dB, got {a.tolist()}")
         return HandoverOffsetControl(tuple(float(x) for x in a))
+
+    def claims(self, node: E2NodeInfo) -> frozenset[str]:
+        cells = self.cio_db if isinstance(self.cio_db, Mapping) else None
+        return _cells_label(self.kind, cells, node.n_cells)
 
 
 def as_controls(out: RcControl | Sequence[RcControl] | None) -> list[RcControl]:

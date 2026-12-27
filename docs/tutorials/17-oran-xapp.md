@@ -180,10 +180,48 @@ seed `SeedSequence([b, k])`, so the episodes of different base seeds never repea
 Replace `policy` with your agent. Keep in mind that one step costs `P` simulated slots: with `P = 40`, a training
 of 10⁴ steps simulates 4·10⁵ slots.
 
-## 7. Where to go next
+## 7. Several xApps: one E2 node per gNB, and conflicts
+
+By default the RAN is one E2 node. With `node_scope: per_gnb` each gNB (site) is a node, and the parameter `nodes`
+of an xApp picks the gNBs it watches and controls. Here two balancers share gNB 2 (cells 6–8):
+
+```yaml
+extends: oran_slicing
+oran:
+  node_scope: per_gnb
+  conflict: reject           # last_wins (default) | reject | priority
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [0, 1, 2]}
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [2, 3, 4, 5, 6]}
+```
+
+Each balancer only sees its own cells: the other rows of its reports are NaN, and a UE counts for the node of its
+serving cell, so it moves to another node after a handover. A control aimed at a cell of another node is rejected.
+On gNB 2 both balancers set the same quota. Over 2000 slots, the second one runs into the first one's claim 32
+times, and with `reject` those 32 controls are dropped:
+
+```python
+>>> sim.ric.conflicts[0]
+ConflictRecord(report_slot=39, apply_slot=42, xapp='1:slice_delay_balancer', holders=('0:slice_delay_balancer',),
+               targets=('slice_quota/cell7',), control=SliceQuotaControl(shares=(0.45, 0.55), cell=7),
+               resolution='rejected', policy='reject', n_targets=1)
+```
+
+With `last_wins` the same overlap gives 51 conflicts, all applied (the second balancer always overrides the first
+one). With `priority`, the xApp with the higher `priority` parameter wins (with the default `priority: 0`
+everywhere it acts like `reject`). A claim lapses when its xApp has not sent that control again within its report
+period (`oran.claim_ttl_slots` changes this). `sim.ric.log()` returns the counts and
+the rows as plain data. The MCP tools `list_xapps`, `describe_e2_nodes` and `run_oran` do the same from an LLM
+client. In the GUI, the Run tab has a card "O-RAN near-RT RIC (xApps)" that runs xApps and shows the RIC log after
+the run ([spec §12](../specs/oran.md#12-mcp-tools-and-gui)).
+
+## 8. Where to go next
 
 - The [O-RAN spec](../specs/oran.md) lists every measurement, every control and its validation, and the
-  limitations: one E2 node, no E2 transport or jitter, no conflict mitigation between xApps.
+  limitations: no E2 transport or jitter, a single scheduler shared by the per-gNB nodes, and conflict handling by
+  target only.
 - [Tutorial 16](16-slicing.md) explains the slices, the allocators and the RRM-policy ratios that
   `SliceQuotaControl` acts on.
 - [Tutorial 10](10-drl-from-scratch.md) shows how to build a per-slot DRL scheduler. An xApp works on a slower
