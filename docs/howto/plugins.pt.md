@@ -45,7 +45,7 @@ Um plugin que falha ao ser importado gera um aviso e é ignorado. Ele nunca queb
 
 ## 2. Escreva os componentes
 
-São componentes comuns (veja [adicionar um componente](add-component.md)):
+São componentes comuns (veja [adicionar um componente](add-component.pt.md)):
 
 ```python
 @register("scheduler", "pf_min_rate",
@@ -86,7 +86,7 @@ class CloseIn(Component):
   o motor inspeciona a assinatura do método, e um método com `**kwargs` recebe todas as palavras-chave
   opcionais. Com ele, o motor passa exatamente as listadas, e uma palavra-chave listada que o método não
   aceita causa erro no registro. A lista das palavras-chave opcionais está em
-  [Interfaces, Mudanças na v1.7](../INTERFACES.md#mudancas-na-v17).
+  [Interfaces, Mudanças na v1.7](../INTERFACES.pt.md#mudancas-na-v17).
 
 ## 3. Instale, descubra, teste
 
@@ -177,4 +177,4 @@ Trate uma pasta de cenário que contém arquivos `.py` como um script: leia-a an
 carregue-a com `allow_plugins=False`. Pacotes de entry point são executados quando o registro precisa deles
 pela primeira vez (um nome que não é embutido, ou o catálogo completo), como qualquer pacote
 instalado. Para código escrito por um LLM, veja o sandbox do
-[servidor MCP](../mcp.md) (*Modelo de ameaça*).
+[servidor MCP](../mcp.pt.md) (*Modelo de ameaça*).

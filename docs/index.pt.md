@@ -32,7 +32,7 @@ e por aprendizado por reforço profundo.
 
 !!! warning "Pré-alfa"
     As APIs ainda podem mudar. O canal de larga escala passa na calibração TR 38.901 §7.8.1
-    ([referência de calibração](calibration_reference.md)). A calibração completa em nível de
+    ([referência de calibração](calibration_reference.pt.md)). A calibração completa em nível de
     sistema está pendente. Os extras de RL, GUI e MCP estão em desenvolvimento ativo.
 
 ## Instalação
@@ -61,24 +61,24 @@ A versão de desenvolvimento se instala a partir do GitHub:
 
 Para desenvolver o próprio VektorRAN, veja o
 [guia de contribuição](https://github.com/gtvkun/vektorran-open/blob/main/CONTRIBUTING.pt-BR.md).
-O que mudou em cada versão está nas [notas de versão](release-notes.md).
+O que mudou em cada versão está nas [notas de versão](release-notes.pt.md).
 
 ## Por onde começar
 
 | Quero... | Vá para |
 |---|---|
-| instalar e executar um primeiro cenário | [Primeiros passos](getting-started.md) |
-| comparar escalonadores em um cenário 3GPP | [Tutorial 1](tutorials/01-compare-schedulers.md) |
-| montar meu próprio cenário | [Tutorial 2](tutorials/02-extend-scenario.md) |
-| escrever um escalonador novo | [Tutorial 3](tutorials/03-new-scheduler.md), [Guia: adicionar um componente](howto/add-component.md) |
-| estudar QoS, MIMO ou mobilidade | [Tutoriais 4–6](tutorials/index.md) |
-| conferir os modelos contra o 3GPP | [Tutorial 7](tutorials/07-calibration.md), [Referência de calibração](calibration_reference.md) |
-| treinar um escalonador DRL | [Tutorial 8](tutorials/08-rl.md) |
-| distribuir componentes no meu próprio pacote | [Guia: plugins](howto/plugins.md) |
-| analisar resultados | [Guia: análise com xarray](howto/analyze-results.md) |
-| saber o que está implementado e qual a velocidade | [Catálogo](catalog/index.md), [Desempenho (benchmarks)](benchmarks.md), [FAQ](faq.md) |
+| instalar e executar um primeiro cenário | [Primeiros passos](getting-started.pt.md) |
+| comparar escalonadores em um cenário 3GPP | [Tutorial 1](tutorials/01-compare-schedulers.pt.md) |
+| montar meu próprio cenário | [Tutorial 2](tutorials/02-extend-scenario.pt.md) |
+| escrever um escalonador novo | [Tutorial 3](tutorials/03-new-scheduler.pt.md), [Guia: adicionar um componente](howto/add-component.pt.md) |
+| estudar QoS, MIMO ou mobilidade | [Tutoriais 4–6](tutorials/index.pt.md) |
+| conferir os modelos contra o 3GPP | [Tutorial 7](tutorials/07-calibration.pt.md), [Referência de calibração](calibration_reference.pt.md) |
+| treinar um escalonador DRL | [Tutorial 8](tutorials/08-rl.pt.md) |
+| distribuir componentes no meu próprio pacote | [Guia: plugins](howto/plugins.pt.md) |
+| analisar resultados | [Guia: análise com xarray](howto/analyze-results.pt.md) |
+| saber o que está implementado e qual a velocidade | [Catálogo](catalog/index.md), [Desempenho (benchmarks)](benchmarks.pt.md), [FAQ](faq.pt.md) |
 
-A concepção do projeto é descrita em [Arquitetura](ARCHITECTURE.md) e [Interfaces](INTERFACES.md). A seção
-[Especificações](specs/antenna.md) traz as notas de implementação norma por norma. Todo o site
+A concepção do projeto é descrita em [Arquitetura](ARCHITECTURE.pt.md) e [Interfaces](INTERFACES.pt.md). A seção
+[Especificações](specs/antenna.pt.md) traz as notas de implementação norma por norma. Todo o site
 está disponível em inglês e em português do Brasil (seletor de idioma no cabeçalho); o
-[glossário](glossary.md) lista os termos usados nos dois idiomas.
+[glossário](glossary.pt.md) lista os termos usados nos dois idiomas.

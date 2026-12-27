@@ -4,8 +4,8 @@
 > RL: ação `slice_shares`, observação `slice_features`, recompensa `slice_sla`.
 > Módulos: `slicing/model.py`, `slicing/allocators.py`, `slicing/scheduler.py`, `slicing/hook.py`,
 > `slicing/kpi.py`, `slicing/rl.py`, `testing/contracts/slicing.py`.
-> Dependências: [schedulers](schedulers.md) (escalonadores intra-fatia), [traffic_qos](traffic_qos.md) (grupos de
-> tráfego, 5QI), [rl](rl.md) (ambiente).
+> Dependências: [schedulers](schedulers.pt.md) (escalonadores intra-fatia), [traffic_qos](traffic_qos.pt.md) (grupos de
+> tráfego, 5QI), [rl](rl.pt.md) (ambiente).
 > Clean-room: 3GPP TS 23.501, TS 28.541, TS 23.003 e o artigo da §9.
 
 ## 1. Escopo
@@ -46,7 +46,7 @@ slicing:
 | `name` | nome único formado por `[A-Za-z0-9_-]` (torna-se a chave de KPI `slice_<nome>_...`) | |
 | `type`, `sst`, `sd` | tipo de fatia/serviço e S-NSSAI. `sst` tem como padrão o valor padronizado de `type`: eMBB 1, URLLC 2, MIoT (apelido `mMTC`) 3, V2X 4, HMTC 5 (Rel-17, a confirmar). Um `sst` explícito deve corresponder a um `type` padronizado; `type: custom` exige um `sst` explícito. `sd` é o diferenciador de fatia de 24 bits em hexadecimal | TS 23.501 §5.15.2.1–§5.15.2.2, Tabela 5.15.2.2-1; formato do S-NSSAI TS 23.003 §28.4.2 (a confirmar) |
 | `ues`, `groups`, `five_qi` | mapeamento de UEs, maior precedência primeiro: índices globais de UE, grupos de tráfego de um tráfego `mix` (por nome ou índice), 5QIs. Se duas fatias corresponderem a um UE, prevalece a listada primeiro. Uma lista vazia (`ues: []`) é um mapeamento explícito que não corresponde a nenhum UE: a fatia fica vazia | |
-| `scheduler` | escalonador intra-fatia: um escalonador por métrica que mantém o fluxo `allocate` padrão (`mu_sus`, `onnx` e `sliced` são rejeitados). `None` = `mac.scheduler`, que então deve ser um escalonador assim | [schedulers](schedulers.md) |
+| `scheduler` | escalonador intra-fatia: um escalonador por métrica que mantém o fluxo `allocate` padrão (`mu_sus`, `onnx` e `sliced` são rejeitados). `None` = `mac.scheduler`, que então deve ser um escalonador assim | [schedulers](schedulers.pt.md) |
 | `share` | fração fixa do `static` e fração inicial do `external` (as frações não informadas dividem igualmente o restante); deve estar em `[min_ratio, max_ratio]` | |
 | `min_ratio`, `max_ratio`, `dedicated_ratio` | razões da política de RRM como frações em [0, 1], com `dedicated ≤ min ≤ max`, `Σ min ≤ 1` e `Σ dedicated ≤ 1` | `RRMPolicyRatio` da TS 28.541: `rRMPolicyMinRatio`, `rRMPolicyMaxRatio`, `rRMPolicyDedicatedRatio` (lá em porcentagens inteiras; número da seção a confirmar) |
 | `priority`, `weight` | ordem (maior primeiro) e peso (entre fatias de mesma prioridade) quando os PRBs compartilhados são distribuídos | |

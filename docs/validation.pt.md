@@ -4,13 +4,13 @@ Esta página relata como o VektorRAN foi verificado além dos testes unitários:
 caixa-preta com um simulador de referência independente, (2) a calibração completa da TR 38.901
 §7.8.2 contra as curvas 3GPP R1-165975 e (3) a investigação do desvio de ~0,6 dB na SIR da
 calibração de larga escala (§7.8.1). A calibração de larga escala em si (as 9 campanhas passam)
-está documentada em [Referência de calibração](calibration_reference.md). A avaliação de eficiência
+está documentada em [Referência de calibração](calibration_reference.pt.md). A avaliação de eficiência
 espectral IMT-2020 (ITU-R M.2412 / M.2410, com os resultados de NR da 3GPP TR 37.910 como faixas de
-referência) tem página própria, [Avaliação IMT-2020](imt2020.md). A camada entre simuladores, uma comparação em condições equivalentes com o
+referência) tem página própria, [Avaliação IMT-2020](imt2020.pt.md). A camada entre simuladores, uma comparação em condições equivalentes com o
 5G-LENA (`nr` do ns-3), de código aberto, no seu cenário de calibração DenseA, que qualquer pessoa pode repetir,
-está em [Comparação entre simuladores com o 5G-LENA](cross_sim_5glena.md).
+está em [Comparação entre simuladores com o 5G-LENA](cross_sim_5glena.pt.md).
 
-Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
+Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.pt.md) e `validation/reference/`.
 
 Tudo aqui pode ser reexecutado a partir do repositório:
 
@@ -19,8 +19,8 @@ Tudo aqui pode ser reexecutado a partir do repositório:
 | comparação com um simulador de referência (exige os dados da referência, ver §1.1) | `python validation/compare_reference.py --reference DIR` | `validation/results/<setup>/`, `validation/results/comparison.csv` |
 | estudo de sensibilidade do desvio de SIR | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | calibração completa (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
-| eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
-| comparação entre simuladores com o 5G-LENA (DenseA), ver [Comparação entre simuladores](cross_sim_5glena.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
+| eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.pt.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
+| comparação entre simuladores com o 5G-LENA (DenseA), ver [Comparação entre simuladores](cross_sim_5glena.pt.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
 | testes | `pytest tests/validation` (`VEKTORRAN_SLOW=1` para os testes de campanha) | |
 
 A pasta `validation/` não faz parte do pacote instalado.
@@ -186,7 +186,7 @@ com `Phase2Config1Calibration_v35_CMCC.xlsx` e `Phase2Config2Calibration_v28_CMC
 `scripts/calibrate_extract_r1_165975.py` os reduz (valores da CDF por empresa em 0..100 %) a
 média/desvio/mín/máx/n entre empresas em `tests/calibration/r1_165975_full.csv` (as 12 planilhas
 de cenário/frequência das duas configurações; DS/AS convertidos para log10 por empresa). Detalhes
-em [Referência de calibração](calibration_reference.md), §1.2. Regra de comparação C-3:
+em [Referência de calibração](calibration_reference.pt.md), §1.2. Regra de comparação C-3:
 |Δ(p)| ≤ max(1 dB, 2s) (métricas em dB) ou max(0,05, 2s) (DS/AS em log10) em p = 5/10/50/90/95,
 e KS ≤ 0,05.
 
@@ -352,7 +352,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
 5. **UEs O2I** fazem parte das CDFs de referência (a Tab. 7.8-2 usa o sorteio de posições da Tab. 7.8-1, 80 %
    internos); excluí-los não é uma explicação.
 6. **Orientação do UE (o script de calibração agora segue a Tab. 7.8-2 literalmente).** A
-   Tab. 7.8-2 fixa Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.md),
+   Tab. 7.8-2 fixa Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.pt.md),
    linha 7); o script usava β = 0. Com β = 90° na rotação da §7.1.3 (β = downtilt em torno de y')
    o par X-pol fica girado de modo que uma onda de polarização vertical vinda do horizonte acopla
    no elemento de 90° (`test_ue_orientation_tab_7_8_2`). O valor é ambíguo: a Tab. 7.8-1 dá a inclinação

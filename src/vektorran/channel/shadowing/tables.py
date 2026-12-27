@@ -10,7 +10,7 @@ States: ``"LOS"``, ``"NLOS"``, ``"O2I"`` (index 0, 1, 2).
 PT-BR: Parâmetros de sombreamento da 3GPP TR 38.901 V17.0.0 (valores como em ``docs/specs/shadowing.md``).
 
 * σ_SF [dB]: Tab. 7.4.1-1 (LOS/NLOS, NLOS opcional) e Tab. 7.5-6 (coluna O2I).
-* Distâncias de correlação horizontal [m] dos parâmetros de grande escala: Tab. 7.5-6.
+* Distâncias de correlação horizontal [m] dos parâmetros de larga escala: Tab. 7.5-6.
 * Distância de breakpoint LOS do RMa: Tab. 7.4.1-1 nota 5, d_BP = 2π h_BS h_UT f_c / c.
 
 Nomes de cenários: ``uma``, ``umi`` (Street Canyon), ``rma``, ``inh_office``. Estados: ``"LOS"``, ``"NLOS"``,

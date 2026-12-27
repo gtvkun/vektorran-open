@@ -196,7 +196,7 @@ Em seguida, por UE: `indoor ~ Bernoulli(indoor_ratio)`; se o UE não for interno
 $$x_s \in \{-50,-30,-10,10,30,50\},\quad y_s \in \{-10, 10\},\quad h_\text{BS} = 3\ \text{m} \tag{D-8}$$
 
 UEs distribuídos uniformemente na sala (min d2D = 0), h_UT = 1 m, `indoor=False` (no modelo InH, os UEs já são internos; O2I não se aplica).
-Setorização: a Tab. 7.8-1 lista 3 setores (30°,150°,270°) também para o escritório interno na calibração de grande escala;
+Setorização: a Tab. 7.8-1 lista 3 setores (30°,150°,270°) também para o escritório interno na calibração de larga escala;
 padrão `n_sectors=3` com inclinação elétrica de 110° em `antenna` (Tab. 7.8-1). Sem wrap-around.
 Distribuição: `per_cell`, com a área da célula = célula de Voronoi retangular de 20×25 m do sítio, dividida em 3 setores angulares
 (alternativa simples: distribuição `uniform_area` de U = 12·n_sectors·ue_per_cell UEs na sala — padrão para InH).

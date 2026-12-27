@@ -93,7 +93,7 @@ class ChannelMatrix:
     ``cells``/``ues`` [K] int: os enlaces detalhados ``(cells[k], ues[k])`` (pares únicos; devem conter o enlace
     servidor de todo UE, ``links.serving_cell``). ``H`` [K,R,T,B'] complexo (B' = B, ou 1 se plano em frequência):
     canal de pequena escala das T = ``info.n_tx`` portas da BS (ordem de :class:`PortLayout`) para as R =
-    ``info.n_rx`` antenas do UE, normalizado ``E‖H_b‖²_F = R·T``; a grande escala (perda de percurso, sombreamento,
+    ``info.n_rx`` antenas do UE, normalizado ``E‖H_b‖²_F = R·T``; a larga escala (perda de percurso, sombreamento,
     ganho de antena por porta ``links.antenna_gain_db``) **não** está incluída, a menos que
     ``includes_antenna_gain`` (então apenas perda de percurso/sombreamento são aplicados pelo motor — não suportado na
     v1.2, deve ser False). Todo outro enlace é espacialmente branco com ganho de potência médio ``background`` por

@@ -5,7 +5,7 @@ a sua avaliação IMT-2020 e os seus modelos: a versão exata, as seções e tab
 documento serve no VektorRAN em uma frase simples, e onde baixá-lo no site oficial. Os números com os
 quais o código é conferido estão em pequenos arquivos CSV, com a fonte, em
 [`validation/reference/`](https://github.com/gtvkun/vektorran-open/tree/main/validation/reference).
-A conferência item a item dos valores está na página [Conferência com as normas](standards_check.md).
+A conferência item a item dos valores está na página [Conferência com as normas](standards_check.pt.md).
 
 Para baixar os documentos para uma pasta local `standards_cache/`, ignorada pelo git:
 
@@ -54,8 +54,8 @@ dos documentos é reproduzido. Esta nota descreve o que o projeto faz; não é a
 ## 2. Especificações por trás dos modelos
 
 Estas definem a camada física do NR, os protocolos e os modelos de tráfego que o simulador implementa.
-As seções usadas são citadas no código e em [`docs/specs/`](specs/calibration.md); os valores
-conferidos estão na página [Conferência com as normas](standards_check.md).
+As seções usadas são citadas no código e em [`docs/specs/`](specs/calibration.pt.md); os valores
+conferidos estão na página [Conferência com as normas](standards_check.pt.md).
 
 | documento | versão | principais seções / tabelas usadas | para que serve no VektorRAN | download oficial |
 |---|---|---|---|---|
@@ -78,4 +78,4 @@ conferidos estão na página [Conferência com as normas](standards_check.md).
 | Relatório ITU-R M.2135-1 | M.2135-1 | Anexo 2, Tab. A2-1 (VoIP) | O modelo de tráfego VoIP. | [página da ITU](https://www.itu.int/pub/R-REP-M.2135-2009) |
 
 As fontes que não são documentos da 3GPP ou da ITU (IEEE 802.16m EMD, NGMN, artigos de periódicos)
-estão listadas, com os itens que sustentam, na página [Conferência com as normas](standards_check.md).
+estão listadas, com os itens que sustentam, na página [Conferência com as normas](standards_check.pt.md).

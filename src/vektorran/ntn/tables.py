@@ -12,7 +12,7 @@
 Between tabulated elevations the value is linearly interpolated (``interp="linear"``, default) or
 taken at the nearest tabulated elevation (``"nearest"``); elevations are clamped to [10°, 90°].
 
-PT-BR: Tabelas dependentes da elevação da 3GPP TR 38.811 V15.4.0 §6.6 (grande escala NTN).
+PT-BR: Tabelas dependentes da elevação da 3GPP TR 38.811 V15.4.0 §6.6 (larga escala NTN).
 
 * Probabilidade de LOS: Tabela 6.6.1-1 (urbano denso, urbano, suburbano/rural), elevações 10°…90°.
 * Sombreamento σ_SF (LOS, NLOS) e perda de clutter CL (NLOS) para as bandas S e Ka: Tabela 6.6.2-1 (urbano denso),

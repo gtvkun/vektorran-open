@@ -238,7 +238,7 @@ Grafo heterogêneo por célula agente (ou rede inteira com `scope="network"`):
 - Nós: `ue` (atributos do §5.1), `rb` (ocupação no slot anterior, interferência medida média por RB),
   `cell` (carga, nº UEs, utilização).
 - Arestas: `ue–rb` (atributos: rate_rb, sinr_est), `ue–cell serving`, `cell–ue interferes`
-  (ganho de grande escala em dB normalizado, top-k interferentes, k=`graph_k`=3).
+  (ganho de larga escala em dB normalizado, top-k interferentes, k=`graph_k`=3).
 - Representação no Gymnasium: `Dict` de `Box` com preenchimento fixo: `x_ue[U_max,F]`, `x_rb[B,F_rb]`,
   `x_cell[C_max,F_c]`, `edge_index_<tipo>[2, E_max]` (int64, −1 = preenchimento), `edge_attr_<tipo>[E_max, F_e]`,
   `mask_<tipo>`. Utilitário `rl.graph.to_pyg(obs) -> torch_geometric.data.HeteroData` (dependência opcional).

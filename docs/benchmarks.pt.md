@@ -73,7 +73,7 @@ de escalonamento.
   `vektor compare ... --workers J`, `vektor sweep ... --workers J`. Isso escala quase
   linearmente até o número de núcleos físicos.
 * O custo cresce aproximadamente de forma linear com UEs × RBs na parte PHY/MAC, e com
-  UEs × `top_k_cells` × RBs no desvanecimento. Veja as [dicas de desempenho](howto/performance.md).
+  UEs × `top_k_cells` × RBs no desvanecimento. Veja as [dicas de desempenho](howto/performance.pt.md).
 * Para reproduzir na sua máquina, execute os comandos acima. Inclua a saída de
   `python -c "import numpy; numpy.show_config()"` ao relatar números (a biblioteca BLAS
   influi no desempenho do caminho MIMO).

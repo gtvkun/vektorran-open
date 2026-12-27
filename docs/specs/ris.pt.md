@@ -3,8 +3,8 @@
 > Kind: `ris_control` (novo nas interfaces v1.8). Seção de cenário: `ris:`. Ação de RL: `ris_phase`.
 > Módulos: `ris/geometry.py`, `ris/model.py`, `ris/control.py`, `ris/path.py`, `ris/rl_action.py`,
 > `testing/contracts/ris.py`.
-> Dependências: [pathloss_los](pathloss_los.md) (enlace direto), [antenna](antenna.md) (ganho da BS na direção de
-> um painel), [fading](fading.md) (pequena escala), [rl](rl.md) (ambiente).
+> Dependências: [pathloss_los](pathloss_los.pt.md) (enlace direto), [antenna](antenna.pt.md) (ganho da BS na direção de
+> um painel), [fading](fading.pt.md) (pequena escala), [rl](rl.pt.md) (ambiente).
 > Clean-room: ETSI GR RIS-001/002/003, 3GPP TR 38.901 e os artigos do §8.
 
 ## 1. Escopo
@@ -22,7 +22,7 @@ O que é modelado:
   um controlado por uma célula;
 - o caminho em cascata BS→RIS→UE de **todo** par célula–UE. A RIS também reflete os sinais das outras células;
   assim, ela altera a interferência, além do sinal útil;
-- a grande escala (ganho de percurso em campo distante) e a pequena escala (uma componente de Rice da RIS misturada
+- a larga escala (ganho de percurso em campo distante) e a pequena escala (uma componente de Rice da RIS misturada
   ao desvanecimento do enlace direto);
 - políticas de controle de fase como componentes plugáveis (kind `ris_control`), incluindo um gancho externo para
   agentes de DRL;
@@ -129,7 +129,7 @@ Aqui `η` é a fração RIS da potência do enlace. Com fator K `K` (`rician_k_d
 componente de Rice: a sua parte LOS é determinística, e a sua parte difusa segue a realização do enlace direto. A
 potência média é preservada, e a dispersão diminui conforme a fração da RIS cresce. `small_scale: shared` desativa a
 mistura: o caminho RIS passa a desvanecer como o enlace direto. Saídas de desvanecimento esparsas são misturadas nos
-seus enlaces detalhados (o ganho de fundo é mantido). No caminho MIMO, a potência da RIS entra apenas na grande escala, e
+seus enlaces detalhados (o ganho de fundo é mantido). No caminho MIMO, a potência da RIS entra apenas na larga escala, e
 as matrizes de canal do enlace direto a escalam.
 
 ### 3.5 Validade
@@ -176,7 +176,7 @@ UE (`E|AF|² ≈ N`).
 testes `if self.ris is not None`; assim, todo cenário existente é **idêntico bit a bit** (§7.3). Os ganchos são:
 
 1. `update_large_scale`: `coupling = ris.combine(cols, coupling)`;
-2. `begin_slot`, depois da mobilidade e da atualização de grande escala, antes do passo de handover:
+2. `begin_slot`, depois da mobilidade e da atualização de larga escala, antes do passo de handover:
    `ris.begin_slot(slot)`;
 3. desvanecimento SISO: `fo = ris.fading(fo)`.
 

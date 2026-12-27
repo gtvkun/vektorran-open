@@ -10,9 +10,9 @@ um componente é o mesmo para todos os tipos:
 4. preencha a ficha (`summary`, `references`, `author`, `examples`);
 5. `pytest <pasta>` e `vektor test <kind> <meu_nome> --plugin <pasta>/<meu_nome>.py`;
 6. selecione-o a partir de um cenário (`plugins: [./meu_nome.py]` mais a chave de cenário
-   abaixo) ou distribua-o em um pacote ([plugins](plugins.md)).
+   abaixo) ou distribua-o em um pacote ([plugins](plugins.pt.md)).
 
-Os formatos de arrays e as unidades de cada método são fixados em [Interfaces](../INTERFACES.md):
+Os formatos de arrays e as unidades de cada método são fixados em [Interfaces](../INTERFACES.pt.md):
 `C` células, `U` UEs, `B` RBs, dB / dBm / bit / s.
 
 ## Tabela de modelos
@@ -76,7 +76,7 @@ channel:
 Como `compute` recebe `**kwargs`, o motor passa a ele todas as palavras-chave opcionais de perda de percurso
 (`ue_idx`, `cell_site`). Para receber só algumas, ou para que um erro de digitação seja detectado no registro,
 declare-as na ficha: `capabilities=["compute.ue_idx"]`. Acrescente `interface_version="1.7"` se o
-componente depender de um recurso dessa versão (veja [plugins](plugins.md#versao-de-interface-e-capabilities)).
+componente depender de um recurso dessa versão (veja [plugins](plugins.pt.md#versao-de-interface-e-capabilities)).
 
 ## Regras de herança das fichas
 

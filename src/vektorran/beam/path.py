@@ -27,7 +27,7 @@ PT-BR: Auxiliar do motor para a gestão de feixes (``docs/specs/beam_management.
 O simulador constrói um :class:`BeamPath` apenas quando o cenário tem uma seção ``beam_management:``; sem ela nenhum
 código deste pacote é executado e todo cenário é idêntico bit a bit. O caminho se liga a cinco pontos:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`BeamPath.large_scale` calcula o ganho de todo feixe
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`BeamPath.large_scale` calcula o ganho de todo feixe
    da BS (e do UE) na direção de todo enlace atualizado e retorna o ganho do *melhor* par de feixes como ganho de
    antena do enlace, então ``links.coupling_db`` / ``links.rx_rb_mw`` guardam o acoplamento com conformação de feixe
    ideal: associação, handover e SS-RSRP veem o melhor feixe (qualidade da célula pelo melhor SSB, TS 38.215 §5.1.1);
@@ -136,7 +136,7 @@ def _scaled(base: RxPower, f: Array) -> RxPower:
     (sparse ``S``, ``order``, ``link_key``) and the fading gains are shared, only ``rx``/``delta`` (sparse), ``p3``
     (full) or ``p2`` (flat) are scaled, so no cache is rebuilt when the beams change.
 
-    PT-BR: Cópia de ``base`` com a potência de grande escala de todo enlace multiplicada por ``f`` [C,U]: a seleção
+    PT-BR: Cópia de ``base`` com a potência de larga escala de todo enlace multiplicada por ``f`` [C,U]: a seleção
     de enlaces (``S``, ``order``, ``link_key`` esparsos) e os ganhos de desvanecimento são compartilhados, apenas
     ``rx``/``delta`` (esparso), ``p3`` (denso) ou ``p2`` (plano) são escalados, então nenhum cache é reconstruído
     quando os feixes mudam.
@@ -174,7 +174,7 @@ class BeamRxPower(RxPower):
 
     PT-BR: :class:`~vektorran.core.engine.RxPower` com feixes analógicos: os feixes ativos das células são divididos
     em ``K`` "posições de feixe" (uma por cadeia de RF); a posição ``k`` é um :class:`RxPower` comum cuja potência
-    de grande escala é ``rx[c,u]·F_k[c,u]`` (``F_k`` = fator de feixe/feixe do UE/bloqueio do feixe que a célula ``c``
+    de larga escala é ``rx[c,u]·F_k[c,u]`` (``F_k`` = fator de feixe/feixe do UE/bloqueio do feixe que a célula ``c``
     aponta na cadeia ``k``). O RB ``b`` da célula ``c`` é irradiado pela posição de feixe ``rb_slot[c,b]``. A
     interferência é ``Σ_k I_k`` (cada ``I_k`` já exclui a célula servidora); o sinal de um RB alocado é o da posição
     de feixe do RB (modo de alocação, após :meth:`BeamPath.on_allocation`); antes da alocação (CSI) o sinal é o do
@@ -361,12 +361,12 @@ class BeamPath:
             "mis_sched_n": 0,
         }
 
-    # ------------------------------------------------------------------ large scale / grande escala
+    # ------------------------------------------------------------------ large scale / larga escala
     def large_scale(self, cols: Array, theta_deg: Array, phi_deg: Array) -> Array:
         """Large-scale hook: [C, len(cols)] antenna gain (dBi) of the best BS beam (+ best UE beam) of every link,
         storing the gains of every beam for the per-slot path.
 
-        PT-BR: Gancho de grande escala: [C, len(cols)] ganho de antena (dBi) do melhor feixe da BS (+ melhor feixe do
+        PT-BR: Gancho de larga escala: [C, len(cols)] ganho de antena (dBi) do melhor feixe da BS (+ melhor feixe do
         UE) de todo enlace, guardando os ganhos de todo feixe para o caminho por slot.
         """
         cols = np.asarray(cols, dtype=np.int64)

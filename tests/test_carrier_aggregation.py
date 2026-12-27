@@ -348,7 +348,7 @@ def test_mobility_and_serving_change_flush_scells():
     """Moving UEs refresh the SCell large scale; a serving-cell change (handover) flushes the SCell HARQ
     entity of the UE and resets its SCell state, as on the PCell (the SCells follow the PCell).
 
-    PT-BR: UEs em movimento atualizam a grande escala das SCells; uma mudança de célula servidora (handover)
+    PT-BR: UEs em movimento atualizam a larga escala das SCells; uma mudança de célula servidora (handover)
     esvazia a entidade HARQ da SCell do UE e zera o seu estado na SCell, como na PCell (as SCells seguem a PCell).
     """
     cfg = ca_cfg(

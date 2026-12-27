@@ -86,7 +86,7 @@ Restrições do código gerado (verificadas por AST antes de importar): sem `imp
 ## 4. Busca automatizada guiada por LLM
 
 > **Estado.** §4.1 e §4.2 estão implementadas como `vektor llm design-reward` e `vektor llm evolve-scheduler`;
-> o projeto implementado está especificado em [`llm_design.md`](llm_design.md) (tutorial 15). Diferenças em
+> o projeto implementado está especificado em [`llm_design.md`](llm_design.pt.md) (tutorial 15). Diferenças em
 > relação ao plano abaixo: a recompensa é um `CellRewardTerm` (`rl/extend.py`) em vez de uma função livre, a
 > aptidão é o ganho relativo pareado sobre o PF em KPIs escolhidos pelo humano, o banco de programas é uma
 > população única (ainda sem ilhas) e os valores padrão são menores (execuções curtas e com orçamento). O §4.3 não

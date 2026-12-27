@@ -7,7 +7,7 @@ Tab. 7.2-1/7.8-5; literatura de modelos de mobilidade (Camp et al. 2002; Royer e
 
 Atualizar as posições e velocidades dos UEs a cada passo de tempo `dt` (tipicamente 1 slot), mantendo-os dentro da área
 de simulação, e fornecer ao motor (a) o vetor velocidade de cada UE, para o termo Doppler do `fading` (TR 38.901
-eq. 7.5-25) e (b) a distância acumulada desde a última atualização de grande escala.
+eq. 7.5-25) e (b) a distância acumulada desde a última atualização de larga escala.
 
 O movimento ocorre **apenas no plano horizontal** (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"); z = h_UT
 permanece constante. O estado interno/externo (indoor/outdoor) e o andar não mudam durante a realização (TR 38.901 §7.6.3.3: o modelo não suporta
@@ -25,7 +25,7 @@ Contrato adicional:
 - `ue_vel` (m/s, GCS) é **atualizado no próprio array (in-place)** (é a coluna `state.ue_vel`); `ue_vel[:,2] = 0` sempre.
 - `reset(ue_pos, area, rng) -> ue_vel[U,3]`: inicializa as velocidades (chamado após `deployment.place`).
 - Atributo `moved_since_ls[U]` (m): distância percorrida desde `mark_large_scale_updated(mask)`; o motor recalcula a
-  grande escala (perda de percurso/sombreamento/LSPs) dos UEs com `moved_since_ls > ls_update_distance`.
+  larga escala (perda de percurso/sombreamento/LSPs) dos UEs com `moved_since_ls > ls_update_distance`.
 - `area`: polígono (`DeploymentResult.area_polygon`) + `wrap_offsets` (para `boundary="wrap"`).
 - `dt` em segundos; posições em metros.
 - Laço vetorizado sobre UEs (nenhum objeto Python por UE).
@@ -100,10 +100,10 @@ w, w' ~ N(0,1) i.i.d.; `σ_s` (m/s) e `σ_φ` (rad) são parâmetros; `s_n = max
 - Restrição `min_d2d`: se, após o passo, d2D < `min_d2d` em relação ao sítio mais próximo, aplicar `reflect` em relação ao círculo
   de raio `min_d2d` (implementação simples: inverter a componente radial da velocidade e projetar a posição no círculo).
 
-### 4.7 Sinalização para grande escala
+### 4.7 Sinalização para larga escala
 `moved_since_ls += s_u·dt`. TR 38.901 §7.6.3.2 (Procedure A) limita a atualização de canal espacialmente consistente a
-1 m de deslocamento; o motor recalcula a grande escala (e, com consistência espacial, os parâmetros de cluster) quando
-`moved_since_ls ≥ ls_update_distance`. Sem consistência espacial, a grande escala é recalculada por segmento (realização), e a
+1 m de deslocamento; o motor recalcula a larga escala (e, com consistência espacial, os parâmetros de cluster) quando
+`moved_since_ls ≥ ls_update_distance`. Sem consistência espacial, a larga escala é recalculada por segmento (realização), e a
 mobilidade afeta apenas o Doppler (prática dos modelos baseados em realizações, §7.5 Note "drop-based evaluations").
 
 ## 5. Algoritmo `update`

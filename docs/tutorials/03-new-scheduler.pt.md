@@ -75,7 +75,7 @@ As regras essenciais:
 * **Cite a fonte** em `references` (regra de clean-room, veja `CONTRIBUTING.md`).
 
 Os campos disponíveis em `ctx` (`SlotContext`) estão listados em
-[Interfaces](../INTERFACES.md): `rate_rb_bps`, `avg_tput_bps`, `buffer_bits`, `hol_delay_s`,
+[Interfaces](../INTERFACES.pt.md): `rate_rb_bps`, `avg_tput_bps`, `buffer_bits`, `hol_delay_s`,
 `deadline_remaining_s`, `qos` (5QI, PDB, GBR, ...), `csi`, `harq_free`, `retx` e outros.
 
 ## 3. Teste
@@ -145,7 +145,7 @@ Interprete o resultado com cautela. Neste cenário, a carga de tempo real é peq
 com a capacidade da célula. Pacotes de VoIP e vídeo já são servidos em 2–3 ms pelo PF simples.
 Por isso, o reforço por atraso quase não tem efeito, e todas as variantes de PF dão
 resultados quase iguais. Para observar diferenças, aumente a carga de tempo real (mais UEs de
-VoIP/vídeo, menos banda). O [tutorial de QoS](04-qos-study.md) mostra como. Use `--seeds` para
+VoIP/vídeo, menos banda). O [tutorial de QoS](04-qos-study.pt.md) mostra como. Use `--seeds` para
 verificar se uma diferença é significativa.
 
 ## 5. Use-o a partir de um cenário
@@ -159,5 +159,5 @@ mac:
   scheduler: pf_delay
 ```
 
-Para compartilhar o escalonador como pacote instalável, veja [Guia: plugins](../howto/plugins.md).
+Para compartilhar o escalonador como pacote instalável, veja [Guia: plugins](../howto/plugins.pt.md).
 Para incluí-lo no catálogo principal, siga o `CONTRIBUTING.md` §3.

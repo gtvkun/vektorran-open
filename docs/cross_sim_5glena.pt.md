@@ -24,7 +24,7 @@ nele (§5.3).
 
 ## 1. Objetivo
 
-A comparação caixa-preta de [Validação](validation.md) §1 usa um simulador de referência cujos dados não podem ser
+A comparação caixa-preta de [Validação](validation.pt.md) §1 usa um simulador de referência cujos dados não podem ser
 redistribuídos. Esta página acrescenta uma comparação que qualquer pessoa pode repetir com ferramentas públicas: o
 5G-LENA é de código aberto, o cenário é um caso predefinido de um de seus exemplos, e todo script usado aqui
 (lado do VektorRAN e executor / exportador do 5G-LENA) está neste repositório. Os dados por UE dos dois

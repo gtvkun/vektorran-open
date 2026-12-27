@@ -25,7 +25,7 @@ PT-BR: Caminho de enlace de subida (UL, PUSCH) do motor (interfaces v1.4, ``docs
 do ``end`` é o :class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado.
 
 :class:`UplinkPath` executa a parte UL de um slot com os seus próprios componentes (controle de potência, BSR, CSI
-baseada em SRS, adaptação de enlace, HARQ, escalonador, tráfego do UE) sobre a grande escala do motor de enlace de
+baseada em SRS, adaptação de enlace, HARQ, escalonador, tráfego do UE) sobre a larga escala do motor de enlace de
 descida (DL, ``uplink.md`` §4). Desvanecimento de pequena escala: o TDD reusa a realização de DL do slot
 (reciprocidade, mesma portadora); o FDD com ``link: both`` sorteia uma realização independente na portadora de UL a
 partir de uma segunda instância do componente de desvanecimento (stream ``ul_fading``); com ``link: ul`` a instância
@@ -251,7 +251,7 @@ class UplinkPath:
         # FDD with link: both: independent small-scale fading on the UL carrier (TR 38.901 §7.6:
         # only the large scale is common to the paired carriers); TDD: reciprocal DL realization
         # PT: FDD com link: both: desvanecimento de pequena escala independente na portadora de UL (TR 38.901 §7.6:
-        # PT: apenas a grande escala é comum às portadoras pareadas); TDD: realização recíproca do DL
+        # PT: apenas a larga escala é comum às portadoras pareadas); TDD: realização recíproca do DL
         self.fading: Any = None
         if mode == "both" and fdd and not info.mimo:
             spec = cfg.get_path("channel.fading")
@@ -376,7 +376,7 @@ class UplinkPath:
         self.known_bits = known
 
         # geometry SINR of the UL: reference PSD, large scale only, mean measured interference
-        # PT: SINR de geometria do UL: PSD de referência, apenas grande escala, interferência média medida
+        # PT: SINR de geometria do UL: PSD de referência, apenas larga escala, interferência média medida
         u = np.arange(n_u)
         rx_ls = self.psd_ref_dbm + sim.links.coupling_db[serv, u] + ucfg.ue_antenna_gain_db
         self.wb_sinr_db = rx_ls - 10.0 * np.log10(self.i_mean_mw[serv] + self.noise_rb_mw)

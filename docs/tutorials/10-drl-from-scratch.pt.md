@@ -10,7 +10,7 @@ base e o protocolo de avaliação. O escalonador é seu.
 pip install "vektorran[rl,onnx,gui]" matplotlib tensorboard
 ```
 
-O [Tutorial 8](08-rl.md) explica as peças usadas abaixo (ambiente, modos de ação, avaliação).
+O [Tutorial 8](08-rl.pt.md) explica as peças usadas abaixo (ambiente, modos de ação, avaliação).
 
 ## 1. Gerar o projeto
 
@@ -290,7 +290,7 @@ Medido em um notebook (Intel Core i5-1135G7, 4 núcleos / 8 threads, Windows 11,
 `AsyncVectorEnv` do gymnasium com `spawn`, ações aleatórias, 15 s por linha. A linha com 1
 ambiente é executada no próprio processo (sem IPC). Execuções repetidas variam cerca de ±15 % (clock
 turbo, temperatura). O último bloco usa as opções de velocidade opcionais de
-[Velocidade para treinamento de DRL](../performance.md) (desvanecimento em bloco e menos enlaces
+[Velocidade para treinamento de DRL](../performance.pt.md) (desvanecimento em bloco e menos enlaces
 detalhados): cerca de 1,6× por ambiente, e escala melhor porque cada slot movimenta menos dados.
 
 | cenário | n_envs | passos de ambiente/s | aceleração | eficiência | passo vetorial (ms) | partida (s) |
@@ -341,7 +341,7 @@ A aba **Training monitor** lê as pastas de execução e se atualiza a cada 5 s.
 * as estatísticas do algoritmo (perdas do ator e do crítico);
 * *Evaluate vs PF*: uma comparação pareada nas sementes de validação;
 * *Inspect decisions*: reexecuta um modelo em uma semente escolhida e desenha o mapa de calor da
-  alocação (UE dono de cada RB por slot) e os escores por UE de um slot (ação do agente,
+  alocação (UE dono de cada RB por slot) e os pontuações por UE de um slot (ação do agente,
   métrica PF, fração de RBs).
 
 Execute várias sementes de treinamento (`--seed 1`, `--seed 2`): uma única execução de DRL não é um
@@ -370,7 +370,7 @@ objeto com `predict(obs)` ou uma função `obs -> ação`), e `--seeds val`, `--
 `--extra gpf_b3`.
 
 Interpretação: em `bench_fullbuffer_7_v2`, o GPF β = 5 fica +19,3 [+8,8, +30,2] acima do PF (veja a
-[página do benchmark](../benchmark_drl.md#benchmark-v2)). Um agente que não supera o GPF β = 5
+[página do benchmark](../benchmark_drl.pt.md#benchmark-v2)). Um agente que não supera o GPF β = 5
 não aprendeu mais que um expoente fixo melhor. Relate a diferença pareada para o PF e para a
 melhor referência, com ICs, sobre várias sementes de treinamento.
 
@@ -439,7 +439,7 @@ para o SB3 (`SetTD3Policy`, `SetSACPolicy`).
 
 ## Veja também
 
-* [Tutorial 8](08-rl.md): ambiente, modos de ação, avaliação, conjuntos de dados offline.
-* [Benchmark de escalonadores DRL](../benchmark_drl.md): protocolo v2 e resultados das referências.
+* [Tutorial 8](08-rl.pt.md): ambiente, modos de ação, avaliação, conjuntos de dados offline.
+* [Benchmark de escalonadores DRL](../benchmark_drl.pt.md): protocolo v2 e resultados das referências.
 * API: `vektorran.rl.extend` (classes base), `vektorran.testing.rl` (verificações de contrato),
   `vektorran.rl.debug`, `vektorran.rl.harness`, `vektorran.rl.monitor`.

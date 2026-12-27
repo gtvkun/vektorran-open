@@ -4,8 +4,8 @@
 > `carrier_aggregation` (alias `ca`). Cenário do catálogo: `3gpp_uma_ca`.
 > Módulos: `ca/path.py` (auxiliar do motor), `ca/metrics.py`, `core/config.py` (`CarrierAggregationConfig`,
 > `ComponentCarrierConfig`), `core/results.py` (dimensão `cc`).
-> Dependências: [pathloss_los](pathloss_los.md), [fading](fading.md), [csi_harq_la](csi_harq_la.md),
-> [schedulers](schedulers.md), [traffic_qos](traffic_qos.md), [rrm](rrm.md), [uplink](uplink.md) (padrão TDD).
+> Dependências: [pathloss_los](pathloss_los.pt.md), [fading](fading.pt.md), [csi_harq_la](csi_harq_la.pt.md),
+> [schedulers](schedulers.pt.md), [traffic_qos](traffic_qos.pt.md), [rrm](rrm.pt.md), [uplink](uplink.pt.md) (padrão TDD).
 > Clean-room: 3GPP TS 38.300, TS 38.321, TS 38.214, TS 38.306, TS 38.101-1, TS 36.300, TR 38.901, TS 37.340 e o
 > artigo do §12. A conectividade dupla (§9) é **apenas uma proposta de projeto**: não está implementada.
 
@@ -46,7 +46,7 @@ CC), desvanecimento correlacionado entre CCs contíguas e conectividade dupla.
 | Capacidade do UE | O suporte a CA é sinalizado por combinação de bandas (número de CCs, larguras de banda). Aqui, ele é reduzido a "células servidoras por UE". | TS 38.306 §4.2.7 (parâmetros de combinação de bandas; cláusula a confirmar) |
 | Implantação | CCs colocalizadas e sobrepostas nos mesmos sítios e setores; a cobertura de cada CC resulta da sua perda de percurso (cenários de implantação de CA 1 e 2). | TS 36.300 Anexo J |
 | Bandas / N_RB | n78 (3300–3800 MHz) e n41 (2496–2690 MHz), ambas TDD; 20 MHz a 30 kHz = 51 PRB. | TS 38.101-1 Tabela 5.2-1, Tabela 5.3.2-1 |
-| Canal | A perda de percurso depende da frequência; o estado LOS é uma propriedade da geometria; as mesmas variáveis aleatórias de grande escala são usadas para todas as frequências de uma simulação multifrequência (a confirmar: redação exata da cláusula). | TR 38.901 §7.4.1, §7.4.2, §7.6.5 |
+| Canal | A perda de percurso depende da frequência; o estado LOS é uma propriedade da geometria; as mesmas variáveis aleatórias de larga escala são usadas para todas as frequências de uma simulação multifrequência (a confirmar: redação exata da cláusula). | TR 38.901 §7.4.1, §7.4.2, §7.6.5 |
 
 ## 3. Configuração
 
@@ -98,7 +98,7 @@ Potência da BS (`power_split`). Trata-se de uma hipótese de modelagem, não de
   Acrescentar uma SCell acrescenta potência;
 - `shared`: um orçamento de potência por célula, dividido em proporção à banda, `P_k = P_cell·BW_k/ΣBW` (PCell
   incluída; portanto, a potência da PCell também diminui). O motor aplica esse deslocamento (offset) às potências por célula da PCell
-  antes da primeira atualização de grande escala. O `SystemInfo.bs_tx_power_dbm` da PCell mantém o valor
+  antes da primeira atualização de larga escala. O `SystemInfo.bs_tx_power_dbm` da PCell mantém o valor
   configurado.
 
 Capacidade do UE. `⌊capable_fraction·U + 0.5⌋` UEs (com o meio arredondado para cima) são capazes de CA,
@@ -112,7 +112,7 @@ em paralelo a ela. Cada SCell é um `ComponentCarrier` com o seu próprio `Syste
 `bandwidth_hz`, `bs_tx_power_dbm`, `noise_figure_db`), as suas próprias instâncias de componentes e o seu próprio
 `TbPipeline`. O caminho se conecta ao motor em cinco pontos (todos protegidos por `if self.ca is not None`):
 
-1. **Grande escala** (`update_large_scale`). Para as colunas de UE atualizadas, a perda de percurso da SCell é
+1. **Larga escala** (`update_large_scale`). Para as colunas de UE atualizadas, a perda de percurso da SCell é
    recalculada em `fc_ghz` com a geometria, o estado LOS e as chaves de hash por (sítio, UE) (h_E, O2I) da PCell.
    A instância de perda de percurso do motor é reutilizada, e os modelos da TR 38.901 sorteiam a sua semente de
    hash uma única vez, na primeira chamada da PCell; assim, as partes aleatórias (h_E da UMa, O2I N(0, σ_P²)) são as

@@ -16,9 +16,9 @@ Usage::
     python scripts/calibrate.py                       # all 9 campaigns, 20 drops
     python scripts/calibrate.py uma:6 umi:30 --drops 5 --seed 1
 
-PT-BR: Calibração de grande escala da TR 38.901 §7.8.1 (``docs/specs/calibration.md`` §3).
+PT-BR: Calibração de larga escala da TR 38.901 §7.8.1 (``docs/specs/calibration.md`` §3).
 
-Executa as campanhas apenas de grande escala da Tabela 7.8-1 (sem desvanecimento rápido) pelo próprio pipeline de grande
+Executa as campanhas apenas de larga escala da Tabela 7.8-1 (sem desvanecimento rápido) pelo próprio pipeline de grande
 escala do motor (``Simulator.reset`` → implantação, LOS, perda de percurso incl. O2I, sombreamento, ganhos de
 antena com o tilt da coluna 10x1) e compara os percentis da CDF de
 

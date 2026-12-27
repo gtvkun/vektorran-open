@@ -226,7 +226,7 @@ def test_selected_beam_is_the_exhaustive_optimum():
     assert np.array_equal(bm.serving_beam, np.argmax(exhaustive, axis=1))
     assert np.array_equal(bm.serving_beam, bm.best_beam[serv, u])
     # the large-scale antenna gain of every link is that of its best beam
-    # PT: o ganho de antena de grande escala de todo enlace é o do seu melhor feixe
+    # PT: o ganho de antena de larga escala de todo enlace é o do seu melhor feixe
     np.testing.assert_allclose(sim.links.antenna_gain_db[serv, u], exhaustive.max(axis=1), atol=1e-9)
 
 

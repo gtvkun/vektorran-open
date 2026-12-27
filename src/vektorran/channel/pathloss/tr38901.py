@@ -28,7 +28,7 @@ Unidades: distâncias em m, ``fc`` em GHz nas fórmulas de PL e em Hz nas distâ
   co-localizados a compartilham); sem ``rng`` h_E = 1 m.
 * As partes aleatórias (h_E por (sítio, UE), O2I N(0, σ_P²) por UE) usam um RNG por hash sem estado indexado por
   (semente, sítio, índice global do UE) — ``ue_idx``/``cell_site`` das interfaces v1.1 — de modo que ficam
-  fixas quando a grande escala de um UE é recalculada (mobilidade, atualizações parciais). A semente é
+  fixas quando a larga escala de um UE é recalculada (mobilidade, atualizações parciais). A semente é
   sorteada uma vez do ``rng`` da primeira chamada.
 * ``tr38901`` despacha para o modelo de ``SystemInfo.scenario`` (ou do seu parâmetro ``scenario``).
 * NLOS = max(PL_LOS, PL'_NLOS) (as fórmulas NLOS "opcionais" são usadas como dadas).

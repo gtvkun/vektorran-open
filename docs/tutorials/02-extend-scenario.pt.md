@@ -95,5 +95,5 @@ um artigo sempre pode ser rastreado até a cadeia exata de arquivos.
 
 ## Próximos passos
 
-O [Tutorial 3](03-new-scheduler.md) adiciona um componente seu e o usa a partir de um cenário
+O [Tutorial 3](03-new-scheduler.pt.md) adiciona um componente seu e o usa a partir de um cenário
 por meio de `plugins:`.

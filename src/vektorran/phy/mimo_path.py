@@ -626,7 +626,7 @@ class MimoPath:
             and np.array_equal(c["ues"], ues)
         )
         if not same:  # link set or large scale changed (static UEs: built once)
-            # PT: o conjunto de enlaces ou a grande escala mudou (UEs estáticos: construído uma vez)
+            # PT: o conjunto de enlaces ou a larga escala mudou (UEs estáticos: construído uma vez)
             n_u = info.n_ues
             k = cells.size
             lk = cells * n_u + ues

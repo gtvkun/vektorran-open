@@ -18,7 +18,7 @@ Usage (the workbook is untrusted input: run with ``python -I``)::
 
 Only the standard library is used (minimal xlsx reader).
 
-PT-BR: Extrai a referência de calibração de grande escala da TR 38.901 §7.8.1 da 3GPP R1-165974.
+PT-BR: Extrai a referência de calibração de larga escala da TR 38.901 §7.8.1 da 3GPP R1-165974.
 
 Fonte (pública): 3GPP TSG RAN WG1 #85, R1-165974, Samsung, "E-mail discussion summary of the large scale
 calibration" (Nanjing, maio de 2016), anexo ``Phase1Calibration_v42_CMCC.xlsx``,

@@ -43,7 +43,7 @@ PT-BR: O motor de simulação slot a slot (interfaces v1, ``docs/INTERFACES.md``
 
 Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
 
-1. mobilidade (a distância percorrida por UE é acumulada) → 2. grande escala para os UEs que se moveram mais que
+1. mobilidade (a distância percorrida por UE é acumulada) → 2. larga escala para os UEs que se moveram mais que
    ``simulation.ls_update_distance_m`` (geometria com wrap-around, LOS, perda de percurso, sombreamento,
    antena) + associação/handover → 3. desvanecimento → 4. chegadas e descartes de tráfego →
 5. CSI: medição do canal deste slot com a interferência das alocações do slot *anterior* (ou plena carga,
@@ -199,7 +199,7 @@ class RxPower:
             # same read-only gains object (fading unchanged or held) on the same selection/large scale: reuse
             # ``delta``; a writable buffer may have been changed in place, so it is never reused
             # PT: mesmo objeto de ganhos somente-leitura (desvanecimento inalterado ou retido) na mesma
-            # PT: seleção/grande escala: reutiliza ``delta``; um buffer gravável pode ter sido mudado in-place,
+            # PT: seleção/larga escala: reutiliza ``delta``; um buffer gravável pode ter sido mudado in-place,
             # PT: então nunca é reutilizado
             frozen = not np.asarray(fo.gain).flags.writeable
             if frozen and same and cache.get("delta_src") is fo.gain and cache.get("delta_bg") == self.bg:
@@ -326,7 +326,7 @@ class LargeScalePolicy:
     """When to refresh the large scale of each UE (``mobility.md`` §2: after
     ``distance_m`` metres moved). Override ``due`` for other policies (time-based, ...).
 
-    PT-BR: Quando atualizar a grande escala de cada UE (``mobility.md`` §2: após ``distance_m`` metros percorridos).
+    PT-BR: Quando atualizar a larga escala de cada UE (``mobility.md`` §2: após ``distance_m`` metros percorridos).
     Sobrescreva ``due`` para outras políticas (baseadas em tempo, ...).
     """
 
@@ -336,7 +336,7 @@ class LargeScalePolicy:
     def due(self, moved_m: np.ndarray, slot: int) -> np.ndarray:
         """[U] bool — UEs whose large scale must be recomputed now.
 
-        PT-BR: [U] bool — UEs cuja grande escala deve ser recalculada agora.
+        PT-BR: [U] bool — UEs cuja larga escala deve ser recalculada agora.
         """
         return moved_m >= self.distance_m
 
@@ -609,7 +609,7 @@ class Simulator:
     def remove_observer(self, observer: Any) -> None:
         self._observers.remove(observer)
 
-    # ================================================================== large scale / grande escala
+    # ================================================================== large scale / larga escala
     def _init_links(self) -> None:
         n_c, n_u = self.info.n_cells, self.info.n_ues
         z = np.zeros((n_c, n_u))
@@ -636,7 +636,7 @@ class Simulator:
         """Recompute the [C,U] large-scale columns of ``ue_idx`` (``None`` = all UEs).
         Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`).
 
-        PT-BR: Recalcula as colunas [C,U] de grande escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
+        PT-BR: Recalcula as colunas [C,U] de larga escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
         de atualização parcial/periódica (ver :class:`LargeScalePolicy`).
         """
         cells, ues, info, lay, L = self.cells, self.ues, self.info, self.layout, self.links
@@ -833,7 +833,7 @@ class Simulator:
         slot = self.slot
 
         # 1. mobility  /  2. large scale for UEs that moved enough
-        # PT: 1. mobilidade  /  2. grande escala para os UEs que se moveram o suficiente
+        # PT: 1. mobilidade  /  2. larga escala para os UEs que se moveram o suficiente
         if slot > 0:
             new_pos, new_vel = self.mobility.update(ues.pos_m, ues.vel_mps, T, self.rng["mobility"])
             if new_pos is not ues.pos_m:

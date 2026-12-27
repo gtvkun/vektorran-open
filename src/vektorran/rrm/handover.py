@@ -58,7 +58,7 @@ PT-BR: Mobilidade em modo conectado: filtro L3 → evento A3 → execução do h
 Implementa ``docs/specs/rrm.md`` §5–§9 como um único componente ``handover`` (``a3``):
 
 1. **Medições** — a cada ``l1_period_ms`` (escalonado por UE) a amostra L1 de RSRP de cada célula
-   (TS 38.215 §5.1.1; o motor passa o RSRP de grande escala por RE, com erro de medição gaussiano opcional) é
+   (TS 38.215 §5.1.1; o motor passa o RSRP de larga escala por RE, com erro de medição gaussiano opcional) é
    filtrada em L3 (TS 38.331 §5.5.3.2, :mod:`vektorran.rrm.l3`).
 2. **Evento A3** (TS 38.331 §5.5.4.4), sobre os valores filtrados, intrafrequência (Ofn = Ofp = 0): condições
    de entrada (A3-1) e saída (A3-2) como acima.

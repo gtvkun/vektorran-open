@@ -6,7 +6,7 @@ Code, Claude Desktop, um assistente de IDE, um arcabouço de agentes) pode entã
 componentes, escrever e validar cenários, executar estudos com várias sementes e testar
 componentes novos. O servidor **nunca chama um LLM por conta própria**: o cliente escreve o
 YAML ou o código, e o servidor o valida e executa dentro de limites. A referência das
-ferramentas está em [Servidor MCP](../mcp.md).
+ferramentas está em [Servidor MCP](../mcp.pt.md).
 
 ## 1. Instale e conecte
 
@@ -100,7 +100,7 @@ Outros pedidos possíveis:
 Toda ferramenta MCP corresponde a algo que você pode fazer à mão, então um estudo conduzido por
 LLM sempre pode ser reproduzido pela CLI:
 
-| Ferramenta MCP (veja [Servidor MCP](../mcp.md)) | Equivalente na CLI / Python |
+| Ferramenta MCP (veja [Servidor MCP](../mcp.pt.md)) | Equivalente na CLI / Python |
 |---|---|
 | `list_catalog` / `show_component` | `vektor catalog`, `vektor show <kind> <name>` |
 | `show_scenario` (resolvido) | `vektor run <scenario> --show-config` |
@@ -114,6 +114,6 @@ LLM sempre pode ser reproduzido pela CLI:
 `docs/specs/llm_mcp.md`: a especificação das ferramentas, o fluxo de cenário a partir de texto, os
 ciclos de busca guiada por LLM e as salvaguardas.
 
-[Tutorial 15](15-llm-design.md): o LLM escreve o próprio código — métricas de escalonamento evoluídas
+[Tutorial 15](15-llm-design.pt.md): o LLM escreve o próprio código — métricas de escalonamento evoluídas
 (`vektor llm evolve-scheduler`) e termos de recompensa DRL (`vektor llm design-reward`), executados no mesmo
-sandbox ([spec](../specs/llm_design.md)).
+sandbox ([spec](../specs/llm_design.pt.md)).

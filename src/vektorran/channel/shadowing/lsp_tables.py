@@ -16,7 +16,7 @@ the 2016 calibration campaigns (UMa/UMi O2I column and InH-Office column; calibr
 V14.0.0 defines its InH-Office column for fc > 6 GHz only; the fc < 6 GHz → 6 GHz floor above is the
 V17 convention, reused unchanged for ``"2016"``.
 
-PT-BR: Estatísticas dos parâmetros de grande escala (LSP) da 3GPP TR 38.901 V17.0.0 (valores como transcritos em
+PT-BR: Estatísticas dos parâmetros de larga escala (LSP) da 3GPP TR 38.901 V17.0.0 (valores como transcritos em
 ``docs/specs/fading.md`` §3.2 e ``docs/specs/shadowing.md`` §5.2).
 
 * Parâmetros log-normais (µ_lgX, σ_lgX) de DS [s], ASD, ASA, ZSA [graus] e o fator K de Rice (µ_K, σ_K) [dB]:

@@ -4,7 +4,7 @@ Uma RIS é um painel passivo cujos elementos refletem a onda incidente com uma f
 acrescenta painéis RIS a uma rede UMa do TR 38.901 e compara as políticas de controle de fase. Ele mostra a lei `N²`
 em nível de sistema e depois escreve uma política própria como plugin. A última parte deixa um agente de DRL
 comandar as fases da RIS junto com o escalonador. O modelo, as equações, as hipóteses e a validação estão na
-[spec](../specs/ris.md).
+[spec](../specs/ris.pt.md).
 
 ## 1. Ligar a RIS em um cenário
 
@@ -164,7 +164,7 @@ flat = FlattenDictAction(env)   # um Box(264,) para DDPG / TD3 / SAC (ação zer
 
 - `mode: phases` mapeia `a ∈ [−1, 1]` em `θ = π·a` por elemento.
 - `mode: beam` (`MultiDiscrete`, um feixe DFT por painel) serve para DQN/PPO.
-- `sched` é a ação `scores` que modula o PF, do [tutorial 10](10-drl-from-scratch.md).
+- `sched` é a ação `scores` que modula o PF, do [tutorial 10](10-drl-from-scratch.pt.md).
 
 Dois pontos práticos:
 
@@ -180,4 +180,4 @@ Dois pontos práticos:
   reflexões.
 - No caminho MIMO, a RIS altera só a larga escala.
 
-A lista completa e a tabela de validação estão na [spec](../specs/ris.md#35-validade).
+A lista completa e a tabela de validação estão na [spec](../specs/ris.pt.md#35-validade).

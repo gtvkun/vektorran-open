@@ -10,7 +10,7 @@
 |---|---|---|
 | `summary` | `dict[str, float]` | métricas dos observadores configurados em `metrics:` (`mean_ue_tput_mbps`, `p5_ue_tput_mbps`, `jain_index`, `bler`, estatísticas de HO, ...) |
 | `dataset` | `xarray.Dataset` ou `None` | arrays por slot, quando `results.record: true` |
-| `provenance` | `dict` | configuração, linhagem, componentes, sementes, versões, git (veja [reprodutibilidade](reproducibility.md)) |
+| `provenance` | `dict` | configuração, linhagem, componentes, sementes, versões, git (veja [reprodutibilidade](reproducibility.pt.md)) |
 
 `results.save(dir, formats=("netcdf", "parquet"))` grava `summary.json`, `provenance.json`,
 `results.nc` e, com `parquet`, `ue.parquet` / `cell.parquet` (requer o extra `io`). A CLI faz o
@@ -49,7 +49,7 @@ results:
 ```
 
 Qualquer array `[U]` / `[C]` do `SlotReport` (`report.ue[...]`, `report.cell[...]`) pode ser
-gravado. Veja [Interfaces](../INTERFACES.md).
+gravado. Veja [Interfaces](../INTERFACES.pt.md).
 
 ## Análises típicas
 
@@ -111,7 +111,7 @@ Para grandezas que o conjunto de dados não guarda (atrasos por pacote, eventos 
 handover), use um **observador**: um chamável `f(report)` ou um objeto com `on_slot(report)` e,
 opcionalmente, `on_reset(sim)`. Leia os componentes depois da execução, por exemplo
 `sim.traffic.stats()` ou `sim.traffic.summary_by_group()`. Veja o
-[Tutorial 4](../tutorials/04-qos-study.md) e o [Tutorial 5](../tutorials/05-mimo.md).
+[Tutorial 4](../tutorials/04-qos-study.pt.md) e o [Tutorial 5](../tutorials/05-mimo.pt.md).
 
 ```python
 served_per_slot = []

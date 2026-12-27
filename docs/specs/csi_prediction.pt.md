@@ -168,7 +168,7 @@ slots).
 `vektor csi dataset --scenario X --speeds 3,30,60,120 --seeds 1,2 --slots 2000 --out DIR [--set k=v] [--workers N]`
 executa uma simulação por par (velocidade, semente). O modelo de CSI base do cenário é encapsulado em `csi/predictive` com
 `record: true`. A velocidade define o Doppler do modelo de desvanecimento (`channel.fading.params.speed_kmh`).
-`--speed-mode mobility` faz os UEs se moverem, o que acrescenta variações de grande escala. Cada execução grava um
+`--speed-mode mobility` faz os UEs se moverem, o que acrescenta variações de larga escala. Cada execução grava um
 `.npz` `vektorran-csi-v1` (escrito de forma atômica; arquivos existentes são ignorados, de modo que o comando pode ser retomado). Ele
 contém os relatórios entregues (`ev_slot`, `ev_ue`, `ev_t_meas`, `ev_x[E,F]`), o relatório atual de cada UE a cada slot
 (`truth[T,U,F]`, `truth_valid`, `truth_slot`) e metadados JSON (atributos, atraso, período, μ, f_c, velocidade,

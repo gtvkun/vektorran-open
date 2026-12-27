@@ -8,7 +8,7 @@ página trata de dois tipos de ganho:
   medido abaixo.
 
 O modelo geral de custo e os ajustes de tamanho (banda, layout, gravação, MIMO) estão em
-[Guia: dicas de desempenho](howto/performance.md). Os scripts de medição estão em `benchmarks/perf/` (veja o
+[Guia: dicas de desempenho](howto/performance.pt.md). Os scripts de medição estão em `benchmarks/perf/` (veja o
 `README.md` de lá).
 
 ## 1. O que continua exato
@@ -71,7 +71,7 @@ A opção é adequada aos cenários estáticos e de pedestres (os UMa/UMi do cat
 Com TDL e MIMO, o caminho alternativo (fallback) MIMO monta as matrizes a partir de `fading.channel()`, então os ganhos SISO e a
 seleção de enlaces também ficam retidos; só a assinatura espacial continua evoluindo em todo slot, e o
 fallback não fica mais rápido. CDL e `stochastic_38901` também retêm a saída de `matrix()`. Para reduzir o custo do
-próprio MIMO, use `phy.mimo.update_slots` ([Guia: dicas de desempenho](howto/performance.md) §2).
+próprio MIMO, use `phy.mimo.update_slots` ([Guia: dicas de desempenho](howto/performance.pt.md) §2).
 
 ## 3. Velocidade e erro medidos (`3gpp_uma`, 1000 slots)
 

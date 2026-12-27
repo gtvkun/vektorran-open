@@ -65,7 +65,7 @@ Definidos no pacote `core/interfaces/` (`vektorran.core.interfaces`). Formas de 
 | `antenna` | `gain_db(az, el) -> g` / resposta de array |
 | `precoder` | `weights(H, csi) -> W` |
 | `csi` | relatórios CQI/PMI/RI com atraso configurável |
-| `csi_predictor` | `update(ue, t_meas, x)` / `predict(ue, t_target)` / `forget(ue)`: CSI no instante de uso (usado por `csi/predictive`, [csi_prediction](specs/csi_prediction.md)) |
+| `csi_predictor` | `update(ue, t_meas, x)` / `predict(ue, t_target)` / `forget(ue)`: CSI no instante de uso (usado por `csi/predictive`, [csi_prediction](specs/csi_prediction.pt.md)) |
 | `link_abstraction` | `effective_sinr(sinr_rb[...], mcs) -> sinr_eff`; `bler(sinr_eff, mcs) -> p` |
 | `harq` | processos, RV, combinação, atraso de ACK/NACK |
 | `link_adaptation` | escolha de MCS + OLLA |
@@ -74,7 +74,7 @@ Definidos no pacote `core/interfaces/` (`vektorran.core.interfaces`). Formas de 
 | `association` / `handover` | célula servidora / eventos A3 |
 | `metric` | observador que acumula métricas por slot |
 | `reward` / `observation` / `action` | blocos do ambiente RL (extra) |
-| `ul_power_control` / `duplex` / `bsr` | UL (v1.4): controle de potência e headroom do PUSCH, posse dos slots FDD/TDD, estado de buffer no gNB ([uplink](specs/uplink.md)) |
+| `ul_power_control` / `duplex` / `bsr` | UL (v1.4): controle de potência e headroom do PUSCH, posse dos slots FDD/TDD, estado de buffer no gNB ([uplink](specs/uplink.pt.md)) |
 
 `MetricScheduler`: base em que a subclasse só implementa `metric(ctx) -> [U, B]`; a base faz
 elegibilidade (fila, HARQ), alocação por RB, MCS por adaptação de enlace e montagem da `Allocation`.

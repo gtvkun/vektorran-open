@@ -5,7 +5,7 @@ large-scale version (``links.version``) and the same serving cells (``links.serv
 
 PT-BR: Funções auxiliares do desvanecimento em bloco opcional (``update_period_slots``) compartilhadas pelos
 modelos de desvanecimento. Uma saída retida pode ser retornada apenas enquanto a seleção de enlaces para a qual foi
-construída continua válida: a mesma versão de grande escala (``links.version``) e as mesmas células servidoras
+construída continua válida: a mesma versão de larga escala (``links.version``) e as mesmas células servidoras
 (``links.serving_cell``).
 """
 

@@ -28,7 +28,7 @@ class AntennaArray:
     ports: PortMapping                    # mapeamento elementos → portas (CSI-RS) com pesos
 ```
 - Ângulos em graus, GCS (θ zênite ∈ [0,180], φ azimute ∈ (−180,180]); `orientation = (α, β, γ)` em graus por célula.
-- `gain_db` é a função usada no cálculo de grande escala (acoplamento sem desvanecimento): $G(\theta,\phi) = 10\log_{10}|\mathbf w^H(\mathbf a\odot\sqrt{\mathbf A})|^2$.
+- `gain_db` é a função usada no cálculo de larga escala (acoplamento sem desvanecimento): $G(\theta,\phi) = 10\log_{10}|\mathbf w^H(\mathbf a\odot\sqrt{\mathbf A})|^2$.
 - Formas: entradas `theta[C,U]`, `phi[C,U]` → `g[C,U]`; `steering` → `[C,U,E]`.
 
 `kind = "precoder"`: `weights(H, csi) -> W[...,T,L]` (L camadas). A classe `typeI_single_panel` gera o codebook e,
@@ -184,7 +184,7 @@ Seleção: $k^\* = \arg\max_k$ RSRP_k (com ou sem desvanecimento). Grade padrão
 1. Construir as posições (A-10), as inclinações de polarização e o mapeamento de portas.
 2. A cada consulta: GCS→LCS (A-4..A-6) por célula (orientação), diagrama (A-1..A-3), campo (A-8/A-9) e rotação (A-7).
 3. `steering` (A-11) com $\mathbf R\mathbf d'$ pré-calculado por célula.
-4. `gain_db` = diagrama + fator de arranjo com os pesos da porta (A-13) (a grande escala usa a porta 0 / pesos de tilt).
+4. `gain_db` = diagrama + fator de arranjo com os pesos da porta (A-13) (a larga escala usa a porta 0 / pesos de tilt).
 5. Codebook: gerar todas as matrizes W uma vez por (N1,N2,O1,O2,RI) e armazená-las em cache (`[n_pmi, T, L]`).
 
 ## 6. Casos de teste

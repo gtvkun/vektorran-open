@@ -115,4 +115,4 @@ plt.plot(x, np.arange(1, x.size + 1) / x.size)
 !!! tip "Uma recompensa de QoS para DRL"
     As mesmas grandezas por grupo (`pdb_violation_ratio`, `delay_p95_s`, satisfação de GBR)
     são termos de custo naturais para um escalonador com RL restrito. Veja o
-    [Tutorial 8](08-rl.md).
+    [Tutorial 8](08-rl.pt.md).

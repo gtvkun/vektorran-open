@@ -399,7 +399,7 @@ class GraphObservation(RlComponent):
         ei_ur = np.stack([np.where(m_ur, uu.ravel(), -1), np.where(m_ur, bb.ravel(), -1)]).astype(np.int64)
         ea_ur = np.stack([rate.ravel(), sinr.ravel()], axis=1)
         # cell -> UE interference edges (large-scale received power, as reported by L3 RSRP)
-        # PT: arestas de interferência célula -> UE (potência recebida de grande escala, como reportada pelo RSRP de L3)
+        # PT: arestas de interferência célula -> UE (potência recebida de larga escala, como reportada pelo RSRP de L3)
         ei_cu = np.full((2, um * k), -1, dtype=np.int64)
         ea_cu = np.zeros((um * k, 1))
         m_cu = np.zeros(um * k, dtype=bool)

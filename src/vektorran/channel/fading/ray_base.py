@@ -33,7 +33,7 @@ PT-BR: Maquinaria comum dos componentes de desvanecimento baseados em raios (``c
   Σ_r ‖c_r‖²_F seja igual a R·T (interfaces: ``E‖H_b‖²_F = R·T``, sem ganho de antena — o motor aplica
   ``links.antenna_gain_db``); padrões e polarização (XPR) moldam apenas a estrutura espacial, em frequência e
   Doppler. ``los``: divide pelo ganho de potência do elemento na direção LOS (mantém o ganho angular relativo ao
-  ganho da antena na direção LOS; p.ex. enlaces no lóbulo traseiro recebem mais do que o ganho de grande escala
+  ganho da antena na direção LOS; p.ex. enlaces no lóbulo traseiro recebem mais do que o ganho de larga escala
   prevê). ``none``: absoluto.
 
 As subclasses implementam :meth:`_rays` (determinístico nas chaves do enlace) e opcionalmente
@@ -319,7 +319,7 @@ class RayFadingBase(Component):
     def _refresh(self, links: Any, t: float) -> bool:
         """(Re)select the detailed links if the large scale changed. True if anything changed.
 
-        PT-BR: (Re)seleciona os enlaces detalhados se a grande escala mudou. True se algo mudou.
+        PT-BR: (Re)seleciona os enlaces detalhados se a larga escala mudou. True se algo mudou.
         """
         n_c, n_u = np.shape(links.rx_rb_mw)
         version = getattr(links, "version", None)
@@ -547,7 +547,7 @@ class RayFadingBase(Component):
             or self._shape != tuple(np.shape(links.rx_rb_mw))
             # a large-scale or serving-cell change (handover) re-selects at once, so that the new serving link is
             # detailed
-            # PT: uma mudança de grande escala ou de célula servidora (handover) re-seleciona na hora, para que o
+            # PT: uma mudança de larga escala ou de célula servidora (handover) re-seleciona na hora, para que o
             # PT: novo enlace servidor seja detalhado
             or getattr(links, "version", None) != self._version
             or not same_serving(links, snap[1])

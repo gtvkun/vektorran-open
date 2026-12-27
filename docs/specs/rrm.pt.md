@@ -1,7 +1,7 @@
 # Especificação: RRM — associação de célula, handover A3 (TS 38.331) e interrupção
 
 > Kinds: `association`, `handover`. Módulos: `rrm/association.py`, `rrm/handover.py`, `rrm/rlf.py`.
-> Executado no passo 2 do slot (após a atualização de grande escala) — associação inicial no `reset`;
+> Executado no passo 2 do slot (após a atualização de larga escala) — associação inicial no `reset`;
 > handover avaliado a cada amostra de medição.
 
 ## 1. Propósito

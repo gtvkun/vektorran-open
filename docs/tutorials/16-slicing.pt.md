@@ -2,7 +2,7 @@
 
 Este tutorial divide os PRBs de toda célula entre fatias de rede (*network slices*). Ele compara os alocadores entre
 fatias, mede o isolamento e deixa um agente de RL escolher as frações das fatias. O modelo está descrito na
-[spec de fatiamento](../specs/slicing.md).
+[spec de fatiamento](../specs/slicing.pt.md).
 
 Tempo: cerca de 3 min (4 execuções de 600 slots + 9 execuções de 300 slots).
 
@@ -140,7 +140,7 @@ print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] dos 2
 Os termos da recompensa são somados sobre o `decision_period` de 5 slots, então `slice_sla` fica em [0, 5] aqui.
 
 Com o ambiente Gymnasium (`pip install -e ".[rl]"`), você pode treinar nele qualquer agente do
-[tutorial 8](08-rl.md):
+[tutorial 8](08-rl.pt.md):
 
 ```bash
 vektor rl train --scenario drl_slicing --algo ddpg --steps 5000 --out runs/ddpg-slicing
@@ -149,7 +149,7 @@ vektor rl train --scenario drl_slicing --algo ddpg --steps 5000 --out runs/ddpg-
 Um passo são 5 slots da rede de 21 células: cerca de 3 passos/s, então 5000 passos levam cerca de 30 min.
 
 `SliceSharesAction.from_allocation` transforma os PRBs de uma alocação na ação correspondente. Você pode usá-la para
-gravar conjuntos de dados de um alocador heurístico para RL offline ou clonagem de comportamento ([tutorial 8](08-rl.md)).
+gravar conjuntos de dados de um alocador heurístico para RL offline ou clonagem de comportamento ([tutorial 8](08-rl.pt.md)).
 
 ## 5. O seu próprio alocador
 

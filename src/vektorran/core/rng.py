@@ -35,7 +35,7 @@ import numpy as np
 PURPOSES: tuple[str, ...] = (
     "deployment",
     "mobility",
-    "channel",  # LOS draws, large-scale / PT: sorteios de LOS, grande escala
+    "channel",  # LOS draws, large-scale / PT: sorteios de LOS, larga escala
     "shadowing",
     "fading",
     "traffic",

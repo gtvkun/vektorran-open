@@ -57,7 +57,7 @@ uplink:
 - `link: dl` — inalterado e idêntico bit a bit às interfaces v1.3. Uma seção `uplink:` com
   `duplex` TDD apaga o DL nos slots de UL.
 
-Parte de UL de um slot (depois da mobilidade, da grande escala, do handover e do desvanecimento, que são
+Parte de UL de um slot (depois da mobilidade, da larga escala, do handover e do desvanecimento, que são
 compartilhados com o DL — passos 1–3 do `ARCHITECTURE.md`):
 
 1. chegadas de tráfego do UE (fluxo `ul_traffic`) → `bsr.update(slot, buffers_do_ue)`;
@@ -138,7 +138,7 @@ O ganho de UL do enlace (gNB c, UE u, PRB de UL b) é
 
     G[c,u,b] = 10^((coupling_db[c,u] + G_UE)/10) · g[c,u,b']
 
-com a grande escala do motor (`LinkState.coupling_db`: perda de percurso, sombreamento, diagrama de
+com a larga escala do motor (`LinkState.coupling_db`: perda de percurso, sombreamento, diagrama de
 antena do gNB, O2I) e uma realização de desvanecimento de pequena escala `g` do slot, produzida
 pelo componente `fading` (`FadingOutput` denso, plano ou esparso):
 
@@ -149,12 +149,12 @@ pelo componente `fading` (`FadingOutput` denso, plano ou esparso):
   banda de coerência, portanto, a pequena escala **não** é recíproca: o caminho de UL tem uma segunda
   instância do componente de desvanecimento (mesma especificação, estado próprio), alimentada pelo fluxo aleatório
   `ul_fading`, na grade de PRBs do UL (`uplink.bandwidth_mhz`, TS 38.101-1 Tabela 5.3.2-1). Apenas a
-  grande escala (perda de percurso, sombreamento, LOS, diagrama de antena) é comum aos dois enlaces. O
+  larga escala (perda de percurso, sombreamento, LOS, diagrama de antena) é comum aos dois enlaces. O
   DL continua idêntico bit a bit (instância e fluxo separados).
 - **FDD, `link: ul`** — nenhum DL é simulado; assim, a própria instância de desvanecimento do motor
   (fluxo `fading`) é o canal de UL; não é necessário um segundo sorteio.
 
-A grande escala é calculada em `carrier.fc_ghz` para os dois enlaces (uma frequência de portadora de
+A larga escala é calculada em `carrier.fc_ghz` para os dois enlaces (uma frequência de portadora de
 UL separada para a perda de percurso e o Doppler ainda não é modelada). Enlaces interferentes que o componente de
 desvanecimento não detalha (saída esparsa) usam o ganho médio `background`, como no DL.
 
@@ -175,8 +175,8 @@ para a próxima estimativa por SRS (§6), e a sua média dá a interferência so
 `IoT_c = 10·log10((média_b I[c,b] + N_PRB)/N_PRB)` (`report.cell["iot_db"]`).
 
 A SINR por PRB passa pela `link_abstraction` configurada (MIESM/EESM/Shannon), combinação HARQ,
-BLER e decodificação exatamente como no DL ([link_abstraction](link_abstraction.md),
-[csi_harq_la](csi_harq_la.md)).
+BLER e decodificação exatamente como no DL ([link_abstraction](link_abstraction.pt.md),
+[csi_harq_la](csi_harq_la.pt.md)).
 
 ## 6. CSI de UL: baseada em SRS (simplificada) ou ideal
 
@@ -430,7 +430,7 @@ no UL, colunas PHR/BSR da observação.
 - Sem recursos nem potência de PUCCH/SRS/PRACH; todos os PRBs estão disponíveis para o PUSCH;
   Δ_TF = 0; sem MPR.
 - Estimativa ideal da perda de percurso pelo DL; o FDD tem uma realização de desvanecimento de UL
-  independente, mas a grande escala na frequência da portadora de DL (§4).
+  independente, mas a larga escala na frequência da portadora de DL (§4).
 - TDD em nível de slot (§8); o SRS mede todos os PRBs de uma vez.
 - Apenas Short BSR, um grupo de canais lógicos; PHR conhecido no gNB sem atraso.
 

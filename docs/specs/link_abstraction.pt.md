@@ -39,9 +39,9 @@
       + Σ_{c≠s, o=rb_owner[c,b]≥0} sqrt(p_{c,b}/ν_o)·H_{c,u,b}·W_o·x_o (inter-célula, real)
       + n,    n ~ CN(0, N_rb·I_R)
 
-- `H_{c,u,b} ∈ C^{R×T}`: canal do kind `fading`, já incluindo o ganho de grande escala
+- `H_{c,u,b} ∈ C^{R×T}`: canal do kind `fading`, já incluindo o ganho de larga escala
   `sqrt(10^{(−PL−SF+G_tx+G_rx)/10})` (convenção: `fading` entrega H normalizado com
-  E[‖H‖_F²]=R·T e o módulo `sinr` multiplica pelo ganho de grande escala `g_lin[C,U]`).
+  E[‖H‖_F²]=R·T e o módulo `sinr` multiplica pelo ganho de larga escala `g_lin[C,U]`).
 - `W_u ∈ C^{T×ν_u}`, colunas com norma 1/… normalizadas de modo que ‖W_u‖_F² = ν_u
   (potência dividida igualmente entre as camadas: fator `1/ν_u` explícito acima). Obtido do kind
   `precoder` (`weights(H, csi)`), com o **PMI reportado** (CSI atrasada), e não com o canal atual.
@@ -83,7 +83,7 @@ para cada RB b (ou em lote [B]):
 ```
 Complexidade: O(U_sched·B·C_int·R²T). Otimizações obrigatórias:
 - calcular apenas para os pares (u,b) alocados (`mask[U,B]`);
-- `max_interferers` (padrão ∞; opcionalmente, os K mais fortes por ganho de grande escala — documentar o viés);
+- `max_interferers` (padrão ∞; opcionalmente, os K mais fortes por ganho de larga escala — documentar o viés);
 - quando `T=R=1`, usar o caminho escalar, sem álgebra matricial.
 
 Saída: `sinr_layer[U,B,L_max]` (linear, NaN onde não alocado/camada inexistente) e

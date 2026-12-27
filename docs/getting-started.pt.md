@@ -96,10 +96,10 @@ Cenários embutidos (`vektor scenarios`, detalhes no [catálogo](catalog/index.m
 | `3gpp_uma_mobility` | `3gpp_uma` com UEs a 30/60/120 km/h, handover A3, estatísticas de RLF e de handover |
 | `qos_mix` | `3gpp_uma` com uma mistura VoIP / vídeo / FTP3 (5QI 1/2/9) e M-LWDF; FTP sobre RLC AM (`traffic/rlc_am`) |
 | `drl_small` | 7 sítios, 84 UEs, 10 MHz, FTP3 sobre RLC AM, escalonador `score` — episódios rápidos para RL |
-| `drl_fullbuffer` | `drl_small` com tráfego de buffer cheio e a configuração `rl:` da avaliação comparativa com DDPG ([tutorial 8](tutorials/08-rl.md)) |
+| `drl_fullbuffer` | `drl_small` com tráfego de buffer cheio e a configuração `rl:` da avaliação comparativa com DDPG ([tutorial 8](tutorials/08-rl.pt.md)) |
 
 Velocidade típica em um núcleo de notebook (NumPy, 200 slots após um aquecimento de 10 slots,
-sem gravação, medida na 0.1.0.dev0; veja as [medições de desempenho](benchmarks.md)): `minimal` ≈ 500
+sem gravação, medida na 0.1.0.dev0; veja as [medições de desempenho](benchmarks.pt.md)): `minimal` ≈ 500
 slots/s, `drl_small` / `drl_fullbuffer` ≈ 90–100 slots/s, `3gpp_uma` ≈ 22 slots/s,
 `3gpp_uma_cdl` ≈ 20 slots/s, `3gpp_uma_mimo` ≈ 12 slots/s.
 

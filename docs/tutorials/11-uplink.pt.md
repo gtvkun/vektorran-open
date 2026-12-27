@@ -5,7 +5,7 @@
 simular DL e UL juntos em um quadro TDD `DDDSU`. Por fim, colocar um agente de DRL no
 escalonador de UL.
 
-**Script:** `examples/11_uplink.py` · **Spec:** [uplink](../specs/uplink.md)
+**Script:** `examples/11_uplink.py` · **Spec:** [uplink](../specs/uplink.pt.md)
 
 ## 1. Como passar um cenário para o UL
 
@@ -69,7 +69,7 @@ A grade cobre a compensação total (α = 1) e dois ajustes fracionários (α = 
 cada ponto o script imprime a SE média por célula, a SE do usuário no 5º percentil, a SINR
 média do PUSCH, a IoT, a fração de transmissões em P_CMAX e a BLER inicial. Os resultados da
 varredura completa estão em
-[uplink](../specs/uplink.md) §11.
+[uplink](../specs/uplink.pt.md) §11.
 O que observar:
 
 - **α = 1:** aumentar o P0 eleva, ao mesmo tempo, a PSD recebida de todos os UEs e a

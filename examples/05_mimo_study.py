@@ -15,7 +15,7 @@ collected with an observer (a callable that receives every SlotReport).
 
 PT-BR: Tutorial 5 — estudo MIMO: SISO vs SU-MIMO 4T2R vs MU-MIMO no layout 3GPP UMa.
 
-Variantes (mesma semente, portanto mesma implantação e mesmo canal de grande escala):
+Variantes (mesma semente, portanto mesma implantação e mesmo canal de larga escala):
 
 * ``siso`` — 3gpp_uma do catálogo (1 porta);
 * ``su_mimo`` — 3gpp_uma_mimo do catálogo (4T2R, codebook Type I, rank <= 2, CSI RI/PMI/CQI, LMMSE);

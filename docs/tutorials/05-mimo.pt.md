@@ -97,4 +97,4 @@ consistência, não como resultado final.
 | `channel.fading.name: stochastic_38901` + `channel.shadowing: lsp_coupled` | canal MIMO nativo, com base em raios, do TR 38.901 §7.5 em vez do TDL com correlação de Kronecker (~1,5× mais lento) |
 | `carrier.n_tx: 32` | 32 portas (N1 = 4, N2 = 4), ~4× mais lento |
 
-Veja as [dicas de desempenho](../howto/performance.md) para tempos medidos.
+Veja as [dicas de desempenho](../howto/performance.pt.md) para tempos medidos.

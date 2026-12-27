@@ -1,6 +1,6 @@
 # 15. Projeto assistido por LLM: escalonadores e termos de recompensa evoluídos
 
-No [tutorial 9](09-llm-mcp.md) um LLM *conduz* o VektorRAN pelo servidor MCP. Aqui o LLM *escreve o
+No [tutorial 9](09-llm-mcp.pt.md) um LLM *conduz* o VektorRAN pelo servidor MCP. Aqui o LLM *escreve o
 código*, e o simulador atribui a nota. Há dois laços:
 
 * `vektor llm evolve-scheduler` evolui uma métrica de escalonamento `metric(v)`. Funciona no espírito do
@@ -12,7 +12,7 @@ código*, e o simulador atribui a nota. Há dois laços:
 
 Todo comando desta página é executado **offline** com o backend determinístico `mock`, o que permite
 acompanhar sem chave de API. A §4 mostra como trocar para um modelo real. A especificação está na
-[spec](../specs/llm_design.md). Os números abaixo vêm de um notebook com o VektorRAN 0.1.0.dev0 e são
+[spec](../specs/llm_design.pt.md). Os números abaixo vêm de um notebook com o VektorRAN 0.1.0.dev0 e são
 exatos para o backend mock.
 
 !!! warning "Código gerado é código hostil"
@@ -20,7 +20,7 @@ exatos para o backend mock.
     estática do servidor MCP, depois pelos testes de contrato, e só então é executado, apenas no sandbox em
     subprocesso. O sandbox tem um ambiente mínimo sem chaves de API, um timeout, limites de CPU e memória e
     um audit hook que bloqueia processos, sockets e acesso a arquivos. Leia o
-    [modelo de ameaça](../mcp.md#modelo-de-ameaca) antes de executar um modelo real com um objetivo escrito por
+    [modelo de ameaça](../mcp.pt.md#modelo-de-ameaca) antes de executar um modelo real com um objetivo escrito por
     outra pessoa.
 
 ## 1. Evoluir uma métrica de escalonamento
@@ -212,8 +212,8 @@ vektor llm design-reward "keep VoIP delay low" --provider openai --model gpt-5 -
 
 ## Veja também
 
-* [Spec](../specs/llm_design.md): os provedores, a API de programas, a nota, o banco, testes e segurança.
-* [Tutorial 10](10-drl-from-scratch.md): o projeto DRL completo em que uma recompensa projetada é treinada de
+* [Spec](../specs/llm_design.pt.md): os provedores, a API de programas, a nota, o banco, testes e segurança.
+* [Tutorial 10](10-drl-from-scratch.pt.md): o projeto DRL completo em que uma recompensa projetada é treinada de
   verdade.
-* [Tutorial 3](03-new-scheduler.md): escrever um escalonador à mão. `vektor compare` funciona da mesma forma
+* [Tutorial 3](03-new-scheduler.pt.md): escrever um escalonador à mão. `vektor compare` funciona da mesma forma
   para métricas exportadas.

@@ -212,14 +212,14 @@ por UE; válida em 0.6–60 GHz.
 ### 4.11 Desvio-padrão de SF a reportar (`sigma_sf_db`)
 Tab. 7.4.1-1: UMa 4/6 (LOS/NLOS); UMi 4/7.82; RMa LOS 4 (d2D ≤ d_BP) ou 6 (d2D > d_BP), NLOS 8; InH 3/8.03;
 opcionais 7.8 (UMa), 8.2 (UMi), 8.29 (InH). Para UEs **O2I** em UMa/UMi, a Tab. 7.5-6 fornece σ_SF = 7 dB (coluna O2I) e,
-para RMa O2I, 8 dB — esses valores devem ser usados para todo UE com `indoor=True` (exceto InH), tanto no modo apenas de grande escala quanto com o
+para RMa O2I, 8 dB — esses valores devem ser usados para todo UE com `indoor=True` (exceto InH), tanto no modo apenas de larga escala quanto com o
 modelo de desvanecimento estocástico.
 
-**Decisão (fecha o item 44 da [Conferência com as normas](../standards_check.md))**. A TR 38.901 V17.0.0 não define um
-σ_SF separado "apenas de grande escala" para enlaces O2I; a questão, portanto, é qual das suas duas tabelas se aplica. Raciocínio:
+**Decisão (fecha o item 44 da [Conferência com as normas](../standards_check.pt.md))**. A TR 38.901 V17.0.0 não define um
+σ_SF separado "apenas de larga escala" para enlaces O2I; a questão, portanto, é qual das suas duas tabelas se aplica. Raciocínio:
 (1) o §7.4.3.1 soma a perda de penetração O2I à perda de percurso externa básica PL_b e estabelece que a parte aleatória O2I
 é gerada por UT e somada à realização do SF — o SF continua sendo um único termo log-normal por enlace, e não existe um "SF do
-trecho externo" separado; (2) o SF é um parâmetro de grande escala, e o único σ_SF que a TR dá para um enlace O2I é a
+trecho externo" separado; (2) o SF é um parâmetro de larga escala, e o único σ_SF que a TR dá para um enlace O2I é a
 coluna O2I da Tab. 7.5-6 (UMa/UMi 7 dB, RMa 8 dB); a Tab. 7.4.1-1 é indexada por LOS/NLOS de um UT externo e não tem
 entrada O2I; (3) a opção O2I compatível com a TR 36.873 (Tab. 7.4.3-3) substitui explicitamente o σ_SF da
 Tab. 7.4.1-1 por 7 dB para UTs O2I, ou seja, a própria TR nunca usa o σ LOS/NLOS externo para um UT interno; (4) o

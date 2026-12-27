@@ -22,7 +22,7 @@ PT-BR: Auxiliar do motor para a RIS (interfaces v1.8, ``docs/specs/ris.md`` §5)
 O simulador constrói um :class:`RisPath` apenas quando o cenário tem uma seção ``ris:``; sem ela nenhum código deste
 pacote é executado e todo cenário é idêntico bit a bit à v1.7. O caminho se liga a três pontos de um slot:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`RisPath.combine` soma a potência em cascata de
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`RisPath.combine` soma a potência em cascata de
    todo painel ao acoplamento direto das colunas de UE atualizadas, ``G_tot = G_dir + Σ_p G_ris,p`` (soma de
    potências, ``ris.md`` §3.3); todo consumidor de ``links.coupling_db`` / ``links.rx_rb_mw`` (associação,
    handover, CSI, SINR, interferência, enlace de subida, UL) vê a RIS sem nenhuma mudança;
@@ -321,7 +321,7 @@ class RisPath:
     def combine(self, cols: Array, coupling_db: Array) -> Array:
         """Large-scale hook: direct coupling [C,len(cols)] (dB) → direct + RIS coupling (dB).
 
-        PT-BR: Gancho de grande escala: acoplamento direto [C,len(cols)] (dB) → acoplamento direto + RIS (dB).
+        PT-BR: Gancho de larga escala: acoplamento direto [C,len(cols)] (dB) → acoplamento direto + RIS (dB).
         """
         cols = np.asarray(cols, dtype=np.int64)
         coupling_db = np.asarray(coupling_db, dtype=float)

@@ -20,7 +20,7 @@ A referência é o 3GPP R1-165974 (RAN1 #85). É o resumo por e-mail da calibra�
 escala, com as CDFs de 21 empresas. Guardamos só estatísticas resumidas entre empresas (média,
 desvio-padrão, mínimo e máximo por percentil) em
 `tests/calibration/r1_165974_large_scale.csv`. A proveniência de cada número está na
-[referência de calibração](../calibration_reference.md).
+[referência de calibração](../calibration_reference.pt.md).
 
 **Aceitação** (`specs/calibration.md`, eq. C-3; decisão do projeto): em p = 5, 10, 50, 90,
 95 %,
@@ -48,7 +48,7 @@ Saída para UMa em 6 GHz (20 realizações = 11 400 UEs, semente 1):
 | SIR de geometria, Δ [dB] (tol) | −0.46 (1.00) | −0.30 (1.00) | −0.65 (1.00) | −0.26 (1.00) | −0.14 (1.00) | 0.030 |
 
 As 9 campanhas passam. A tabela completa está na
-[referência de calibração](../calibration_reference.md#11-results-vektorran-20-drops-seed-1-all-9-campaigns-pass).
+[referência de calibração](../calibration_reference.pt.md#11-resultados-vektorran-20-realizacoes-semente-1-as-9-campanhas-passam).
 A SIR de UMa e UMi fica cerca de 0,5–0,7 dB abaixo da média de referência perto da mediana. Isso
 está dentro da tolerância, mas é sistemático, e está anotado lá como ponto em aberto.
 

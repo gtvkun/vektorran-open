@@ -346,7 +346,7 @@ def geometry_sinr_db(sim) -> np.ndarray:
     ``analog_grid``.
 
     PT-BR: [U] SINR de geometria wideband na célula servidora, toda célula em potência plena, sem desvanecimento
-    rápido. Usa o acoplamento de grande escala da realização (perda de percurso, O2I, sombreamento e o ganho de antena
+    rápido. Usa o acoplamento de larga escala da realização (perda de percurso, O2I, sombreamento e o ganho de antena
     da configuração): o ganho de um elemento com ``mimo_dft``, o ganho do melhor feixe de todo enlace com
     ``analog_grid``.
     """

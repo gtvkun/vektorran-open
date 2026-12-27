@@ -1,7 +1,7 @@
 # Especificação — Calibração e validação (TR 38.901 §7.8 e ITU-R M.2412)
 
 Status: especificação para implementação (clean-room). Fontes: 3GPP TR 38.901 v17.0.0 §7.8 (Tab. 7.8-1 a 7.8-5);
-contribuições 3GPP R1-165974 (resultados de calibração de grande escala), R1-165975 (calibração completa),
+contribuições 3GPP R1-165974 (resultados de calibração de larga escala), R1-165975 (calibração completa),
 R1-1700990 (componentes adicionais) — **curvas de referência não incluídas aqui; devem ser obtidas do servidor público
 do 3GPP: `tsg_ran/WG1_RL1/TSGR1_85/Docs/R1-165974.zip`, `TSGR1_85/Docs/R1-165975.zip` e
 `TSGR1_AH/NR_AH_1701/Docs/R1-1700990.zip`. As CDFs das empresas são fornecidas em planilhas `.xlsx` anexas; portanto, não é
@@ -30,7 +30,7 @@ Saída: `xarray.Dataset` com amostras por UE (perda de acoplamento, geometria, D
 empíricas, relatório (`report.html`/`.md`) com as curvas de referência sobrepostas e veredito por métrica.
 As curvas de referência ficam em `calibration/reference/<campaign>/<metric>.csv` (colunas `x, cdf, source`).
 
-## 3. Calibração de grande escala (TR 38.901 §7.8.1, Tab. 7.8-1)
+## 3. Calibração de larga escala (TR 38.901 §7.8.1, Tab. 7.8-1)
 
 ### 3.1 Configuração (Tab. 7.8-1)
 

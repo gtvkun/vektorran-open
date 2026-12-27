@@ -19,8 +19,8 @@ A v1.3 (aditiva, veja [Mudanças na v1.3](#mudancas-na-v13)) define os tipos de 
 escalonador `onnx`.
 A v1.4 (aditiva, veja [Mudanças na v1.4](#mudancas-na-v14)) acrescenta o enlace de subida (UL, PUSCH): os tipos
 `ul_power_control`, `duplex`, `bsr`, as chaves de cenário `link` / `uplink:` e os campos de UL do
-`SlotContext` (spec [uplink](specs/uplink.md)), além do tipo de predição de CSI `csi_predictor`
-e do invólucro `csi/predictive` (spec [csi_prediction](specs/csi_prediction.md)).
+`SlotContext` (spec [uplink](specs/uplink.pt.md)), além do tipo de predição de CSI `csi_predictor`
+e do invólucro `csi/predictive` (spec [csi_prediction](specs/csi_prediction.pt.md)).
 A v1.5 (veja [Mudanças na v1.5](#mudancas-na-v15)) faz o motor **verificar o contrato de `Allocation`**
 (`modcod` ausente derivado da tabela MCS; TBS/MCS/camadas/retransmissões validados) e acrescenta
 `FadingOutput.selection_version`.
@@ -32,12 +32,12 @@ A v1.7 (aditiva, veja [Mudanças na v1.7](#mudancas-na-v17)) permite que a ficha
 `interface_version` mínima de que precisa e as palavras-chave opcionais que recebe (`capabilities`), e torna o
 registro sob demanda (fonte única de verdade para os embutidos, classe `Registry`).
 A v1.8 (aditiva, veja [Mudanças na v1.8](#mudancas-na-v18)) acrescenta as superfícies inteligentes
-reconfiguráveis: o kind `ris_control` e a seção opcional de cenário `ris:` (spec [ris](specs/ris.md)).
+reconfiguráveis: o kind `ris_control` e a seção opcional de cenário `ris:` (spec [ris](specs/ris.pt.md)).
 A v1.9 (aditiva, veja [Mudanças na v1.9](#mudancas-na-v19)) acrescenta a agregação de portadoras
 (`SlotContext.ca`, seção `carriers:`), o fatiamento de rede (kind `slice_allocator`, seção `slicing:`,
 `MetricScheduler.rb_allowed`) e a gerenciamento de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
-[carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
-[beam_management](specs/beam_management.md)).
+[carrier_aggregation](specs/carrier_aggregation.pt.md), [slicing](specs/slicing.pt.md),
+[beam_management](specs/beam_management.pt.md)).
 
 ## Convenções
 
@@ -98,7 +98,7 @@ fornece `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` nas esp
 | `retx` | `RetxList` | retransmissões pendentes (atenda-as primeiro) |
 | `rng` | `Generator` | fluxo do escalonador |
 | `link_adaptation, link_abstraction` | componentes | |
-| `action` | qualquer | v1.1: decisão externa de primeira classe (agente de RL / LLM) para este slot, `None` = nenhuma; `score` lê escores `[U]`/`[U,B]`, `weighted` lê pesos `[F]`/`[U,F]` (ambos recorrem a `extra` por compatibilidade). Defina-a entre `begin_slot()` e `allocate`, ou use `Simulator.step(action=...)` |
+| `action` | qualquer | v1.1: decisão externa de primeira classe (agente de RL / LLM) para este slot, `None` = nenhuma; `score` lê pontuações `[U]`/`[U,B]`, `weighted` lê pesos `[F]`/`[U,F]` (ambos recorrem a `extra` por compatibilidade). Defina-a entre `begin_slot()` e `allocate`, ou use `Simulator.step(action=...)` |
 | `extra` | dict | **reservado para plugins**; o arcabouço nunca coloca dados de primeira classe aqui |
 | `link` | str | v1.4: `"dl"` ou `"ul"` |
 | `ul` | `UlInfo \| None` | v1.6: campos só de UL, `None` no DL: `phr_db [U]` (headroom de potência reportado), `bsr_bits [U]` (último BSR utilizável). Os campos planos `phr_db` / `bsr_bits` (v1.4) continuam como aliases |
@@ -117,33 +117,33 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 
 | Tipo | Assinatura (v1) | Formatos / unidades | Especificação | Componente mínimo |
 |---|---|---|---|---|
-| `deployment` | `place(rng) -> Layout` | veja `Layout` | [deployment](specs/deployment.md) | `hex_simple` |
-| `mobility` | `init_velocity(ue_pos_m, rng) -> [U,3]` (v1.1: chamado **depois** de `reset`); `update(ue_pos_m, ue_vel_mps, dt_s, rng) -> (pos [U,3], vel [U,3])`; opcional `mark_large_scale_updated(mask)` | m, m/s | [mobility](specs/mobility.md) | `static` (velocidade virtual de 3 km/h por padrão) |
-| `los` | `p_los(d2d_m, h_bs_m, h_ut_m, indoor) -> [C,U]`; opcional `sample(prob, rng, cell_site) -> bool [C,U]` (sorteio compartilhado por sítio) | probabilidade | [pathloss_los](specs/pathloss_los.md) | `always_los` |
-| `pathloss` | `compute(d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, *, rng=None, indoor=None, d2d_in_m=None, o2i_high_loss=None, in_car=None, ue_idx=None, cell_site=None) -> [C,U]` (v1.1: `ue_idx [U]` colunas globais de UE, `cell_site [C]`); opcional `sigma_sf_db(d2d, los, indoor)` | dB > 0, inclui O2I | [pathloss_los](specs/pathloss_los.md) | `free_space` |
-| `shadowing` | `sample(ue_pos_m [U',3], los [C,U'], rng, *, ue_idx=None, indoor=None, floor=None, cell_site=None) -> [C,U']` | dB, **positivo = ganho** (o motor usa `PL − SF`) | [shadowing](specs/shadowing.md) | `none` |
-| `fading` | `channel(links, t_s, rng) -> FadingOutput`; opcional da v1.2 `matrix(links, t_s, rng) -> ChannelMatrix` (caminho MIMO) | ganho de potência linear ou `H` | [fading](specs/fading.md) | `flat` |
-| `antenna` | `gain_db(theta_deg [C,U], phi_deg [C,U], orientation_deg [C,3]) -> [C,U]` | dBi, ângulos GCS | [antenna](specs/antenna.md) | `omni`, `sector_simple` |
-| `precoder` | `weights(H, csi) -> W`; chamada SU da v1.2 `weights(H [K,B,R,T], csi, ues=, layers=) -> W [K,B',T,L]`; chamada MU `weights(Heff [G,N,T], csi) -> [G,T,N]` | colunas de norma unitária (‖W‖²_F = L) | [antenna](specs/antenna.md) §4.6 | `type1`, `svd`, `zf`, `rzf` |
-| `csi` | `measure(slot, meas: SinrMeasurement[, rng=]) -> None` (v1.1: `rng` = fluxo `"csi"`, se aceito); `available(slot) -> CsiReport` | atraso/periodicidade em slots | [csi_harq_la](specs/csi_harq_la.md) | `ideal` (`delay_slots`, `period_slots`) |
-| `csi_predictor` | `update(ue, t_meas, x[K,F]) -> None`; `predict(ue, t_target) -> [K,F]`; `forget(ue) -> None` | slots; x real (dB/CQI) ou complexo | [csi_prediction](specs/csi_prediction.md) | `none` (contornado por `csi/predictive`) |
-| `link_abstraction` | `effective_sinr(sinr_layer_lin [K,B,L], mask [K,B,L], modcod [K]) -> [K] dB` (nan se vazio); `bler(sinr_eff_db [K], modcod, n_re [K], harq_state=None, *, tbs_bits=None, layers=None) -> [K]`; `decode(p [K], rng) -> ack [K]` | BLER em [0,1], não crescente na SINR | [link_abstraction](specs/link_abstraction.md) | `shannon` (BLER de interrupção, outage) |
-| `link_adaptation` | `rb_estimates(csi, layers) -> RbEstimate`; `select(csi, rbs [U,B], layers) -> mcs [U]`; `sinr_estimate_db(csi, rbs)`; `tbs(mcs, rbs, layers, csi) -> bits [U]`; `modcod(mcs)`; `update(ue, ack, first_tx)` (OLLA); `decide(csi, rbs, layers) -> LaDecision`; opcional `reset_offset(ue)` (v1.1: chamado para UEs que trocam de célula servidora) | bits | [csi_harq_la](specs/csi_harq_la.md), [phy_tables](specs/phy_tables.md) | `shannon` (base: `phy/la_base.py`) |
-| `harq` | `free_process(slot) -> [U]`; `pending_retx(slot) -> RetxList`; `register_tx(slot, ue, proc, tb_id, tbs_bits, payload_bits, mcs, rbs, layers, is_new[, modcod=]) -> proc [K]`; `combine(ue, proc, sinr_eff_db) -> [K] dB`; `feedback(slot, ue, proc, ack) -> HarqEvents` | K1 / RV dentro do componente | [csi_harq_la](specs/csi_harq_la.md) | `none` |
-| `scheduler` | `allocate(ctx: SlotContext) -> Allocation` | | [schedulers](specs/schedulers.md) | `round_robin`, `proportional_fair` (sobre `mac.base.MetricScheduler`) |
-| `traffic` | `arrive(slot, t_s, dt_s, rng)`; `buffer_bits() -> [U]`; `hol_delay_s(t_s)`; `deadline_remaining_s(t_s)`; `qos() -> QosArrays`; `pull(bits [U], slot, tb_id [U]) -> payload [U]`; `delivered(ue, tb_id, bits, slot[, tx_slot=])`; `lost(ue, tb_id, bits, slot, reason)`; `requeue(ue, tb_id, bits, slot)`; `stats() -> {arrived_bits, delivered_bits, dropped_bits, in_flight_bits}` | bits, s | [traffic_qos](specs/traffic_qos.md) | `full_buffer` |
-| `association` | `associate(rsrp_dbm [C,U], sinr_wb_db [C,U] or None, cell_bias_db, rng) -> serving [U]` | dBm por RE | [rrm](specs/rrm.md) | `max_rx_power` |
-| `handover` | `start(serving, rsrp_dbm)`; `step(slot, rsrp_dbm, sinr_serv_db) -> HoEvents`; atributos `serving [U]`, `interrupted [U]` | | [rrm](specs/rrm.md) | `a3` |
-| `metric` | `on_slot(report)`; `summary() -> dict[str, float]` | | [calibration](specs/calibration.md) | `throughput`, `sinr`, `jain` |
-| `observation` | `space(info)`; `observe(ctx, last_report, *, view=None)` (v1.3) | espaço gymnasium de **uma** célula agente; valores em [0,1] | [rl](specs/rl.md) | `ue_features` |
-| `action` | `space(info)`; `mask(ctx, *, view=None)`; `to_scheduler(action, ctx, *, view=None) -> Decision` (v1.3) | veja Mudanças na v1.3 | [rl](specs/rl.md) | `scores` |
-| `reward` | `reward(report, prev, ctx, *, view=None, data=None) -> float` (v1.3) | por célula | [rl](specs/rl.md) | `throughput` |
-| `ul_power_control` | `psd_dbm(pl_db [U]) -> [U]`; `tx_power_dbm(pl_db, n_rb [U]) -> [U]` (NaN se `n_rb = 0`, ≤ P_CMAX); `headroom_db(pl_db, n_rb) -> [U]`; `tpc(ue [K], sinr_db [K])` (v1.4) | dBm por PRB, dBm, dB | [uplink](specs/uplink.md) | `fractional` |
-| `duplex` | `slot_type(slot) -> "D" \| "U" \| "S" \| "F"`; `dl_active(slot)`; `ul_active(slot)` (v1.4) | | [uplink](specs/uplink.md) | `fdd`, `tdd` |
-| `bsr` | `update(slot, buffer_bits [U])`; `known_bits(slot) -> [U]`; `granted(ue [K], bits [K])` (v1.4) | bits (`inf` = sem limite) | [uplink](specs/uplink.md) | `ideal`, `periodic` |
-| `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radianos; `None` = mantém | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
-| `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | índices de feixe, `K` = cadeias de RF, `-1` = sem uso | [beam_management](specs/beam_management.md) | `round_robin`, `max_weight`, `external` |
-| `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | PRBs inteiros `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
+| `deployment` | `place(rng) -> Layout` | veja `Layout` | [deployment](specs/deployment.pt.md) | `hex_simple` |
+| `mobility` | `init_velocity(ue_pos_m, rng) -> [U,3]` (v1.1: chamado **depois** de `reset`); `update(ue_pos_m, ue_vel_mps, dt_s, rng) -> (pos [U,3], vel [U,3])`; opcional `mark_large_scale_updated(mask)` | m, m/s | [mobility](specs/mobility.pt.md) | `static` (velocidade virtual de 3 km/h por padrão) |
+| `los` | `p_los(d2d_m, h_bs_m, h_ut_m, indoor) -> [C,U]`; opcional `sample(prob, rng, cell_site) -> bool [C,U]` (sorteio compartilhado por sítio) | probabilidade | [pathloss_los](specs/pathloss_los.pt.md) | `always_los` |
+| `pathloss` | `compute(d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, *, rng=None, indoor=None, d2d_in_m=None, o2i_high_loss=None, in_car=None, ue_idx=None, cell_site=None) -> [C,U]` (v1.1: `ue_idx [U]` colunas globais de UE, `cell_site [C]`); opcional `sigma_sf_db(d2d, los, indoor)` | dB > 0, inclui O2I | [pathloss_los](specs/pathloss_los.pt.md) | `free_space` |
+| `shadowing` | `sample(ue_pos_m [U',3], los [C,U'], rng, *, ue_idx=None, indoor=None, floor=None, cell_site=None) -> [C,U']` | dB, **positivo = ganho** (o motor usa `PL − SF`) | [shadowing](specs/shadowing.pt.md) | `none` |
+| `fading` | `channel(links, t_s, rng) -> FadingOutput`; opcional da v1.2 `matrix(links, t_s, rng) -> ChannelMatrix` (caminho MIMO) | ganho de potência linear ou `H` | [fading](specs/fading.pt.md) | `flat` |
+| `antenna` | `gain_db(theta_deg [C,U], phi_deg [C,U], orientation_deg [C,3]) -> [C,U]` | dBi, ângulos GCS | [antenna](specs/antenna.pt.md) | `omni`, `sector_simple` |
+| `precoder` | `weights(H, csi) -> W`; chamada SU da v1.2 `weights(H [K,B,R,T], csi, ues=, layers=) -> W [K,B',T,L]`; chamada MU `weights(Heff [G,N,T], csi) -> [G,T,N]` | colunas de norma unitária (‖W‖²_F = L) | [antenna](specs/antenna.pt.md) §4.6 | `type1`, `svd`, `zf`, `rzf` |
+| `csi` | `measure(slot, meas: SinrMeasurement[, rng=]) -> None` (v1.1: `rng` = fluxo `"csi"`, se aceito); `available(slot) -> CsiReport` | atraso/periodicidade em slots | [csi_harq_la](specs/csi_harq_la.pt.md) | `ideal` (`delay_slots`, `period_slots`) |
+| `csi_predictor` | `update(ue, t_meas, x[K,F]) -> None`; `predict(ue, t_target) -> [K,F]`; `forget(ue) -> None` | slots; x real (dB/CQI) ou complexo | [csi_prediction](specs/csi_prediction.pt.md) | `none` (contornado por `csi/predictive`) |
+| `link_abstraction` | `effective_sinr(sinr_layer_lin [K,B,L], mask [K,B,L], modcod [K]) -> [K] dB` (nan se vazio); `bler(sinr_eff_db [K], modcod, n_re [K], harq_state=None, *, tbs_bits=None, layers=None) -> [K]`; `decode(p [K], rng) -> ack [K]` | BLER em [0,1], não crescente na SINR | [link_abstraction](specs/link_abstraction.pt.md) | `shannon` (BLER de interrupção, outage) |
+| `link_adaptation` | `rb_estimates(csi, layers) -> RbEstimate`; `select(csi, rbs [U,B], layers) -> mcs [U]`; `sinr_estimate_db(csi, rbs)`; `tbs(mcs, rbs, layers, csi) -> bits [U]`; `modcod(mcs)`; `update(ue, ack, first_tx)` (OLLA); `decide(csi, rbs, layers) -> LaDecision`; opcional `reset_offset(ue)` (v1.1: chamado para UEs que trocam de célula servidora) | bits | [csi_harq_la](specs/csi_harq_la.pt.md), [phy_tables](specs/phy_tables.pt.md) | `shannon` (base: `phy/la_base.py`) |
+| `harq` | `free_process(slot) -> [U]`; `pending_retx(slot) -> RetxList`; `register_tx(slot, ue, proc, tb_id, tbs_bits, payload_bits, mcs, rbs, layers, is_new[, modcod=]) -> proc [K]`; `combine(ue, proc, sinr_eff_db) -> [K] dB`; `feedback(slot, ue, proc, ack) -> HarqEvents` | K1 / RV dentro do componente | [csi_harq_la](specs/csi_harq_la.pt.md) | `none` |
+| `scheduler` | `allocate(ctx: SlotContext) -> Allocation` | | [schedulers](specs/schedulers.pt.md) | `round_robin`, `proportional_fair` (sobre `mac.base.MetricScheduler`) |
+| `traffic` | `arrive(slot, t_s, dt_s, rng)`; `buffer_bits() -> [U]`; `hol_delay_s(t_s)`; `deadline_remaining_s(t_s)`; `qos() -> QosArrays`; `pull(bits [U], slot, tb_id [U]) -> payload [U]`; `delivered(ue, tb_id, bits, slot[, tx_slot=])`; `lost(ue, tb_id, bits, slot, reason)`; `requeue(ue, tb_id, bits, slot)`; `stats() -> {arrived_bits, delivered_bits, dropped_bits, in_flight_bits}` | bits, s | [traffic_qos](specs/traffic_qos.pt.md) | `full_buffer` |
+| `association` | `associate(rsrp_dbm [C,U], sinr_wb_db [C,U] or None, cell_bias_db, rng) -> serving [U]` | dBm por RE | [rrm](specs/rrm.pt.md) | `max_rx_power` |
+| `handover` | `start(serving, rsrp_dbm)`; `step(slot, rsrp_dbm, sinr_serv_db) -> HoEvents`; atributos `serving [U]`, `interrupted [U]` | | [rrm](specs/rrm.pt.md) | `a3` |
+| `metric` | `on_slot(report)`; `summary() -> dict[str, float]` | | [calibration](specs/calibration.pt.md) | `throughput`, `sinr`, `jain` |
+| `observation` | `space(info)`; `observe(ctx, last_report, *, view=None)` (v1.3) | espaço gymnasium de **uma** célula agente; valores em [0,1] | [rl](specs/rl.pt.md) | `ue_features` |
+| `action` | `space(info)`; `mask(ctx, *, view=None)`; `to_scheduler(action, ctx, *, view=None) -> Decision` (v1.3) | veja Mudanças na v1.3 | [rl](specs/rl.pt.md) | `scores` |
+| `reward` | `reward(report, prev, ctx, *, view=None, data=None) -> float` (v1.3) | por célula | [rl](specs/rl.pt.md) | `throughput` |
+| `ul_power_control` | `psd_dbm(pl_db [U]) -> [U]`; `tx_power_dbm(pl_db, n_rb [U]) -> [U]` (NaN se `n_rb = 0`, ≤ P_CMAX); `headroom_db(pl_db, n_rb) -> [U]`; `tpc(ue [K], sinr_db [K])` (v1.4) | dBm por PRB, dBm, dB | [uplink](specs/uplink.pt.md) | `fractional` |
+| `duplex` | `slot_type(slot) -> "D" \| "U" \| "S" \| "F"`; `dl_active(slot)`; `ul_active(slot)` (v1.4) | | [uplink](specs/uplink.pt.md) | `fdd`, `tdd` |
+| `bsr` | `update(slot, buffer_bits [U])`; `known_bits(slot) -> [U]`; `granted(ue [K], bits [K])` (v1.4) | bits (`inf` = sem limite) | [uplink](specs/uplink.pt.md) | `ideal`, `periodic` |
+| `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radianos; `None` = mantém | [ris](specs/ris.pt.md) | `random`, `aligned`, `codebook`, `external` |
+| `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | índices de feixe, `K` = cadeias de RF, `-1` = sem uso | [beam_management](specs/beam_management.pt.md) | `round_robin`, `max_weight`, `external` |
+| `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | PRBs inteiros `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.pt.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
 
 ### `MetricScheduler` (base da maioria dos escalonadores)
 
@@ -230,7 +230,7 @@ mudou.
 ## Mudanças na v1.3
 
 Blocos de construção de aprendizado por reforço (`src/vektorran/rl/`, especificação
-[rl](specs/rl.md)). Todos os acréscimos são opcionais; o motor não mudou.
+[rl](specs/rl.pt.md)). Todos os acréscimos são opcionais; o motor não mudou.
 
 | Área | Acréscimo |
 |---|---|
@@ -248,7 +248,7 @@ Blocos de construção de aprendizado por reforço (`src/vektorran/rl/`, especif
 
 ## Mudanças na v1.4
 
-Enlace de subida (PUSCH), especificação [uplink](specs/uplink.md). Todas as adições são opcionais: um cenário sem
+Enlace de subida (PUSCH), especificação [uplink](specs/uplink.pt.md). Todas as adições são opcionais: um cenário sem
 `link` / `uplink:` simula o DL exatamente como na v1.3 (idêntico bit a bit,
 `tests/test_uplink.py`).
 
@@ -261,7 +261,7 @@ Enlace de subida (PUSCH), especificação [uplink](specs/uplink.md). Todas as ad
 | Relatório de UL | `extra["link"] = "ul"`, `extra["ul_active"]`; `ue`: `tx_power_dbm`, `psd_dbm`, `phr_db` (tipo 1, virtual sem PUSCH), `pathloss_db`, `bsr_bits`; `cell`: `iot_db`. |
 | Tabelas | Tabela MCS 4 = TS 38.214 Tabela 6.1.4.1-1 (PUSCH com transform precoding, q = 2) em `vektorran.phy.tables`; `link_adaptation/olla` aceita `mcs_table: 4`. |
 | Métrica / RL | métrica `uplink` (vazão de UL, eficiência espectral, SINR do PUSCH, distribuições de potência de Tx e de PHR, BLER de UL); observação `ul_ue_features` (`ue_features` + `phr` + `bsr`). |
-| Predição de CSI | tipo `csi_predictor` (`update(ue, t_meas, x)`, `predict(ue, t_target)`, `forget(ue)`; `none`, `last_value`, `linear`, `ar`, `wiener`, `kalman`, `nn`; classe base `vektorran.phy.prediction.CsiPredictorBase`) e o invólucro `csi/predictive` (modelo de CSI base + preditor; `predictor: none` é bit-exato com o modelo base). Contratos `csi_predictor_shapes_deterministic`, `csi_predictor_forget_and_scalar_target`, `csi_predictor_constant_and_fresh`; observação `ue_features_csi`; CLI `vektor csi dataset / train / evaluate`; extra opcional `ml` (PyTorch/ONNX, só para treinamento); cenário de catálogo `3gpp_uma_mobility_pred`. Spec [csi_prediction](specs/csi_prediction.md). |
+| Predição de CSI | tipo `csi_predictor` (`update(ue, t_meas, x)`, `predict(ue, t_target)`, `forget(ue)`; `none`, `last_value`, `linear`, `ar`, `wiener`, `kalman`, `nn`; classe base `vektorran.phy.prediction.CsiPredictorBase`) e o invólucro `csi/predictive` (modelo de CSI base + preditor; `predictor: none` é bit-exato com o modelo base). Contratos `csi_predictor_shapes_deterministic`, `csi_predictor_forget_and_scalar_target`, `csi_predictor_constant_and_fresh`; observação `ue_features_csi`; CLI `vektor csi dataset / train / evaluate`; extra opcional `ml` (PyTorch/ONNX, só para treinamento); cenário de catálogo `3gpp_uma_mobility_pred`. Spec [csi_prediction](specs/csi_prediction.pt.md). |
 
 ## Mudanças na v1.5
 
@@ -308,7 +308,7 @@ bit a bit**.
 
 ## Mudanças na v1.8
 
-Superfícies inteligentes reconfiguráveis (spec [ris](specs/ris.md)). Aditiva: um cenário sem seção `ris:` é executado
+Superfícies inteligentes reconfiguráveis (spec [ris](specs/ris.pt.md)). Aditiva: um cenário sem seção `ris:` é executado
 exatamente como na v1.7 (idêntico bit a bit; nenhum módulo de `vektorran.ris` é importado).
 
 | Área | Adição |
@@ -321,8 +321,8 @@ exatamente como na v1.7 (idêntico bit a bit; nenhum módulo de `vektorran.ris` 
 ## Mudanças na v1.9
 
 Agregação de portadoras, fatiamento de rede e gerenciamento de feixes em FR2 (specs
-[carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
-[beam_management](specs/beam_management.md)). Aditiva: um cenário sem `carriers:`, `slicing:` ou `beam_management:`
+[carrier_aggregation](specs/carrier_aggregation.pt.md), [slicing](specs/slicing.pt.md),
+[beam_management](specs/beam_management.pt.md)). Aditiva: um cenário sem `carriers:`, `slicing:` ou `beam_management:`
 é executado exatamente como na v1.8 (idêntico bit a bit; goldens inalterados). As três seções ainda não podem ser combinadas
 entre si (rejeitado na validação).
 

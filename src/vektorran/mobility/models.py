@@ -191,7 +191,7 @@ class _MobilityBase(Component):
     def mark_large_scale_updated(self, mask: Array) -> None:
         """Zero the distance counter of the UEs whose large scale was refreshed.
 
-        PT-BR: Zera o contador de distância dos UEs cuja grande escala foi atualizada.
+        PT-BR: Zera o contador de distância dos UEs cuja larga escala foi atualizada.
         """
         self.moved_since_ls[np.asarray(mask)] = 0.0
 

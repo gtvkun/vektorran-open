@@ -6,7 +6,7 @@ Todo modelo é um **componente**: uma classe que
 
 1. é subclasse de `vektorran.core.component.Component`;
 2. implementa o Protocol do seu **tipo** (kind) (`vektorran.core.interfaces`, veja
-   [INTERFACES.md](INTERFACES.md), que fixa os formatos de arrays `[C,U,B]` e as unidades);
+   [INTERFACES.md](INTERFACES.pt.md), que fixa os formatos de arrays `[C,U,B]` e as unidades);
 3. declara seus parâmetros em um modelo pydantic aninhado `Params`;
 4. é registrada com `@register(kind, name, summary=..., references=[...], ...)`, que anexa uma
    **ficha** (`ComponentCard`: nome, tipo, resumo, parâmetros, referências, status, versão,
@@ -64,7 +64,7 @@ vetorizado por célula e por RB sobre os UEs elegíveis (com dados, processo HAR
 interrupção por handover), descarta os RBs que excedem o buffer de cada UE (`buffer_aware`) e preenche
 MCS/TBS pela adaptação de enlace configurada. A vazão média `ctx.avg_tput_bps` é mantida pelo
 arcabouço (`mac.tc_slots`). Use `post_allocate(ctx, alloc)` e `observe(report)` para manter
-estado adicional. As assinaturas exatas de cada tipo estão em [INTERFACES.md](INTERFACES.md).
+estado adicional. As assinaturas exatas de cada tipo estão em [INTERFACES.md](INTERFACES.pt.md).
 
 ## `vektor new`
 

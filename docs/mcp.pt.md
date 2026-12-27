@@ -106,7 +106,7 @@ e todo arquivo do workspace como hostil:
    citar componentes do workspace; `extends` de um cenário do workspace que usa plugins é recusado;
    textos de plugins e do workspace são marcados com `"untrusted": true`.
 
-**Laços de projeto com LLM.** `vektor llm evolve-scheduler` / `design-reward` ([spec](specs/llm_design.md))
+**Laços de projeto com LLM.** `vektor llm evolve-scheduler` / `design-reward` ([spec](specs/llm_design.pt.md))
 geram código sem cliente MCP; os candidatos passam pela mesma verificação estática e pelo mesmo sandbox em
 subprocesso, e nunca são importados pelo processo que executa o laço.
 

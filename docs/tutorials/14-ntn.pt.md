@@ -5,7 +5,7 @@ coisas mudam. A perda de percurso é de cerca de 125 dB no centro do feixe e a b
 interferência entre células do reúso 1 é forte: a SINR de geometria mediana é de cerca de −1 dB. E o tempo de ida e
 volta de cerca de 17 ms atrasa todo HARQ-ACK e todo relatório de CSI. Este tutorial executa o cenário do catálogo, confere a
 geometria e a calibração, e mede o custo do atraso na vazão e o efeito da desabilitação do feedback de HARQ. Fundamentos
-e equações estão na [spec](../specs/ntn.md).
+e equações estão na [spec](../specs/ntn.pt.md).
 
 ## 1. Executar o cenário
 

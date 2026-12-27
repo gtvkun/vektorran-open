@@ -31,7 +31,7 @@ estão incluídos (``includes_antenna_gain = False``).
 Controle de complexidade (``fading.md`` §2): apenas as ``top_k_cells`` células mais fortes de cada UE (por potência
 recebida ``links.rx_rb_mw``; a célula servidora ``links.serving_cell`` é sempre incluída, interfaces v1.1)
 recebem um canal detalhado; os demais enlaces mantêm ganho médio 1. A seleção é atualizada quando o estado de
-grande escala muda (``links.version``); enlaces que continuam selecionados mantêm o estado (processos
+larga escala muda (``links.version``); enlaces que continuam selecionados mantêm o estado (processos
 contínuos). Com ``output="auto"`` e menos enlaces detalhados que [C,U], o resultado é o :class:`FadingOutput`
 esparso (``cells``, ``ues``, ``gain[K,B]``), que o motor consome sem um array denso [C,U,B]. Por slot o custo é
 uma multiplicação complexa por senoide (rotação de fasor) mais um GEMM complexo ``a[K,L] @ E[L,B]`` por grupo
@@ -447,7 +447,7 @@ class TdlFading(Component):
             # while the large scale and the serving cells are unchanged (a handover must re-select at once, so
             # that the new serving link is detailed)
             # PT: desvanecimento em bloco opcional: mantém a última saída até passarem N slots desde a última
-            # PT: atualização, mas apenas enquanto a grande escala e as células servidoras não mudam (um handover
+            # PT: atualização, mas apenas enquanto a larga escala e as células servidoras não mudam (um handover
             # PT: precisa re-selecionar na hora, para que o novo enlace servidor seja detalhado)
             if t - self._t < (period - 0.5) * info.slot_duration_s:
                 return self._cache
@@ -474,7 +474,7 @@ class TdlFading(Component):
                     bank.renormalize()
         self._t = t
         # 2. (re)select the detailed links when the large scale changed
-        # PT: 2. (re)seleciona os enlaces detalhados quando a grande escala mudou
+        # PT: 2. (re)seleciona os enlaces detalhados quando a larga escala mudou
         version = getattr(links, "version", None)
         if version != self._version or self._sel_shape != (n_c, n_u) or not self._banks:
             self._select(links, fd_u, t)

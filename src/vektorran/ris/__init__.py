@@ -20,7 +20,7 @@ PT-BR: Superfícies inteligentes reconfiguráveis (RIS), interfaces v1.8 (``docs
   por placa no espaço livre de Tang et al., IEEE TWC 2021, sobre o enlace direto do TR 38.901);
 * :mod:`~vektorran.ris.control` — kind ``ris_control``: ``random``, ``aligned``, ``codebook``, ``external``
   (controlado por agente);
-* :mod:`~vektorran.ris.path` — :class:`RisPath`, o auxiliar do motor (combinação de grande escala, mistura de
+* :mod:`~vektorran.ris.path` — :class:`RisPath`, o auxiliar do motor (combinação de larga escala, mistura de
   pequena escala, reconfiguração em tempo de execução);
 * :mod:`~vektorran.ris.rl_action` — ação de RL ``ris_phase`` (ação de escalonamento + fases da RIS).
 

@@ -58,7 +58,7 @@ class RlComponent(Component):
     def attach(self, sim: Any) -> None:
         """Optional: access to the simulator (large-scale gains for graph observations).
 
-        PT-BR: Opcional: acesso ao simulador (ganhos de grande escala para observações em grafo).
+        PT-BR: Opcional: acesso ao simulador (ganhos de larga escala para observações em grafo).
         """
         self.sim = sim
 

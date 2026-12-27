@@ -14,7 +14,7 @@
 # PT: Benchmark de DRL v1 — buffer cheio, compromisso vazão/justiça (docs/benchmark_drl.md). 7 sites x 3 setores (21
 #  células, wrap-around), 6 UEs por setor (126 UEs), UMa + desvanecimento TDL, 3,5 GHz, 10 MHz a 30 kHz (24 PRB), CQI
 #  periódico atrasado + OLLA + HARQ (de drl_small). O desvanecimento rápido é calculado para as 2 células mais fortes de
-#  cada UE (servidora + principal interferente; as outras contribuem com sua potência de grande escala), para manter o
+#  cada UE (servidora + principal interferente; as outras contribuem com sua potência de larga escala), para manter o
 #  treino viável numa CPU de notebook. O agente escalona a célula 0; as outras 20 células usam proportional fair (a
 #  interferência é realista mas não controlada). Ação: pontuações por UE que modulam o PF, M = PF·exp(2·a_u) (a = 0 é o
 #  PF bit a bit). Observação: features por UE (achatadas) restritas ao que importa com buffers cheios, mais as features

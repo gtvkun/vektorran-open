@@ -53,7 +53,7 @@ class Mobility(Protocol):
     gives the area/wrap offsets.
 
     PT-BR: kind ``mobility`` (``mobility.md``). Apenas movimento horizontal (vel[:,2] = 0). O motor acumula a distância
-    percorrida por UE e atualiza a grande escala de um UE quando ela excede ``simulation.ls_update_distance_m``.
+    percorrida por UE e atualiza a larga escala de um UE quando ela excede ``simulation.ls_update_distance_m``.
     ``self.layout`` (vinculado pelo motor) dá a área/deslocamentos de wrap.
     """
 

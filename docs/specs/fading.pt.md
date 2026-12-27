@@ -14,12 +14,12 @@ Gerar o canal de pequena escala por enlace (célula c, UE u), por RB b e por slo
 | `stochastic_38901` | `H[C,U,R,T,B]` complexo (inclui os diagramas de antena) | MIMO/conformação de feixe realista, calibração completa |
 | `cdl` | `H[C,U,R,T,B]` (CDL-A..E escalado) | nível de enlace (link-level) / estudos controlados |
 | `tdl` | `g[C,U,B]` ganho de potência por RB (SISO) ou `H[C,U,R,T,B]` com correlação i.i.d./Kronecker | **padrão rápido** para escalonadores |
-| `block` | `g[C,U,B]` Rayleigh/Rice em blocos tempo-frequência | máxima velocidade, DRL em grande escala |
-| `none` | `g = 1` | apenas grande escala |
+| `block` | `g[C,U,B]` Rayleigh/Rice em blocos tempo-frequência | máxima velocidade, DRL em larga escala |
+| `none` | `g = 1` | apenas larga escala |
 
 A perda de percurso, o SF e a O2I **não** são aplicados aqui (o passo 12 cabe ao motor). Em `stochastic_38901`/`cdl`, os ganhos de antena
 estão incluídos em H (metadado `includes_antenna_gain=True`); nos modos `tdl`/`block`, não (`False`), e o motor aplica o
-ganho de antena da grande escala.
+ganho de antena da larga escala.
 
 ## 2. Interface
 

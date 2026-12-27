@@ -27,7 +27,7 @@ vektor run 3gpp_uma --slots 300 --set mac.scheduler=round_robin --out results/rr
 ```
 
 `--set` sobrescreve qualquer campo usando caminhos com pontos. `--out` grava `summary.json`,
-`provenance.json` e `results.nc` (veja [analisar resultados](../howto/analyze-results.md)).
+`provenance.json` e `results.nc` (veja [analisar resultados](../howto/analyze-results.pt.md)).
 
 ## 3. Compare escalonadores a partir do Python
 
@@ -73,7 +73,7 @@ Todo simulador criado com `seed=1` sorteia implantação, sombreamento, desvanec
 e decodificação do HARQ a partir de **fluxos aleatórios separados, um por finalidade**. Assim,
 trocar o escalonador não muda o canal que os UEs veem. A diferença entre duas linhas é o efeito
 do escalonador, e não ruído de uma realização diferente. Veja
-[reprodutibilidade](../howto/reproducibility.md).
+[reprodutibilidade](../howto/reproducibility.pt.md).
 
 ## 5. Várias sementes e intervalos de confiança
 
@@ -94,5 +94,5 @@ vektor compare --scenario 3gpp_uma --schedulers round_robin,proportional_fair,ma
 
 ## Próximos passos
 
-* [Tutorial 2](02-extend-scenario.md): crie sua própria variante do `3gpp_uma`.
-* [Tutorial 3](03-new-scheduler.md): acrescente seu próprio escalonador a esta comparação.
+* [Tutorial 2](02-extend-scenario.pt.md): crie sua própria variante do `3gpp_uma`.
+* [Tutorial 3](03-new-scheduler.pt.md): acrescente seu próprio escalonador a esta comparação.

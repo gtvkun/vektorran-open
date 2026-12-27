@@ -4,10 +4,10 @@
 > desenvolve escalonadores baseados em DRL e que o simulador **o pontue** em sementes fixas: (1) métricas de
 > escalonamento, evoluídas no espírito do FunSearch (Romera-Paredes et al., Nature 2024); (2) termos de
 > recompensa para treinamento de DRL, projetados no espírito do Eureka (Ma et al., ICLR 2024). O código gerado só
-> é executado no sandbox em subprocesso do servidor MCP. Dependências: [`llm_mcp.md`](llm_mcp.md) (§3 restrições
-> de código, §4 laços de busca conforme planejados, §5 salvaguardas), [`schedulers.md`](schedulers.md)
-> (escalonadores por métrica, contratos), [`rl.md`](rl.md) (recompensas, avaliação),
-> [modelo de ameaça do MCP](../mcp.md#modelo-de-ameaca).
+> é executado no sandbox em subprocesso do servidor MCP. Dependências: [`llm_mcp.md`](llm_mcp.pt.md) (§3 restrições
+> de código, §4 laços de busca conforme planejados, §5 salvaguardas), [`schedulers.md`](schedulers.pt.md)
+> (escalonadores por métrica, contratos), [`rl.md`](rl.pt.md) (recompensas, avaliação),
+> [modelo de ameaça do MCP](../mcp.pt.md#modelo-de-ameaca).
 
 ## 1. Visão geral
 
@@ -203,7 +203,7 @@ contrário, o comando falha e informa as chaves divergentes. `vektor llm show RU
 Todo código gerado é executado apenas por `vektorran.mcp.sandbox.run_sandboxed` (diretamente ou por meio de
 `run_contracts_sandboxed` / `run_job_sandboxed`); ele nunca é importado pelo processo que executa o laço (o
 processo do laço nunca chama `registry.import_path` sobre um candidato). O modelo de ameaça é o do servidor
-MCP ([docs/mcp.md#modelo-de-ameaca](../mcp.md#modelo-de-ameaca)): o modelo pode sofrer injeção de prompt —
+MCP ([docs/mcp.md#modelo-de-ameaca](../mcp.pt.md#modelo-de-ameaca)): o modelo pode sofrer injeção de prompt —
 pelo texto do objetivo, por um arquivo `--env-doc` ou pelas suas próprias saídas anteriores — e todo
 candidato deve ser tratado como código hostil. As camadas são as mesmas: a verificação estática (defesa em profundidade), o
 sandbox em subprocesso (a fronteira: ambiente mínimo sem chaves, tempo-limite, limites de CPU/memória, Job Object

@@ -5,7 +5,7 @@ de cerca de 30 km/h o relatório já não descreve o desvanecimento no instante 
 transmissão sobe muito acima do alvo de 10 %. Este tutorial encaixa um **preditor de CSI** entre o relatório e o seu uso.
 Ele cobre quatro passos: gerar um conjunto de dados, treinar um GRU / Transformer, medir o erro de predição contra o horizonte e
 medir o efeito em nível de sistema sobre BLER e vazão, com OLLA ligado e desligado. Fundamentos e equações estão na
-[spec](../specs/csi_prediction.md).
+[spec](../specs/csi_prediction.pt.md).
 
 Script: `examples/12_csi_prediction.py` (`--quick` leva ~2 min). Os números abaixo vêm do estudo completo
 (21 setores, 84 UEs, 2000 slots, 2 processos, cerca de 40 min no total).

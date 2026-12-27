@@ -35,7 +35,7 @@ Todas as CCs compartilham a instância de tráfego do motor: um buffer por UE (u
 §6), então dados escalonados em qualquer CC drenam a mesma fila e são contados uma vez. O caminho se liga a cinco
 pontos do motor:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`update_large_scale` recalcula a perda de percurso
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`update_large_scale` recalcula a perda de percurso
    das colunas de UE atualizadas na frequência da CC; geometria, estado LOS, sombreamento e ganho de antena são os
    da PCell (CCs co-localizadas; TR 38.901 §7.6.5, ver a especificação);
 2. **mudança de célula servidora** (``Simulator._on_serving_change``): :meth:`on_serving_change` esvazia as
@@ -210,7 +210,7 @@ class CarrierAggregationPath:
             self.carriers.append(self._build(i + 1, cc_cfg, avg0, p_cell))
         if cfg.power_split == "shared":
             # one power budget per cell: the PCell keeps the share BW_0/ΣBW (set before the first large-scale update)
-            # PT: um orçamento de potência por célula: a PCell fica com a fração BW_0/ΣBW (antes da 1ª grande escala)
+            # PT: um orçamento de potência por célula: a PCell fica com a fração BW_0/ΣBW (antes da 1ª larga escala)
             sim.cells.tx_power_dbm = p_cell + self.power_offset_db[0]
 
     # ------------------------------------------------------------------ construction / construção
@@ -301,7 +301,7 @@ class CarrierAggregationPath:
         """
         return {f"carriers.secondary[{cc.index - 1}].{f}": c for cc in self.carriers for f, c in cc.components.items()}
 
-    # ------------------------------------------------------------------ large scale / grande escala
+    # ------------------------------------------------------------------ large scale / larga escala
     def update_large_scale(self, cols: np.ndarray) -> None:
         """Pathloss and received power of the UE columns ``cols`` on every SCell, at the CC frequency.
 

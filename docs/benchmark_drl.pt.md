@@ -3,7 +3,7 @@
 > Duas versões: **v1** (seções 1–3, discussão, custo, arquivos: inalteradas, reproduzidas por
 > `run_all.py`) e **[v2](#benchmark-v2)**: um protocolo de referência (recompensa recalibrada,
 > escala de ação menor) só com resultados das referências. **Traga o seu próprio agente**:
-> construa-o com [Criar seu escalonador DRL do zero](tutorials/10-drl-from-scratch.md) e
+> construa-o com [Criar seu escalonador DRL do zero](tutorials/10-drl-from-scratch.pt.md) e
 > avalie-o com `vektor rl evaluate <modelo> --bench <nome>`.
 
 Esta página é o resultado de referência para escalonadores com aprendizado por reforço profundo
@@ -289,7 +289,7 @@ puladas (`--force` as refaz).
 O v2 é um **protocolo de referência com resultados das referências: traga o seu próprio
 agente.** O VektorRAN não distribui agentes treinados para ele. Você desenvolve seu escalonador
 com o kit de ferramentas (`vektor new drl-scheduler`, ver
-[Criar seu escalonador DRL do zero](tutorials/10-drl-from-scratch.md)) e o compara com as
+[Criar seu escalonador DRL do zero](tutorials/10-drl-from-scratch.pt.md)) e o compara com as
 referências abaixo nas mesmas sementes de avaliação:
 
 ```bash

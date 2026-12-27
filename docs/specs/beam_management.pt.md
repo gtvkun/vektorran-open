@@ -3,8 +3,8 @@
 > Kind: `beam_scheduler` (novo). Seção de cenário: `beam_management:`. Ação de RL: `beam_select`, observação: `beam_features`.
 > Módulos: `beam/codebook.py`, `beam/scheduler.py`, `beam/path.py`, `beam/rl_action.py`, `beam/rl_observation.py`,
 > `testing/contracts/beam.py`. Cenário do catálogo: `3gpp_umi_fr2`.
-> Dependências: [antenna](antenna.md) (painel TR 38.901, LCS/GCS), [pathloss_los](pathloss_los.md),
-> [fading](fading.md), [schedulers](schedulers.md), [csi_harq_la](csi_harq_la.md), [rrm](rrm.md), [rl](rl.md).
+> Dependências: [antenna](antenna.pt.md) (painel TR 38.901, LCS/GCS), [pathloss_los](pathloss_los.pt.md),
+> [fading](fading.pt.md), [schedulers](schedulers.pt.md), [csi_harq_la](csi_harq_la.pt.md), [rrm](rrm.pt.md), [rl](rl.pt.md).
 > Clean-room: 3GPP TS 38.213, TS 38.214, TS 38.215, TS 38.321, TS 38.331, TS 38.133, TR 38.901 e os artigos do
 > §12.
 
@@ -63,8 +63,8 @@ e o ganho do feixe `b` na direção de um enlace com direção LCS `(θ', φ')` 
 
 em que `A'_dB` é o diagrama do elemento da Tabela 7.3-1. Na sua própria direção, um feixe tem o ganho em forma fechada
 `A'_dB(θ_b, φ_b) + 10 log10 E'`, p.ex. 8 dBi + 15,05 dB para os 4×8 elementos co-polarizados de um painel 4×8×2. A
-direção de um enlace é a direção geométrica (LOS) da BS ao UE, a mesma usada no ganho de antena de grande escala do motor
-(ver [antenna](antenna.md)); orientação, downtilt mecânico e `extra_downtilt_deg` são aplicados pela rotação do LCS.
+direção de um enlace é a direção geométrica (LOS) da BS ao UE, a mesma usada no ganho de antena de larga escala do motor
+(ver [antenna](antenna.pt.md)); orientação, downtilt mecânico e `extra_downtilt_deg` são aplicados pela rotação do LCS.
 
 ### 2.2 Feixes do UE (opcional)
 
@@ -74,13 +74,13 @@ isotrópicos tem um **lóbulo traseiro espelhado** (o mesmo ganho para `φ` e `1
 um par ideal de painéis frontal/traseiro. Com `element: tr38901`, o diagrama do elemento da TR 38.901 Tab. 7.3-1
 (relação frente-costas de 30 dB) suprime esse lóbulo; um UE real com vários painéis fica entre os dois. A orientação do UE é
 uniforme em [0°, 360°) (`orientation: random`, TR 38.901 Tab. 7.8-1), 0° (`fixed`) ou a direção do movimento
-(`motion`, atualizada a cada atualização de grande escala do UE; a orientação aleatória é mantida enquanto o UE está
+(`motion`, atualizada a cada atualização de larga escala do UE; a orientação aleatória é mantida enquanto o UE está
 parado). Com `random`/`fixed`, a orientação não muda enquanto o UE se move. A direção de chegada do enlace (c, u) é o
 inverso da direção de partida, `(180° − θ, φ + 180°)`. Sem `ue_beams`, a antena do UE é isotrópica (0 dBi).
 
-### 2.3 Grande escala: melhor par de feixes
+### 2.3 Larga escala: melhor par de feixes
 
-A cada atualização de grande escala, o motor calcula o ganho de cada feixe da BS (e do UE) na direção de cada enlace
+A cada atualização de larga escala, o motor calcula o ganho de cada feixe da BS (e do UE) na direção de cada enlace
 atualizado. O ganho de antena guardado em `links.antenna_gain_db` é o ganho do **melhor** par de feixes,
 `G*(c,u) = max_b G_bs(c,u,b) + max_w G_ue(c,u,w)`. Portanto, o acoplamento, o RSRP e as medições de handover consideram
 o melhor feixe, o que corresponde a uma qualidade de célula derivada do melhor SSB (TS 38.215 §5.1.1 SS-RSRP por
@@ -150,7 +150,7 @@ feixes da célula antiga, são descartados. Esse evento não é contado como tro
 
 A TR 38.901 §7.6.4.1 define o modelo de bloqueio A (uma região de autobloqueio do usuário e K bloqueadores externos,
 cada um atenuando os clusters dentro da sua região angular, 30 dB para o autobloqueio). Esse modelo atua sobre os
-clusters do canal estocástico; como o caminho de grande escala deste simulador não tem clusters, adota-se um modelo
+clusters do canal estocástico; como o caminho de larga escala deste simulador não tem clusters, adota-se um modelo
 simplificado: cada enlace BS–UE (todos os enlaces, ou só os LOS com `links: los`) segue uma cadeia de Markov
 de tempo contínuo de dois estados, bloqueado com taxa `1/mean_unblocked_ms` e desbloqueado com taxa
 `1/mean_blocked_ms`, iniciada na distribuição estacionária `P(bloqueado) = T_b/(T_b + T_u)`. Um enlace bloqueado
@@ -178,7 +178,7 @@ O modelo segue a TS 38.213 V17 §6 e a TS 38.321 V17 §5.17:
    slot). Uma qualidade abaixo de `q_out_db` é uma instância de falha de feixe. `Q_out,LR` é definido como uma taxa
    de erro de bloco de 10 % em um PDCCH hipotético (TS 38.133 §8.5). A SINR em que isso acontece depende do
    receptor: o padrão −8 dB é uma **suposição a confirmar**. É o mesmo valor do `Q_out` de monitoramento do enlace
-   de rádio do modelo de handover ([rrm](rrm.md)).
+   de rádio do modelo de handover ([rrm](rrm.pt.md)).
 2. **Contador e temporizador.** Cada indicação incrementa o `BFI_COUNTER` e (re)inicia o
    `beamFailureDetectionTimer` (`detection_timer` períodos de BFD, RRC `pbfd1 … pbfd10`). Quando o temporizador
    expira sem nova indicação, o contador volta a 0. O temporizador só é verificado nas ocasiões de indicação; quando
@@ -187,7 +187,7 @@ O modelo segue a TS 38.213 V17 §6 e a TS 38.321 V17 §5.17:
 3. **Falha de feixe ou problema de cobertura.** Se o melhor feixe da última medição de L1-RSRP é o feixe servidor,
    nenhum outro feixe da célula pode melhorar o enlace: o evento é contado como *falha de cobertura*
    (`beam_coverage_failure_rate_hz`), o contador é zerado e nenhuma recuperação começa; o enlace fica a cargo do
-   monitoramento do enlace de rádio e do handover ([rrm](rrm.md)). Trata-se de uma escolha de modelagem: na TS 38.321 o
+   monitoramento do enlace de rádio e do handover ([rrm](rrm.pt.md)). Trata-se de uma escolha de modelagem: na TS 38.321 o
    acesso aleatório ainda seria iniciado, no mesmo SSB.
 4. **Recuperação.** Caso contrário, o UE escolhe um feixe candidato: o melhor feixe da sua última medição cujo RSRP
    é pelo menos `candidate_rsrp_dbm` (`rsrp-ThresholdSSB`). O enlace é recuperado `recovery_delay_ms` depois (acesso
@@ -276,7 +276,7 @@ Por slot: `report.ue["serving_beam"]` (−1 durante a recuperação), `report.ue
 
 Vazão, SINR e BLER vêm das métricas usuais.
 
-Custo: os ganhos de feixe exigem `O(C·U·NB·E')` operações em uma atualização de grande escala e memória
+Custo: os ganhos de feixe exigem `O(C·U·NB·E')` operações em uma atualização de larga escala e memória
 `O(C·U·NB)`. Um slot custa `K` avaliações extras de interferência do `RxPower` sem feixes; o escalonamento de feixes
 é vetorizado nas células.
 No `3gpp_umi_fr2` (21 células, 210 UEs, 66 RBs, 32 feixes, saída de desvanecimento esparsa) um slot custa cerca de
@@ -321,7 +321,7 @@ sem candidato; bloqueio de Markov dos enlaces LOS (20 dB, 200 ms a cada 2 s em m
 | verificação | onde | resultado |
 |---|---|---|
 | ganho de pico de todo feixe = ganho do elemento + 10 log10 E' (forma fechada), cada feixe é o melhor na sua direção, mesmo ganho do painel `fixed_beam` | `tests/test_beam_management.py::test_peak_gain_closed_form` | 1e-9 dB |
-| seleção de feixe = argmax de uma busca exaustiva no codebook (API do painel), ganho de grande escala = melhor feixe | `test_selected_beam_is_the_exhaustive_optimum` | exato |
+| seleção de feixe = argmax de uma busca exaustiva no codebook (API do painel), ganho de larga escala = melhor feixe | `test_selected_beam_is_the_exhaustive_optimum` | exato |
 | codebook de um feixe = painel `fixed_beam` sem gerenciamento de feixes | `test_one_beam_codebook_matches_a_fixed_beam_antenna` | rel. 1e-9 |
 | sinal pelo feixe servidor, interferência pelo feixe que cada outra célula aponta | `test_sinr_uses_the_actual_beams` | rel. 1e-9 |
 | restrição analógica com 1 e 2 cadeias de RF; divisão de RBs | `test_analog_constraint_*`, `test_two_rf_chains_*` | passa |

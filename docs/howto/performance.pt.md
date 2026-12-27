@@ -1,7 +1,7 @@
 # Guia: dicas de desempenho
 
 Para o treinamento de DRL (desvanecimento em bloco, `top_k_cells`, N ambientes paralelos e o erro medido), veja
-[Velocidade para treinamento de DRL](../performance.md).
+[Velocidade para treinamento de DRL](../performance.pt.md).
 
 O VektorRAN é vetorizado. Um slot custa um número fixo de operações NumPy sobre arrays de
 tamanho aproximado C × U, U × B ou (enlaces detalhados) × B. Assim, a maior parte do tempo é
@@ -13,12 +13,12 @@ python scripts/bench.py <scenario> --slots 200 [--scheduler NAME] [--record]
 python -m cProfile -o prof.out scripts/bench.py 3gpp_uma --slots 100    # depois: snakeviz prof.out
 ```
 
-Efeito medido dos principais ajustes (mesma máquina das [medições de desempenho](../benchmarks.md),
+Efeito medido dos principais ajustes (mesma máquina das [medições de desempenho](../benchmarks.pt.md),
 em slots/s; quanto maior, melhor):
 
 Medido em um único processo depois das medições do catálogo, com outros processos carregando
 a máquina; por isso, os valores absolutos são menores que os da tabela de
-[medições de desempenho](../benchmarks.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
+[medições de desempenho](../benchmarks.pt.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
 mesma carga). O ruído de medição é de cerca de ±15 %.
 
 | cenário | variante | slots/s | vs. padrão |
