@@ -1,10 +1,10 @@
 # Comparação entre simuladores com o 5G-LENA (DenseA)
 
-Esta página compara o VektorRAN com um simulador sistêmico de código aberto independente, o 5G-LENA (o módulo
+Esta página compara o VektorRAN com um simulador em nível de sistema de código aberto independente, o 5G-LENA (o módulo
 `nr` do ns-3), em um cenário totalmente especificado: o caso de calibração predefinido `DenseA` do exemplo
 `cttc-nr-3gpp-calibration-user` do 5G-LENA (UMa da TR 38.901 em 4 GHz, no estilo da configuração A de Dense Urban
-da ITU-R M.2412). A métrica comparada é a CDF, sobre todos os UEs de todos os drops, da **SINR média de downlink
-por UE**: para todo bloco de transporte (TB) de downlink recebido, a SINR linear média sobre seus RBs de dados
+da ITU-R M.2412). A métrica comparada é a CDF, sobre todos os UEs de todas as realizações (drops), da **SINR média de
+DL por UE**: para todo bloco de transporte (TB) de DL recebido, a SINR linear média sobre seus RBs de dados
 (trace `DlDataSinr` do 5G-LENA), com média linear sobre os TBs do UE, expressa em dB.
 
 **Resposta curta.** Após três mudanças locais no exemplo do 5G-LENA (uma escolha de configuração e dois problemas
@@ -24,11 +24,11 @@ nele (§5.3).
 
 ## 1. Objetivo
 
-A comparação caixa-preta de [Validação](validation.md) §1 usa um simulador de referência cujos dados não podem ser
+A comparação caixa-preta de [Validação](validation.pt.md) §1 usa um simulador de referência cujos dados não podem ser
 redistribuídos. Esta página acrescenta uma comparação que qualquer pessoa pode repetir com ferramentas públicas: o
 5G-LENA é de código aberto, o cenário é um caso predefinido de um de seus exemplos, e todo script usado aqui
 (lado do VektorRAN e executor / exportador do 5G-LENA) está neste repositório. Os dados por UE dos dois
-simuladores estão em `validation/results/cross_sim_5glena/` (ver o README da pasta para a procedência de cada
+simuladores estão em `validation/results/cross_sim_5glena/` (ver o README da pasta para a proveniência de cada
 arquivo).
 
 ## 2. Mapeamento da configuração
@@ -48,14 +48,14 @@ de implementação diferente; **diferente** = modelo diferente.
 | O2I 80 % baixa perda / 20 % alta perda | `o2i_high_loss_ratio: 0.2` (TR 38.901 §7.4.3) | igual |
 | perda de percurso e probabilidade de LOS de UMa da TR 38.901, 4 GHz | `channel.scenario: uma`, `pathloss/los: tr38901` | igual |
 | estado LOS / O2I sorteado por nó de setor do gNB | LOS sorteado por enlace, O2I por UE | parcial |
-| sombreamento ligado | `cellscan` / `mimo_dft`: `lsp_coupled` (parâmetros de grande escala correlacionados); `analog_grid`: `spatial` | parcial |
+| sombreamento ligado | `cellscan` / `mimo_dft`: `lsp_coupled` (parâmetros de larga escala correlacionados); `analog_grid`: `spatial` | parcial |
 | desvanecimento rápido: canal por clusters da TR 38.901 §7.5 com a resposta do arranjo em cada raio | `cellscan` / `mimo_dft`: `stochastic_38901` (mesmo modelo) pelo caminho MIMO, canal reavaliado a cada 5 slots; `analog_grid`: desvanecimento TDL com ganhos de feixe pela direção LOS | igual (`cellscan`, `mimo_dft`) / diferente (`analog_grid`) |
 | velocidade do UE 3 km/h indoor, 30 km/h outdoor | `mobility: linear`, `speed_dist: per_class` | igual |
-| downlink FDD, 10 MHz, numerologia 0 (52 PRB), gNB 41 dBm, figura de ruído do UE 7 dB | `numerology: 0`, `bandwidth_mhz: 10`, `bs_tx_power_dbm: 41`, `ue_noise_figure_db: 7` | igual |
-| figura de ruído do gNB 5 dB | não usada (só downlink) | n/a |
+| DL FDD, 10 MHz, numerologia 0 (52 PRB), gNB 41 dBm, figura de ruído do UE 7 dB | `numerology: 0`, `bandwidth_mhz: 10`, `bs_tx_power_dbm: 41`, `ue_noise_figure_db: 7` | igual |
+| figura de ruído do gNB 5 dB | não usada (só DL) | n/a |
 | gNB: UPA 4 x 8 de polarização única, elemento 3GPP (8 dBi), espaçamento 0,5 λ / 0,8 λ, downtilt 0° | 32 portas de polarização única (`phy.mimo.n_pol: 1`, `n1: 8`, `n2: 4`), desvanecimento com `bs_spacing_h: 0.5`, `bs_spacing_v: 0.8`, `bs_g_max_dbi: 8` | igual |
 | portas do gNB: 2 x 2 (padrão do exemplo, SISO) | 1 x 1 nas execuções comparáveis do 5G-LENA (mudança (b), §4) | ver §4 |
-| busca ideal de feixe CellScan: 32 feixes direcionais (4 zênites x 8 azimutes), maior potência wideband no canal real, atualização a cada 10 ms | `phy.precoder: cellscan_grid` (os mesmos 32 feixes, maior potência wideband no canal real, mantido por 10 slots; recalculado no primeiro escalonamento do UE em cada período) | parcial |
+| busca ideal de feixe CellScan: 32 feixes direcionais (4 zênites x 8 azimutes), maior potência de banda larga no canal real, atualização a cada 10 ms | `phy.precoder: cellscan_grid` (os mesmos 32 feixes, maior potência de banda larga no canal real, mantido por 10 slots; recalculado no primeiro escalonamento do UE em cada período) | parcial |
 | UE: uma antena isotrópica | `carrier.n_rx: 1`, isotrópica | igual |
 | round robin, escalonamento TDMA/OFDMA por símbolo | `mac.scheduler: round_robin`, um feixe por célula por slot | parcial |
 | tráfego: preset `trafficScenario=0`, uma rajada de aplicação de 20 ms por UE (execuções comparáveis) que depois se esvazia; ou tráfego saturado (§4) | `traffic: full_buffer` durante toda a execução | diferente (rajada do preset) / parcial (saturado), §6 |
@@ -76,11 +76,11 @@ variante `analog_grid`).
   normalizados para norma unitária (o 5G-LENA normaliza pelos elementos de uma porta; o fator é comum a sinal e
   interferência e não muda a SINR). Por UE, escolhe-se o feixe com a maior Σ_b ‖H_b w‖² sobre todos os RBs do
   canal real com multipercurso, mantido por 10 ms. As células interferentes transmitem o feixe do UE que escalonam.
-  O CQI (`beam_cqi`) é calculado sobre o melhor feixe da mesma grade, buscado de novo a cada report sobre o canal
+  O CQI (`beam_cqi`) é calculado sobre o melhor feixe da mesma grade, buscado de novo a cada relatório sobre o canal
   branqueado pelo ruído mais interferência, de modo que pode se referir a um feixe diferente do mantido pelo
-  precoder; isso só afeta o MCS (a adaptação de enlace absorve o viés), não a SINR comparada aqui.
+  pré-codificador; isso só afeta o MCS (a adaptação de enlace absorve o viés), não a SINR comparada aqui.
 - `mimo_dft`: o mesmo, com o melhor de 128 feixes DFT 2D sobreamostrados (O1 = O2 = 2) escolhido a cada slot.
-- `analog_grid`: gestão de feixes com 54 feixes fixos cujos ganhos são calculados pela direção LOS geométrica de
+- `analog_grid`: gerenciamento de feixes com 54 feixes fixos cujos ganhos são calculados pela direção LOS geométrica de
   cada enlace sobre desvanecimento TDL SISO (sem espalhamento angular no ganho do feixe).
 
 ## 3. VektorRAN: como executar
@@ -93,16 +93,16 @@ python scripts/cross_sim_5glena.py compare --lena validation/results/cross_sim_5
     --vr validation/results/cross_sim_5glena/vektorran_densea_cellscan.csv --plot cdf.png
 ```
 
-Cada drop simula 1050 slots (1 ms) e descarta os 50 primeiros. O CSV também traz `mean_dl_sinr_20ms_db`, a média
-sobre os 20 primeiros slots medidos, para comparação com janelas curtas do 5G-LENA. Tempo por drop medido numa
-campanha anterior (um processo por drop, 4 em paralelo num notebook de 8 núcleos, sem outra carga): `cellscan`
+Cada realização simula 1050 slots (1 ms) e descarta os 50 primeiros. O CSV também traz `mean_dl_sinr_20ms_db`, a média
+sobre os 20 primeiros slots medidos, para comparação com janelas curtas do 5G-LENA. Tempo por realização medido em uma
+campanha anterior (um processo por realização, 4 em paralelo em um notebook de 8 núcleos, sem outra carga): `cellscan`
 cerca de 635 s, `mimo_dft` cerca de 670 s, `analog_grid` cerca de 28 s. As execuções publicadas aqui dividiram a
 máquina com outros trabalhos, então os tempos nos seus logs são maiores.
 
 ## 4. 5G-LENA: versões, compilação, mudanças locais e execuções
 
 Versões: ns-3.49 com o módulo `nr` na tag `v5.4` (commit d69b728d), compilação Release, no Ubuntu 26.04 sob WSL2.
-O wrapper `./ns3` se recusa a rodar como root, então a compilação usou CMake e Ninja diretamente:
+O wrapper `./ns3` se recusa a executar como root, então a compilação usou CMake e Ninja diretamente:
 
 ```bash
 git clone https://gitlab.com/nsnam/ns-3-dev.git ns-3 && cd ns-3 && git checkout ns-3.49
@@ -124,7 +124,7 @@ python3 scripts/5glena/export_sinr.py out/densea/r*/s.db -o lena.csv
 
 `export_sinr.py` toma, para todo (run, célula, RNTI) da BWP 0, a média linear de `AvgSinr` da tabela `sinr` (uma
 linha por TB recebido) e grava `run, cell, rnti, n_tb, mean_dl_sinr_db`. Uma execução comparável com 20 ms de
-tráfego levou aproximadamente 1500–2000 s por drop (tempo de relógio observado; nenhum log de tempo é versionado).
+tráfego levou aproximadamente 1500–2000 s por realização (tempo de relógio observado; nenhum log de tempo é versionado).
 
 **Variantes de tráfego.** O preset `trafficScenario=0` faz cada UE gerar tráfego por `appGenerationTime` (aqui
 20 ms, a partir de 400–450 ms de execução); depois as células esvaziam seus buffers, então a carga cai com o
@@ -135,13 +135,13 @@ toda célula transmite em quase todo slot (todo UE recebeu pelo menos 219 TBs; a
 `lena_densea_like4like_saturated.csv`).
 
 **Mudanças locais.** Nenhum código ou patch do ns-3 ou do 5G-LENA é distribuído com o VektorRAN (eles são GPL); as
-mudanças abaixo foram feitas numa árvore local e são descritas aqui para que possam ser reproduzidas:
+mudanças abaixo foram feitas em uma árvore local e são descritas aqui para que possam ser reproduzidas:
 
 - **(a) orientação dos setores** (bug na nossa leitura): em
   `examples/3gpp-outdoor-calibration/cttc-nr-3gpp-calibration-utils-v2.cc` o apontamento da antena de cada célula
   é escolhido por `cellId % 3`, mas os dispositivos de gNB são concatenados em blocos por setor (7 células do
   setor 1, depois 7 do setor 2, depois 7 do setor 3). 12 das 21 células apontam a antena na direção errada.
-  Correção: setor = `cellId / cellsPerSector` (o número de células de um bloco de setor). No drop sem
+  Correção: setor = `cellId / cellsPerSector` (o número de células de um bloco de setor). Na realização sem
   modificação, as células corretamente orientadas tinham SINR mediana por UE de 8,1 dB, as mal orientadas
   −12,3 dB (calculado de `lena_densea_asshipped.csv`).
 - **(b) portas de antena do gNB** (escolha de configuração / modelagem): as portas padrão do gNB no DenseA são
@@ -161,8 +161,8 @@ padrões do exemplo.
 
 ## 5. Resultados
 
-SINR média de DL por UE em dB, CDF sobre todos os UEs de todos os drops. 5G-LENA: 8 execuções x 210 UEs (sem
-modificação: 1 execução). VektorRAN: 8 drops x 210 UEs, 1000 slots medidos por drop, na rede cloverleaf
+SINR média de DL por UE em dB, CDF sobre todos os UEs de todas as realizações. 5G-LENA: 8 execuções x 210 UEs (sem
+modificação: 1 execução). VektorRAN: 8 realizações x 210 UEs, 1000 slots medidos por realização, na rede cloverleaf
 (`site_rotation_deg: 30`); UEs nunca escalonados não têm SINR e ficam de fora (VektorRAN `cellscan`: 99 de 1680,
 `mimo_dft`: 42, `analog_grid`: 0). A coluna "média" é a média dos valores por UE em dB.
 
@@ -190,10 +190,10 @@ distribuições idênticas (p < 1e-5) mesmo com D = 0,09: a concordância é qua
 distribuição inteira. Contra a campanha saturada do 5G-LENA a estatística KS é 0,130 para o `cellscan` e 0,099
 para o `mimo_dft` (diferenças na mediana +2,10 / +1,63 dB, no p95 −7,76 / −7,87 dB).
 
-Testes de sensibilidade no `cellscan` (2 drops, sementes 1–2; referência p5/p50/p95 = 4,45 / 21,27 / 38,03 dB):
+Testes de sensibilidade no `cellscan` (2 realizações, sementes 1–2; referência p5/p50/p95 = 4,45 / 21,27 / 38,03 dB):
 modelar as 21 células pelo canal por clusters em vez das 8 mais fortes dá 4,12 / 21,02 / 37,65 dB, e
 `antenna_normalization: mean` em vez de `los` dá 3,81 / 23,99 / 40,30 dB (um deslocamento do centro e da cauda
-superior, não um espalhamento maior). A média sobre os 20 primeiros slots medidos (8 drops) dá
+superior, não um espalhamento maior). A média sobre os 20 primeiros slots medidos (8 realizações) dá
 p5/p50/p95 = 2,99 / 20,32 / 38,09 dB para o `cellscan` e −0,50 / 18,78 / 37,84 dB para o `mimo_dft`, próxima das
 médias de 1000 slots, então a janela curta do 5G-LENA não explica sozinha o espalhamento.
 
@@ -204,10 +204,10 @@ desvanecimento SISO. Neste cenário urbano em FR1 (enlaces NLOS e O2I com espalh
 graus) ele superestima a SINR mediana por UE em 9,9 dB e a média em 7,3 dB em relação ao 5G-LENA, e a mediana em
 8,0 dB / 8,4 dB em relação aos próprios modelos `cellscan` / `mimo_dft` do VektorRAN. O motivo é a interferência: sem
 espalhamento angular, os lóbulos laterais dos feixes interferentes em direção a um UE ficam muito mais profundos
-do que através de um canal com multipercurso. Use o modelo de gestão de feixes (seção `beam_management:`) em
-estudos de procedimentos de feixe no estilo FR2 (varredura, report, falha e recuperação, bloqueio), em que importa o
+do que através de um canal com multipercurso. Use o modelo de gerenciamento de feixes (seção `beam_management:`) em
+estudos de procedimentos de feixe no estilo FR2 (varredura, relatório, falha e recuperação, bloqueio), em que importa o
 comportamento relativo. Para números de SINR, vazão ou capacidade em FR1 com feixes analógicos ou híbridos, use o
-caminho MIMO com desvanecimento `stochastic_38901` e um precoder de feixe (`cellscan_grid` ou `dft_grid`).
+caminho MIMO com desvanecimento `stochastic_38901` e um pré-codificador de feixe (`cellscan_grid` ou `dft_grid`).
 
 ## 6. Diferenças residuais
 
@@ -222,8 +222,8 @@ caminho MIMO com desvanecimento `stochastic_38901` e um precoder de feixe (`cell
   entre setores do mesmo sítio (lóbulo traseiro do elemento 3GPP, lóbulos laterais do arranjo em direção aos outros
   setores) ou para o estado do canal por nó, abaixo.
 - **UEs nunca escalonados.** Com `cellscan`, o VektorRAN nunca escalona 99 dos 1680 UEs (5,9 %; CQI 0 em todo
-  report) e os deixa fora da CDF, enquanto todo UE do 5G-LENA recebeu pelo menos 28 TBs. Esses UEs têm SINR de
-  geometria só com o elemento baixa (mediana −21,3 dB, máximo −9,0 dB, 61 % abaixo de −20 dB), mas a geometria
+  relatório) e os deixa fora da CDF, enquanto todo UE do 5G-LENA recebeu pelo menos 28 TBs. Esses UEs têm SINR de
+  geometria só com o diagrama do elemento baixa (mediana −21,3 dB, máximo −9,0 dB, 61 % abaixo de −20 dB), mas a geometria
   sozinha não decide: UEs escalonados descem até −28,8 dB. A cauda inferior do VektorRAN é, portanto, otimista.
   Retirando os 99 UEs mais baixos do 5G-LENA obtém-se p5 4,07 dB e p50 20,42 dB, contra 3,66 / 21,21 dB do
   VektorRAN.
@@ -234,7 +234,7 @@ caminho MIMO com desvanecimento `stochastic_38901` e um precoder de feixe (`cell
 
 ## 7. Limitações
 
-- Um cenário (DenseA), uma métrica (SINR de downlink). A vazão é gravada nos CSVs mas não comparada, porque os
+- Um cenário (DenseA), uma métrica (SINR de DL). A vazão é gravada nos CSVs mas não comparada, porque os
   modelos de adaptação de enlace e de erro diferem (AMC do 5G-LENA com `NrEesmIrT1`, CQI + OLLA do VektorRAN com
   MIESM) e o tráfego do preset do 5G-LENA não é buffer cheio.
 - O RuralA (e os outros cenários predefinidos) não foi executado.

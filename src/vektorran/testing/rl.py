@@ -23,7 +23,7 @@ extra checks below:
 
 PT-BR: Verificações de contrato para a sua própria observação, recompensa e ação (e para o
 ambiente inteiro). Use-as nos testes de um projeto de escalonador DRL (``vektor new
-drl-scheduler`` gera esses testes). :func:`assert_rl_contracts` roda os contratos genéricos de
+drl-scheduler`` gera esses testes). :func:`assert_rl_contracts` executa os contratos genéricos de
 :mod:`vektorran.testing` para o kind e as verificações extras: observação finita, dentro de
 [0, 1] e com linhas zeradas para posições de preenchimento; recompensa finita e da ordem de 1;
 ação neutra igual ao PF (para ações que declaram ``neutral_is_pf``) e ações aleatórias que mudam

@@ -66,7 +66,7 @@ def test_dl_and_ul_use_one_pipeline_class():
         r = sim.step()
     assert sim._tb.next_tb > 0 and sim.ul.tb.next_tb > 0
     ul = r.extra["ul_report"]
-    for rep in (r, ul):  # shared report fields / PT: campos compartilhados do report
+    for rep in (r, ul):  # shared report fields / PT: campos compartilhados do relatório
         assert {"serving_cell", "n_rb", "ack", "served_bits", "sinr_eff_db", "group", "interrupted"} <= set(rep.ue)
 
 

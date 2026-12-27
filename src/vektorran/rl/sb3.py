@@ -69,7 +69,7 @@ def readable_checkpoint(path: str | Path) -> io.BytesIO:
 
     PT-BR: Cópia em memória do checkpoint SB3 ``path`` cujos membros ``.pth`` usam o formato sequencial do torch
     (``_use_new_zipfile_serialization=False``), carregável por ``cls.load`` em toda versão do PyTorch. Os membros são
-    lidos com ``weights_only=True`` (só tensores e valores simples, como no SB3).
+    lidos com ``weights_only=True`` (apenas tensores e valores simples, como no SB3).
     """
     import torch as th
 
@@ -111,7 +111,7 @@ def load_model(path: str | Path, algo: str | None = None, env: Any = None, **kwa
     # Try the checkpoint as saved first; fall back to the sequential-format copy only when this
     # PyTorch release cannot read the zip members directly. Releases that reject the sequential
     # format under ``weights_only=True`` read the original file.
-    # PT: Tenta primeiro o checkpoint como salvo; só usa a cópia em formato sequencial quando esta
+    # PT: Tenta primeiro o checkpoint como salvo; usa apenas a cópia em formato sequencial quando esta
     # versão do PyTorch não consegue ler os membros do zip. Versões que recusam o formato sequencial
     # com ``weights_only=True`` leem o arquivo original.
     try:
@@ -167,8 +167,8 @@ def seeded_env(env_kwargs: Mapping[str, Any], seeds: Any = range(0, 1000)) -> An
     restored from a post-warm-up snapshot.
 
     PT-BR: ``Monitor(SeedCycle(VektorRanEnv(**env_kwargs)))`` cujos episódios sucessivos usam ``seeds`` (sementes de
-    treino disjuntas das sementes de avaliação 1000+), recomeçando quando acabam. Com um conjunto pequeno de sementes e
-    ``reset_cache=len(seeds)`` em ``env_kwargs`` todo reset após a primeira volta é restaurado de um snapshot
+    treinamento disjuntas das sementes de avaliação 1000+), recomeçando quando acabam. Com um conjunto pequeno de
+    sementes e ``reset_cache=len(seeds)`` em ``env_kwargs`` todo reset após a primeira volta é restaurado de um snapshot
     pós-aquecimento.
     """
     from stable_baselines3.common.monitor import Monitor
@@ -208,7 +208,7 @@ def train(
     training. Call it under ``if __name__ == "__main__":`` on Windows / macOS (``spawn``).
 
     PT-BR: Treina ``algo`` por ``steps`` passos de ambiente; salva ``<out>/<algo>.zip`` (e ``<out>/actor.onnx`` quando
-    ``onnx`` e o extra ``[onnx]`` estão instalados). Devolve ``{"model", "path", "onnx", "seconds"}``.
+    ``onnx`` e o extra ``[onnx]`` estão instalados). Retorna ``{"model", "path", "onnx", "seconds"}``.
     ``n_envs > 1`` coleta experiência de ``n_envs`` ambientes em subprocessos (:func:`vektorran.rl.vec.make_vec_env`,
     backend SB3, ``<out>/monitor.csv``): as sementes ``0..999`` são distribuídas em ordem (o ambiente ``i`` recebe
     ``i, i + N, ...``, sem embaralhar), então os episódios cobrem as mesmas sementes de um ambiente, em outra ordem.
@@ -270,10 +270,10 @@ class NormalizedPolicy:
     also come from :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (same ``npz`` keys).
 
     PT-BR: Um modelo SB3 com normalização de observação fixa ``clip((obs − μ)/√(σ² + ε), ±c)`` (as estatísticas do
-    ``VecNormalize`` congeladas no fim do treino, guardadas em ``obs_norm.npz``). ``predict(obs, deterministic=True)``
-    aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o aceitam
-    (``MaskablePPO``). As estatísticas também podem vir de :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (mesmas
-    chaves no ``npz``).
+    ``VecNormalize`` congeladas no fim do treinamento, guardadas em ``obs_norm.npz``). ``predict(obs,
+    deterministic=True)`` aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o
+    aceitam (``MaskablePPO``). As estatísticas também podem vir de :meth:`vektorran.rl.wrappers.RunningObsNorm.save`
+    (mesmas chaves no ``npz``).
     """
 
     def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,
@@ -346,7 +346,7 @@ def pf_residual_init(model: Any, algo: str | None = None) -> Any:
     PT-BR: Zera a última camada do ator para que a ação determinística inicial seja ``a = 0``.
     Com uma ação cuja neutra reproduz o proportional fair, o agente não treinado *é* o PF e o
     aprendizado começa de um bom escalonador em vez de um aleatório. DDPG/TD3: ator e alvo; SAC:
-    média 0 e desvio inicial pequeno; PPO/A2C: logits pequenos. Devolve ``model``.
+    média 0 e desvio inicial pequeno; PPO/A2C: logits pequenos. Retorna ``model``.
     """
     import torch as th
 

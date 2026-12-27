@@ -26,7 +26,7 @@ from vektorran.gui.backend.common import get_path
 def card_dict(card: registry.ComponentCard) -> dict[str, Any]:
     """JSON-friendly card with params table, availability, lineage and source file.
 
-    PT-BR: Ficha amigável a JSON com tabela de params, disponibilidade, linhagem e arquivo-fonte.
+    PT-BR: Ficha serializável em JSON, com a tabela de parâmetros, a disponibilidade, a linhagem e o arquivo-fonte.
     """
     d = card.to_dict()
     d["ref"] = card.ref
@@ -81,8 +81,8 @@ def list_components(
     """Cards (as dicts) filtered by kind, status and a case-insensitive text query over
     name, summary, description, references and parameter names.
 
-    PT-BR: Fichas (como dicts) filtradas por kind, status e uma consulta de texto sem diferenciar maiúsculas sobre nome,
-    resumo, descrição, referências e nomes de parâmetros.
+    PT-BR: Fichas (como dicts) filtradas por tipo (kind), status e por uma busca textual, sem distinção entre maiúsculas
+    e minúsculas, em nome, resumo, descrição, referências e nomes de parâmetros.
     """
     cards = registry.catalog(kind or None)
     if isinstance(status, str):
@@ -129,8 +129,8 @@ def list_scenarios(workspace: str | Path | None = None) -> list[dict[str, Any]]:
     ``extends``, lineage, path, origin (``catalog`` | ``workspace``) and summary numbers.
     Parsed entries are cached per file (path, mtime, size).
 
-    PT-BR: Cenários do catálogo (+ os ``scenarios/*.yaml`` do workspace): nome, descrição, ``extends``, linhagem,
-    caminho, origem (``catalog`` | ``workspace``) e números de resumo. As entradas interpretadas ficam em cache por
+    PT-BR: Cenários do catálogo (+ os ``scenarios/*.yaml`` da área de trabalho): nome, descrição, ``extends``, linhagem,
+    caminho, origem (``catalog`` | ``workspace``) e valores-resumo. As entradas interpretadas ficam em cache por
     arquivo (caminho, mtime, tamanho).
     """
     out = []
@@ -189,7 +189,7 @@ def _spec_name(spec: Any) -> str:
 def scenario_tree(scenarios: list[dict[str, Any]] | None = None) -> dict[str, list[str]]:
     """``{parent label: [child labels]}`` from the lineage of every scenario (roots under ``""``).
 
-    PT-BR: ``{rótulo do pai: [rótulos dos filhos]}`` a partir da linhagem de todo cenário (raízes sob ``""``).
+    PT-BR: ``{rótulo do pai: [rótulos dos filhos]}`` a partir da linhagem de cada cenário (raízes sob ``""``).
     """
     scenarios = list_scenarios() if scenarios is None else scenarios
     tree: dict[str, list[str]] = {}

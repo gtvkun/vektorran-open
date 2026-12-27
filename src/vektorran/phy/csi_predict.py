@@ -23,23 +23,23 @@ accuracy). ``record`` keeps the delivered reports and the per-slot truth for dat
 
 PT-BR: CSI com predição no instante de uso (``docs/specs/csi_prediction.md`` §3).
 
-``csi/predictive`` envolve qualquer modelo de CSI (``base``, default ``csi/cqi``) e um ``csi_predictor``
-(``predictor``, default ``none``). A cada slot:
+``csi/predictive`` envolve qualquer modelo de CSI (``base``, padrão ``csi/cqi``) e um ``csi_predictor``
+(``predictor``, padrão ``none``). A cada slot:
 
-1. o modelo base entrega o seu report (envelhecido) — ``age_slots`` = slot − slot de medição;
-2. reports medidos num slot novo são passados a ``predictor.update`` como linhas de features (os campos presentes
-   no report, nesta ordem: ``sinr_eff_db``, ``cqi_wb``, ``cqi_sb``, SINR por RB em dB);
+1. o modelo base entrega o seu relatório (envelhecido) — ``age_slots`` = slot − slot de medição;
+2. relatórios medidos num slot novo são passados a ``predictor.update`` como linhas de atributos (os campos presentes
+   no relatório, nesta ordem: ``sinr_eff_db``, ``cqi_wb``, ``cqi_sb``, SINR por RB em dB);
 3. os UEs válidos recebem ``predictor.predict(ue, slot + extra_horizon_slots)``; a previsão é escrita de volta nos
    mesmos campos (CQI arredondado e limitado a 0..15) e a adaptação de enlace a usa sem alteração.
 
-Com ``predictor: none`` o objeto de report do modelo base é devolvido intacto (idêntico bit a bit ao modelo base).
-O :class:`PredictedCsiReport` devolvido também carrega o report original (``reported``) e o horizonte, para
+Com ``predictor: none`` o objeto de relatório do modelo base é retornado intacto (idêntico bit a bit ao modelo base).
+O :class:`PredictedCsiReport` retornado também carrega o relatório original (``reported``) e o horizonte, para
 diagnóstico e observações de RL.
 
-``track_truth`` calcula, a cada slot, o report *fresco* que o UE enviaria se medisse agora (mesmo mapeamento do
-modelo base: :meth:`CqiCsi.report_values`) e acumula o erro de predição da previsão e do report envelhecido
-(:meth:`stats`: NMSE, RMSE, acerto de CQI). ``record`` guarda os reports entregues e a verdade por slot para
-datasets (:meth:`export_record`). Ambos precisam do caminho SISO (SINR por RB de todo UE a cada slot).
+``track_truth`` calcula, a cada slot, o relatório *fresco* que o UE enviaria se medisse agora (mesmo mapeamento do
+modelo base: :meth:`CqiCsi.report_values`) e acumula o erro de predição da previsão e do relatório envelhecido
+(:meth:`stats`: NMSE, RMSE, acerto de CQI). ``record`` guarda os relatórios entregues e a verdade por slot para
+conjuntos de dados (:meth:`export_record`). Ambos precisam do caminho SISO (SINR por RB de todo UE a cada slot).
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = ["FIELDS", "PredictedCsiReport", "PredictiveCsi"]
 
 #: Report fields a predictor can act on (feature order).
-# PT: Campos do report sobre os quais um preditor pode agir (ordem das features).
+# PT: Campos do relatório sobre os quais um preditor pode agir (ordem dos atributos).
 FIELDS: tuple[str, ...] = ("sinr_eff_db", "cqi_wb", "cqi_sb", "sinr_rb_db")
 _DB_FLOOR = 1e-30
 
@@ -78,7 +78,7 @@ class PredictedCsiReport(CsiReport):
     """:class:`CsiReport` with the forecast in its fields plus the original ``reported`` report
     and the prediction ``horizon_slots`` [U] (−1 = not predicted).
 
-    PT-BR: :class:`CsiReport` com a previsão nos seus campos mais o report original ``reported`` e o horizonte de
+    PT-BR: :class:`CsiReport` com a previsão nos seus campos mais o relatório original ``reported`` e o horizonte de
     predição ``horizon_slots`` [U] (−1 = não previsto).
     """
 
@@ -193,7 +193,7 @@ class PredictiveCsi(Component):
     def set_duplex(self, duplex: Any, link: str = "dl") -> None:
         """TDD hook, forwarded to the base CSI model (``csi_harq_la.md`` §4.3).
 
-        PT-BR: Hook de TDD, repassado ao modelo de CSI base (``csi_harq_la.md`` §4.3).
+        PT-BR: Gancho de TDD, repassado ao modelo de CSI base (``csi_harq_la.md`` §4.3).
         """
         fn = getattr(self.base, "set_duplex", None)
         if callable(fn):
@@ -239,7 +239,7 @@ class PredictiveCsi(Component):
     def feature_names(self) -> list[str]:
         """Column names of the feature matrix (``cqi_sb[3]``, ``sinr_rb_db[0]``...).
 
-        PT-BR: Nomes das colunas da matriz de features (``cqi_sb[3]``, ``sinr_rb_db[0]``...).
+        PT-BR: Nomes das colunas da matriz de atributos (``cqi_sb[3]``, ``sinr_rb_db[0]``...).
         """
         out: list[str] = []
         for f, a, b in self._layout or []:
@@ -269,7 +269,7 @@ class PredictiveCsi(Component):
     def truth_features(self) -> np.ndarray | None:
         """Features [U,F] of the fresh report from this slot's measurement (None if unknown).
 
-        PT-BR: Features [U,F] do report fresco a partir da medição deste slot (None se desconhecida).
+        PT-BR: Atributos [U,F] do relatório fresco a partir da medição deste slot (None se desconhecida).
         """
         if self._s_now is None or self._layout is None:
             return None
@@ -386,9 +386,9 @@ class PredictiveCsi(Component):
         fresh report), ``nmse_db_*``, ``rmse_*``, ``bias_*``; wideband CQI exact-match and
         over-estimation rates ``cqi_acc_*`` / ``cqi_over_*``.
 
-        PT-BR: Estatísticas de erro de predição (``track_truth``), report envelhecido (``*_rep``) vs previsão
-        (``*_pred``): por campo ``nmse_*`` = Σ(x̂−x)² / Σ(x − x̄_u)² (x̄_u = média por UE do report fresco),
-        ``nmse_db_*``, ``rmse_*``, ``bias_*``; taxas de acerto exato e de superestimação do CQI wideband
+        PT-BR: Estatísticas de erro de predição (``track_truth``), relatório envelhecido (``*_rep``) vs previsão
+        (``*_pred``): por campo ``nmse_*`` = Σ(x̂−x)² / Σ(x − x̄_u)² (x̄_u = média por UE do relatório fresco),
+        ``nmse_db_*``, ``rmse_*``, ``bias_*``; taxas de acerto exato e de superestimação do CQI de banda larga
         ``cqi_acc_*`` / ``cqi_over_*``.
         """
         st = self._stats
@@ -416,7 +416,7 @@ class PredictiveCsi(Component):
         """Recorded reports and truth (``record``): ``ev_slot`` / ``ev_ue`` / ``ev_t_meas`` [E],
         ``ev_x`` [E,F], ``truth`` [T,U,F], ``truth_valid`` [T,U], ``truth_slot`` [T], ``features`` (names).
 
-        PT-BR: Reports e verdade gravados (``record``): ``ev_slot`` / ``ev_ue`` / ``ev_t_meas`` [E], ``ev_x`` [E,F],
+        PT-BR: Relatórios e verdade gravados (``record``): ``ev_slot`` / ``ev_ue`` / ``ev_t_meas`` [E], ``ev_x`` [E,F],
         ``truth`` [T,U,F], ``truth_valid`` [T,U], ``truth_slot`` [T], ``features`` (nomes).
         """
         ev = self._events

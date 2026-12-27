@@ -29,7 +29,7 @@ PT-BR: Configuração de cenário tipada e herdável.
 
 Um cenário é um arquivo YAML validado por :class:`ScenarioConfig`. As seções que escolhem um componente usam
 ``{name: <nome registrado>, params: {...}}`` (ou a forma curta ``<name>``); os ``params`` são validados contra o
-modelo ``Params`` do componente, e a config resolvida contém todo parâmetro com o seu default.
+modelo ``Params`` do componente, e a config resolvida contém todo parâmetro com o seu valor padrão.
 
 Herança (``extends``): ``extends: minimal`` (ou uma lista, mesclada da esquerda para a direita) carrega primeiro
 o cenário base — procurado como caminho relativo ao arquivo atual, nos caminhos de busca e depois no catálogo
@@ -42,7 +42,7 @@ embutido ``vektorran/catalog/<name>.yaml`` — e mescla profundamente o filho po
 * a cadeia é registrada em ``ScenarioConfig.lineage`` (base primeiro).
 
 Plugins e confiança: validar um :class:`ScenarioConfig` nunca importa nem executa código. :func:`load_scenario`
-importa as entradas de ``plugins:`` *antes* da validação conforme ``allow_plugins``: por padrão só nomes de módulo e
+importa as entradas de ``plugins:`` *antes* da validação conforme ``allow_plugins``: por padrão apenas nomes de módulo e
 arquivos ``.py`` dentro da pasta do arquivo de cenário que os lista (``True`` confia em tudo, ``False`` em nada).
 Um arquivo de cenário é código: carregue arquivos de terceiros com ``allow_plugins=False``.
 """
@@ -180,7 +180,7 @@ class SimulationConfig(_Section):
         resolved config / provenance reloads); it must match the numerology.
 
         PT-BR: Aceita o ``slot_duration_s`` derivado escrito por :meth:`ScenarioConfig.resolved` (para que uma config
-        resolvida / proveniência possa ser recarregada); ele deve bater com a numerologia.
+        resolvida / proveniência possa ser recarregada); ele deve ser coerente com a numerologia.
         """
         given = None
         if isinstance(data, Mapping) and "slot_duration_s" in data:
@@ -250,7 +250,7 @@ def is_mimo(mode: str, n_tx: int, n_rx: int, max_layers: int) -> bool:
     ``max_layers > 1`` or more than one antenna). Lives here so that a SISO run never imports the
     MIMO physics (:mod:`vektorran.phy.mimo_path` re-exports it).
 
-    PT-BR: Se o motor roda o caminho MIMO (``phy.mimo.mode``: ``mimo``, ``siso`` ou ``auto`` = ``max_layers > 1`` ou
+    PT-BR: Se o motor executa o caminho MIMO (``phy.mimo.mode``: ``mimo``, ``siso`` ou ``auto`` = ``max_layers > 1`` ou
     mais de uma antena). Fica aqui para que uma execução SISO nunca importe a física MIMO
     (:mod:`vektorran.phy.mimo_path` o reexporta).
     """
@@ -347,11 +347,11 @@ class UplinkConfig(_Section):
     (``mac.scheduler``, ``traffic``, ``phy.harq``, ``phy.link_adaptation``,
     ``phy.link_abstraction``), with ``link: both`` a separate instance with the same spec.
 
-    PT-BR: Seção de uplink (PUSCH) (interfaces v1.4, ``docs/specs/uplink.md``). Só é lida quando ``link`` é ``ul``
-    ou ``both`` (ou quando se quer um ``duplex`` TDD numa execução DL). Seções de componente deixadas em ``None``
-    reusam a escolha do downlink: com ``link: ul`` a *mesma* instância (``mac.scheduler``, ``traffic``,
-    ``phy.harq``, ``phy.link_adaptation``, ``phy.link_abstraction``), com ``link: both`` uma instância separada
-    com a mesma spec.
+    PT-BR: Seção do enlace de subida (UL, PUSCH; interfaces v1.4, ``docs/specs/uplink.md``). É lida apenas quando
+    ``link`` é ``ul`` ou ``both`` (ou quando se quer um ``duplex`` TDD numa execução DL). Seções de componente deixadas
+    em ``None`` reusam a escolha do enlace de descida (DL): com ``link: ul`` a *mesma* instância (``mac.scheduler``,
+    ``traffic``, ``phy.harq``, ``phy.link_adaptation``, ``phy.link_abstraction``), com ``link: both`` uma instância
+    separada com a mesma especificação.
     """
 
     duplex: ComponentSpec = _spec("fdd")
@@ -382,8 +382,8 @@ class UplinkConfig(_Section):
         """A component section given only as ``{params: ...}`` (e.g. a dotted override) keeps the
         default component name.
 
-        PT-BR: Uma seção de componente dada só como ``{params: ...}`` (p.ex. uma substituição pontuada) mantém o nome
-        do componente default.
+        PT-BR: Uma seção de componente dada apenas como ``{params: ...}`` (p.ex. uma substituição pontuada) mantém o
+        nome do componente padrão.
         """
         if isinstance(data, Mapping):
             data = dict(data)
@@ -447,7 +447,7 @@ class RisConfig(_Section):
     unchanged (bit-exact) path.
 
     PT-BR: Seção RIS (interfaces v1.8, ``docs/specs/ris.md``): painéis, política de controle de fase (kind
-    ``ris_control``) e o modelo do caminho em cascata. ``None`` (padrão) = sem RIS: o motor roda o caminho
+    ``ris_control``) e o modelo do caminho em cascata. ``None`` (padrão) = sem RIS: o motor executa o caminho
     inalterado (idêntico bit a bit).
     """
 
@@ -552,7 +552,7 @@ class UeBeamConfig(_Section):
 class BeamReportConfig(_Section):
     """L1-RSRP beam reporting (TS 38.214 §5.2.1.4, ``beam_management.md`` §3.2).
 
-    PT-BR: Report de feixe por L1-RSRP (TS 38.214 §5.2.1.4, ``beam_management.md`` §3.2).
+    PT-BR: Relatório de feixe por L1-RSRP (TS 38.214 §5.2.1.4, ``beam_management.md`` §3.2).
     """
 
     period_slots: int = Field(40, ge=1, description="Periodic report periodicity (slots).")
@@ -620,8 +620,8 @@ class BeamManagementConfig(_Section):
     """Analog beamforming and beam management (FR2, ``docs/specs/beam_management.md``). ``None`` (default) =
     no beam management: the engine runs the unchanged (bit-exact) path.
 
-    PT-BR: Beamforming analógico e gestão de feixes (FR2, ``docs/specs/beam_management.md``). ``None`` (padrão) =
-    sem gestão de feixes: o motor roda o caminho inalterado (idêntico bit a bit).
+    PT-BR: Conformação de feixe analógica e gerenciamento de feixes (FR2, ``docs/specs/beam_management.md``). ``None``
+    (padrão) = sem gerenciamento de feixes: o motor executa o caminho inalterado (idêntico bit a bit).
     """
 
     codebook: BeamCodebookConfig = Field(default_factory=BeamCodebookConfig)
@@ -681,7 +681,7 @@ class BeamManagementConfig(_Section):
 SLICE_SST: dict[str, int] = {"eMBB": 1, "URLLC": 2, "MIoT": 3, "mMTC": 3, "V2X": 4, "HMTC": 5}
 
 #: Allowed slice names (they become KPI keys ``slice_<name>_...``).
-# PT: Nomes de fatia permitidos (viram chaves de KPI ``slice_<nome>_...``).
+# PT: Nomes de fatia permitidos (se tornam chaves de KPI ``slice_<nome>_...``).
 SLICE_NAME_PATTERN = r"^[A-Za-z0-9_-]+$"
 
 
@@ -701,7 +701,7 @@ class SliceConfig(_Section):
     Mapeamento de UEs, maior precedência primeiro: ``ues`` (índices globais de UE), ``groups`` (grupos de tráfego
     de um modelo de tráfego ``mix``, por nome ou índice), ``five_qi``; UEs sem fatia vão para ``slicing.default_slice``
     (padrão: a primeira fatia sem mapeamento, senão a primeira). Uma chave dada como lista vazia (``ues: []``) é um
-    mapeamento explícito que não casa com nenhum UE (uma fatia vazia), não "sem mapeamento".
+    mapeamento explícito que não corresponde a nenhum UE (uma fatia vazia), não "sem mapeamento".
     """
 
     name: str = Field(..., min_length=1, pattern=SLICE_NAME_PATTERN, description="Slice name (unique, [A-Za-z0-9_-]).")
@@ -794,7 +794,7 @@ class SlicingConfig(_Section):
 
     PT-BR: Seção de fatiamento da RAN (``docs/specs/slicing.md``): as fatias, o alocador de PRBs entre fatias
     (kind ``slice_allocator``) e o seu período de decisão. ``None`` (padrão) = sem fatiamento: o escalonador
-    configurado roda inalterado (idêntico bit a bit). Quando definida, o motor envolve o escalonador em
+    configurado é executado inalterado (idêntico bit a bit). Quando definida, o motor envolve o escalonador em
     ``scheduler/sliced``: uma instância do escalonador intra-fatia por fatia dentro do orçamento de PRBs da fatia.
 
     Verificações: nomes únicos, ``default_slice`` conhecida, ``Σ min_ratio``, ``Σ dedicated_ratio`` e ``Σ share`` ≤ 1,
@@ -903,7 +903,7 @@ class ComponentCarrierConfig(_Section):
     PT-BR: Uma portadora componente secundária (SCell) da seção ``carriers:``
     (``docs/specs/carrier_aggregation.md`` §3). Ela é co-localizada com a PCell (mesmos sítios, setores e antenas,
     cenários 1/2 do Anexo J da TS 36.300); a perda de percurso usa ``fc_ghz``. Seções de componente deixadas em
-    ``None`` usam a escolha da PCell (uma instância *nova* com a mesma spec).
+    ``None`` usam a escolha da PCell (uma instância *nova* com a mesma especificação).
     """
 
     name: str | None = Field(None, description="Label of the CC (default: scell<k>).")
@@ -937,7 +937,7 @@ class CarrierAggregationConfig(_Section):
 
     PT-BR: Seção de agregação de portadoras (``docs/specs/carrier_aggregation.md``). As seções base ``carrier:`` /
     ``phy:`` / ``mac:`` são a PCell (CC 0); ``secondary`` lista as SCells. ``None`` (padrão) = portadora única: o
-    motor roda o caminho inalterado (idêntico bit a bit).
+    motor executa o caminho inalterado (idêntico bit a bit).
     """
 
     secondary: list[ComponentCarrierConfig] = Field(
@@ -1001,7 +1001,7 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     ("rrm.association", "association"),
     ("rrm.handover", "handover"),
     # v1.4 uplink (only when ScenarioConfig.uplink is set)
-    # PT: v1.4 uplink (só quando ScenarioConfig.uplink está definido)
+    # PT: v1.4 UL (apenas quando ScenarioConfig.uplink está definido)
     ("uplink.duplex", "duplex"),
     ("uplink.power_control", "ul_power_control"),
     ("uplink.bsr", "bsr"),
@@ -1014,10 +1014,10 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     # v1.8 RIS (only when ScenarioConfig.ris is set) / PT: v1.8 RIS (só quando ScenarioConfig.ris está definido)
     ("ris.control", "ris_control"),
     # beam management (only when ScenarioConfig.beam_management is set)
-    # PT: gestão de feixes (só quando ScenarioConfig.beam_management está definido)
+    # PT: gerenciamento de feixes (apenas quando ScenarioConfig.beam_management está definido)
     ("beam_management.scheduler", "beam_scheduler"),
     # RAN slicing (only when ScenarioConfig.slicing is set)
-    # PT: fatiamento da RAN (só quando ScenarioConfig.slicing está definido)
+    # PT: fatiamento da RAN (apenas quando ScenarioConfig.slicing está definido)
     ("slicing.allocator", "slice_allocator"),
 )
 
@@ -1154,8 +1154,8 @@ class ScenarioConfig(_Section):
         slots); nomes únicos; nenhuma dupla de CCs (PCell incluída) cujos canais ``[fc − BW/2, fc + BW/2]`` se
         sobreponham (adjacentes são permitidos); ``n_rb`` derivado do, ou no máximo o, N_RB da Tabela 5.3.2-1 da
         TS 38.101-1/-2 (uma banda/SCS fora da tabela gera aviso e é limitada por ``⌊BW/(12·SCS)⌋``);
-        ``bs_tx_power_dbm`` só com ``power_split: per_cc``; um aviso quando ``max_ccs_per_ue`` deixa SCells sem uso;
-        specs de componente válidas.
+        ``bs_tx_power_dbm`` apenas com ``power_split: per_cc``; um aviso quando ``max_ccs_per_ue`` deixa SCells sem uso;
+        especificações de componente válidas.
         """
         mu = int(self.simulation.numerology or 0)
         scs = float(self.simulation.scs_khz or 15)
@@ -1258,7 +1258,7 @@ class ScenarioConfig(_Section):
         d = self.model_dump(mode="json")
         d["simulation"]["slot_duration_s"] = self.slot_duration_s
         if d.get("link") == "dl" and d.get("uplink") is None:  # v1.4 keys only when used
-            # PT: chaves da v1.4 só quando usadas
+            # PT: chaves da v1.4 apenas quando usadas
             d.pop("link", None)
             d.pop("uplink", None)
         if d.get("ris") is None:  # v1.8 key only when used / PT: chave da v1.8 só quando usada
@@ -1402,7 +1402,7 @@ def find_scenario(
       ``minimal.yaml`` perdido no CWD nunca esconde o catálogo; use ``./minimal.yaml`` para escolhê-lo
       explicitamente.
 
-    ``skip`` (o arquivo que declara ``extends``) nunca é devolvido, então ``my/minimal.yaml`` pode estender o
+    ``skip`` (o arquivo que declara ``extends``) nunca é retornado, então ``my/minimal.yaml`` pode estender o
     ``minimal`` do catálogo.
     """
     ref_s = str(ref)
@@ -1448,9 +1448,9 @@ def load_raw(
     Nothing is imported here: ``plugins`` entries are only resolved (relative to the file that
     declares them). ``_origins`` (internal) receives ``{entry: declaring file}``.
 
-    PT-BR: Carrega um arquivo de cenário com a sua cadeia ``extends`` mesclada; devolve ``(raw, lineage)``.
+    PT-BR: Carrega um arquivo de cenário com a sua cadeia ``extends`` mesclada; retorna ``(raw, lineage)``.
 
-    Nada é importado aqui: as entradas de ``plugins`` só são resolvidas (em relação ao arquivo que as declara).
+    Nada é importado aqui: as entradas de ``plugins`` apenas são resolvidas (em relação ao arquivo que as declara).
     ``_origins`` (interno) recebe ``{entrada: arquivo que a declara}``.
     """
     search_paths = list(search_paths)
@@ -1504,7 +1504,7 @@ def _is_file_plugin(entry: str) -> bool:
 #: (import nothing), ``"local"``/``None`` (default: only entries declared by a scenario *file*
 #: that are module names or ``.py`` files inside that file's folder).
 # PT: valores de ``allow_plugins`` de :func:`load_scenario`: ``True`` (importa toda entrada), ``False`` (não importa
-# PT: nada), ``"local"``/``None`` (padrão: só entradas declaradas por um *arquivo* de cenário que sejam nomes de
+# PT: nada), ``"local"``/``None`` (padrão: apenas entradas declaradas por um *arquivo* de cenário que sejam nomes de
 # PT: módulo ou arquivos ``.py`` dentro da pasta desse arquivo).
 PluginPolicy = bool | Literal["local"] | None
 
@@ -1634,9 +1634,9 @@ def load_scenario(
 
     * ``None`` (padrão): ``"local"``, ou ``True`` quando ``$VEKTORRAN_ALLOW_PLUGINS=1`` (``--allow-plugins`` na CLI).
     * ``"local"``: entradas declaradas por um *arquivo* de cenário que sejam nomes de módulo ou arquivos ``.py``
-      dentro da pasta desse arquivo — o layout do ``vektor new`` e dos tutoriais. Entradas que vêm só de um dict,
+      dentro da pasta desse arquivo — o layout do ``vektor new`` e dos tutoriais. Entradas que vêm apenas de um dict,
       e arquivos fora da pasta, são ignorados.
-    * ``True``: toda entrada (use para arquivos em que você confia; ``--allow-plugins`` na CLI).
+    * ``True``: toda entrada (use para arquivos confiáveis; ``--allow-plugins`` na CLI).
     * ``False``: nada (entrada não confiável, p.ex. o servidor MCP).
 
     Plugins ignorados que já foram importados neste processo (p.ex. com ``--plugin``) continuam funcionando. Se

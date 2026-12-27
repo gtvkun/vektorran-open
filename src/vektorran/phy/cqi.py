@@ -46,7 +46,7 @@ def default_bler_target(cqi_table: int) -> float:
 def default_subband_size(n_rb: int) -> int | None:
     """Smaller sub-band size of TS 38.214 Tab. 5.2.1.4-2 (None below 24 PRB: wideband only).
 
-    PT-BR: Menor tamanho de sub-banda da TS 38.214 Tab. 5.2.1.4-2 (None abaixo de 24 PRB: só wideband).
+    PT-BR: Menor tamanho de sub-banda da TS 38.214 Tab. 5.2.1.4-2 (None abaixo de 24 PRB: apenas banda larga).
     """
     if n_rb < 24:
         return None
@@ -166,8 +166,8 @@ class CqiMapper:
         """Wideband CQI [U], sub-band CQI [U,S] (None if ``subband_size`` is None) and the
         wideband effective SINR [U,15] [dB] of a per-RB SINR matrix [U,B] (linear).
 
-        PT-BR: CQI wideband [U], CQI de sub-banda [U,S] (None se ``subband_size`` for None) e a SINR efetiva wideband
-        [U,15] [dB] de uma matriz de SINR por RB [U,B] (linear).
+        PT-BR: CQI de banda larga [U], CQI de sub-banda [U,S] (None se ``subband_size`` for None) e a SINR efetiva de
+        banda larga [U,15] [dB] de uma matriz de SINR por RB [U,B] (linear).
         """
         s = np.maximum(np.asarray(sinr_lin, dtype=np.float64), 0.0)
         n_u, n_b = s.shape
@@ -180,7 +180,7 @@ class CqiMapper:
         n_s = size.size
         rows_sb = (np.arange(n_u)[:, None] * n_s + sb[None, :]).reshape(-1)
         # one pass over the values for the wideband and the sub-band groups
-        # PT: uma passada sobre os valores para os grupos wideband e de sub-banda
+        # PT: uma passada sobre os valores para os grupos de banda larga e de sub-banda
         eff_wb, eff_sb = self._effective_db_multi(vals, [(rows_wb, n_u), (rows_sb, n_u * n_s)])
         cqi_wb = self._cqi_from_eff(eff_wb, np.full(n_u, n_b))
         cqi_sb = self._cqi_from_eff(eff_sb, np.tile(size, n_u))

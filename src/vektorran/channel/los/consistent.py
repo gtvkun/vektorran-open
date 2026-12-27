@@ -40,8 +40,8 @@ que P(LOS) = Φ(F) = Pr_LOS (TR 38.901 §7.4.2 / §7.6.3.3). Setores co-localiza
 (TR 38.901 §7.5 passos 2/4: um estado LOS por (sítio, UT)). ``G`` vem de:
 
 * ``draw="hash"`` — um gerador baseado em contador indexado por (semente base, sítio, índice global do UE)
-  (:func:`vektorran.channel.shadowing.fields.hash_normal`): fixo durante o drop, então atualizações parciais de
-  grande escala após mobilidade não sorteiam de novo o estado de um UE (ele só muda quando Pr_LOS cruza o seu
+  (:func:`vektorran.channel.shadowing.fields.hash_normal`): fixo durante a realização, então atualizações parciais de
+  larga escala após mobilidade não sorteiam de novo o estado de um UE (ele muda apenas quando Pr_LOS cruza o seu
   quantil fixo, isto é, monotonamente com a distância).
 * ``draw="spatial"`` — um campo N(0,1) espacialmente correlacionado por sítio, com autocorrelação exponencial
   e distância de correlação da TR 38.901 Tab. 7.6.3.1-2 (RMa 60 m, UMa 50 m, UMi 50 m, indoor 10 m), avaliado

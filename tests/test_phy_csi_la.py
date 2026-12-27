@@ -401,7 +401,7 @@ def test_olla_decide_is_row_wise(params: dict) -> None:
     """LA rows are independent: deciding a subset of the UEs gives the same rows (only the
     UEs with RBs are evaluated).
 
-    PT-BR: As linhas da LA são independentes: decidir um subconjunto dos UEs dá as mesmas linhas (só os UEs com RBs
+    PT-BR: As linhas da LA são independentes: decidir um subconjunto dos UEs dá as mesmas linhas (apenas os UEs com RBs
     são avaliados).
     """
     info = make_info(n_cells=3, n_ues=30, n_rb=48)

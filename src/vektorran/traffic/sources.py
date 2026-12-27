@@ -23,8 +23,8 @@ Models
 PT-BR: Geradores de chegada de pacotes (``traffic_qos.md`` §4), um stream aleatório por UE.
 
 Uma *fonte* possui um subconjunto de UEs e, para cada um, um ``numpy.random.Generator`` privado. Os instantes de
-chegada são contínuos (segundos). ``generate(t_end)`` devolve toda chegada ainda não emitida com instante
-``< t_end`` (pode também devolver algumas posteriores); as chegadas de um UE dependem só do stream desse UE e
+chegada são contínuos (segundos). ``generate(t_end)`` retorna toda chegada ainda não emitida com instante
+``< t_end`` (pode também retornar algumas posteriores); as chegadas de um UE dependem apenas do stream desse UE e
 dos horizontes de geração, que são uma grade de tempo fixa — então o processo de chegadas é idêntico entre
 escalonadores (números aleatórios comuns).
 

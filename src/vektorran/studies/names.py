@@ -84,7 +84,7 @@ def resolve_component(kind: str, name: str) -> str:
 def find_component(name: str, kind: str | None = None) -> list[tuple[str, str]]:
     """``[(kind, name)]`` matching ``name`` (in one kind or across all kinds).
 
-    PT-BR: ``[(kind, name)]`` que casam com ``name`` (num kind ou em todos).
+    PT-BR: ``[(kind, name)]`` que correspondem a ``name`` (num kind ou em todos).
     """
     registry.load_plugins()
     kinds = [check_kind(kind)] if kind else list(KINDS)
@@ -100,7 +100,7 @@ def find_component(name: str, kind: str | None = None) -> list[tuple[str, str]]:
 def resolve_scenario(ref: str, search_paths: Iterable[Any] = ()) -> str:
     """Return ``ref`` if it resolves to a scenario file, else raise with suggestions.
 
-    PT-BR: Devolve ``ref`` se ele resolver para um arquivo de cenário, senão levanta erro com sugestões.
+    PT-BR: Retorna ``ref`` se ele resolver para um arquivo de cenário, senão levanta erro com sugestões.
     """
     from vektorran.core.config import find_scenario, list_scenarios
 

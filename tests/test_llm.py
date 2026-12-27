@@ -1,6 +1,6 @@
 """LLM-assisted design loops (``docs/specs/llm_design.md`` §9): mock backend only, no network.
 
-PT-BR: Laços de projeto assistidos por LLM (``docs/specs/llm_design.md`` §9): só o backend mock, sem rede.
+PT-BR: Laços de projeto assistidos por LLM (``docs/specs/llm_design.md`` §9): apenas o backend mock, sem rede.
 """
 
 from __future__ import annotations

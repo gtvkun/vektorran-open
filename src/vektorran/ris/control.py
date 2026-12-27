@@ -15,10 +15,10 @@ every slot; returning ``None`` when nothing changed keeps the cost at zero.
 
 PT-BR: Kind ``ris_control``: políticas de configuração de fase dos painéis RIS (``docs/specs/ris.md`` §4).
 
-``configure(slot, view, rng)`` devolve um array de fases por painel — ``[N_p]`` (uma única configuração que todo
+``configure(slot, view, rng)`` retorna um array de fases por painel — ``[N_p]`` (uma única configuração que todo
 UE vê) ou ``[U, N_p]`` (uma configuração por UE: supõe-se que o painel é reconfigurado para cada UE que atende,
 compartilhamento de tempo ideal) — ou ``None`` para manter as fases atuais. O motor o chama no reset e no início
-de todo slot; devolver ``None`` quando nada mudou mantém o custo zero.
+de todo slot; retornar ``None`` quando nada mudou mantém o custo zero.
 
 * ``random`` — fases uniformes i.i.d. (uma superfície não configurada / difusa, ``|AF|² ≈ N`` em média);
 * ``aligned`` — alinhamento coerente por UE para os UEs da célula controladora, ``θ_n = −arg(a_{ctrl,n} b_{u,n})``

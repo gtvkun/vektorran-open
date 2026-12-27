@@ -10,7 +10,7 @@ PT-BR: UEs estáticos (componente de referência/mínimo), opcionalmente com vel
 ``mobility.md`` §4.1 (eq. M-1): as posições nunca mudam. Com ``virtual_velocity=True`` a velocidade é
 ``s·(cos φ, sin φ, 0)`` com φ ~ U[0, 2π) e s = ``speed_kmh``, para que os modelos de desvanecimento tenham
 desvio Doppler em UEs "quase estáticos" (a TR 38.901 §7.5 passo 1f exige rapidez e direção para todo UT mesmo
-em avaliações baseadas em drops).
+em avaliações baseadas em realizações).
 """
 
 from __future__ import annotations

@@ -20,6 +20,11 @@ release is in the release notes page of the documentation.
   wrapper `vektorran.oran.env.XAppEnv` (the DRL agent is the xApp); the optional scenario section `oran:` and the
   catalog scenario `oran_slicing`; examples `examples/17_oran/`. Without an `oran:` section nothing changes
   (`Simulator.ric` is `None`, goldens unchanged). No conformance with the O-RAN specifications is claimed.
+- Bilingual GUI (English by default, Brazilian Portuguese): `vektor gui --lang en|pt`, the `VEKTOR_LANG`
+  environment variable, the URL query `?lang=` and an `EN | PT-BR` selector in the header. Translations live in
+  `vektorran.gui.i18n` (plain Python dictionaries, missing Portuguese keys fall back to English); `build_app` /
+  `serve` take `lang=`, and the user-facing backend messages accept `lang=`. Config keys, component names and saved
+  files are unchanged.
 - Cross-simulator comparison with 5G-LENA (ns-3 `nr` v5.4) on its DenseA calibration scenario
   (docs/cross_sim_5glena.md): `scripts/cross_sim_5glena.py` (VektorRAN runs with the `cellscan`, `mimo_dft` and
   `analog_grid` beam models, per-UE CSV, `compare` with percentiles, KS statistic and CDF plot),

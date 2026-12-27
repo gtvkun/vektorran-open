@@ -1,15 +1,15 @@
-# Tutorial 11 — Uplink (PUSCH): controle de potência e TDD
+# Tutorial 11 — Enlace de subida (PUSCH): controle de potência e TDD
 
-**Objetivo:** rodar o uplink, ajustar o controle de potência fracionário (P0, α) da TS 38.213
+**Objetivo:** simular o enlace de subida (UL, uplink), ajustar o controle de potência fracionário (P0, α) da TS 38.213
 §7.1.1 e ver o compromisso entre a eficiência espectral da borda da célula e a média; depois
-rodar downlink e uplink juntos num quadro TDD `DDDSU`. Por fim, colocar um agente de DRL no
+simular DL e UL juntos em um quadro TDD `DDDSU`. Por fim, colocar um agente de DRL no
 escalonador de UL.
 
-**Script:** `examples/11_uplink.py` · **Spec:** [uplink](../specs/uplink.md)
+**Script:** `examples/11_uplink.py` · **Especificação:** [uplink](../specs/uplink.pt.md)
 
-## 1. Passando um cenário para o uplink
+## 1. Como passar um cenário para o UL
 
-Todo cenário roda o downlink, a menos que defina `link`. O cenário do catálogo
+Todo cenário simula o DL, a menos que defina `link`. O cenário do catálogo
 [`3gpp_uma_ul`](../catalog/scenario__3gpp_uma_ul.md) estende o `3gpp_uma` com:
 
 ```yaml
@@ -36,7 +36,7 @@ s = sim.run(200).summary
 print(s["ul_avg_se_bps_hz"], s["ul_p5_user_se_bps_hz"], s["ul_tx_power_p50_dbm"], s["ul_phr_p50_db"])
 ```
 
-Qualquer cenário funciona do mesmo jeito, por exemplo
+Qualquer cenário funciona da mesma forma, por exemplo
 `Simulator("minimal", overrides={"link": "ul"})`.
 
 ## 2. O que o motor faz no UL
@@ -50,7 +50,7 @@ slot:
   preencher no máximo `10^(PH/10)` PRBs com a PSD cheia. Com `uplink.phr_aware: true` (padrão),
   o buffer que o escalonador vê é limitado ao que esses PRBs carregam, e os demais PRBs vão para
   outros UEs.
-- `ctx.bsr_bits`, o buffer que o gNB conhece pelos buffer status reports.
+- `ctx.bsr_bits`, o buffer que o gNB conhece pelos relatórios de estado de buffer (BSR).
 - `ctx.sinr_est_db` / `bits_per_rb`, estimados pelo SRS com a interferência medida no slot de
   UL anterior.
 
@@ -69,11 +69,11 @@ A grade cobre a compensação total (α = 1) e dois ajustes fracionários (α = 
 cada ponto o script imprime a SE média por célula, a SE do usuário no 5º percentil, a SINR
 média do PUSCH, a IoT, a fração de transmissões em P_CMAX e a BLER inicial. Os resultados da
 varredura completa estão em
-[uplink](../specs/uplink.md) §11.
+[uplink](../specs/uplink.pt.md) §11.
 O que observar:
 
-- **α = 1:** subir o P0 sobe juntas a PSD recebida de todos os UEs e a interferência. A SINR
-  satura e mais UEs chegam a P_CMAX, então a SE da borda cai depois de um ponto ótimo.
+- **α = 1:** aumentar o P0 eleva, ao mesmo tempo, a PSD recebida de todos os UEs e a
+  interferência. A SINR satura e mais UEs chegam a P_CMAX; assim, a SE da borda cai depois de um ponto ótimo.
 - **α < 1:** UEs perto do seu gNB transmitem com PSD recebida maior, o que aumenta a SE média.
   Os UEs da borda recebem menos e interferem menos nos vizinhos. O melhor P0 cresce à medida que
   α diminui (cerca de −106, −87 e −68 dBm para α = 1; 0,8; 0,6).
@@ -81,7 +81,7 @@ O que observar:
   (sem combinação na recepção). Compare as tendências entre ajustes, não com os requisitos do
   IMT-2020.
 
-## 4. TDD: downlink e uplink na mesma execução
+## 4. TDD: DL e UL na mesma execução
 
 O [`3gpp_uma_tdd`](../catalog/scenario__3gpp_uma_tdd.md) usa `link: both` com o padrão `DDDSU`.
 O slot especial conta como DL. Cada enlace usa só os próprios slots. As vazões são médias sobre
@@ -97,12 +97,12 @@ for _ in range(10):
 
 Quando você mesmo conduz o motor, `begin_slot()` devolve o contexto de DL e `sim.ul_ctx` guarda o
 de UL. Chame `end_slot(alocacao_dl, alocacao_ul)`, ou `step(action=..., ul_action=...)` para os
-ganchos de scores/RL.
+ganchos de pontuação/RL.
 
-## 5. Um agente de DRL no uplink
+## 5. Um agente de DRL no UL
 
 O ambiente gymnasium funciona no UL sem mudanças de código. Passe a sobrescrita de cenário
-`link: ul`. A observação `ul_ue_features` acrescenta o PHR e o BSR normalizados às features por
+`link: ul`. A observação `ul_ue_features` acrescenta o PHR e o BSR normalizados aos atributos por
 UE de sempre:
 
 ```python
@@ -113,16 +113,16 @@ obs, _ = env.reset(seed=0)
 print(env.core.observation.features)    # (..., 'phr', 'bsr')
 ```
 
-A ação neutra (todos os scores 0) reproduz o proportional fair no UL slot a slot
+A ação neutra (todas as pontuações iguais a 0) reproduz o proportional fair no UL slot a slot
 (`tests/test_rl_uplink.py`), então o agente parte do PF exatamente como no DL. Um UE limitado em
 potência (coluna PHR perto de 0) não ganha nada com PRBs extras. Um agente que aprende isso
 libera PRBs para os outros UEs.
 
 ## Próximos passos
 
-- Ligue a malha fechada: `uplink.power_control.params.closed_loop: accumulated` com um
+- Ative a malha fechada: `uplink.power_control.params.closed_loop: accumulated` com um
   `sinr_target_db`.
 - Troque `bsr: ideal` por `bsr: periodic` com tráfego em rajadas (`traffic: ftp3`) para ver o
   atraso de BSR/SR na latência do UL.
 - Escreva seu próprio componente `ul_power_control`: ele precisa de `psd_dbm`, `tx_power_dbm`,
-  `headroom_db` e `tpc`. Os contratos rodam com `vektor test ul_power_control <nome>`.
+  `headroom_db` e `tpc`. Os contratos são verificados com `vektor test ul_power_control <nome>`.

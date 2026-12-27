@@ -2,11 +2,11 @@
 
 O VektorRAN expõe seu catálogo, seus cenários e seu executor de estudos como ferramentas de um
 servidor [Model Context Protocol](https://modelcontextprotocol.io). Um cliente LLM (Claude
-Code, Claude Desktop, um assistente de IDE, um framework de agentes) pode então navegar pelos
-componentes, escrever e validar cenários, rodar estudos com várias sementes e testar
+Code, Claude Desktop, um assistente de IDE, um arcabouço de agentes) pode então navegar pelos
+componentes, escrever e validar cenários, executar estudos com várias sementes e testar
 componentes novos. O servidor **nunca chama um LLM por conta própria**: o cliente escreve o
 YAML ou o código, e o servidor o valida e executa dentro de limites. A referência das
-ferramentas está em [Servidor MCP](../mcp.md).
+ferramentas está em [Servidor MCP](../mcp.pt.md).
 
 ## 1. Instale e conecte
 
@@ -26,7 +26,7 @@ vektor mcp config --workspace ~/vektor-ws    # imprime o trecho de configuraçã
 }
 ```
 
-* **Claude Code**: salve como `.mcp.json` na raiz do seu projeto, ou rode
+* **Claude Code**: salve como `.mcp.json` na raiz do seu projeto, ou execute
   `claude mcp add vektorran -- vektor mcp serve --workspace ~/vektor-ws`. Confira com `/mcp`.
 * **Claude Desktop**: adicione a entrada `mcpServers` ao `claude_desktop_config.json`
   (Settings → Developer → Edit config) e reinicie o aplicativo. Se `vektor` não estiver no
@@ -45,7 +45,7 @@ Um bom cliente faz, nesta ordem:
 1. `show_scenario(name="qos_mix")`: 57 células, 285 UEs, mistura VoIP / vídeo / FTP3, M-LWDF.
 2. `get_limits()`: 10 execuções de 1000 slots cabem no orçamento.
 3. `compare(scenario="qos_mix", schedulers=["pf", "mlwdf"], seeds=5, slots=1000)`: os apelidos
-   são resolvidos pelo registro (`pf` → `proportional_fair`); as duas variantes rodam nas
+   são resolvidos pelo registro (`pf` → `proportional_fair`); as duas variantes são executadas nas
    sementes 1–5 (números aleatórios comuns). Em um notebook com 4 processos de trabalho isso
    levou 160 s.
 4. Ele responde a partir do bloco `results` devolvido (média, IC de 95 % de Student-t,
@@ -62,10 +62,10 @@ Um bom cliente faz, nesta ordem:
 > divergem; métricas de atraso dos grupos de tempo real ou uma carga maior
 > (`traffic.params...`) os separariam.
 
-Esse último passo importa: as ferramentas devolvem o número de sementes e os ICs, e o prompt
+Esse último passo é essencial: as ferramentas devolvem o número de sementes e os ICs, e o prompt
 `compare-schedulers` pede ao cliente que diga explicitamente quando os ICs se sobrepõem.
 
-Outras coisas para pedir:
+Outros pedidos possíveis:
 
 * *"Crie um cenário como o `3gpp_umi` com 20 UEs por setor em 28 GHz e valide-o"*:
   `scenario_schema` → `validate_scenario(yaml, dry_run=true)` → `create_scenario("umi_28ghz", yaml)`;
@@ -80,15 +80,15 @@ Outras coisas para pedir:
 
 ## 3. Salvaguardas
 
-* **Só o workspace.** Arquivos só são gravados dentro do workspace; os nomes devem casar com
+* **Só o workspace.** Arquivos só são gravados dentro do workspace; os nomes devem corresponder ao padrão
   `[a-z0-9_-]{1,64}`; cenários são referenciados pelo nome no catálogo/workspace, nunca por
   caminho; um cenário do workspace não pode encobrir um do catálogo.
 * **Orçamento.** Slots por execução, UEs e células por cenário, sementes, execuções por
   chamada, custo estimado e segundos de simulação por sessão são limitados (`get_limits`).
   Ultrapassar um limite devolve `error.code = "budget_exceeded"` e não cria nenhum job.
 * **Código gerado.** Componentes escritos pelo cliente passam por uma lista de permissões da
-  AST (sem acesso a arquivos, processos ou rede, sem `exec`/`eval`) e rodam seus testes de
-  contrato em um subprocesso isolado com tempo limite. Um componente aprovado é *sugerido* como
+  AST (sem acesso a arquivos, processos ou rede, sem `exec`/`eval`) e têm seus testes de
+  contrato executados em um subprocesso isolado com tempo limite. Um componente aprovado é *sugerido* como
   `tested`, nunca `validated`.
 * **Resultados honestos.** Todo resultado traz as sementes e os ICs e avisa abaixo de 3
   sementes; toda execução guarda `origin: "mcp"` e a entrada da ferramenta na sua proveniência,
@@ -100,7 +100,7 @@ Outras coisas para pedir:
 Toda ferramenta MCP corresponde a algo que você pode fazer à mão, então um estudo conduzido por
 LLM sempre pode ser reproduzido pela CLI:
 
-| Ferramenta MCP (veja [Servidor MCP](../mcp.md)) | Equivalente na CLI / Python |
+| Ferramenta MCP (veja [Servidor MCP](../mcp.pt.md)) | Equivalente na CLI / Python |
 |---|---|
 | `list_catalog` / `show_component` | `vektor catalog`, `vektor show <kind> <name>` |
 | `show_scenario` (resolvido) | `vektor run <scenario> --show-config` |
@@ -111,9 +111,9 @@ LLM sempre pode ser reproduzido pela CLI:
 
 ## Veja também
 
-`docs/specs/llm_mcp.md`: o projeto das ferramentas, o fluxo de cenário a partir de texto, os
+`docs/specs/llm_mcp.md`: a especificação das ferramentas, o fluxo de cenário a partir de texto, os
 ciclos de busca guiada por LLM e as salvaguardas.
 
-[Tutorial 15](15-llm-design.md): o LLM escreve o próprio código — métricas de escalonamento evoluídas
+[Tutorial 15](15-llm-design.pt.md): o LLM escreve o próprio código — métricas de escalonamento evoluídas
 (`vektor llm evolve-scheduler`) e termos de recompensa DRL (`vektor llm design-reward`), executados no mesmo
-sandbox ([spec](../specs/llm_design.md)).
+sandbox ([spec](../specs/llm_design.pt.md)).

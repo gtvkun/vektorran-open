@@ -111,7 +111,7 @@ def o2i_loss_db(
 
     PT-BR: [U] perda O2I (dB) por UE: perda de prédio para ``indoor``, perda de carro para ``in_car``, senão 0.
 
-    Com ``rng`` um N(0,1) é sorteado para cada UE (números aleatórios comuns); sem ``rng`` é devolvida a média
+    Com ``rng`` um N(0,1) é sorteado para cada UE (números aleatórios comuns); sem ``rng`` é retornada a média
     determinística; ``z`` [U] (N(0,1) por UE, p.ex. de um RNG por hash) tem precedência sobre ``rng``.
     ``allow_high_loss=False`` (RMa, §7.4.3.1) força baixa perda.
     """

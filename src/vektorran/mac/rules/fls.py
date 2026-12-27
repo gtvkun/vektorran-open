@@ -21,8 +21,8 @@ FLS is exactly PF. The quota is decreased by the new-data TBS allocated to each 
 PT-BR: FLS — Frame Level Scheduler, dois níveis (``docs/specs/schedulers.md`` §4).
 
 Nível superior (uma vez por quadro de ``frame_s``): para todo UE RT i, uma cota de dados para o quadro, u_i(k)
-[bits], a partir de um filtro linear sobre a fila. Variante default **"fls-deadline"** (decisão de modelagem
-própria, documentada na spec): os dados que chegaram há j quadros (j = 0..N_i−1, N_i = ⌊τ_i / T_f⌋) e ainda
+[bits], a partir de um filtro linear sobre a fila. Variante padrão **"fls-deadline"** (decisão de modelagem
+própria, documentada na especificação): os dados que chegaram há j quadros (j = 0..N_i−1, N_i = ⌊τ_i / T_f⌋) e ainda
 estão na fila são distribuídos uniformemente pelos quadros que faltam até o seu prazo (fórmula acima).
 
 B_i(k−j) = bits ainda na fila que chegaram no quadro k−j. Taps de filtro próprios h_i(n) do artigo original

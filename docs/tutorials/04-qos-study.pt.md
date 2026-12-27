@@ -1,6 +1,6 @@
 # Tutorial 4 — Estudo de QoS: mistura de tráfego e CDF de atraso
 
-**Objetivo:** simular uma mistura de tráfego VoIP, vídeo e FTP com QoS baseada em 5QI.
+**Objetivo:** simular uma mistura de tráfego VoIP, vídeo e FTP com QoS definida pelo 5QI.
 Comparar escalonadores sensíveis ao atraso e sensíveis ao canal por grupo de tráfego (goodput,
 percentis de atraso, violações de PDB, perdas) e traçar a CDF do atraso de pacote.
 
@@ -19,11 +19,11 @@ modelo de tráfego `mix`. Os UEs são divididos em grupos, e cada grupo tem seu 
 | ftp (30 %) | `ftp3`: arquivos de 0,5 MB, chegadas de Poisson | 9 | 300 ms | não GBR, **RLC AM** (ARQ) |
 
 O invólucro `rlc_am` retransmite os dados FTP que falharam no HARQ (TS 38.322). VoIP e vídeo
-rodam sobre UM, então uma falha de HARQ é um pacote perdido. Cada pacote é acompanhado da
+usam o modo UM; assim, uma falha de HARQ resulta em um pacote perdido. Cada pacote é acompanhado da
 chegada até a entrega, o que dá estatísticas de atraso exatas.
 
-O `qos_mix` tem carga leve, então todos os escalonadores cumprem os orçamentos. O
-`qos_loaded.yaml` faz a rede trabalhar mais:
+O `qos_mix` tem carga leve; por isso, todos os escalonadores cumprem os orçamentos. O
+`qos_loaded.yaml` aumenta a carga da rede:
 
 ```yaml
 extends: qos_mix
@@ -59,7 +59,7 @@ group_of_ue = sim.traffic.group           # [U] índice do grupo
 per_ue = sim.traffic.stats()              # arrays [U]: delay_p95_s, packet_loss_ratio, ...
 ```
 
-## 3. Rode o estudo
+## 3. Execute o estudo
 
 ```bash
 python examples/04_qos/qos_study.py --plot delay_cdf.png
@@ -115,4 +115,4 @@ plt.plot(x, np.arange(1, x.size + 1) / x.size)
 !!! tip "Uma recompensa de QoS para DRL"
     As mesmas grandezas por grupo (`pdb_violation_ratio`, `delay_p95_s`, satisfação de GBR)
     são termos de custo naturais para um escalonador com RL restrito. Veja o
-    [Tutorial 8](08-rl.md).
+    [Tutorial 8](08-rl.pt.md).

@@ -1,7 +1,7 @@
-# Benchmarks
+# Medições de desempenho (benchmarks)
 
 Velocidade de simulação dos cenários do catálogo, medida com `scripts/bench.py`. Cada número é
-o tempo por slot do laço completo: mobilidade, larga escala quando devida, desvanecimento,
+o tempo por slot do laço completo: mobilidade, larga escala quando necessário, desvanecimento,
 tráfego, CSI, escalonamento, SINR, abstração de enlace, HARQ e métricas. A gravação por slot
 está desligada (`results.record: false`), e há 20 slots de aquecimento.
 
@@ -15,8 +15,8 @@ python scripts/bench.py 3gpp_uma --slots 200 --scheduler mlwdf --record
 
 Máquina: notebook com CPU Intel de 11ª geração (Tiger Lake), 8 núcleos lógicos, Windows 11,
 Python 3.12, NumPy 2.5, um único processo. VektorRAN 0.1.0.dev0 (commit 9886b89 + árvore de
-trabalho, 2026-12-10). Outros jobs rodavam na máquina ao mesmo tempo, então considere os
-números com ±20 %.
+trabalho, 2026-12-10). Outros processos eram executados na máquina ao mesmo tempo; considere, portanto, uma
+incerteza de ±20 % nos números.
 
 | cenário | células | UEs | PRB | escalonador | init [s] | slots/s | ms/slot | tempo simulado por minuto de relógio |
 |---|---|---|---|---|---|---|---|---|
@@ -37,8 +37,8 @@ cálculo de larga escala de todos os enlaces e as importações de módulos na p
 
 ## Custo das opções
 
-Medido em um único processo depois dos benchmarks do catálogo, enquanto outros jobs carregavam
-a máquina, então os valores absolutos são menores que na tabela acima. Compare apenas as
+Medido em um único processo depois das medições do catálogo, com outros processos carregando
+a máquina; por isso, os valores absolutos são menores que os da tabela acima. Compare apenas as
 linhas de um mesmo bloco (mesma execução, mesma carga). O ruído de medição é de cerca de ±15 %.
 
 | cenário | variante | slots/s | vs. padrão |
@@ -68,12 +68,12 @@ de escalonamento.
 
 ## Notas
 
-* As execuções usam NumPy em uma só thread. O paralelismo vem de rodar sementes e variantes
+* As execuções usam NumPy em uma só thread. O paralelismo vem da execução de sementes e variantes
   independentes em processos separados: `vektor run --seeds N --workers J`,
   `vektor compare ... --workers J`, `vektor sweep ... --workers J`. Isso escala quase
   linearmente até o número de núcleos físicos.
 * O custo cresce aproximadamente de forma linear com UEs × RBs na parte PHY/MAC, e com
-  UEs × `top_k_cells` × RBs no desvanecimento. Veja as [dicas de desempenho](howto/performance.md).
-* Para reproduzir na sua máquina, rode os comandos acima. Inclua a saída de
-  `python -c "import numpy; numpy.show_config()"` ao relatar números (o BLAS importa no
-  caminho MIMO).
+  UEs × `top_k_cells` × RBs no desvanecimento. Veja as [dicas de desempenho](howto/performance.pt.md).
+* Para reproduzir na sua máquina, execute os comandos acima. Inclua a saída de
+  `python -c "import numpy; numpy.show_config()"` ao relatar números (a biblioteca BLAS
+  influi no desempenho do caminho MIMO).

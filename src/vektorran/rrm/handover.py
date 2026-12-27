@@ -58,7 +58,7 @@ PT-BR: Mobilidade em modo conectado: filtro L3 → evento A3 → execução do h
 Implementa ``docs/specs/rrm.md`` §5–§9 como um único componente ``handover`` (``a3``):
 
 1. **Medições** — a cada ``l1_period_ms`` (escalonado por UE) a amostra L1 de RSRP de cada célula
-   (TS 38.215 §5.1.1; o motor passa o RSRP de grande escala por RE, com erro de medição gaussiano opcional) é
+   (TS 38.215 §5.1.1; o motor passa o RSRP de larga escala por RE, com erro de medição gaussiano opcional) é
    filtrada em L3 (TS 38.331 §5.5.3.2, :mod:`vektorran.rrm.l3`).
 2. **Evento A3** (TS 38.331 §5.5.4.4), sobre os valores filtrados, intrafrequência (Ofn = Ofp = 0): condições
    de entrada (A3-1) e saída (A3-2) como acima.
@@ -67,7 +67,7 @@ Implementa ``docs/specs/rrm.md`` §5–§9 como um único componente ``handover`
    :meth:`A3Handover.set_cio` — uma alavanca de balanceamento de carga por mobilidade / RL). A condição de
    entrada deve valer em toda avaliação durante ``timeToTrigger``; um temporizador TTT por UE (qualquer
    vizinha), reiniciado quando nenhuma vizinha satisfaz a condição de entrada (``ttt_reset="entry_fail"``) ou
-   só quando todas as vizinhas satisfazem a condição de saída (``"leave"``). Alvo = vizinha com o maior
+   apenas quando todas as vizinhas satisfazem a condição de saída (``"leave"``). Alvo = vizinha com o maior
    Mn + Ocn quando o TTT expira (empates: menor índice de célula).
 3. **Execução** (rrm.md §7): disparo em ``t_trig`` → MeasurementReport (``report_delay_ms``) → preparação
    (``prep_delay_ms``) → comando de HO em ``t_cmd``; o UE fica *interrompido* (não escalonável) durante
@@ -89,7 +89,7 @@ Implementa ``docs/specs/rrm.md`` §5–§9 como um único componente ``handover`
 
 Eventos (:class:`~vektorran.core.interfaces.HoEvents`, um registro por (UE, tipo)): ver a tabela acima.
 
-Aleatoriedade: só o erro de medição opcional, sorteado com um gerador baseado em contador indexado por (slot,
+Aleatoriedade: apenas o erro de medição opcional, sorteado com um gerador baseado em contador indexado por (slot,
 célula, UE), de modo que não depende da ordem de chamada. Sua semente é ``seed``, a menos que o motor passe
 ``rng=`` para :meth:`A3Handover.start` (então um inteiro é sorteado dele).
 """
@@ -418,8 +418,8 @@ class A3Handover(Component):
         """Advance the state machine to ``slot`` with the current RSRP [C,U] (dBm per RE) and
         serving wideband SINR [U] (dB); returns the events of this slot.
 
-        PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR wideband da
-        servidora [U] (dB); devolve os eventos deste slot.
+        PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR de banda larga da
+        servidora [U] (dB); retorna os eventos deste slot.
         """
         rsrp = np.asarray(rsrp_dbm, dtype=float)
         ev = _Events()

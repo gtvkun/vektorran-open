@@ -1,6 +1,6 @@
 """``vektor rl``: train / evaluate SB3 agents and record offline-RL datasets (needs the ``rl`` extra).
 
-PT-BR: ``vektor rl``: treinar / avaliar agentes SB3 e gravar datasets de RL offline (precisa do extra ``rl``).
+PT-BR: ``vektor rl``: treinar / avaliar agentes SB3 e gravar conjuntos de dados de RL offline (precisa do extra ``rl``).
 """
 
 from __future__ import annotations
@@ -233,7 +233,7 @@ def rl_record_dataset(
 ) -> None:
     """Record an offline-RL dataset (observations, actions, rewards, costs, masks).
 
-    PT-BR: Grava um dataset de RL offline (observações, ações, recompensas, custos, máscaras).
+    PT-BR: Grava um conjunto de dados de RL offline (observações, ações, recompensas, custos, máscaras).
     """
     _allow_plugins(allow_plugins)
     kw = _rl_env_kwargs(scenario, env, sets)

@@ -17,15 +17,16 @@ Usage::
     python scripts/imt2020_eval.py dense_urban --drops 10 --slots 400 --seed 1
     python scripts/imt2020_eval.py inh --smoke              # tiny run (for tests)
 
-PT-BR: Avaliação de eficiência espectral de downlink IMT-2020 (ITU-R M.2412-0 §7.1.1-7.1.2, M.2410-0 §4.4-4.5).
+PT-BR: Avaliação de eficiência espectral de enlace de descida (DL) IMT-2020 (ITU-R M.2412-0 §7.1.1-7.1.2, M.2410-0
+§4.4-4.5).
 
-Roda drops de nível de sistema com buffer cheio dos ambientes de teste eMBB da Tabela 5 da M.2412-0
+Executa realizações em nível de sistema com buffer cheio dos ambientes de teste eMBB da Tabela 5 da M.2412-0
 (configuração A) pela API pública (``Simulator`` + sobrescritas YAML) e reporta a eficiência espectral média
 SE_avg = soma_i R_i / (T · W · M) [bit/s/Hz/TRxP] (§7.1.1) e a eficiência espectral do usuário no 5º percentil, o
 ponto de 5 % da CDF de R_i / (T · W) [bit/s/Hz] (§7.1.2), com R_i os bits recebidos corretamente pelo UE i na
-janela de medição T (buffer cheio: T_i = T), W a banda do canal simulado (downlink FDD) e M o número de TRxPs;
-ambos agregados sobre todos os drops. O resultado é comparado com os requisitos mínimos da M.2410-0. Os percentis
-da CDF de geometria (ganho de acoplamento, SINR de banda larga) de cada drop também são reportados. Ver
+janela de medição T (buffer cheio: T_i = T), W a banda do canal simulado (DL FDD) e M o número de TRxPs;
+ambos agregados sobre todas as realizações. O resultado é comparado com os requisitos mínimos da M.2410-0. Os percentis
+da CDF de geometria (ganho de acoplamento, SINR de banda larga) de cada realização também são reportados. Ver
 ``docs/imt2020.md`` para o mapeamento de parâmetros e os desvios. Uso: ver os comandos acima.
 """
 
@@ -41,14 +42,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 #: M.2410-0 Tables 1-2, downlink: (average SE [bit/s/Hz/TRxP], 5th-percentile user SE [bit/s/Hz]).
-# PT: M.2410-0 Tabelas 1-2, downlink: (SE média [bit/s/Hz/TRxP], SE do usuário no 5º percentil [bit/s/Hz]).
+# PT: M.2410-0 Tabelas 1-2, DL: (SE média [bit/s/Hz/TRxP], SE do usuário no 5º percentil [bit/s/Hz]).
 REQUIREMENTS = {"inh": (9.0, 0.3), "dense_urban": (7.8, 0.225), "rural": (3.3, 0.12)}
 
 #: PDSCH REs per PRB and slot after the L1 overhead of 3GPP TR 37.910 V16.1.0 Table B.3.1.1-2 (OH1, FDD, FR1) at
 #: 10 MHz / 15 kHz (52 PRB, 1 ms slots; see ``docs/imt2020.md`` §3): 168 REs minus PDCCH 24 PRB x 12 RE / 52 PRB
 #: (5.54), DMRS 16, TRS 12/20 (0.60), CSI-RS 8/20 (0.40) and one SSB of 960 RE per 20 slots / 52 PRB (0.92)
 #: = 144.5, rounded down.
-# PT: REs de PDSCH por PRB e slot após o overhead de L1 da 3GPP TR 37.910 V16.1.0 Tabela B.3.1.1-2 (OH1, FDD, FR1)
+# PT: REs de PDSCH por PRB e slot após a sobrecarga de L1 da 3GPP TR 37.910 V16.1.0 Tabela B.3.1.1-2 (OH1, FDD, FR1)
 # PT: em 10 MHz / 15 kHz (52 PRB, slots de 1 ms; ver ``docs/imt2020.md`` §3): 168 REs menos PDCCH 24 PRB x 12 RE /
 # PT: 52 PRB (5,54), DMRS 16, TRS 12/20 (0,60), CSI-RS 8/20 (0,40) e um SSB de 960 RE a cada 20 slots / 52 PRB
 # PT: (0,92) = 144,5, arredondado para baixo.
@@ -177,7 +178,7 @@ def overrides(
 class _BitCounter:
     """Observer: per-UE delivered bits after ``warmup`` slots of the current drop.
 
-    PT-BR: Observador: bits entregues por UE após ``warmup`` slots do drop atual.
+    PT-BR: Observador: bits entregues por UE após ``warmup`` slots da realização atual.
     """
 
     def __init__(self, n_ues: int, warmup: int):
@@ -196,7 +197,7 @@ class _BitCounter:
 def spectral_efficiency(bits: np.ndarray, t_s: float, w_hz: float, n_trxp: int) -> tuple[np.ndarray, float]:
     """Per-UE SE r_i = R_i / (T · W) (§7.1.2) and the drop's average SE sum_i R_i / (T · W · M) (§7.1.1).
 
-    PT-BR: SE por UE r_i = R_i / (T · W) (§7.1.2) e a SE média do drop soma_i R_i / (T · W · M) (§7.1.1).
+    PT-BR: SE por UE r_i = R_i / (T · W) (§7.1.2) e a SE média da realização soma_i R_i / (T · W · M) (§7.1.1).
     """
     se_u = np.asarray(bits, dtype=float) / (t_s * w_hz)
     return se_u, float(se_u.sum() / n_trxp)
@@ -206,7 +207,7 @@ def geometry(sim, env: Environment) -> dict[str, np.ndarray]:
     """Coupling gain and wideband geometry SINR of the serving TRxP (all TRxPs at full power) of the drop.
 
     PT-BR: Ganho de acoplamento e SINR de geometria de banda larga do TRxP servidor (todos os TRxPs em potência
-    plena) do drop.
+    plena) da realização.
     """
     cg = np.asarray(sim.links.coupling_db, dtype=float)  # [C,U] G − PL + SF (dB)
     # PT: [C,U] G − PL + SF (dB)
@@ -235,8 +236,8 @@ def evaluate(
 ) -> dict:
     """Run ``drops`` drops of ``slots`` slots (first ``warmup`` discarded) and return the M.2410 metrics.
 
-    PT-BR: Roda ``drops`` drops de ``slots`` slots (os primeiros ``warmup`` descartados) e devolve as métricas da
-    M.2410.
+    PT-BR: Executa ``drops`` realizações de ``slots`` slots (os primeiros ``warmup`` descartados) e retorna as métricas
+    da M.2410.
     """
     from vektorran.core.engine import Simulator
 
@@ -308,7 +309,7 @@ def evaluate(
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point: run the selected environments and print the M.2410 comparison table.
 
-    PT-BR: Ponto de entrada de linha de comando: roda os ambientes escolhidos e imprime a tabela de comparação
+    PT-BR: Ponto de entrada de linha de comando: executa os ambientes escolhidos e imprime a tabela de comparação
     com a M.2410.
     """
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])

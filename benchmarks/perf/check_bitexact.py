@@ -16,7 +16,7 @@ performance work package, for the platform recorded in its ``fingerprint`` entry
 results are only bit-reproducible on the same platform (CPU, BLAS, NumPy), so ``--check`` against
 a reference of another platform only warns.
 
-PT-BR: Verificação de exatidão bit a bit do caminho padrão da simulação: hash de todo report de slot e
+PT-BR: Verificação de exatidão bit a bit do caminho padrão da simulação: hash de todo relatório de slot e
 do resumo.
 
 Cada cenário roda por um número fixo de slots com a semente do catálogo; o digest SHA-256 cobre os
@@ -98,7 +98,7 @@ def _feed(h: Any, x: Any) -> None:
 def sim_digest(name: str, n: int) -> str:
     """Digest of ``n`` slot reports + summary of catalog scenario ``name``.
 
-    PT-BR: Digest de ``n`` reports de slot + resumo do cenário de catálogo ``name``.
+    PT-BR: Digest de ``n`` relatórios de slot + resumo do cenário de catálogo ``name``.
     """
     from vektorran.core.engine import Simulator
 

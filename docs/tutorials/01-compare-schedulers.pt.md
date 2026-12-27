@@ -1,6 +1,6 @@
 # Tutorial 1 — Executar e comparar escalonadores no 3GPP UMa
 
-**Objetivo:** rodar o cenário embutido TR 38.901 Urban Macro e comparar quatro escalonadores
+**Objetivo:** executar o cenário embutido TR 38.901 Urban Macro e comparar quatro escalonadores
 sobre o mesmo canal e o mesmo tráfego. Depois, ler os resultados corretamente: uma semente
 contra várias sementes, e métricas resumidas contra distribuições por UE.
 
@@ -14,7 +14,7 @@ vektor run 3gpp_uma --show-config      # configuração totalmente resolvida
 ```
 
 O `3gpp_uma` tem 19 sítios × 3 setores com wrap-around, ISD 500 m, 3,5 GHz e 20 MHz a 30 kHz
-(51 PRB). Tem 10 UEs por setor (80 % indoor), desvanecimento TDL, o painel de antenas do
+(51 PRB). Tem 10 UEs por setor (80 % internos), desvanecimento TDL, o painel de antenas do
 38.901, relatórios de CQI com atraso, MIESM, OLLA, HARQ do NR, tráfego de buffer cheio e
 proportional fair. A sua [página no catálogo](../catalog/scenario__3gpp_uma.md) lista cada
 componente e parâmetro.
@@ -27,7 +27,7 @@ vektor run 3gpp_uma --slots 300 --set mac.scheduler=round_robin --out results/rr
 ```
 
 `--set` sobrescreve qualquer campo usando caminhos com pontos. `--out` grava `summary.json`,
-`provenance.json` e `results.nc` (veja [analisar resultados](../howto/analyze-results.md)).
+`provenance.json` e `results.nc` (veja [analisar resultados](../howto/analyze-results.pt.md)).
 
 ## 3. Compare escalonadores a partir do Python
 
@@ -64,21 +64,21 @@ Os quatro escalonadores se comportam como a teoria prevê:
   (mediana 0).
 * **bet** iguala as vazões. Tem o melhor percentil de 5 % e o melhor índice de Jain, e a menor
   vazão da célula.
-* **proportional_fair** supera o round robin tanto na média quanto na borda da célula. É o
-  ganho de diversidade multiusuário sobre um RR no domínio do tempo.
+* **proportional_fair** supera o round robin tanto na média quanto na borda da célula. Esse é o
+  ganho de diversidade multiusuário em relação a um RR no domínio do tempo.
 
 ## 4. Por que a comparação é justa: números aleatórios comuns
 
 Todo simulador criado com `seed=1` sorteia implantação, sombreamento, desvanecimento, tráfego
 e decodificação do HARQ a partir de **fluxos aleatórios separados, um por finalidade**. Assim,
 trocar o escalonador não muda o canal que os UEs veem. A diferença entre duas linhas é o efeito
-do escalonador, e não ruído de um sorteio diferente. Veja
-[reprodutibilidade](../howto/reproducibility.md).
+do escalonador, e não ruído de uma realização diferente. Veja
+[reprodutibilidade](../howto/reproducibility.pt.md).
 
 ## 5. Várias sementes e intervalos de confiança
 
-Uma semente é um sorteio de UEs. Para tirar conclusões, use várias sementes. A CLI faz isso e
-reporta um intervalo de confiança de 95 %, pareado contra a primeira variante:
+Uma semente corresponde a uma realização (posições dos UEs). Para tirar conclusões, use várias
+sementes. A CLI faz isso e informa um intervalo de confiança de 95 %, pareado contra a primeira variante:
 
 ```bash
 vektor compare --scenario 3gpp_uma --schedulers round_robin,proportional_fair,max_ci,bet \
@@ -87,12 +87,12 @@ vektor compare --scenario 3gpp_uma --schedulers round_robin,proportional_fair,ma
 ```
 
 !!! tip "Quantos slots?"
-    `avg_tput_bps` (o R̄ do PF) é uma EWMA com `mac.tc_slots` = 100 no `3gpp_uma`. Rode pelo
-    menos algumas vezes `tc_slots` e, para o percentil de 5 %, sorteios (sementes) suficientes
-    para ter algumas centenas de UEs. Execuções curtas (como `--quick`) só verificam se o
+    `avg_tput_bps` (o R̄ do PF) é uma EWMA com `mac.tc_slots` = 100 no `3gpp_uma`. Simule por
+    pelo menos algumas vezes `tc_slots` e, para o percentil de 5 %, use realizações (sementes)
+    suficientes para reunir algumas centenas de UEs. Execuções curtas (como `--quick`) só verificam se o
     código funciona.
 
 ## Próximos passos
 
-* [Tutorial 2](02-extend-scenario.md): crie sua própria variante do `3gpp_uma`.
-* [Tutorial 3](03-new-scheduler.md): acrescente seu próprio escalonador a esta comparação.
+* [Tutorial 2](02-extend-scenario.pt.md): crie sua própria variante do `3gpp_uma`.
+* [Tutorial 3](03-new-scheduler.pt.md): acrescente seu próprio escalonador a esta comparação.

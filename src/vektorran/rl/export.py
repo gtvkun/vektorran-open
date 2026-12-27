@@ -19,8 +19,8 @@ ou qualquer ``torch.nn.Module`` ``obs -> action`` com eixo de batch dinâmico (e
 float32), incluindo o pós-processamento de ação do SB3 (desescalonamento de ações Box comprimidas, clipping,
 argmax). A normalização de observação do VektorRAN é fixa e física, então nenhuma estatística precisa ser
 embutida. A exportação é validada com o ONNX Runtime em ``n_check`` observações (``|a_torch − a_onnx|_∞ ≤ atol``)
-e um arquivo JSON auxiliar ``<path>.json`` guarda as specs de observação/ação e o ``u_max`` de que o
-``scheduler/onnx`` (:class:`~vektorran.rl.onnx_scheduler.OnnxScheduler`) precisa para rodar a política sem
+e um arquivo JSON auxiliar ``<path>.json`` guarda as especificações de observação/ação e o ``u_max`` de que o
+``scheduler/onnx`` (:class:`~vektorran.rl.onnx_scheduler.OnnxScheduler`) precisa para executar a política sem
 PyTorch.
 """
 
@@ -83,7 +83,7 @@ def to_onnx(
     to ``path``; returns ``{"path", "sidecar", "max_abs_err", "n_check"}``.
 
     PT-BR: Exporta ``model`` para ``env`` (um ``VektorRanEnv``, uma célula agente, observação em array) em ``path``;
-    devolve ``{"path", "sidecar", "max_abs_err", "n_check"}``.
+    retorna ``{"path", "sidecar", "max_abs_err", "n_check"}``.
     """
     import torch
     from gymnasium import spaces
@@ -126,7 +126,7 @@ def to_onnx(
         "action": core.conf["action"],
         "u_max": core.u_max,
         # UE-slot mode, so scheduler/onnx reproduces the training view ordering.
-        # PT: Modo de posições de UE, para o scheduler/onnx reproduzir a ordem da visão do treino.
+        # PT: Modo de posições de UE, para o scheduler/onnx reproduzir a ordem da visão do treinamento.
         "ue_slots": core.ue_slots,
         "obs_shape": list(obs_space.shape),
         "action_space": repr(act_space),

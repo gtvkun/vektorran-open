@@ -9,14 +9,15 @@ through two hooks: ``on_new`` (before the payload is pulled) and ``on_effective`
 effective SINR and the HARQ combining). The helpers below (EWMA throughput, report fields,
 pending retransmissions, handover flush) are the other pieces both links share.
 
-PT-BR: Pipeline de transport blocks compartilhado pelos caminhos de downlink e uplink (``docs/ARCHITECTURE.md``).
+PT-BR: Pipeline de transport blocks compartilhado pelos caminhos de enlace de descida (DL) e de subida (UL)
+(``docs/ARCHITECTURE.md``).
 
 Um slot de qualquer enlace, depois que a SINR por RB (por camada) da alocação real é conhecida: ids dos TBs novos
 → ``traffic.pull`` → ``harq.register_tx`` → ``link_abstraction.effective_sinr`` → ``harq.combine`` →
 ``link_abstraction.bler`` → ``decode`` (ACK/NACK) → ``harq.feedback`` → tráfego entregue/perdido/reenfileirado →
 ``link_adaptation.update`` (OLLA). A física específica do enlace (como a SINR é calculada, controle de potência de
-UL, concessões de BSR, TPC) fica nos caminhos e entra por dois hooks: ``on_new`` (antes de o payload ser puxado) e
-``on_effective`` (entre a SINR efetiva e a combinação HARQ). Os auxiliares abaixo (vazão EWMA, campos do report,
+UL, concessões de BSR, TPC) fica nos caminhos e entra por dois ganchos: ``on_new`` (antes de a carga útil ser puxada) e
+``on_effective`` (entre a SINR efetiva e a combinação HARQ). Os auxiliares abaixo (vazão EWMA, campos do relatório,
 retransmissões pendentes, esvaziamento no handover) são as outras peças que os dois enlaces compartilham.
 """
 
@@ -84,7 +85,7 @@ class TbPipeline:
     PT-BR: TB → HARQ → abstração → ACK → tráfego/OLLA de um enlace (ver a docstring do módulo).
 
     Os componentes são as instâncias próprias do enlace (DL ou UL); as palavras-chave opcionais da v1.1
-    (``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) só são passadas aos componentes que as aceitam.
+    (``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) são passadas apenas aos componentes que as aceitam.
     ``next_tb`` é o contador de ids de TB do enlace.
     """
 
@@ -112,7 +113,7 @@ class TbPipeline:
 
         PT-BR: Simula os TBs de ``alloc`` (``mask`` [U,B] os seus RBs por UE) com o stream de decodificação ``rng``.
 
-        ``on_new(new)`` é chamado antes de o payload ser puxado quando um TB novo é escalonado;
+        ``on_new(new)`` é chamado antes de a carga útil ser puxada quando um TB novo é escalonado;
         ``on_effective(k, eff_db)`` com a SINR efetiva antes da combinação HARQ.
         """
         harq, link, traffic = self.harq, self.link, self.traffic
@@ -249,7 +250,7 @@ def flush_on_handover(harq: Any, traffic: Any, ue: np.ndarray, mode: str, slot: 
     the flushed payload (PDCP-like), otherwise it is lost. Uses the optional ``harq.flush(ue)`` hook.
 
     PT-BR: HARQ da célula de origem no handover (``rrm.harq_on_ho``): ``keep`` não faz nada, ``drop`` reenfileira
-    o payload esvaziado (à la PDCP), senão ele é perdido. Usa o hook opcional ``harq.flush(ue)``.
+    a carga útil esvaziada (à la PDCP), senão ele é perdido. Usa o gancho opcional ``harq.flush(ue)``.
     """
     flush = getattr(harq, "flush", None)
     if mode == "keep" or flush is None:

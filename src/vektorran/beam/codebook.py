@@ -20,7 +20,7 @@ PT-BR: Grades de feixes, ganhos de feixe, quantização do L1-RSRP e bloqueio di
   feixe da grade), então ``max |Σ_e w_e a_e|² = E`` na direção do feixe;
 * :func:`bs_beam_gains_db` / :func:`ue_beam_gains_db` — padrão do elemento + fator de arranjo de todo feixe na
   direção geométrica (LOS) de todo enlace, TR 38.901 §7.3 / §7.1.3;
-* :func:`quantize_l1_rsrp` — report absoluto de 7 bits (−140…−44 dBm, 1 dB) + diferencial de 4 bits (2 dB) da
+* :func:`quantize_l1_rsrp` — relatório absoluto de 7 bits (−140…−44 dBm, 1 dB) + diferencial de 4 bits (2 dB) da
   TS 38.214 §5.2.1.4.3;
 * :class:`MarkovBlockage` — cadeia de Markov de tempo contínuo de dois estados (desbloqueado/bloqueado) por enlace.
 """
@@ -36,7 +36,7 @@ from vektorran.antenna.tr38901 import steering_lcs
 Array = np.ndarray
 
 #: L1-RSRP reporting range and steps (TS 38.214 V17 §5.2.1.4.3).
-# PT: Faixa e passos do report de L1-RSRP (TS 38.214 V17 §5.2.1.4.3).
+# PT: Faixa e passos do relatório de L1-RSRP (TS 38.214 V17 §5.2.1.4.3).
 L1_RSRP_MIN_DBM = -140.0
 L1_RSRP_MAX_DBM = -44.0
 L1_RSRP_DIFF_STEP_DB = 2.0
@@ -164,7 +164,7 @@ class MarkovBlockage:
     def step(self, dt_s: float, rng: np.random.Generator, mask: Array) -> bool:
         """Advance by ``dt_s``; returns True when some link changed state.
 
-        PT-BR: Avança ``dt_s``; devolve True quando algum enlace mudou de estado.
+        PT-BR: Avança ``dt_s``; retorna True quando algum enlace mudou de estado.
         """
         u = rng.random(self.state.shape)
         if not self._started:

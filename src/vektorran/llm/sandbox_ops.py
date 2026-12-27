@@ -7,7 +7,8 @@ algorithms ``ddpg``/``td3``/``sac``/``ppo``) on that reward, records reward stat
 evaluates the deterministic policy on the evaluation seeds. The parent re-validates every number it gets
 back (the child ran untrusted code).
 
-PT-BR: Lado do filho do ``design-reward``: treino DRL curto com uma recompensa candidata (roda SÓ no sandbox).
+PT-BR: Lado do filho do ``design-reward``: treinamento DRL curto com uma recompensa candidata (executado SOMENTE no
+sandbox).
 
 :func:`train_reward` é a operação ``llm_reward`` de :mod:`vektorran.mcp.sandbox`: o plugin da recompensa candidata
 já foi importado sob o audit hook pelo filho do sandbox; esta função treina o agente do scaffold (``vektor new
@@ -28,7 +29,7 @@ import numpy as np
 __all__ = ["train_reward"]
 
 #: Per-episode KPIs recorded during training (for the reward reflection).
-#: PT-BR: KPIs por episódio registrados durante o treino (para a reflexão da recompensa).
+#: PT-BR: KPIs por episódio registrados durante o treinamento (para a reflexão da recompensa).
 EPISODE_KPIS = ("tput_mean_mbps", "tput_p5_mbps", "cell_tput_mbps", "jain", "bler", "delay_violation")
 
 

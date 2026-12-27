@@ -17,7 +17,7 @@ PT-BR: Geometria do painel RIS, fases de apontamento de onda plana e a :class:`R
 Um painel é um arranjo plano de ``N = N_h·N_v`` elementos centrado em ``c`` com normal unitária ``n`` (azimute
 ``α``, inclinação para baixo ``β``), eixo horizontal ``u_h`` e eixo vertical ``u_v = n × u_h`` (fórmulas acima).
 Fases de campo distante (onda plana) do elemento ``n`` para uma fonte/destino na direção unitária ``r`` vista do
-centro do painel: ``exp(j k r·p_n)`` com ``k = 2π/λ`` (o termo comum ``exp(−jk(d_1+d_2))`` é descartado: só gira
+centro do painel: ``exp(j k r·p_n)`` com ``k = 2π/λ`` (o termo comum ``exp(−jk(d_1+d_2))`` é descartado: apenas gira
 todo o caminho em cascata, e os caminhos direto e RIS são combinados em potência, ``ris.md`` §3.3).
 """
 

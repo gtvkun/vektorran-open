@@ -20,9 +20,9 @@ PT-BR: Estudos com várias execuções: várias sementes, variantes (p.ex. escal
 
 Projeto:
 
-* **Números aleatórios comuns (CRN)**: toda variante de um estudo roda com a *mesma* lista de sementes. Como o
+* **Números aleatórios comuns (CRN)**: toda variante de um estudo é executada com a *mesma* lista de sementes. Como o
   motor deriva um stream independente por finalidade a partir da semente mestre (:mod:`vektorran.core.rng`), duas
-  variantes que diferem só, p.ex., no escalonador veem implantações, canais e tráfego idênticos para uma dada
+  variantes que diferem apenas, p.ex., no escalonador veem implantações, canais e tráfego idênticos para uma dada
   semente — as diferenças entre variantes são, portanto, pareadas, e :meth:`StudyResult.stats` reporta a
   diferença pareada para uma variante de referência.
 * **Validação primeiro**: toda config de variante é montada e validada no processo chamador (nomes / chaves
@@ -274,7 +274,7 @@ def make_jobs(
 def execute_job(job: Mapping[str, Any]) -> dict[str, Any]:
     """Run one job (top-level function: picklable for process pools).
 
-    PT-BR: Roda um job (função de nível superior: serializável para pools de processos).
+    PT-BR: Executa um job (função de nível superior: serializável para pools de processos).
     """
     from vektorran.core.engine import Simulator
 
@@ -475,7 +475,7 @@ class StudyResult:
     def to_dict(self, metrics: Sequence[str] | None = None) -> dict[str, Any]:
         """JSON-friendly summary (no datasets).
 
-        PT-BR: Resumo amigável a JSON (sem datasets).
+        PT-BR: Resumo amigável a JSON (sem conjuntos de dados).
         """
 
         def clean(x: Any) -> Any:
@@ -521,7 +521,7 @@ def run_study(
 ) -> StudyResult:
     """Run every variant on the same seeds (CRN). See module docstring.
 
-    PT-BR: Roda toda variante nas mesmas sementes (CRN). Ver a docstring do módulo.
+    PT-BR: Executa toda variante nas mesmas sementes (CRN). Ver a docstring do módulo.
     """
     jobs, seeds_, cfgs = make_jobs(
         scenario,

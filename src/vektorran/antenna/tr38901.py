@@ -351,7 +351,7 @@ class Tr38901Panel(_ElementBase):
     def _weights(self) -> Array:
         """[E] complex weights used for the large-scale gain (‖w‖ = 1).
 
-        PT-BR: [E] pesos complexos usados no ganho de grande escala (‖w‖ = 1).
+        PT-BR: [E] pesos complexos usados no ganho de larga escala (‖w‖ = 1).
         """
         p = self.params
         w = np.zeros(self.n_elements, dtype=complex)

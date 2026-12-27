@@ -26,12 +26,12 @@ interferência). Para todo rank ν ≤ ``ri_max`` e matriz de codebook W (coluna
 por camada) a SINR por RB e por camada do receptor do UE (``info.receiver``) é
 ``γ_b,l = SINR_l(h_white,b·W/√ν, I)``.
 
-1. Pré-seleção de PMI pela covariância wideband R̄ = mean_b HᴴH: ``log det(I + WᴴR̄W/ν)`` (limitante de
+1. Pré-seleção de PMI pela covariância de banda larga R̄ = mean_b HᴴH: ``log det(I + WᴴR̄W/ν)`` (limitante de
    Jensen da capacidade), mantendo os ``pmi_candidates`` melhores;
 2. capacidade exata por RB dos candidatos ``Σ_b,l min(log2(1+γ_b,l), S_max)`` (Shannon truncado na eficiência
    espectral máxima da tabela CQI) → PMI*(ν) (empates → menor índice);
 3. RI = argmax_ν capacidade(ν, PMI*(ν)) (empates → menor rank) — regra de capacidade truncada (a regra
-   ν·eff(CQI_wb(ν)) da spec é equivalente a menos da quantização do CQI);
+   ν·eff(CQI_wb(ν)) da especificação é equivalente a menos da quantização do CQI);
 4. PMI de sub-banda opcional (``pmi_subband``): melhor candidato por sub-banda no rank RI;
 5. CQI a partir da SINR equivalente por RB *por camada* ``2^{mean_l log2(1+γ_b,l)} − 1`` (um codeword sobre as
    RI camadas, TS 38.214 §5.2.2.1), como em ``csi/cqi``.
@@ -63,8 +63,8 @@ def layer_sinr(hw: np.ndarray, W: np.ndarray, receiver: str = "mmse") -> np.ndar
     """Per-layer SINR [...,ν] of ``hw`` [...,R,T] (whitened) with precoder ``W`` [...,T,ν]
     (unit-norm columns, power 1/ν per layer).
 
-    PT-BR: SINR por camada [...,ν] de ``hw`` [...,R,T] (branqueado) com o precoder ``W`` [...,T,ν] (colunas de norma
-    unitária, potência 1/ν por camada).
+    PT-BR: SINR por camada [...,ν] de ``hw`` [...,R,T] (branqueado) com o pré-codificador ``W`` [...,T,ν] (colunas de
+    norma unitária, potência 1/ν por camada).
     """
     nu = W.shape[-1]
     a = bmm(hw, W) / np.sqrt(nu)
@@ -81,8 +81,8 @@ def _layer_sinr_mmse2(hw: np.ndarray, wc: np.ndarray) -> np.ndarray:
     one contiguous [U,c,B] array per matrix entry instead of stacks of 2×2 matrices, which
     avoids NumPy's per-matrix overhead.
 
-    PT-BR: :func:`layer_sinr` MMSE de rank 2 de ``hw`` [U,B,R,T] com precoders candidatos por UE ``wc`` [U,c,T,2] →
-    [U,c,B,2]. As mesmas operações elemento a elemento, na mesma ordem, de ``layer_sinr(hw[:, None],
+    PT-BR: :func:`layer_sinr` MMSE de rank 2 de ``hw`` [U,B,R,T] com pré-codificadores candidatos por UE ``wc``
+    [U,c,T,2] → [U,c,B,2]. As mesmas operações elemento a elemento, na mesma ordem, de ``layer_sinr(hw[:, None],
     wc[:, :, None], "mmse")`` (o resultado é idêntico bit a bit), mas sobre um array [U,c,B] contíguo por entrada da
     matriz em vez de pilhas de matrizes 2×2, o que evita o custo por matriz do NumPy.
     """

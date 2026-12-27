@@ -11,7 +11,7 @@ PT-BR: Backend de LLM offline e determinístico para testes, CI e tutoriais (sem
 :class:`MockClient` responde a partir do marcador de tarefa do prompt (``TASK: scheduler_metric`` /
 ``TASK: reward_term``): primeiro os programas prontos em ordem, depois *mutações* do primeiro programa encontrado
 no prompt (todo literal float multiplicado por um fator sorteado de um gerador com semente). Com a mesma semente e
-os mesmos prompts devolve sempre o mesmo texto. ``programs=`` substitui a lista pronta (p.ex. um candidato hostil
+os mesmos prompts retorna sempre o mesmo texto. ``programs=`` substitui a lista pronta (p.ex. um candidato hostil
 nos testes do sandbox).
 """
 
@@ -131,7 +131,7 @@ class MockClient:
             return f"{x * float(rng.uniform(0.6, 1.4)):.4g}" if x != 0.0 else m.group(1)
 
         # only numeric literals of the code (not those inside strings/docstrings) are perturbed
-        # PT: só literais numéricos do código (não os de dentro de strings/docstrings) são perturbados
+        # PT: apenas literais numéricos do código (não os de dentro de strings/docstrings) são perturbados
         try:
             toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
         except (tokenize.TokenError, SyntaxError):

@@ -24,7 +24,7 @@ k = ``filterCoefficient`` (k = 0 ⇒ sem filtragem). A norma supõe que k se ref
 referência X; com amostras L1 a cada ``T`` o coeficiente é adaptado para preservar a característica temporal
 do filtro: a_eff = 1 − (1 − a)^(T / X).
 
-(``T = X`` ⇒ ``a_eff = a``). X é um parâmetro do componente de handover (default 200 ms, um período de medição
+(``T = X`` ⇒ ``a_eff = a``). X é um parâmetro do componente de handover (padrão 200 ms, um período de medição
 L1 intrafrequência em FR1 sem DRX: TS 38.331 V17.3.0 §5.5.3.2, TS 38.133 V17.7.0 Tab. 9.2.5.2-1).
 """
 
@@ -84,7 +84,7 @@ class L3Filter:
     def update(self, cols: Array, m: Array) -> Array:
         """Filter the samples ``m`` [C, K] of UEs ``cols`` [K]; returns the new F [C, K].
 
-        PT-BR: Filtra as amostras ``m`` [C, K] dos UEs ``cols`` [K]; devolve o novo F [C, K].
+        PT-BR: Filtra as amostras ``m`` [C, K] dos UEs ``cols`` [K]; retorna o novo F [C, K].
         """
         cols = np.asarray(cols, dtype=np.int64)
         m = np.asarray(m, dtype=float)

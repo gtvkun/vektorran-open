@@ -25,7 +25,7 @@ offset covers the worst UE of the cell, as a cell-specific K_offset must.
 PT-BR: Temporização NTN: K_offset nos laços de HARQ e de CSI e desabilitação do feedback de HARQ.
 
 O longo tempo de ida e volta UE ↔ gNB de um enlace de satélite (TR 38.821 §5.3.2; p.ex. 25,77 ms para LEO-600 com
-payload transparente, os dois enlaces a 10° de elevação; 541,46 ms para GEO) é absorvido pelo offset específico da
+carga útil transparente, os dois enlaces a 10° de elevação; 541,46 ms para GEO) é absorvido pelo offset específico da
 célula ``K_offset`` (TS 38.300 §16.14.2, TS 38.213 §9.2.3): toda relação de temporização DL→UL é estendida por ele,
 de modo que o UE, que transmite adiantado pelo seu timing advance, ainda tenha tempo de responder.
 
@@ -36,13 +36,13 @@ de modo que o UE, que transmite adiantado pelo seu timing advance, ainda tenha t
   TR 38.821 §6.2.1.1/§7.2.1.1): tal processo fica livre no slot seguinte, tem uma única transmissão (o erro
   residual fica para o RLC: ``on_max_tx_failure``) e não dá ACK/NACK à adaptação de enlace (sem atualização do
   OLLA). A extensão NTN para 32 processos é ``n_processes: 32``.
-* ``csi/ntn_delayed`` (envolve qualquer modelo de CSI): um report de CSI medido no slot ``t`` chega ao gNB
+* ``csi/ntn_delayed`` (envolve qualquer modelo de CSI): um relatório de CSI medido no slot ``t`` chega ao gNB
   ``K_offset`` slots mais tarde que com o modelo base (o recurso de referência da CSI mantém a sua relação com o
-  slot do report, que é deslocado por K_offset), então a idade da CSI cresce com o RTT.
+  slot do relatório, que é deslocado por K_offset), então a idade da CSI cresce com o RTT.
 
 ``k_offset_slots: None`` calcula ``K_offset = ⌈RTT_max / T_slot⌉`` a partir do layout ligado: a maior distância
 oblíqua do enlace de serviço dos UEs distribuídos (:mod:`vektorran.ntn.geometry`), mais o enlace de alimentação
-para um payload transparente (gateway em ``feeder_elevation_deg``, default 10° como na TR 38.821 §5.3.2), de
+para uma carga útil transparente (gateway em ``feeder_elevation_deg``, padrão 10° como na TR 38.821 §5.3.2), de
 modo que o offset cobre o pior UE da célula, como um K_offset específico da célula deve.
 """
 
@@ -238,7 +238,7 @@ class NrNtnHarq(NrHarq):
 class NtnDelayedCsi(Component):
     """Base CSI model + K_offset report delay.
 
-    PT-BR: Modelo de CSI base + atraso K_offset dos reports.
+    PT-BR: Modelo de CSI base + atraso K_offset dos relatórios.
     """
 
     class Params(_TimingFields):

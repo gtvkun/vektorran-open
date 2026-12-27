@@ -60,7 +60,7 @@ class Allocation:
     given, and ``tbs_bits``). Violations raise :class:`AllocationError` (``Simulator.allocation_check =
     "strict"``, the default) or have the TBS/modcod corrected (``"clamp"``).
 
-    PT-BR: Saída de um ``scheduler`` para um slot (downlink).
+    PT-BR: Saída de um ``scheduler`` para um slot (enlace de descida, DL).
 
     rb_owner [C,B] int32: UE dono do RB b na célula c, ou -1. O dono deve ser servido por c. mcs [U] int16 (-1 não
     escalonado / não se aplica), modcod [U] (id de curva da abstração de enlace, -1), layers [U] int8 (0 não
@@ -81,7 +81,7 @@ class Allocation:
     quando ``mcs >= 0``, ``tbs_bits`` não pode passar de ``link_adaptation.tbs(mcs, rbs, layers, csi)``
     (TS 38.214 §5.1.3.2).
     Um UE escalonado tem ``1 <= layers <= max_layers``; um não escalonado tem ``tbs_bits == 0``; uma
-    retransmissão deve casar com uma entrada pendente da ``RetxList`` (mesmo UE, ``tb_id`` se dado, e
+    retransmissão deve corresponder a uma entrada pendente da ``RetxList`` (mesmo UE, ``tb_id`` se dado, e
     ``tbs_bits``). Violações levantam :class:`AllocationError` (``Simulator.allocation_check = "strict"``,
     o padrão) ou têm o TBS/modcod corrigido (``"clamp"``).
     """
@@ -165,7 +165,8 @@ class UlInfo:
     ``phr_db`` [U] power headroom known at the gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8);
     ``bsr_bits`` [U] buffer reported by the last usable BSR, before the PHR cap of ``buffer_bits``.
 
-    PT-BR: v1.6: parte só de uplink de um :class:`SlotContext` (``ctx.ul``; ``None`` num contexto de DL).
+    PT-BR: v1.6: parte exclusiva do enlace de subida (UL) de um :class:`SlotContext` (``ctx.ul``; ``None`` num contexto
+    de DL).
 
     ``phr_db`` [U] headroom de potência conhecido no gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8); ``bsr_bits`` [U]
     buffer informado pelo último BSR utilizável, antes do limite por PHR de ``buffer_bits``.
@@ -229,10 +230,10 @@ class SlotContext:
     Campos de primeira classe (``schedulers.md`` §1, unidades internas em bits): serving_cell [U]; eligible_base
     [U] (conectado, fora de interrupção de HO); csi (:class:`CsiReport`); sinr_est_db [U,B] (γ_adj da LA); mcs_rb
     [U,B] MCS provisório; bits_per_rb [U,B] bits/RB/slot; rate_rb_bps [U,B] = bits_per_rb / slot; avg_tput_bps [U]
-    EWMA mantida pelo framework; wideband_sinr_db [U]; buffer_bits [U] (``inf`` = full buffer); hol_delay_s [U];
+    EWMA mantida pelo arcabouço; wideband_sinr_db [U]; buffer_bits [U] (``inf`` = buffer cheio); hol_delay_s [U];
     deadline_remaining_s [U] (``inf`` = nenhum); qos (:class:`QosArrays`); harq_free [U]; retx (:class:`RetxList`);
     rng (stream do escalonador); link_adaptation / link_abstraction (componentes configurados). ``action`` (v1.1) é
-    a posição de primeira classe para uma decisão externa (agente de RL / LLM): p.ex. scores [U] ou [U,B] para
+    a posição de primeira classe para uma decisão externa (agente de RL / LLM): p.ex. pontuações [U] ou [U,B] para
     ``score``, pesos [F] ou [U,F] para ``weighted``; ``None`` = nenhuma. ``extra`` é reservado para plugins.
     """
 
@@ -263,16 +264,16 @@ class SlotContext:
     # PT: v1.4: enlace deste contexto, ``"dl"`` (PDSCH) ou ``"ul"`` (PUSCH, ``docs/specs/uplink.md``).
     link: str = "dl"
     #: v1.4 (UL only): power headroom [U] dB known at the gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8); ``None`` in DL.
-    # PT: v1.4 (só UL): headroom de potência [U] dB conhecido no gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8); ``None``
+    # PT: v1.4 (apenas UL): headroom de potência [U] dB conhecido no gNB (TS 38.213 §7.7, TS 38.321 §6.1.3.8); ``None``
     # no DL.
     phr_db: Array | None = None
     #: v1.4 (UL only): buffer [U] bits reported by the last usable BSR, before the PHR cap of ``buffer_bits``.
-    # PT: v1.4 (só UL): buffer [U] bits informado pelo último BSR utilizável, antes do limite por PHR de
+    # PT: v1.4 (apenas UL): buffer [U] bits informado pelo último BSR utilizável, antes do limite por PHR de
     # ``buffer_bits``.
     bsr_bits: Array | None = None
     #: v1.6: UL-only fields grouped (:class:`UlInfo`); ``None`` in DL. The flat ``phr_db`` / ``bsr_bits``
     #: above stay as aliases: either form given at construction fills the other.
-    # PT: v1.6: campos só de UL agrupados (:class:`UlInfo`); ``None`` no DL. Os campos planos ``phr_db`` /
+    # PT: v1.6: campos exclusivos do UL agrupados (:class:`UlInfo`); ``None`` no DL. Os campos planos ``phr_db`` /
     # ``bsr_bits`` acima continuam como aliases: qualquer das formas dada na construção preenche a outra.
     ul: UlInfo | None = None
     #: Carrier aggregation (:class:`CaInfo`, ``docs/specs/carrier_aggregation.md``); ``None`` with one carrier.
@@ -297,7 +298,7 @@ class SlotContext:
     def buffer_bytes(self) -> Array:
         """Buffer in bytes (edge conversion for byte-based specs).
 
-        PT-BR: Buffer em bytes (conversão na borda para specs baseadas em bytes).
+        PT-BR: Buffer em bytes (conversão na borda para especificações baseadas em bytes).
         """
         return self.buffer_bits / 8.0
 
@@ -344,7 +345,7 @@ class SlotReport:
     PT-BR: Resultado de ``Simulator.step()``.
 
     ``ue``: dict de arrays [U], sempre: ``serving_cell``, ``n_rb``, ``scheduled``, ``mcs``, ``layers``,
-    ``tbs_bits``, ``is_retx``, ``ack`` (decodificado neste slot), ``bler``, ``served_bits`` (bits de payload cujo
+    ``tbs_bits``, ``is_retx``, ``ack`` (decodificado neste slot), ``bler``, ``served_bits`` (bits de carga útil cujo
     ACK chegou ao gNB neste slot), ``buffer_bits``, ``sinr_eff_db`` (nan se não escalonado), ``wideband_sinr_db``,
     ``avg_tput_bps``, ``group`` (grupo de tráfego, v1.1). ``cell``: dict de arrays [C]: ``rb_used``,
     ``served_bits``. ``extra``: p.ex. ``"harq_events"``, ``"ho_events"``.

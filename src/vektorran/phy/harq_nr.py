@@ -45,7 +45,7 @@ Model
     (TS 38.214 §6.1.2.1, ``k2_slots``; default K2 = j of TS 38.214 Table 6.1.2.1.1-4: 1 slot
     for μ ≤ 1, μ slots otherwise). FDD: RTT = ``gnb_proc_slots + K2``.
 
-PT-BR: HARQ de downlink no estilo NR com N processos stop-and-wait por UE (``csi_harq_la.md`` §4).
+PT-BR: HARQ de enlace de descida (DL) no estilo NR com N processos stop-and-wait por UE (``csi_harq_la.md`` §4).
 
 Modelo:
 
@@ -56,7 +56,7 @@ Modelo:
   OLLA) são emitidos nesse slot. Após mais ``gnb_proc_slots`` o processo fica livre de novo (ACK) ou o TB é
   oferecido para retransmissão (NACK). RTT mínimo do HARQ = ``k1_slots + gnb_proc_slots``.
 * A retransmissão k (k = 1, 2, ...) usa ``rv_sequence[k mod len]`` (TS 38.214 Tabela 5.1.2.1-2, ordem 0, 2, 3,
-  1). Após ``max_tx`` transmissões com falha o TB é descartado (``loss_reason = "harq"``) ou seu payload volta
+  1). Após ``max_tx`` transmissões com falha o TB é descartado (``loss_reason = "harq"``) ou sua carga útil volta
   para o início da fila (``requeue``, à la RLC-AM).
 * Combinação suave da SINR efetiva (``combine``):
 
@@ -72,23 +72,23 @@ Modelo:
 
   Com a abstração de enlace MIESM usando o mesmo ``I_Qm``, ``I_Qm(γ_eff)`` é igual à MI média por RE, então a
   acumulação IR a partir da SINR efetiva é exata.
-* TBs com ``tbs_bits <= 0`` não ocupam processo (proc devolvido ``-1``) e não produzem feedback: um TB de 0 bit
+* TBs com ``tbs_bits <= 0`` não ocupam processo (proc retornado ``-1``) e não produzem feedback: um TB de 0 bit
   não é nem ACK nem NACK.
 * O ``modcod`` de um TB (necessário em :class:`RetxList` para a curva de BLER) é passado pelo motor a
   ``register_tx(..., modcod=)`` (interfaces v1.1); o Qm é então tirado da tabela unificada de modcods. Sem ele,
-  é capturado de ``report.allocation.modcod`` em :meth:`observe` (default: ``modcod = mcs``) e o Qm vem de
+  é capturado de ``report.allocation.modcod`` em :meth:`observe` (padrão: ``modcod = mcs``) e o Qm vem de
   ``mcs_table``.
 * ``HarqEvents.acked_tx_slot`` = slot da transmissão bem-sucedida.
-* Temporização ciente do TDD (``set_duplex(duplex, link=...)``, chamado pelo caminho de uplink do motor; ver
-  ``csi_harq_la.md`` §4.3). Sem duplex, ou com FDD, a temporização acima não muda.
+* Temporização ciente do TDD (``set_duplex(duplex, link=...)``, chamado pelo caminho de enlace de subida (UL) do motor;
+  ver ``csi_harq_la.md`` §4.3). Sem duplex, ou com FDD, a temporização acima não muda.
 
   - ``link = "dl"`` (PDSCH): o HARQ-ACK vai no PUCCH do primeiro slot UL ``≥ t + k1_slots`` (TS 38.213 §9.2.3:
     o K1 é sinalizado de modo a apontar para um slot com PUCCH; a regra do slot válido mais próximo é a escolha
-    default de ``dl-DataToUL-ACK`` do modelo).
+    padrão de ``dl-DataToUL-ACK`` do modelo).
   - ``link = "ul"`` (PUSCH, sem K1): o gNB decodifica o PUSCH no próprio slot ``t``, então os eventos de HARQ
     são emitidos em ``t``. Uma retransmissão precisa de um novo grant de UL: DCI 0_x no primeiro slot DL
     ``d ≥ t + gnb_proc_slots``, PUSCH no primeiro slot UL ``≥ d + K2`` (TS 38.214 §6.1.2.1, ``k2_slots``; K2
-    default = j da TS 38.214 Tabela 6.1.2.1.1-4: 1 slot para μ ≤ 1, μ slots nos demais casos). FDD: RTT =
+    padrão = j da TS 38.214 Tabela 6.1.2.1.1-4: 1 slot para μ ≤ 1, μ slots nos demais casos). FDD: RTT =
     ``gnb_proc_slots + K2``.
 """
 
@@ -382,7 +382,7 @@ class NrHarq(Component):
             self.g_first[u, p] = self._coded_bits(n_rb[nw], qm, layers[nw])
 
         # ---- retransmissions: find the process holding the TB
-        # PT: ---- retransmissões: acha o processo que guarda o TB
+        # PT: ---- retransmissões: encontra o processo que guarda o TB
         rx = np.flatnonzero(~is_new & (tbs > 0))
         if rx.size:
             u = ue[rx]
@@ -404,7 +404,7 @@ class NrHarq(Component):
         self.fb_slot[u, p] = self._fb_slots(slot, u.size)
         qm_cur = self._qm(mcs[sel], None if mc is None else mc[sel])
         # reserved MCS (Qm only) / -1 on a retx: keep the first transmission's Qm
-        # PT: MCS reservado (só Qm) / -1 numa retx: mantém o Qm da primeira transmissão
+        # PT: MCS reservado (apenas Qm) / -1 numa retx: mantém o Qm da primeira transmissão
         qm_cur = np.where((qm_cur == 0) & (self.qm_first[u, p] > 0), self.qm_first[u, p], qm_cur)
         self.qm_cur[u, p] = qm_cur
         self.g_cur[u, p] = self._coded_bits(n_rb[sel], qm_cur, layers[sel])
@@ -503,8 +503,8 @@ class NrHarq(Component):
         feedback or a retransmission). Returns ``(ue, tb_id, payload_bits)`` [K] of the discarded TBs
         (the engine requeues or loses them).
 
-        PT-BR: Hook de handover (rrm.md §7): descarta todo processo de ``ue`` que guarda um TB (esperando feedback ou
-        retransmissão). Devolve ``(ue, tb_id, payload_bits)`` [K] dos TBs descartados (o motor os reenfileira ou os
+        PT-BR: Gancho de handover (rrm.md §7): descarta todo processo de ``ue`` que guarda um TB (esperando feedback ou
+        retransmissão). Retorna ``(ue, tb_id, payload_bits)`` [K] dos TBs descartados (o motor os reenfileira ou os
         perde).
         """
         ue = np.asarray(ue, dtype=np.int64)

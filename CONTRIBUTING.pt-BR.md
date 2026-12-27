@@ -2,8 +2,8 @@
 
 [English](CONTRIBUTING.md)
 
-Obrigado pela ajuda! O VektorRAN ainda está **em desenvolvimento** (pré-alfa), então relatos de
-bugs, conferências com as normas, componentes novos e dados de calibração são todos muito
+Obrigado pela ajuda! O VektorRAN ainda está **em desenvolvimento** (pré-alfa), portanto relatos de
+bugs, verificações de conformidade com as normas, componentes novos e dados de calibração são todos muito
 bem-vindos. Leia esta página inteira antes de abrir um pull request. Todas as pessoas que
 participam seguem o [Código de Conduta](CODE_OF_CONDUCT.pt-BR.md).
 
@@ -18,8 +18,8 @@ O VektorRAN é escrito **somente a partir de normas (3GPP/ITU) e da literatura**
 
 * É **proibido** copiar, traduzir ou transliterar código, identificadores, comentários,
   tabelas numéricas ou arquivos de dados de simuladores com licenças restritivas (ou de
-  qualquer coisa derivada deles), e também trabalhar com esse código aberto lado a lado
-  enquanto escreve. Implemente a partir da norma/especificação, com a estrutura própria deste
+  qualquer coisa derivada deles), e também consultar esse código lado a lado durante a
+  escrita. Implemente a partir da norma/especificação, com a estrutura própria deste
   projeto (`docs/INTERFACES.md`).
 * Código de projetos de código aberto compatíveis (Apache-2.0, MIT, BSD) só pode ser usado como
   **dependência**, nunca copiado para este repositório.
@@ -49,29 +49,29 @@ git clone https://github.com/gtvkun/vektorran-open && cd vektorran-open
 pip install -e ".[dev]"            # núcleo leve; ".[dev,all]" para todas as extras (RL, GUI, MCP, ONNX, ...)
 ```
 
-Antes de abrir um pull request, rode o mesmo que a CI roda:
+Antes de abrir um pull request, execute as mesmas verificações da CI:
 
 ```bash
 ruff check . && ruff format --check .           # lint e formatação (ruff format . corrige)
 pytest -q -m "not slow" -n auto                 # testes unitários + de contrato (pytest-xdist)
-pytest -q -m slow                               # testes longos (> ~10 s); a CI roda à noite
+pytest -q -m slow                               # testes longos (> ~10 s); a CI os executa à noite
 python scripts/gen_cards.py && mkdocs build --strict   # páginas do catálogo + documentação
 ```
 
 * O marcador `slow` (`pyproject.toml`) indica testes que levam mais de uns 10 s; marque testes
   longos novos com `@pytest.mark.slow`.
-* Testes que precisam de uma extra opcional se pulam quando ela não está instalada; a CI instala
-  todas as extras no job `full`, então instale `.[dev,all]` se mexer em código de RL, GUI, MCP
+* Testes que dependem de uma extra opcional são ignorados quando ela não está instalada; a CI instala
+  todas as extras no job `full`, então instale `.[dev,all]` se alterar código de RL, GUI, MCP
   ou ONNX.
 * `mkdocs serve` mostra o site em <http://127.0.0.1:8000> (português em `/pt/`).
 * A CI também constrói o wheel e o testa num ambiente virtual limpo (`python -m build &&
   twine check --strict dist/*`).
 
-## 4. Contribuindo com um componente ou um plugin
+## 4. Como contribuir com um componente ou plugin
 
 Tudo (perda de percurso, desvanecimento, escalonador, tráfego, métrica, observação,
 recompensa, ...) é um **componente** de um *tipo* (kind); veja a tabela em
-`docs/ARCHITECTURE.md` e os Protocols em `src/vektorran/core/interfaces/` (formatos de arrays
+`docs/ARCHITECTURE.md` e os protocolos (Protocols) em `src/vektorran/core/interfaces/` (formatos de arrays
 e unidades são fixados ali; resumidos por tipo em `docs/INTERFACES.md`). Cada tipo tem **testes
 de contrato** que todo componente daquele tipo precisa passar.
 
@@ -84,12 +84,12 @@ de contrato** que todo componente daquele tipo precisa passar.
    ```
 
    `vektor new <kind>` cria `meu_escalonador/meu_escalonador.py` (classe que herda da base, com
-   sua ficha), `meu_escalonador/test_meu_escalonador.py` (testes de contrato + execução de
-   fumaça) e `meu_escalonador/example.yaml` (cenário com `extends: minimal` que usa o novo
+   sua ficha), `meu_escalonador/test_meu_escalonador.py` (testes de contrato + teste rápido
+   de execução (smoke test)) e `meu_escalonador/example.yaml` (cenário com `extends: minimal` que usa o novo
    componente).
 2. Implemente os métodos. Mantenha tudo **vetorizado** (NumPy sobre células/UEs/RBs; nada de
-   objetos Python por UE no laço crítico). Sorteie números aleatórios somente do argumento
-   `rng` que você recebe.
+   objetos Python por UE no laço crítico). Gere números aleatórios somente a partir do
+   argumento `rng` recebido.
 3. Declare os parâmetros no modelo pydantic aninhado `Params`: valor padrão, `description`,
    limites (`ge`, `le`, ...) e unidade (`json_schema_extra={"unit": "dB"}`).
 4. Preencha a ficha: `summary`, `references` (§2), `author`, `examples` (conjuntos de parâmetros
@@ -104,8 +104,8 @@ de contrato** que todo componente daquele tipo precisa passar.
    * **Catálogo do núcleo.** Mova o módulo para o subpacote certo (`src/vektorran/mac/` ...),
      adicione-o a `BUILTIN_MODULES` em `core/registry.py` e aos entry points `vektorran.<kind>`
      em `pyproject.toml`, acrescente testes unitários específicos (valores de referência da
-     norma/artigo citado) e rode `python scripts/gen_cards.py` para regenerar as páginas do
-     catálogo. Para algo grande, abra antes uma issue *New component*.
+     norma/artigo citado) e execute `python scripts/gen_cards.py` para regenerar as páginas do
+     catálogo. Para mudanças grandes, abra antes uma issue *New component*.
 
 ### Status dos componentes
 
@@ -128,7 +128,7 @@ de contrato** que todo componente daquele tipo precisa passar.
 
 ## 6. Pull requests
 
-* Um assunto por PR, com testes. Mantenha estáveis as interfaces públicas de
+* Um assunto por PR, acompanhado de testes. Mantenha estáveis as interfaces públicas de
   `core/interfaces/`; mudanças ali exigem antes uma issue/discussão.
 * Estilo de código: ruff (linhas de até 120 caracteres), anotações de tipo, docstrings com
   unidades.

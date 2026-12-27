@@ -10,7 +10,7 @@ episodes), ``agent.json`` (algorithm, benchmark, env.yaml) and the models.
 * :func:`inspect_decisions` — per-slot allocation of the agent cell (RB → UE), the agent's
   action per UE and the PF metric, for a loaded model on a chosen seed.
 
-PT-BR: Lê execuções de treino e inspeciona as decisões de uma política (lógica por trás da aba
+PT-BR: Lê execuções de treinamento e inspeciona as decisões de uma política (lógica por trás da aba
 "Training monitor" da GUI). Uma *pasta de execução* é o que o ``train.py`` de um projeto
 ``vektor new drl-scheduler`` (ou ``benchmarks/drl/train.py``) grava: ``val_curve.csv``,
 ``progress.csv``, ``monitor.csv``, ``agent.json`` e os modelos. :func:`find_runs` /
@@ -52,7 +52,7 @@ def find_runs(root: str | Path, max_depth: int = 4) -> list[Path]:
 def read_csv(path: str | Path, comment: str = "#") -> dict[str, np.ndarray]:
     """Numeric columns of a CSV (non-numeric cells become NaN; ``#`` lines skipped).
 
-    PT-BR: Colunas numéricas de um CSV (células não numéricas viram NaN; linhas ``#`` ignoradas).
+    PT-BR: Colunas numéricas de um CSV (células não numéricas se tornam NaN; linhas ``#`` ignoradas).
     """
     path = Path(path)
     if not path.is_file():
@@ -77,7 +77,7 @@ def read_run(run: str | Path) -> dict[str, Any]:
     (training episode return vs cumulative steps) and ``meta`` (agent.json / run.json).
 
     PT-BR: Curvas de uma execução: ``val`` (validação), ``progress`` (partes concatenadas),
-    ``episodes`` (retorno dos episódios de treino vs passos acumulados) e ``meta``.
+    ``episodes`` (retorno dos episódios de treinamento vs passos acumulados) e ``meta``.
     """
     run = Path(run)
     val = read_csv(run / "val_curve.csv")
@@ -173,7 +173,7 @@ def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: 
     decision slot (``info["slot_type"]``) and the TDD slots without DL simulated before the next
     decision (``info["skipped_slots"]``).
 
-    PT-BR: Roda ``model`` por ``slots`` decisões em ``seed`` e registra, por slot, os donos dos RBs
+    PT-BR: Executa ``model`` por ``slots`` decisões em ``seed`` e registra, por slot, os donos dos RBs
     da célula agente (como índice de posição de UE, -1 = vazio), a ação por posição de UE, a
     métrica PF média por posição de UE, a recompensa, o UE global de cada posição
     (``info["ue_ids"]``), o tipo de duplexação do slot da decisão (``info["slot_type"]``) e os slots

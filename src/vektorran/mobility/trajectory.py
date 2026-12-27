@@ -36,10 +36,10 @@ ver o exemplo acima.
   recomeça (``"loop"``, período = último − primeiro instante).
 * O movimento é horizontal (TR 38.901 Tab. 7.2-1): ``z_m`` é ignorado a menos que ``use_z=true``.
 
-Posições iniciais: o motor posiciona os UEs com o componente ``deployment`` e depois chama o hook opcional de
-mobilidade ``init_position`` (interfaces v1.2) antes do primeiro cálculo de grande escala. Com
-``initial="trajectory"`` (default) ele move cada UE rastreado para a posição da trajetória em ``t = 0``
-(instante do traço ``time_offset_s``), de modo que o drop, a associação e a grande escala já começam no traço;
+Posições iniciais: o motor posiciona os UEs com o componente ``deployment`` e depois chama o gancho opcional de
+mobilidade ``init_position`` (interfaces v1.2) antes do primeiro cálculo de larga escala. Com
+``initial="trajectory"`` (padrão) ele move cada UE rastreado para a posição da trajetória em ``t = 0``
+(instante do traço ``time_offset_s``), de modo que a realização, a associação e a larga escala já começam no traço;
 UEs sem linhas mantêm a posição da implantação. Com ``initial="deployment"`` os UEs começam onde a implantação
 os colocou e saltam para o traço no primeiro ``update`` (``t = dt``). Flags indoor/O2I e alturas continuam
 vindo da implantação.

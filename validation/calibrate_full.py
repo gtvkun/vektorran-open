@@ -40,7 +40,7 @@ an interrupted run continues where it stopped when re-run with the same argument
 
 PT-BR: Calibração completa da TR 38.901 §7.8.2 (Tab. 7.8-2) do canal estocástico por clusters
 (``fading/stochastic_38901`` + ``shadowing/lsp_coupled``); especificação: docs/specs/calibration.md
-§4; resultados e investigação: docs/validation.md §2. Em cada drop a grande escala vem do motor e a
+§4; resultados e investigação: docs/validation.md §2. Em cada drop a larga escala vem do motor e a
 pequena escala é avaliada *offline* a partir dos raios do componente de desvanecimento em t = 0, com
 as antenas da Tab. 7.8-2 montadas explicitamente (configuração 1: painel 4×4×2 X-pol ±45°, 2
 painéis, porta 0 = os 16 elementos +45° do painel 0 com os pesos de tilt de coluna; configuração 2:
@@ -107,7 +107,7 @@ class PortArray:
             sub.n_elements = int(nz.size)
             sub.weights = panel.weights[
                 nz
-            ]  # large-scale weights, unused here / PT: pesos de grande escala, não usados aqui
+            ]  # large-scale weights, unused here / PT: pesos de larga escala, não usados aqui
             panel, w = sub, w[nz]
         self.panel = panel
         self.w = w

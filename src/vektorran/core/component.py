@@ -25,12 +25,12 @@ Um *componente* é uma classe pequena que implementa o Protocol do seu *kind* (v
 :mod:`vektorran.core.interfaces`) e é registrada com :func:`vektorran.core.registry.register`. Todo componente:
 
 * declara seus parâmetros como um modelo pydantic aninhado ``Params`` (subclasse de :class:`ParamsModel`).
-  Chaves desconhecidas são rejeitadas; dê a todo campo um default, uma descrição e (se físico) uma unidade via
+  Chaves desconhecidas são rejeitadas; dê a todo campo um valor padrão, uma descrição e (se físico) uma unidade via
   ``json_schema_extra={"unit": "dB"}``.
 * é construído com ``Component(params)``, onde ``params`` é uma instância de ``Params``, um mapeamento ou
-  ``None`` (defaults), mais substituições opcionais por palavra-chave.
+  ``None`` (valores padrão), mais substituições opcionais por palavra-chave.
 * recebe a implantação em :meth:`bind`, as dimensões da execução em :meth:`reset` (ambos chamados pelo motor a
-  cada ``Simulator.reset``, nessa ordem) e o feedback do slot em :meth:`observe` (opcional; o nome da spec
+  cada ``Simulator.reset``, nessa ordem) e o feedback do slot em :meth:`observe` (opcional; o nome da especificação
   ``on_slot_end`` significa o mesmo).
 * pode declarar na ficha as palavras-chave opcionais da interface que recebe (``capabilities``, ver
   :func:`accepts` e :data:`OPTIONAL_KEYWORDS`); senão o motor lê as assinaturas.
@@ -55,7 +55,7 @@ if TYPE_CHECKING:  # pragma: no cover
 #: Optional interface keywords (``"method.keyword"``) that the engine passes only to components that
 #: take them (``docs/INTERFACES.md``). A card may declare the ones it takes in
 #: ``ComponentCard.capabilities``; otherwise they are detected from the method signatures.
-# PT: Palavras-chave opcionais da interface (``"método.palavra"``) que o motor passa só aos componentes que as
+# PT: Palavras-chave opcionais da interface (``"método.palavra"``) que o motor passa apenas aos componentes que as
 # recebem (``docs/INTERFACES.md``). Uma ficha pode declarar as que recebe em ``ComponentCard.capabilities``;
 # senão elas são detectadas pelas assinaturas dos métodos.
 OPTIONAL_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -88,7 +88,7 @@ def declared_capabilities(cls: type) -> frozenset[str] | None:
     ``cls`` only inherits the card of a registered parent).
 
     PT-BR: Capabilities declaradas pela ficha da própria ``cls`` (``None`` se a ficha não declara nenhuma, ou se
-    ``cls`` só herda a ficha de um pai registrado).
+    ``cls`` herda apenas a ficha de um pai registrado).
     """
     card = getattr(cls, "card", None)
     caps = getattr(card, "capabilities", None)
@@ -145,7 +145,7 @@ def check_capabilities(cls: type, kind: str, capabilities: list[str]) -> list[st
     Raises :class:`TypeError` if an entry is not ``"method.keyword"`` or if the method of ``cls`` does
     not take that keyword (a typo would otherwise switch the feature off in silence).
 
-    PT-BR: Valida as ``capabilities`` declaradas contra ``cls``; devolve as desconhecidas para ``kind``.
+    PT-BR: Valida as ``capabilities`` declaradas contra ``cls``; retorna as desconhecidas para ``kind``.
 
     Levanta :class:`TypeError` se uma entrada não é ``"método.palavra"`` ou se o método de ``cls`` não recebe essa
     palavra-chave (um erro de digitação, senão, desligaria o recurso em silêncio).

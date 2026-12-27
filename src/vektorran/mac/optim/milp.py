@@ -27,11 +27,11 @@ um RB de folga; ``relax=True`` dá o limitante LP).
 
 Níveis β_{u,m}: os valores distintos de bits/RB r_{u,b} do UE (``ctx.bits_per_rb``; com uma tabela MCS são
 exatamente as taxas MCS para o rank do UE), reduzidos a no máximo ``n_levels`` quantis (tomados entre os
-valores existentes). Esta é a formulação MCS da spec tornada independente da tabela de adaptação de enlace;
+valores existentes). Esta é a formulação MCS da especificação tornada independente da tabela de adaptação de enlace;
 x_{u,b} = Σ_m z_{u,b,m} é implícito (mais apertado que a linearização z ≥ x + y − 1). Pesos w_u: ``"pf"``
 1/(R̄_u+ε) (normalizado), ``"sum_rate"`` 1.
 
-Depois do MILP roda a montagem usual de :class:`MetricScheduler` (``la.decide`` escolhe o MCS final nos RBs
+Depois do MILP é executada a montagem usual de :class:`MetricScheduler` (``la.decide`` escolhe o MCS final nos RBs
 escolhidos, que é ≥ o nível conservador). Solver: HiGHS via CVXPY (Diamond & Boyd 2016; Huangfu & Hall 2018).
 Não é tempo real: é uma referência de limitante superior.
 """
@@ -167,7 +167,7 @@ def solve_milp_slot(
     level = np.zeros(n)
     if relax:
         # fractional solution: report the RB owner with the largest mass (informative only)
-        # PT: solução fracionária: reporta como dono do RB o de maior massa (só informativo)
+        # PT: solução fracionária: reporta como dono do RB o de maior massa (apenas informativo)
         mass = np.zeros((n, n_b))
         np.add.at(mass, (ku, kb), zv)
         has = mass.max(axis=0) > 1e-9
@@ -231,7 +231,7 @@ class MilpSlotScheduler(MetricScheduler):
     def metric(self, ctx: SlotContext) -> np.ndarray:
         """Fallback metric (PF or Max C/I, matching ``weights``).
 
-        PT-BR: Métrica de fallback (PF ou Max C/I, conforme ``weights``).
+        PT-BR: Métrica alternativa (PF ou Max C/I, conforme ``weights``).
         """
         return np.asarray(ctx.rate_rb_bps, dtype=float) * self.weight(ctx)[:, None]
 

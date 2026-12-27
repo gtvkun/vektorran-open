@@ -20,7 +20,8 @@ episode). ``env_method("action_masks")`` returns one mask per agent (``sb3_contr
     venv = ParallelVecEnv(VektorRanParallelEnv("bench_multicell", agent_cells=[0, 1, 2]), seeds=range(900))
     model = SAC("MlpPolicy", venv)          # one shared actor/critic for the three cells
 
-PT-BR: Treino multiagente com parâmetros compartilhados usando bibliotecas de agente único (``docs/specs/rl.md`` §3).
+PT-BR: Treinamento multiagente com parâmetros compartilhados usando bibliotecas de agente único (``docs/specs/rl.md``
+§3).
 
 :class:`ParallelVecEnv` expõe um ``ParallelEnv`` do PettingZoo cujos agentes têm todos os mesmos espaços (ex.:
 :class:`~vektorran.rl.parallel.VektorRanParallelEnv`) como um ``VecEnv`` do Stable-Baselines3 com um
@@ -31,7 +32,7 @@ o próximo episódio começa automaticamente com a próxima semente de ``seeds``
 infos, como o SB3 espera). Os infos por agente do ambiente paralelo (``ue_ids``, ``slot_type``, ``skipped_slots``,
 ``action_mask``) são repassados; os do reset vão para ``reset_infos`` (SB3 ≥ 2.0) e o resumo do episódio
 ``info["episode"]`` também tem ``skipped`` (slots TDD sem DL simulados no episódio). ``env_method("action_masks")``
-devolve uma máscara por agente (``MaskablePPO`` do ``sb3_contrib`` com compartilhamento de parâmetros). Exemplo: ver
+retorna uma máscara por agente (``MaskablePPO`` do ``sb3_contrib`` com compartilhamento de parâmetros). Exemplo: ver
 acima.
 """
 

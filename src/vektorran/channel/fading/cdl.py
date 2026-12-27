@@ -25,10 +25,10 @@ modelo (eq. 7.7-0b); coeficientes pelos passos 10–11 da §7.5 com todo cluster
 (sem sub-clusters). CDL-D/E adicionam o raio LOS especular no cluster 1 (estrutura da eq. 7.5-29 com matriz de
 polarização diag(1, −1)).
 
-Uso sistêmico: com ``angle_reference = "los"`` (default) os ângulos tabelados (opcionalmente escalonados) são
+Uso em nível de sistema: com ``angle_reference = "los"`` (padrão) os ângulos tabelados (opcionalmente escalonados) são
 transladados para que o ângulo médio ponderado pela potência de cada domínio (Anexo A, eq. A-2) aponte para a
 direção LOS do enlace (AOD/ZOD a partir da célula, AOA/ZOA no UE); ``"table"`` usa os ângulos tabelados como
-ângulos GCS (convenção de nível de enlace). Os valores aleatórios (acoplamento, fases) vêm de um gerador
+ângulos GCS (convenção em nível de enlace). Os valores aleatórios (acoplamento, fases) vêm de um gerador
 baseado em contador indexado pelo enlace, então um enlace sempre recebe a mesma realização.
 """
 

@@ -5,7 +5,7 @@ The tool logic (:mod:`vektorran.mcp.tools`) has no dependency on the ``mcp`` SDK
 
 PT-BR: Servidor MCP para clientes LLM (extra ``[mcp]``). Ver ``docs/mcp.md``.
 
-A lógica das ferramentas (:mod:`vektorran.mcp.tools`) não depende do SDK ``mcp``; só :mod:`vektorran.mcp.server`
+A lógica das ferramentas (:mod:`vektorran.mcp.tools`) não depende do SDK ``mcp``; apenas :mod:`vektorran.mcp.server`
 o importa.
 """
 

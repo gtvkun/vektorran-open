@@ -1,6 +1,6 @@
 """Tab. 7.5-6 table versions: ``v17`` (default) vs ``2016`` (TR 38.900 V14.0.0, calibration only).
 
-PT-BR: Versões da Tab. 7.5-6: ``v17`` (padrão) vs ``2016`` (TR 38.900 V14.0.0, só para calibração).
+PT-BR: Versões da Tab. 7.5-6: ``v17`` (padrão) vs ``2016`` (TR 38.900 V14.0.0, apenas para calibração).
 """
 
 from __future__ import annotations

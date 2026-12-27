@@ -128,7 +128,7 @@ def tdl_profile(name: str, k_desired_db: float | None = None) -> TdlProfile:
 
     PT-BR: Perfil TDL normalizado ``name`` em A..E (ou ``flat``: um tap de Rayleigh).
 
-    Com ``k_desired_db`` (só TDL-D/E, §7.7.6 eq. 7.7.6-2) os taps de Rayleigh são reescalonados
+    Com ``k_desired_db`` (apenas TDL-D/E, §7.7.6 eq. 7.7.6-2) os taps de Rayleigh são reescalonados
     ``P_n,scaled = P_n,model − K_desired + K_model`` e os atrasos divididos pelo novo espalhamento de atraso RMS
     (para que o perfil mantenha DS unitário).
     """

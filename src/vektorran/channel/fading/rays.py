@@ -29,7 +29,7 @@ Implementa o passo 11 da TR 38.901 V17.0.0 §7.5 para um lote de K enlaces, cada
 (ângulos, potências, XPR, fases iniciais) agrupados em P caminhos de atraso: ver as fórmulas acima
 (F-14/F-18, eq. 7.5-22/28, 7.5-29, 7.5-25).
 
-A parte invariante no tempo ``c`` é calculada uma vez por segmento; a cada slot só os fasores Doppler são
+A parte invariante no tempo ``c`` é calculada uma vez por segmento; a cada slot apenas os fasores Doppler são
 girados (uma multiplicação complexa por raio) e somados por caminho; a resposta em frequência é um produto em
 lote com o kernel por enlace ``E[k,p,b] = e^{−j2π f_b τ_{k,p}}``. ψ é acompanhado exatamente (float64), então
 uma mudança de segmento (novos ângulos, procedimento A) mantém a fase contínua.
@@ -302,7 +302,7 @@ class RayState:
     PT-BR: Evolução temporal por enlace dos fasores dos raios (linhas = enlaces).
 
     Guarda ``coef`` [K,R_r,Q] (Q = R·T), o Doppler ``nu`` [K,R_r], a fase ``psi0`` [K,R_r] em ``t0`` [K] e o kernel
-    de frequência ``E`` [K,P,F]. :meth:`advance` gira os fasores atuais; :meth:`response` devolve H [K,Q,F].
+    de frequência ``E`` [K,P,F]. :meth:`advance` gira os fasores atuais; :meth:`response` retorna H [K,Q,F].
     """
 
     def __init__(self, path_starts: np.ndarray, n_q: int, n_f: int):

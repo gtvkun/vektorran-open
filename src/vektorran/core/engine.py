@@ -43,7 +43,7 @@ PT-BR: O motor de simulação slot a slot (interfaces v1, ``docs/INTERFACES.md``
 
 Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
 
-1. mobilidade (a distância percorrida por UE é acumulada) → 2. grande escala para os UEs que se moveram mais que
+1. mobilidade (a distância percorrida por UE é acumulada) → 2. larga escala para os UEs que se moveram mais que
    ``simulation.ls_update_distance_m`` (geometria com wrap-around, LOS, perda de percurso, sombreamento,
    antena) + associação/handover → 3. desvanecimento → 4. chegadas e descartes de tráfego →
 5. CSI: medição do canal deste slot com a interferência das alocações do slot *anterior* (ou plena carga,
@@ -55,26 +55,26 @@ Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
 10. métricas e observadores.
 
 Os passos 1–5 são :meth:`Simulator.begin_slot`, os passos 7–10 :meth:`Simulator.end_slot`; um agente de RL pode
-decidir no meio (``ctx.action = ...``, ou ``step(action=...)`` / ``step(allocation=...)``). Downlink por default;
-v1.4 ``link: ul | both`` roda o caminho de uplink (PUSCH) :mod:`vektorran.uplink.path` sobre o mesmo canal
-(``docs/specs/uplink.md``): com ``ul`` o contexto/report de todo slot são os de UL, com ``both`` o contexto UL é
-``Simulator.ul_ctx`` e o report UL ``report.extra["ul_report"]``. Um padrão TDD em ``uplink.duplex`` apaga o
-enlace que não é dono de um slot. Os passos 8–9 dos dois enlaces são o
-:class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado (v1.6); cada enlace só fornece a sua SINR por RB.
+decidir no meio (``ctx.action = ...``, ou ``step(action=...)`` / ``step(allocation=...)``). Enlace de descida (DL) por
+padrão; v1.4 ``link: ul | both`` executa o caminho de enlace de subida (UL, PUSCH) :mod:`vektorran.uplink.path` sobre
+o mesmo canal (``docs/specs/uplink.md``): com ``ul`` o contexto/relatório de todo slot são os de UL, com ``both`` o
+contexto UL é ``Simulator.ul_ctx`` e o relatório UL ``report.extra["ul_report"]``. Um padrão TDD em ``uplink.duplex``
+apaga o enlace que não é dono de um slot. Os passos 8–9 dos dois enlaces são o
+:class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado (v1.6); cada enlace fornece apenas a sua SINR por RB.
 
 Caminho MIMO (interfaces v1.2, :mod:`vektorran.phy.mimo_path`): quando ``phy.mimo.mode`` resolve para MIMO
-(``phy.max_layers > 1`` ou ``carrier.n_tx/n_rx > 1``) o passo 3 usa ``fading.matrix`` (ou o fallback
+(``phy.max_layers > 1`` ou ``carrier.n_tx/n_rx > 1``) o passo 3 usa ``fading.matrix`` (ou a alternativa
 espacial), o passo 5 entrega o canal servidor branqueado ao modelo de CSI (RI/PMI/CQI) e o passo 7 calcula a
 SINR pós-receptor por RB e por camada (MMSE/ZF/MRC) com a interferência precodificada das alocações reais
 (``phy.precoder``, grupos MU com ``phy.mimo.mu_precoder``). O caminho SISO não é alterado.
 
 Agregação de portadoras (``carriers:``, ``docs/specs/carrier_aggregation.md``): o caminho acima é a PCell; as
-portadoras componentes secundárias rodam em :mod:`vektorran.ca.path` (perda de percurso na sua frequência,
+portadoras componentes secundárias são executadas em :mod:`vektorran.ca.path` (perda de percurso na sua frequência,
 desvanecimento, CSI, LA, entidade HARQ, escalonador e pipeline de TB próprios sobre o buffer de tráfego
-compartilhado) e o report do slot é o agregado.
+compartilhado) e o relatório do slot é o agregado.
 
-Hooks das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
-``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) só são passadas a
+Ganchos das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
+``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) são passadas apenas a
 componentes cuja assinatura as aceita; ``link_adaptation.reset_offset(ue)`` é chamado para UEs que mudam de
 célula servidora; um :class:`FadingOutput` esparso é consumido sem um array denso [C,U,B] (:class:`RxPower`).
 """
@@ -190,15 +190,16 @@ class RxPower:
             # the float64 copy of the gains (``gk``) is made lazily (only serving rows are read per slot);
             # ``delta`` is computed in one buffer: subtract with a float64 loop (the same values as converting
             # first), then scale in place (IEEE products commute, so the result is bit-identical)
-            # PT: a cópia float64 dos ganhos (``gk``) é feita sob demanda (só as linhas servidoras são lidas por slot);
-            # PT: ``delta`` é calculado num só buffer: subtração com laço float64 (os mesmos valores de converter
+            # PT: a cópia float64 dos ganhos (``gk``) é feita sob demanda (apenas as linhas servidoras são lidas por
+            # PT: slot);
+            # PT: ``delta`` é calculado num único buffer: subtração com laço float64 (os mesmos valores de converter
             # PT: antes), depois escala in-place (produtos IEEE comutam, então o resultado é idêntico bit a bit)
             self._gain = fo.gain
             self._gk: np.ndarray | None = None
             # same read-only gains object (fading unchanged or held) on the same selection/large scale: reuse
             # ``delta``; a writable buffer may have been changed in place, so it is never reused
             # PT: mesmo objeto de ganhos somente-leitura (desvanecimento inalterado ou retido) na mesma
-            # PT: seleção/grande escala: reutiliza ``delta``; um buffer gravável pode ter sido mudado in-place,
+            # PT: seleção/larga escala: reutiliza ``delta``; um buffer gravável pode ter sido mudado in-place,
             # PT: então nunca é reutilizado
             frozen = not np.asarray(fo.gain).flags.writeable
             if frozen and same and cache.get("delta_src") is fo.gain and cache.get("delta_bg") == self.bg:
@@ -253,7 +254,7 @@ class RxPower:
         found = (self.link_key.size > 0) & (self.link_key[pos_c] == key) if self.link_key.size else np.zeros(n_u, bool)
         gain = self.__dict__.get("_gk")
         if gain is None:  # gather from the stored gains (float64 cast of the rows only)
-            # PT: reúne a partir dos ganhos guardados (conversão float64 só das linhas)
+            # PT: reúne a partir dos ganhos guardados (conversão float64 apenas das linhas)
             gain = self.__dict__["_gain"]
         out = np.full((n_u, np.shape(gain)[1]), self.bg)
         if np.any(found):
@@ -314,7 +315,7 @@ class RxPower:
             return s, np.broadcast_to(tot, (n_u, n_b)) - s
         a = active.astype(float)
         if active.all():  # every cell on every RB (full buffer): x·1.0 == x exactly, skip the [K,B] gather
-            # PT: toda célula em todo RB (full buffer): x·1.0 == x exatamente, pula a reunião [K,B]
+            # PT: toda célula em todo RB (buffer cheio): x·1.0 == x exatamente, pula a reunião [K,B]
             tot = self.bg * (self.rx.T @ a) + self.S @ self.delta
             return s, tot - s
         tot = self.bg * (self.rx.T @ a) + self.S @ (self.delta * a[self.cells])
@@ -325,7 +326,7 @@ class LargeScalePolicy:
     """When to refresh the large scale of each UE (``mobility.md`` §2: after
     ``distance_m`` metres moved). Override ``due`` for other policies (time-based, ...).
 
-    PT-BR: Quando atualizar a grande escala de cada UE (``mobility.md`` §2: após ``distance_m`` metros percorridos).
+    PT-BR: Quando atualizar a larga escala de cada UE (``mobility.md`` §2: após ``distance_m`` metros percorridos).
     Sobrescreva ``due`` para outras políticas (baseadas em tempo, ...).
     """
 
@@ -335,7 +336,7 @@ class LargeScalePolicy:
     def due(self, moved_m: np.ndarray, slot: int) -> np.ndarray:
         """[U] bool — UEs whose large scale must be recomputed now.
 
-        PT-BR: [U] bool — UEs cuja grande escala deve ser recalculada agora.
+        PT-BR: [U] bool — UEs cuja larga escala deve ser recalculada agora.
         """
         return moved_m >= self.distance_m
 
@@ -343,7 +344,7 @@ class LargeScalePolicy:
 class Simulator:
     """Downlink system-level simulator (see module docstring).
 
-    PT-BR: Simulador sistêmico de downlink (ver a docstring do módulo).
+    PT-BR: Simulador em nível de sistema para o DL (ver a docstring do módulo).
     """
 
     def __init__(
@@ -360,7 +361,7 @@ class Simulator:
         #: :class:`AllocationError`, ``"clamp"`` corrects TBS/modcod, ``"off"`` = structural checks only.
         #: A future ``simulation.validate_allocations`` config key is honoured when present.
         # PT: política do contrato de alocação v1.5: ``"strict"`` (padrão) levanta :class:`AllocationError`,
-        # ``"clamp"`` corrige TBS/modcod, ``"off"`` = só verificações estruturais. Uma futura chave de config
+        # ``"clamp"`` corrige TBS/modcod, ``"off"`` = apenas verificações estruturais. Uma futura chave de config
         # ``simulation.validate_allocations`` é respeitada quando existir.
         self.allocation_check: str = str(getattr(self.config.simulation, "validate_allocations", None) or "strict")
         #: O-RAN-style near-RT RIC (``docs/specs/oran.md``): built from the ``oran:`` section, or attached with
@@ -422,7 +423,7 @@ class Simulator:
         car, phy = cfg.carrier, cfg.phy
         mcfg = phy.mimo
         # the MIMO path is physics (``vektorran.phy.mimo_path``), imported only when it runs
-        # PT: o caminho MIMO é física (``vektorran.phy.mimo_path``), importado só quando roda
+        # PT: o caminho MIMO é física (``vektorran.phy.mimo_path``), importado apenas quando necessário
         mimo_on = is_mimo(mcfg.mode, car.n_tx, car.n_rx, phy.max_layers)
         ports = None
         if mimo_on:
@@ -477,7 +478,7 @@ class Simulator:
 
             self._mimo = MimoPath(info, mcfg, self.precoder, comps.get("phy.mimo.mu_precoder"), self.rng["mimo"])
         # v1.4 uplink: link ul/both (UL path) and the optional duplex pattern
-        # PT: v1.4 uplink: link ul/both (caminho UL) e o padrão de duplexação opcional
+        # PT: v1.4 UL: link ul/both (caminho UL) e o padrão de duplexação opcional
         self.link_mode = cfg.link
         self.duplex = cast("Duplex | None", comps.get("uplink.duplex"))
         # TDD-aware DL HARQ/CSI timing (uplink.md §8.1); after reset, a no-op with FDD / no duplex
@@ -502,7 +503,7 @@ class Simulator:
                 self.scheduler, self.traffic, self.harq = self.ul.scheduler, self.ul.traffic, self.ul.harq
                 self.la, self.link, self.csi = self.ul.la, self.ul.link, self.ul.csi
         # optional mobility hook: initial positions (e.g. trajectories), after reset
-        # PT: hook opcional de mobilidade: posições iniciais (p.ex. trajetórias), após o reset
+        # PT: gancho opcional de mobilidade: posições iniciais (p.ex. trajetórias), após o reset
         init_pos = getattr(self.mobility, "init_position", None)
         if init_pos is not None:
             ue_pos = np.array(init_pos(ue_pos, self.rng["mobility"]), dtype=float)
@@ -520,7 +521,7 @@ class Simulator:
             serving_cell=np.full(info.n_ues, -1, dtype=np.int32),
         )
         # optional v1.1 keywords, passed only to components that accept them
-        # PT: palavras-chave opcionais da v1.1, passadas só aos componentes que as aceitam
+        # PT: palavras-chave opcionais da v1.1, passadas apenas aos componentes que as aceitam
         self._pl_kw = {k for k in ("ue_idx", "cell_site") if accepts(self.pathloss.compute, k)}
         self._csi_rng = accepts(self.csi.measure, "rng")
         tb = self.ul.tb if self.link_mode == "ul" else self._tb
@@ -622,7 +623,7 @@ class Simulator:
     def remove_observer(self, observer: Any) -> None:
         self._observers.remove(observer)
 
-    # ================================================================== large scale / grande escala
+    # ================================================================== large scale / larga escala
     def _init_links(self) -> None:
         n_c, n_u = self.info.n_cells, self.info.n_ues
         z = np.zeros((n_c, n_u))
@@ -649,7 +650,7 @@ class Simulator:
         """Recompute the [C,U] large-scale columns of ``ue_idx`` (``None`` = all UEs).
         Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`).
 
-        PT-BR: Recalcula as colunas [C,U] de grande escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
+        PT-BR: Recalcula as colunas [C,U] de larga escala de ``ue_idx`` (``None`` = todos os UEs). Gancho para políticas
         de atualização parcial/periódica (ver :class:`LargeScalePolicy`).
         """
         cells, ues, info, lay, L = self.cells, self.ues, self.info, self.layout, self.links
@@ -774,7 +775,7 @@ class Simulator:
     def sinr_wb_matrix_db(self) -> np.ndarray:
         """[C,U] full-load wideband SINR if each cell were serving.
 
-        PT-BR: [C,U] SINR wideband a plena carga se cada célula fosse a servidora.
+        PT-BR: [C,U] SINR de banda larga a plena carga se cada célula fosse a servidora.
         """
         rx = self.links.rx_rb_mw
         ri = rx if self.bm is None else self.bm.interference_rx(rx)  # BM: expected beams / PT: GF: feixes esperados
@@ -810,8 +811,8 @@ class Simulator:
         report. Optional component hooks ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
 
         PT-BR: Efeitos colaterais do handover (rrm.md §7): HARQ da célula de origem esvaziado conforme
-        ``rrm.harq_on_ho`` (payload reenfileirado — à la PDCP — ou perdido) e CSI inválida até o próximo report. Hooks
-        opcionais dos componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
+        ``rrm.harq_on_ho`` (carga útil reenfileirada — à la PDCP — ou perdido) e CSI inválida até o próximo relatório.
+        Ganchos opcionais dos componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
         """
         flush_on_handover(self.harq, self.traffic, ue, self.config.rrm.harq_on_ho, self.slot)
         if self._csi_invalidate is not None:
@@ -835,7 +836,7 @@ class Simulator:
     def begin_slot(self) -> SlotContext:
         """Steps 1–5; returns the context the scheduler (or an RL agent) decides on.
 
-        PT-BR: Passos 1–5; devolve o contexto sobre o qual o escalonador (ou um agente de RL) decide.
+        PT-BR: Passos 1–5; retorna o contexto sobre o qual o escalonador (ou um agente de RL) decide.
         """
         if self._ctx is not None:
             raise RuntimeError("begin_slot() called twice without end_slot()")
@@ -846,7 +847,7 @@ class Simulator:
         slot = self.slot
 
         # 1. mobility  /  2. large scale for UEs that moved enough
-        # PT: 1. mobilidade  /  2. grande escala para os UEs que se moveram o suficiente
+        # PT: 1. mobilidade  /  2. larga escala para os UEs que se moveram o suficiente
         if slot > 0:
             new_pos, new_vel = self.mobility.update(ues.pos_m, ues.vel_mps, T, self.rng["mobility"])
             if new_pos is not ues.pos_m:
@@ -898,7 +899,7 @@ class Simulator:
         # PT: 4. tráfego
         self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])
         elig = self.eligible_base
-        if self.bm is not None:  # beam management: beams of the slot / PT: gestão de feixes: feixes do slot
+        if self.bm is not None:  # beam management: beams of the slot / PT: gerenciamento de feixes: feixes do slot
             self._rxp = self.bm.begin_slot(slot, self._rxp, fo, elig)
             elig = self.bm.eligible(elig)
 
@@ -911,9 +912,8 @@ class Simulator:
             assert self._rxp is not None
             # CSI models with a report schedule (``measuring(slot)``) only read the rows of the UEs
             # that measure in this slot: the whitened channels of the others are not computed
-            # PT: modelos de CSI com agenda de reports (``measuring(slot)``) só leem as linhas dos UEs que medem neste
-            # slot: os
-            # canais branqueados dos demais não são calculados
+            # PT: modelos de CSI com agenda de relatórios (``measuring(slot)``) leem apenas as linhas dos UEs que medem
+            # PT: neste slot: os canais branqueados dos demais não são calculados
             meas_fn = getattr(self.csi, "measuring", None)
             only = np.asarray(meas_fn(slot), dtype=np.int64) if callable(meas_fn) else None
             m = self._mimo.measurement(slot, ues.serving_cell, self._rxp, active, self.noise_rb_mw, kind, only=only)
@@ -974,7 +974,7 @@ class Simulator:
     def dl_active(self, slot: int | None = None) -> bool:
         """v1.4: the DL may transmit in ``slot`` (default: current) — False only in the UL slots of a TDD pattern.
 
-        PT-BR: v1.4: o DL pode transmitir no ``slot`` (default: o atual) — False só nos slots UL de um padrão TDD.
+        PT-BR: v1.4: o DL pode transmitir no ``slot`` (padrão: o atual) — False apenas nos slots UL de um padrão TDD.
         """
         return self.duplex is None or bool(self.duplex.dl_active(self.slot if slot is None else slot))
 
@@ -984,7 +984,7 @@ class Simulator:
         scheduler) is the UL one and the UL report goes to ``report.extra["ul_report"]``.
 
         PT-BR: Passos 7–10 para a alocação dada; avança o tempo em um slot. v1.4: com ``link: ul`` ``alloc`` é a
-        alocação de UL; com ``link: both`` ``ul_allocation`` (``None`` = o escalonador de UL) é a de UL e o report
+        alocação de UL; com ``link: both`` ``ul_allocation`` (``None`` = o escalonador de UL) é a de UL e o relatório
         de UL vai para ``report.extra["ul_report"]``.
         """
         ctx = self._ctx
@@ -1010,7 +1010,7 @@ class Simulator:
         # PT: 7. SINR por RB com a interferência das alocações reais
         mask = alloc.ue_rb_mask(serv)  # [U,B]
         active = alloc.cell_active()
-        if self.bm is not None:  # beam management: RB -> beam / PT: gestão de feixes: RB -> feixe
+        if self.bm is not None:  # beam management: RB -> beam / PT: gerenciamento de feixes: RB -> feixe
             self.bm.on_allocation(alloc)
         if self._mimo is None:
             sinr_rb = self._sinr_rb(active)
@@ -1036,7 +1036,7 @@ class Simulator:
             self.prev_active = active
 
         # 10. report, metrics, observers
-        # PT: 10. report, métricas, observadores
+        # PT: 10. relatório, métricas, observadores
         report = SlotReport(
             slot=slot,
             t_s=self.t_s,
@@ -1061,11 +1061,11 @@ class Simulator:
             # PT: política "clamp": o que foi corrigido
             report.extra["allocation_fixes"] = fixes
         if self.ca is not None:  # CA: SCells over the shared buffer, aggregated report
-            # PT: CA: SCells sobre o buffer compartilhado, report agregado
+            # PT: CA: SCells sobre o buffer compartilhado, relatório agregado
             report = self.ca.end(slot, ctx, report, cc_allocs, dl_on)
         if self.ul is not None:  # link: both
             report.extra["ul_report"] = self.ul.end(ul_allocation)
-        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+        if self.bm is not None:  # beam management KPIs / PT: KPIs do gerenciamento de feixes
             self.bm.end_slot(report)
         return self._finish(report)
 
@@ -1141,7 +1141,7 @@ class Simulator:
     def run(self, n_slots: int | None = None, progress: Callable[[int], Any] | None = None) -> Results:
         """Run ``n_slots`` (default ``simulation.n_slots``) slots and return :class:`Results`.
 
-        PT-BR: Executa ``n_slots`` (default ``simulation.n_slots``) slots e devolve :class:`Results`.
+        PT-BR: Executa ``n_slots`` (padrão ``simulation.n_slots``) slots e retorna :class:`Results`.
         """
         n = self.config.simulation.n_slots if n_slots is None else int(n_slots)
         for i in range(n):
@@ -1155,7 +1155,7 @@ class Simulator:
         out: dict[str, float] = {"n_slots": float(self.slot)}
         for m in self.metrics:
             out.update(m.summary())
-        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+        if self.bm is not None:  # beam management KPIs / PT: KPIs do gerenciamento de feixes
             out.update(self.bm.summary())
         return out
 
@@ -1291,7 +1291,7 @@ def validate_allocation(
     what cannot be corrected without guessing the intent (shapes, layers, MCS outside the table,
     retransmissions) still raises.
 
-    PT-BR: Contrato de alocação v1.5 (``docs/INTERFACES.md``). Devolve a alocação que o motor simula (o objeto
+    PT-BR: Contrato de alocação v1.5 (``docs/INTERFACES.md``). Retorna a alocação que o motor simula (o objeto
     do chamador nunca é modificado; uma cópia é feita quando algo é derivado ou corrigido) e, no modo ``"clamp"``,
     o número de correções por tipo.
 
@@ -1302,7 +1302,7 @@ def validate_allocation(
     e não tem a faixa verificada), um ``modcod`` dado é igual a ``la.modcod(mcs)`` e, quando ``mcs >= 0``,
     ``tbs_bits <= la.tbs(mcs, rbs, layers, csi)`` (TS 38.214 §5.1.3.2; um TBS menor é permitido; sem MCS o TBS
     é a decisão de taxa da LA e não é limitado); um UE não
-    escalonado tem ``tbs_bits == 0``; uma retransmissão casa com uma entrada pendente de ``retx``.
+    escalonado tem ``tbs_bits == 0``; uma retransmissão corresponde a uma entrada pendente de ``retx``.
 
     ``"strict"`` levanta :class:`AllocationError` em qualquer violação. ``"clamp"`` reduz um TBS inflado à
     referência, troca um ``modcod`` errado por ``la.modcod(mcs)`` e zera o TBS de UEs não escalonados; o que não
@@ -1348,7 +1348,7 @@ def validate_allocation(
             fixes["modcod"] = int(bad.sum())
         # TBS bound only for TBs with an MCS: without one (mcs = -1, e.g. Shannon LA) the TBS *is* the rate
         # decision (an RL ``la_offset`` may legitimately bias it) and the abstraction resolves the modcod from it
-        # PT: limite de TBS só para TBs com MCS: sem MCS (mcs = -1, p.ex. LA Shannon) o TBS *é* a decisão de taxa
+        # PT: limite de TBS apenas para TBs com MCS: sem MCS (mcs = -1, p.ex. LA Shannon) o TBS *é* a decisão de taxa
         # (um ``la_offset`` de RL pode legitimamente enviesá-lo) e a abstração resolve o modcod a partir dele
         if has_mcs.any():
             ref = np.asarray(la.tbs(mcs, mask, layers, csi), dtype=np.int64)

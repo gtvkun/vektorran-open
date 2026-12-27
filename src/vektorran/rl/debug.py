@@ -15,7 +15,7 @@ The CLI exposes them as ``vektor rl inspect`` (see ``vektor rl inspect --help``)
 
 PT-BR: Ferramentas de depuração para um escalonador DRL: inspecionar observações e
 recompensas, conferir se as ações importam e decompor a recompensa por termo.
-:func:`inspect_env` roda alguns passos e registra estatísticas da observação e cada termo de
+:func:`inspect_env` executa alguns passos e registra estatísticas da observação e cada termo de
 recompensa, apontando problemas (NaN/inf, valores fora do espaço, atributos constantes,
 termos dominantes ou parados, escala longe da ordem de 1). :func:`action_sensitivity` mede, em
 estados reais, com que frequência uma ação aleatória muda a alocação em relação à ação neutra.
@@ -140,7 +140,7 @@ def inspect_env(
 
     ``env``: a ``VektorRanEnv`` or a scenario name / YAML path (``env_kwargs`` are passed on).
 
-    PT-BR: Roda ``steps`` decisões e confere observações e recompensas. ``env``: um
+    PT-BR: Executa ``steps`` decisões e confere observações e recompensas. ``env``: um
     ``VektorRanEnv`` ou nome de cenário / caminho YAML (``env_kwargs`` são repassados).
     """
     env = _make_env(env, **env_kwargs)
@@ -211,7 +211,7 @@ def action_sensitivity(
     neutral-action rollout; the environment state is not modified by the probes.
 
     PT-BR: Quanto ações aleatórias mudam a alocação das células agentes em relação à ação
-    neutra. Devolve ``changed_fraction`` (pares estado/ação cuja alocação difere) e
+    neutra. Retorna ``changed_fraction`` (pares estado/ação cuja alocação difere) e
     ``rb_changed`` (fração média de RBs com outro dono). Os estados vêm de um rollout com a ação
     neutra; as sondagens não mudam o estado do ambiente.
     """

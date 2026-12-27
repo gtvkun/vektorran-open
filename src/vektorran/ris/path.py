@@ -19,15 +19,15 @@ for per-UE configurations; nothing per slot when nothing changes.
 
 PT-BR: Auxiliar do motor para a RIS (interfaces v1.8, ``docs/specs/ris.md`` §5): :class:`RisPath`.
 
-O simulador constrói um :class:`RisPath` só quando o cenário tem uma seção ``ris:``; sem ela nenhum código deste
-pacote roda e todo cenário é idêntico bit a bit à v1.7. O caminho se liga a três pontos de um slot:
+O simulador constrói um :class:`RisPath` apenas quando o cenário tem uma seção ``ris:``; sem ela nenhum código deste
+pacote é executado e todo cenário é idêntico bit a bit à v1.7. O caminho se liga a três pontos de um slot:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`RisPath.combine` soma a potência em cascata de
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`RisPath.combine` soma a potência em cascata de
    todo painel ao acoplamento direto das colunas de UE atualizadas, ``G_tot = G_dir + Σ_p G_ris,p`` (soma de
    potências, ``ris.md`` §3.3); todo consumidor de ``links.coupling_db`` / ``links.rx_rb_mw`` (associação,
-   handover, CSI, SINR, interferência, uplink) vê a RIS sem nenhuma mudança;
+   handover, CSI, SINR, interferência, enlace de subida, UL) vê a RIS sem nenhuma mudança;
 2. **início do slot** (``Simulator.begin_slot``, antes do handover e do desvanecimento):
-   :meth:`RisPath.begin_slot` pede novas fases à política ``ris_control`` e recalcula só as colunas de UE cuja
+   :meth:`RisPath.begin_slot` pede novas fases à política ``ris_control`` e recalcula apenas as colunas de UE cuja
    configuração mudou (``links.version`` é incrementado, então os caches de desvanecimento/enlace se atualizam);
 3. **pequena escala** (caminho SISO): :meth:`RisPath.fading` mistura os ganhos por RB do enlace direto com o ganho
    (Rice) do caminho RIS, ``g' = (1−s)·g + s`` com ``s = η·K/(K+1)`` e ``η`` a fração de potência RIS do enlace
@@ -261,7 +261,7 @@ class RisPath:
     def _apply(self, new: list[Array]) -> Array:
         """Store a new configuration (quantized) and return the [U] mask of UE columns it changes.
 
-        PT-BR: Guarda uma nova configuração (quantizada) e devolve a máscara [U] das colunas de UE que ela muda.
+        PT-BR: Guarda uma nova configuração (quantizada) e retorna a máscara [U] das colunas de UE que ela muda.
         """
         if len(new) != len(self.panels):
             raise ValueError(f"ris_control returned {len(new)} phase arrays for {len(self.panels)} panels")
@@ -321,7 +321,7 @@ class RisPath:
     def combine(self, cols: Array, coupling_db: Array) -> Array:
         """Large-scale hook: direct coupling [C,len(cols)] (dB) → direct + RIS coupling (dB).
 
-        PT-BR: Gancho de grande escala: acoplamento direto [C,len(cols)] (dB) → acoplamento direto + RIS (dB).
+        PT-BR: Gancho de larga escala: acoplamento direto [C,len(cols)] (dB) → acoplamento direto + RIS (dB).
         """
         cols = np.asarray(cols, dtype=np.int64)
         coupling_db = np.asarray(coupling_db, dtype=float)

@@ -8,9 +8,9 @@ report and its use by the link adaptation. Write your own predictor by subclassi
 
 PT-BR: Predição de CSI / canal (``docs/specs/csi_prediction.md``): o kind ``csi_predictor``.
 
-Preditores clássicos (:mod:`.classical`), preditores aprendidos (:mod:`.learned`, treino em :mod:`.training`),
-datasets (:mod:`.dataset`) e avaliação (:mod:`.evaluation`). O modelo de CSI ``csi/predictive``
-(:mod:`vektorran.phy.csi_predict`) encaixa um preditor entre o report e o seu uso pela adaptação de enlace.
+Preditores clássicos (:mod:`.classical`), preditores aprendidos (:mod:`.learned`, treinamento em :mod:`.training`),
+conjuntos de dados (:mod:`.dataset`) e avaliação (:mod:`.evaluation`). O modelo de CSI ``csi/predictive``
+(:mod:`vektorran.phy.csi_predict`) encaixa um preditor entre o relatório e o seu uso pela adaptação de enlace.
 Escreva o seu próprio preditor herdando de :class:`CsiPredictorBase` e verifique-o com
 ``assert_contracts("csi_predictor", MinhaClasse)``.
 """

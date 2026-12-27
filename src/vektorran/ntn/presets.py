@@ -7,11 +7,11 @@ not tabulated here: give the parameters explicitly. The beam spacing of the sets
 tabulated value is ``sin(HPBW)·√3/2`` (adjacent beams cross at the 3 dB contour, which is how the
 tabulated LEO values relate to the beamwidth).
 
-PT-BR: Parâmetros de referência de satélite e de UE das avaliações sistêmicas de NTN.
+PT-BR: Parâmetros de referência de satélite e de UE das avaliações em nível de sistema de NTN.
 
 Conjuntos de parâmetros de satélite da 3GPP TR 38.821 V16 §6.1.1.1: Tabela 6.1.1.1-1 (set-1) e Tabela
-6.1.1.1-2 (set-2) para a banda S (2 GHz) e a banda Ka (20 GHz no downlink); espaçamento dos feixes no plano UV
-da Tabela 6.1.1.1-6 para os conjuntos LEO em banda S; características de UE da Tabela 6.1.1.1-3. O set-2 em
+6.1.1.1-2 (set-2) para a banda S (2 GHz) e a banda Ka (20 GHz no enlace de descida, DL); espaçamento dos feixes no plano
+UV da Tabela 6.1.1.1-6 para os conjuntos LEO em banda S; características de UE da Tabela 6.1.1.1-3. O set-2 em
 banda Ka não está tabelado aqui: dê os parâmetros explicitamente. O espaçamento dos conjuntos sem valor
 tabelado é ``sin(HPBW)·√3/2`` (feixes adjacentes se cruzam no contorno de 3 dB, que é como os valores LEO
 tabelados se relacionam com a largura de feixe).

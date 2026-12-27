@@ -3,14 +3,14 @@
 Este tutorial constrói um escalonador DDPG passo a passo. Você gera um projeto, escreve a sua
 própria observação, recompensa e ação, confere tudo com testes de contrato, treina com
 checkpoints e um monitor ao vivo, avalia contra todas as referências de um protocolo de
-benchmark e exporta o ator para ONNX. O VektorRAN fornece o simulador, o ambiente, as classes
+avaliação comparativa (benchmark) e exporta o ator para ONNX. O VektorRAN fornece o simulador, o ambiente, as classes
 base e o protocolo de avaliação. O escalonador é seu.
 
 ```bash
 pip install "vektorran[rl,onnx,gui]" matplotlib tensorboard
 ```
 
-O [Tutorial 8](08-rl.md) explica as peças usadas abaixo (ambiente, modos de ação, avaliação).
+O [Tutorial 8](08-rl.pt.md) explica as peças usadas abaixo (ambiente, modos de ação, avaliação).
 
 ## 1. Gerar o projeto
 
@@ -21,18 +21,18 @@ cd my_ddpg
 
 | arquivo | papel |
 |---|---|
-| `env.yaml` | ambiente de treino: `extends: bench_fullbuffer_7_v2` e seleciona os seus componentes |
+| `env.yaml` | ambiente de treinamento: `extends: bench_fullbuffer_7_v2` e seleciona os seus componentes |
 | `observation.py` | `MyDdpgObservation(PerUeObservation)`: atributos por UE |
 | `reward.py` | `MyDdpgReward(CellRewardTerm)`: um termo de recompensa |
 | `action.py` | `MyDdpgAction(PfModulationAction)`: saída do agente → métrica de escalonamento |
 | `agent.py` | DDPG/TD3/SAC/PPO do SB3 com hiperparâmetros; `TorchDDPG`, um modelo em PyTorch puro |
-| `train.py` | treino, validação contra o PF, checkpoints, logs, retomada |
+| `train.py` | treinamento, validação contra o PF, checkpoints, logs, retomada |
 | `evaluate.py` | avaliação no protocolo do benchmark (ICs de 95 % pareados contra todas as referências) |
 | `export_onnx.py` | exportação para ONNX |
 | `tests/test_contracts.py` | testes de contrato e verificações de sanidade do ambiente |
 | `README.md`, `README.pt-BR.md` | o fluxo de trabalho |
 
-O projeto funciona logo de cara. Rode os testes e depois a execução rápida de 1–2 min:
+O projeto gerado já funciona sem alterações. Execute os testes e depois a execução rápida de 1–2 min:
 
 ```bash
 pytest tests              # 7 testes: contratos, ação neutra = PF, ações importam, sem NaN
@@ -41,7 +41,7 @@ python train.py --quick   # 400 passos, episódios curtos: confere o pipeline in
 
 `env.yaml` é um cenário normal do VektorRAN. O benchmark fornece:
 
-* a rede: 21 células, 6 UEs por célula, full buffer;
+* a rede: 21 células, 6 UEs por célula, buffer cheio;
 * o episódio: 300 slots depois de 100 de aquecimento;
 * a recompensa: Σ vazão + 1,0·Σ Jain;
 * as sementes.
@@ -64,7 +64,7 @@ rl:
     my_ddpg_reward: 0.0     # os termos do benchmark são herdados; peso 0 = só registrado
 ```
 
-## 2. Olhar o ambiente
+## 2. Inspecionar o ambiente
 
 Antes de escrever código, veja o que o agente enxerga e como a recompensa se comporta:
 
@@ -115,7 +115,7 @@ aprender nada. Com `--policy runs/ddpg_s0/best_model.zip` ele inspeciona um agen
 `PerUeObservation` produz uma matriz `[U_max, F]`, achatada por padrão para políticas MLP. As
 primeiras colunas são atributos embutidos escolhidos em `base_columns`. As suas colunas vêm
 depois: dê nomes a elas em `FEATURES` e calcule-as em `ue_features`. A classe base completa até
-`U_max`, troca NaN por 0, recorta para [0, 1] e zera as linhas de preenchimento.
+`U_max`, troca NaN por 0, limita os valores a [0, 1] e zera as linhas de preenchimento.
 
 O exemplo gerado acrescenta um contador de inanição: slots desde o último atendimento de cada
 UE. Aqui acrescentamos um segundo atributo, a fração da capacidade do slot que cada UE recebeu
@@ -171,15 +171,15 @@ class MyDdpgReward(CellRewardTerm):
 ```
 
 Dê a ele um peso em `env.yaml` (`my_ddpg_reward: 0.3`) para treinar com ele. Recompensa de
-treino e recompensa de avaliação são separadas. A avaliação sempre pontua com a recompensa do
+treinamento e recompensa de avaliação são separadas. A avaliação sempre pontua com a recompensa do
 benchmark, então um termo de modelagem pode ajudar o aprendizado sem mudar o que é medido.
 
 ## 5. Escrever a ação
 
 `PfModulationAction` dá ao agente uma ação contínua `a ∈ [−1, 1]^U_max`, um valor por posição
 de UE. O seu `modulate(a, pf, ctx, view)` transforma a ação na métrica de escalonamento
-(`[n, B]`, maior vence em cada RB). O pipeline da MAC cuida das retransmissões HARQ, da
-elegibilidade, do corte por buffer e da adaptação de enlace. Mantenha **`a = 0` igual ao PF**:
+(`[n, B]`; o maior valor vence em cada RB). O pipeline da MAC cuida das retransmissões HARQ, da
+elegibilidade, da limitação pelo buffer e da adaptação de enlace. Mantenha **`a = 0` igual ao PF**:
 
 ```python
 class MyDdpgAction(PfModulationAction):
@@ -199,7 +199,7 @@ alocação (um UE real com dados, processo HARQ livre e sem retransmissão pende
 a alocação por si; o ambiente a coloca em `info["action_mask"]`, e o DDPG de `agent.py` (seção 9)
 a usa para que o crítico não aprenda com entradas que não fazem nada.
 
-Depois de cada edição, rode `pytest tests`. Os testes conferem que:
+Depois de cada edição, execute `pytest tests`. Os testes conferem que:
 
 * a observação fica dentro do seu espaço;
 * a recompensa é finita e da ordem de 1;
@@ -223,17 +223,17 @@ Os hiperparâmetros ficam em `agent.py` (`HYPERPARAMS`):
 
 A cada `--eval-every` passos (padrão 10 000), `train.py` avalia a política determinística e o
 PF nas sementes de validação do benchmark, com a recompensa do benchmark. Ele guarda
-`best_model.zip` e grava um checkpoint (modelo, buffer de replay, contador de passos). Numa CPU
-de notebook um passo leva 15–100 ms, então 10⁵ passos levam algumas horas. Se a execução for
-interrompida, rode o mesmo comando de novo: ele retoma do checkpoint. Um `--steps` maior
+`best_model.zip` e grava um checkpoint (modelo, buffer de replay, contador de passos). Em uma CPU
+de notebook, um passo leva 15–100 ms, então 10⁵ passos levam algumas horas. Se a execução for
+interrompida, execute o mesmo comando de novo: ele retoma do checkpoint. Um `--steps` maior
 continua uma execução terminada, e `--fresh` recomeça do zero.
 
 Cada reset custa cerca de 2 s (o simulador é reconstruído e aquecido). O ambiente de validação
 guarda um snapshot do estado após o aquecimento de cada semente de validação (`reset_cache`),
 então toda avaliação depois da primeira os restaura em dezenas de ms, com exatamente o mesmo
-episódio. `--seed-pool N` faz o mesmo no treino: percorre só `N` sementes de treino (cerca de
+episódio. `--seed-pool N` faz o mesmo no treinamento: percorre só `N` sementes de treinamento (cerca de
 50 MB de memória por semente, então `--seed-pool 32` precisa de cerca de 1,5 GB). O agente vê
-então só `N` realizações de canal: use para iterações rápidas e confirme com todas as sementes.
+então só `N` realizações de canal: use-o em iterações rápidas e confirme com todas as sementes.
 
 ### Treinar com N ambientes paralelos
 
@@ -244,7 +244,7 @@ O simulador é NumPy de thread única, então um ambiente usa um núcleo de CPU.
 python train.py --algo ddpg --steps 100000 --n-envs 4
 ```
 
-* Cada ambiente percorre a sua própria parte disjunta das sementes de treino, então dois
+* Cada ambiente percorre a sua própria parte disjunta das sementes de treinamento, então dois
   ambientes nunca simulam a mesma realização de canal ao mesmo tempo. A execução continua sendo
   função determinística de `--seed`.
 * `--steps` continua contando transições de todos os ambientes. Algoritmos off-policy (DDPG,
@@ -276,7 +276,7 @@ if __name__ == "__main__":
     # gymnasium: make_vec_env(..., backend="gymnasium") -> AsyncVectorEnv
 ```
 
-Uma exceção num worker é levantada no seu processo como `VecEnvWorkerError`. A mensagem traz o
+Uma exceção em um worker é levantada no seu processo como `VecEnvWorkerError`. A mensagem traz o
 índice do ambiente, o cenário, a semente do episódio e o traceback do worker.
 `make_env_fns(...)` devolve as fábricas serializáveis para outras bibliotecas.
 
@@ -286,11 +286,11 @@ Uma exceção num worker é levantada no seu processo como `VecEnvWorkerError`. 
 vektor rl bench -s drl_small --n-envs 1,2,4,8
 ```
 
-Medido num notebook (Intel Core i5-1135G7, 4 núcleos / 8 threads, Windows 11, Python 3.12),
+Medido em um notebook (Intel Core i5-1135G7, 4 núcleos / 8 threads, Windows 11, Python 3.12),
 `AsyncVectorEnv` do gymnasium com `spawn`, ações aleatórias, 15 s por linha. A linha com 1
-ambiente roda no próprio processo (sem IPC). Execuções repetidas variam cerca de ±15 % (clock
+ambiente é executada no próprio processo (sem IPC). Execuções repetidas variam cerca de ±15 % (clock
 turbo, temperatura). O último bloco usa as opções de velocidade opcionais de
-[Velocidade para treino de DRL](../performance.md) (desvanecimento em bloco e menos enlaces
+[Velocidade para treinamento de DRL](../performance.pt.md) (desvanecimento em bloco e menos enlaces
 detalhados): cerca de 1,6× por ambiente, e escala melhor porque cada slot movimenta menos dados.
 
 | cenário | n_envs | passos de ambiente/s | aceleração | eficiência | passo vetorial (ms) | partida (s) |
@@ -308,26 +308,26 @@ detalhados): cerca de 1,6× por ambiente, e escala melhor porque cada slot movim
 |  | 4 | 135 | 2,55x | 64 % | 29,7 | 7,5 |
 |  | 8 | 160 | 3,04x | 38 % | 49,9 | 12,1 |
 
-O que a tabela diz:
+O que a tabela mostra:
 
 * Cenários pequenos escalam quase linearmente até o número de núcleos físicos. Hyper-threads
   acrescentam bem menos (8 ambientes em 4 núcleos: 4,0x).
 * Cenários grandes são limitados pela banda de memória (arrays grandes por slot), não pelos
-  núcleos. Acima de 2–4 ambientes ganham pouco, e cada ambiente custa memória. Use mais
+  núcleos. Acima de 2–4 ambientes, o ganho é pequeno, e cada ambiente custa memória. Use mais
   ambientes só se `vektor rl bench` mostrar ganho.
 * O backend SB3 (`SubprocVecEnv`) deu 72 / 122 / 226 / 267 passos/s no `drl_small` com
-  1 / 2 / 4 / 8 ambientes: o mesmo com 1 e 4 ambientes, 12 % e 16 % abaixo do gymnasium com 2 e
+  1 / 2 / 4 / 8 ambientes: desempenho igual com 1 e 4 ambientes, 12 % e 16 % abaixo do gymnasium com 2 e
   8. Os workers dele não importam o PyTorch. As observações têm poucos kB, então o transporte não
   é o gargalo: com 8 ambientes no `drl_small`, o gymnasium mediu 259 passos/s com memória
   compartilhada e 294 sem, uma diferença dentro da variação entre execuções.
 * `worker_threads=1` (padrão) pede uma thread de BLAS a cada worker: no `3gpp_uma` com 4
-  ambientes isso foi 10 % mais rápido (49,5 contra 44,8 passos/s) que o threading padrão do BLAS.
-  É confiável com `spawn` (Windows, macOS). Com o `fork` do Linux precisa do `threadpoolctl`
-  (parte do extra `[rl]`); senão defina `OMP_NUM_THREADS=1` antes de iniciar o Python.
+  ambientes isso foi 10 % mais rápido (49,5 contra 44,8 passos/s) que a configuração padrão de threads do BLAS.
+  É confiável com `spawn` (Windows, macOS). Com o `fork` do Linux, é preciso o `threadpoolctl`
+  (parte do extra `[rl]`); caso contrário, defina `OMP_NUM_THREADS=1` antes de iniciar o Python.
 * Partida: cada worker importa o VektorRAN e constrói o seu simulador, e o gymnasium constrói
   mais um ambiente para ler os espaços. Isso custa segundos, uma vez por execução.
 
-Acompanhe o treino ao vivo:
+Acompanhe o treinamento ao vivo:
 
 ```bash
 vektor gui                    # aba "Training monitor", pasta: my_ddpg/runs
@@ -337,14 +337,14 @@ tensorboard --logdir runs     # estatísticas do SB3
 A aba **Training monitor** lê as pastas de execução e se atualiza a cada 5 s. Ela mostra:
 
 * o retorno de validação da política ao lado do PF, e a diferença entre eles;
-* os retornos dos episódios de treino;
+* os retornos dos episódios de treinamento;
 * as estatísticas do algoritmo (perdas do ator e do crítico);
 * *Evaluate vs PF*: uma comparação pareada nas sementes de validação;
-* *Inspect decisions*: repete um modelo numa semente escolhida e desenha o mapa de calor da
-  alocação (UE dono de cada RB por slot) e as pontuações por UE de um slot (ação do agente,
+* *Inspect decisions*: reexecuta um modelo em uma semente escolhida e desenha o mapa de calor da
+  alocação (UE dono de cada RB por slot) e os pontuações por UE de um slot (ação do agente,
   métrica PF, fração de RBs).
 
-Rode várias sementes de treino (`--seed 1`, `--seed 2`): uma única execução de DRL não é um
+Execute várias sementes de treinamento (`--seed 1`, `--seed 2`): uma única execução de DRL não é um
 resultado.
 
 ## 7. Avaliar contra o benchmark
@@ -355,10 +355,10 @@ python evaluate.py runs/ddpg_s0/best_model.zip
 vektor rl evaluate runs/ddpg_s0/best_model.zip --bench bench_fullbuffer_7_v2 --env-config env.yaml
 ```
 
-A avaliação roda a sua política e todas as referências do protocolo nas 20 sementes de
+A avaliação executa a sua política e todas as referências do protocolo nas 20 sementes de
 avaliação, mais as regras PF generalizadas GPF β = 2 e β = 5. Todas as políticas veem os
 mesmos canais e chegadas, então as diferenças são pareadas. Os resultados das referências ficam
-em cache, e só a primeira avaliação paga por eles. O relatório vai para `eval/ddpg_s0/`:
+em cache, e só a primeira avaliação arca com esse custo. O relatório vai para `eval/ddpg_s0/`:
 
 * `report.md`: média [IC de 95 %] de cada métrica por política, e a diferença pareada do seu
   agente para cada referência (**negrito** quando o IC exclui 0);
@@ -369,10 +369,10 @@ em cache, e só a primeira avaliação paga por eles. O relatório vai para `eva
 objeto com `predict(obs)` ou uma função `obs -> ação`), e `--seeds val`, `--seeds eval:5` ou
 `--extra gpf_b3`.
 
-Como ler: em `bench_fullbuffer_7_v2`, o GPF β = 5 fica +19,3 [+8,8, +30,2] acima do PF (veja a
-[página do benchmark](../benchmark_drl.md#benchmark-v2)). Um agente que não supera o GPF β = 5
+Interpretação: em `bench_fullbuffer_7_v2`, o GPF β = 5 fica +19,3 [+8,8, +30,2] acima do PF (veja a
+[página do benchmark](../benchmark_drl.pt.md#benchmark-v2)). Um agente que não supera o GPF β = 5
 não aprendeu mais que um expoente fixo melhor. Relate a diferença pareada para o PF e para a
-melhor referência, com ICs, sobre várias sementes de treino.
+melhor referência, com ICs, sobre várias sementes de treinamento.
 
 ## 8. Exportar para ONNX
 
@@ -381,7 +381,7 @@ python export_onnx.py runs/ddpg_s0/best_model.zip   # -> best_model.onnx + .onnx
 vektor rl evaluate runs/ddpg_s0/best_model.onnx --bench bench_fullbuffer_7_v2 --env-config env.yaml
 ```
 
-A exportação é conferida contra o PyTorch em observações aleatórias. O ator ONNX roda no
+A exportação é conferida contra o PyTorch em observações aleatórias. O ator ONNX é executado pelo
 escalonador `onnx` só com o ONNX Runtime, dentro de qualquer simulação. Os seus plugins precisam
 estar importados para a observação e a ação:
 
@@ -400,9 +400,9 @@ print(sim.scheduler.inference_stats())   # tempo de inferência por slot vs o or
 ## 9. Seu próprio algoritmo
 
 `agent.py` também contém `TorchDDPG`, um DDPG completo em PyTorch puro (cerca de 150 linhas).
-Ele dirige o laço Gymnasium cru: `env.reset(seed)`, `env.step(ação)`, o buffer de replay, as
+Ele conduz diretamente o laço do Gymnasium: `env.reset(seed)`, `env.step(ação)`, o buffer de replay, as
 atualizações do crítico e do ator e a atualização suave das redes alvo. Ele tem a mesma
-interface pequena dos agentes SB3 (`learn`, `predict`, `save`, `load_agent`). Treino,
+interface pequena dos agentes SB3 (`learn`, `predict`, `save`, `load_agent`). Treinamento,
 checkpoints, monitor, avaliação e exportação funcionam sem mudanças:
 
 ```bash
@@ -410,7 +410,7 @@ python train.py --algo custom --quick
 python evaluate.py runs/custom_s0_quick/best_model.pt --quick
 ```
 
-Duas coisas que ele faz e um DDPG mínimo não faz:
+Dois recursos que ele tem e um DDPG mínimo não tem:
 
 * **Normalização de observação** (`obs_norm=True` em `HYPERPARAMS["custom"]`): média e
   variância correntes por elemento (`vektorran.rl.wrappers.RunningMeanStd`), atualizadas durante
@@ -419,8 +419,8 @@ Duas coisas que ele faz e um DDPG mínimo não faz:
   transformação. Para agentes SB3 use `vektorran.rl.wrappers.RunningObsNorm` (o `save()` dele
   grava o `obs_norm.npz` que o `load_policy` lê) ou o `VecNormalize` do SB3.
 * **Máscara de ação**: as entradas mascaradas (`info["action_mask"]`, senão o preenchimento de
-  `info["ue_ids"]`) viram a ação neutra `a = 0` antes do passo, são guardadas assim no buffer de
-  replay (com a máscara) e trocadas de novo na perda do ator.
+  `info["ue_ids"]`) são substituídas pela ação neutra `a = 0` antes do passo, guardadas assim no
+  buffer de replay (com a máscara) e substituídas de novo no cálculo da perda do ator.
 
 Copie-o para começar variantes de TD3, críticos distribucionais, redes de grafo ou de conjunto,
 RL com restrições etc. `vektorran.rl.policies` tem atores por UE equivariantes a permutações
@@ -431,7 +431,7 @@ para o SB3 (`SetTD3Policy`, `SetSACPolicy`).
 | sintoma | o que conferir |
 |---|---|
 | retorno idêntico ao PF | `vektor rl inspect`: sensibilidade da ação; o ator ainda está em zero (poucos passos, taxa de aprendizado)? |
-| retorno cai abaixo do PF cedo e fica lá | κ grande demais; ruído de exploração grande demais; escala da recompensa (inspect: médias por termo) |
+| retorno cai abaixo do PF logo no início e não se recupera | κ grande demais; ruído de exploração grande demais; escala da recompensa (inspect: médias por termo) |
 | NaN nas perdas | inspect: NaN/inf na observação, recompensa sem limite |
 | validação ruidosa | mais sementes de validação (`--n-val`), menos avaliações |
 | bom na validação, ruim na avaliação | checkpoint escolhido com poucas sementes; compare `best_model` e `final_model` |
@@ -439,7 +439,7 @@ para o SB3 (`SetTD3Policy`, `SetSACPolicy`).
 
 ## Veja também
 
-* [Tutorial 8](08-rl.md): ambiente, modos de ação, avaliação, datasets offline.
-* [Benchmark de escalonadores DRL](../benchmark_drl.md): protocolo v2 e resultados das referências.
+* [Tutorial 8](08-rl.pt.md): ambiente, modos de ação, avaliação, conjuntos de dados offline.
+* [Benchmark de escalonadores DRL](../benchmark_drl.pt.md): protocolo v2 e resultados das referências.
 * API: `vektorran.rl.extend` (classes base), `vektorran.testing.rl` (verificações de contrato),
   `vektorran.rl.debug`, `vektorran.rl.harness`, `vektorran.rl.monitor`.

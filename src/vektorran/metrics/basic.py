@@ -100,7 +100,7 @@ def jain_index(x: np.ndarray) -> float:
 class SinrMetric(Component):
     """Mean/median of the wideband SINR and of the effective SINR of scheduled UEs.
 
-    PT-BR: Média/mediana da SINR wideband e da SINR efetiva dos UEs escalonados.
+    PT-BR: Média/mediana da SINR de banda larga e da SINR efetiva dos UEs escalonados.
     """
 
     def reset(self, info: SystemInfo) -> None:
@@ -154,7 +154,7 @@ class BlerMetric(Component):
 
     def on_slot(self, report: SlotReport) -> None:
         # carrier aggregation: one TB per UE and CC, counted on every CC report
-        # PT: agregação de portadoras: um TB por UE e CC, contado em todo report de CC
+        # PT: agregação de portadoras: um TB por UE e CC, contado em todo relatório de CC
         for rep in report.extra.get("cc_reports") or (report,):
             self._count(rep)
 

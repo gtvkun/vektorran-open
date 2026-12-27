@@ -27,8 +27,8 @@ PT-BR: Aprendizado por reforço para pesquisa em escalonadores. Para desenvolver
 escalonador DRL (``vektor new drl-scheduler <nome>``): classes base de observação, recompensa e
 ação (:mod:`.extend`), verificações de contrato (:mod:`vektorran.testing.rl`), depuração
 (:mod:`.debug`), avaliação num protocolo de benchmark contra todas as referências
-(:mod:`.harness`), ambientes paralelos para treino (:func:`make_vec_env`,
-:mod:`.vec`), leitura de execuções de treino para o monitor da GUI (:mod:`.monitor`) e atores
+(:mod:`.harness`), ambientes paralelos para treinamento (:func:`make_vec_env`,
+:mod:`.vec`), leitura de execuções de treinamento para o monitor da GUI (:mod:`.monitor`) e atores
 por UE compartilhados para o SB3 (:mod:`.policies`).
 """
 

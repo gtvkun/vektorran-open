@@ -26,8 +26,8 @@ the same queue and is counted once. The path hooks into five points of the engin
 PT-BR: Auxiliar do motor para agregação de portadoras (``docs/specs/carrier_aggregation.md`` §4):
 :class:`CarrierAggregationPath`.
 
-O simulador constrói um :class:`CarrierAggregationPath` só quando o cenário tem uma seção ``carriers:``; sem ela
-nenhum código deste pacote roda e todo cenário é idêntico bit a bit. A PCell (CC 0) é o próprio caminho de
+O simulador constrói um :class:`CarrierAggregationPath` apenas quando o cenário tem uma seção ``carriers:``; sem ela
+nenhum código deste pacote é executado e todo cenário é idêntico bit a bit. A PCell (CC 0) é o próprio caminho de
 portadora única do motor; cada SCell (CC k ≥ 1) é um :class:`ComponentCarrier` com as suas próprias instâncias
 dos componentes de desvanecimento, CSI, abstração de enlace, adaptação de enlace, HARQ e escalonador (uma entidade
 HARQ por célula servidora, TS 38.321 §5.3.2.1) e o seu próprio :class:`~vektorran.core.tb_pipeline.TbPipeline`.
@@ -35,9 +35,9 @@ Todas as CCs compartilham a instância de tráfego do motor: um buffer por UE (u
 §6), então dados escalonados em qualquer CC drenam a mesma fila e são contados uma vez. O caminho se liga a cinco
 pontos do motor:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`update_large_scale` recalcula a perda de percurso
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`update_large_scale` recalcula a perda de percurso
    das colunas de UE atualizadas na frequência da CC; geometria, estado LOS, sombreamento e ganho de antena são os
-   da PCell (CCs co-localizadas; TR 38.901 §7.6.5, ver a spec);
+   da PCell (CCs co-localizadas; TR 38.901 §7.6.5, ver a especificação);
 2. **mudança de célula servidora** (``Simulator._on_serving_change``): :meth:`on_serving_change` esvazia as
    entidades HARQ das SCells, invalida a sua CSI e zera os seus offsets de OLLA (as SCells seguem a PCell);
 3. **início do slot** (``Simulator.begin_slot``): :meth:`begin` sorteia o desvanecimento das SCells, mede a sua
@@ -46,9 +46,9 @@ pontos do motor:
 4. **fim do slot** (``Simulator.end_slot``): antes de qualquer TB ser simulado, :meth:`schedule` escalona as SCells
    em ordem de índice, cada uma vendo o buffer menos os bits de dados novos já concedidos nas CCs de índice menor
    neste slot, e valida as suas alocações; depois do pipeline de TB da PCell, :meth:`end` as simula (mesmo
-   contador de ids de TB da PCell), atualiza as EWMAs por CC e agregada e devolve o :class:`SlotReport` agregado
-   (reports por CC em ``extra["cc_reports"]``);
-5. **observadores** (``Simulator._finish``): :meth:`observe` entrega a todo componente de SCell o report da sua
+   contador de ids de TB da PCell), atualiza as EWMAs por CC e agregada e retorna o :class:`SlotReport` agregado
+   (relatórios por CC em ``extra["cc_reports"]``);
+5. **observadores** (``Simulator._finish``): :meth:`observe` entrega a todo componente de SCell o relatório da sua
    própria CC.
 """
 
@@ -98,11 +98,11 @@ __all__ = [
 ]
 
 #: Per-CC ``[U,K]`` / ``[C,K]`` report fields added by CA (recorded with a ``cc`` dimension).
-# PT: Campos de report ``[U,K]`` / ``[C,K]`` por CC adicionados pela CA (gravados com uma dimensão ``cc``).
+# PT: Campos de relatório ``[U,K]`` / ``[C,K]`` por CC adicionados pela CA (gravados com uma dimensão ``cc``).
 CA_UE_FIELDS: tuple[str, ...] = ("cc_served_bits", "cc_n_rb", "cc_tbs_bits", "cc_sinr_eff_db")
 CA_CELL_FIELDS: tuple[str, ...] = ("cc_rb_used", "cc_served_bits")
 #: Transport-block fields of the aggregated report: taken from the lowest-index CC where the UE is scheduled.
-# PT: Campos de transport block do report agregado: tirados da CC de menor índice em que o UE está escalonado.
+# PT: Campos de transport block do relatório agregado: tirados da CC de menor índice em que o UE está escalonado.
 TB_FIELDS: tuple[str, ...] = ("mcs", "layers", "is_retx", "ack", "bler", "sinr_eff_db")
 
 
@@ -132,7 +132,7 @@ class ComponentCarrier:
     frequency, previous-slot activity, EWMA throughput and the context/report of the current slot.
 
     PT-BR: Estado de uma SCell (CC ``index`` ≥ 1): o seu :class:`SystemInfo`, instâncias de componentes, estado de
-    enlace na sua frequência, atividade do slot anterior, vazão EWMA e o contexto/report do slot atual.
+    enlace na sua frequência, atividade do slot anterior, vazão EWMA e o contexto/relatório do slot atual.
     """
 
     def __init__(
@@ -196,7 +196,7 @@ class CarrierAggregationPath:
         self.n_ccs_ue = ue_cc_counts(info.n_ues, self.n_cc, cfg, sim.rng.get("ca", 0))
         avg0 = sim.config.mac.avg_init_bits_per_slot / info.slot_duration_s
         #: EWMA of the throughput aggregated over all CCs (``cross_cc_pf``, report ``avg_tput_bps``).
-        # PT: EWMA da vazão agregada sobre todas as CCs (``cross_cc_pf``, ``avg_tput_bps`` do report).
+        # PT: EWMA da vazão agregada sobre todas as CCs (``cross_cc_pf``, ``avg_tput_bps`` do relatório).
         self.avg_agg_bps = np.full(info.n_ues, avg0)
         self._override: dict[int, Allocation] = {}
         self._buf0 = np.zeros(info.n_ues)
@@ -210,7 +210,7 @@ class CarrierAggregationPath:
             self.carriers.append(self._build(i + 1, cc_cfg, avg0, p_cell))
         if cfg.power_split == "shared":
             # one power budget per cell: the PCell keeps the share BW_0/ΣBW (set before the first large-scale update)
-            # PT: um orçamento de potência por célula: a PCell fica com a fração BW_0/ΣBW (antes da 1ª grande escala)
+            # PT: um orçamento de potência por célula: a PCell fica com a fração BW_0/ΣBW (antes da 1ª larga escala)
             sim.cells.tx_power_dbm = p_cell + self.power_offset_db[0]
 
     # ------------------------------------------------------------------ construction / construção
@@ -301,7 +301,7 @@ class CarrierAggregationPath:
         """
         return {f"carriers.secondary[{cc.index - 1}].{f}": c for cc in self.carriers for f, c in cc.components.items()}
 
-    # ------------------------------------------------------------------ large scale / grande escala
+    # ------------------------------------------------------------------ large scale / larga escala
     def update_large_scale(self, cols: np.ndarray) -> None:
         """Pathloss and received power of the UE columns ``cols`` on every SCell, at the CC frequency.
 
@@ -319,7 +319,7 @@ class CarrierAggregationPath:
         # frequency-dependent means change); a model that draws from ``rng`` on every call draws per CC.
         # PT: A instância de perda de percurso do motor é reutilizada: os modelos da TR 38.901 indexam as suas partes
         # PT: aleatórias (h_E da UMa, O2I N(0, σ_P²)) por uma semente de hash sorteada na 1ª chamada da PCell, então
-        # PT: toda CC vê os mesmos sorteios (só as médias dependentes da frequência mudam); um modelo que sorteia do
+        # PT: toda CC vê os mesmos sorteios (apenas as médias dependentes da frequência mudam); um modelo que sorteia do
         # PT: ``rng`` a cada chamada sorteia por CC.
         for cc in self.carriers:
             if cc.links is None:
@@ -398,7 +398,7 @@ class CarrierAggregationPath:
         """Step 3 and 5 of every SCell (fading, CSI, LA estimates, context); returns the PCell context with its
         :class:`CaInfo` (and the aggregated EWMA as ``avg_tput_bps`` with ``cross_cc_pf``).
 
-        PT-BR: Passos 3 e 5 de toda SCell (desvanecimento, CSI, estimativas da LA, contexto); devolve o contexto da
+        PT-BR: Passos 3 e 5 de toda SCell (desvanecimento, CSI, estimativas da LA, contexto); retorna o contexto da
         PCell com o seu :class:`CaInfo` (e a EWMA agregada como ``avg_tput_bps`` com ``cross_cc_pf``).
         """
         from vektorran.core.engine import RxPower
@@ -453,7 +453,7 @@ class CarrierAggregationPath:
                 ca=self._ca_info(cc.index, cc.configured, cc.avg_tput_bps, cc.info.fc_hz),
             )
         # snapshot: the traffic model may return a view of its live buffer, which the PCell pull then drains
-        # PT: cópia: o modelo de tráfego pode devolver uma visão do seu buffer vivo, que o pull da PCell drena
+        # PT: cópia: o modelo de tráfego pode retornar uma visão do seu buffer vivo, que o pull da PCell drena
         self._buf0 = np.array(ctx0.buffer_bits, dtype=float, copy=True)
         ctx0.ca = self._ca_info(0, np.ones(n_u, dtype=bool), sim.avg_tput_bps, sim.info.fc_hz)
         if joint:
@@ -527,7 +527,7 @@ class CarrierAggregationPath:
         """Steps 7–9 of every SCell (allocations of :meth:`schedule`, after the PCell TB pipeline) and the
         aggregated report (see module docstring).
 
-        PT-BR: Passos 7–9 de toda SCell (alocações de :meth:`schedule`, depois do pipeline de TB da PCell) e o report
+        PT-BR: Passos 7–9 de toda SCell (alocações de :meth:`schedule`, depois do pipeline de TB da PCell) e o relatório
         agregado (ver a docstring do módulo).
         """
         sim = self.sim
@@ -595,7 +595,7 @@ class CarrierAggregationPath:
     def observe(self, report: SlotReport) -> None:
         """Step 10 of the SCell components: each observes the report of its own CC.
 
-        PT-BR: Passo 10 dos componentes das SCells: cada um observa o report da sua própria CC.
+        PT-BR: Passo 10 dos componentes das SCells: cada um observa o relatório da sua própria CC.
         """
         for cc in self.carriers:
             if cc.report is None:
@@ -608,8 +608,8 @@ class CarrierAggregationPath:
         """Static coordinates of the results dataset: ``cc_fc_ghz``, ``cc_bandwidth_mhz``, ``cc_n_rb`` (cc) and
         ``ue_n_cc`` (ue).
 
-        PT-BR: Coordenadas estáticas do dataset de resultados: ``cc_fc_ghz``, ``cc_bandwidth_mhz``, ``cc_n_rb`` (cc)
-        e ``ue_n_cc`` (ue).
+        PT-BR: Coordenadas estáticas do conjunto de dados de resultados: ``cc_fc_ghz``, ``cc_bandwidth_mhz``,
+        ``cc_n_rb`` (cc) e ``ue_n_cc`` (ue).
         """
         infos = self.infos()
         return {
@@ -633,14 +633,14 @@ def aggregate_reports(reports: list[SlotReport], avg_agg_bps: np.ndarray, buffer
     (``ho_events``) are the PCell's. Per-TB statistics (BLER metric and rewards, RL episode stats) iterate
     ``extra["cc_reports"]``.
 
-    PT-BR: Report no nível do UE (entidade MAC) de um slot com CA a partir dos reports por CC (índice 0 = PCell).
+    PT-BR: Relatório no nível do UE (entidade MAC) de um slot com CA a partir dos relatórios por CC (índice 0 = PCell).
 
     Campos aditivos são somados sobre as CCs (``ue``: ``served_bits``, ``n_rb``, ``tbs_bits``; ``cell``:
     ``rb_used``, ``served_bits``), ``scheduled`` é "em alguma CC", ``avg_tput_bps`` é a EWMA agregada e
     ``buffer_bits`` o buffer compartilhado ao fim do slot. Os campos de transport block (:data:`TB_FIELDS`) são os
     da CC de menor índice em que o UE está escalonado (os da PCell quando ele não está escalonado). Arrays por CC:
     ``ue`` ``cc_served_bits``, ``cc_n_rb``, ``cc_tbs_bits``, ``cc_sinr_eff_db`` [U,K]; ``cell`` ``cc_rb_used``,
-    ``cc_served_bits`` [C,K]; os reports por CC são ``extra["cc_reports"]``. ``extra["harq_events"]`` concatena os
+    ``cc_served_bits`` [C,K]; os relatórios por CC são ``extra["cc_reports"]``. ``extra["harq_events"]`` concatena os
     eventos HARQ de todas as CCs (:func:`concat_harq_events`); ``allocation`` e as demais entradas de ``extra``
     (``ho_events``) são as da PCell. Estatísticas por TB (métrica e recompensa de BLER, estatísticas de episódio
     do RL) iteram ``extra["cc_reports"]``.
@@ -691,7 +691,7 @@ def concat_harq_events(events: list[HarqEvents | None]) -> HarqEvents:
     ``acked_tx_slot`` is kept only when every CC provides it.
 
     PT-BR: Eventos HARQ de todas as CCs de um slot num único :class:`HarqEvents` (ordem das CCs; entradas ``None``
-    são ignoradas); ``acked_tx_slot`` só é mantido quando toda CC o fornece.
+    são ignoradas); ``acked_tx_slot`` é mantido apenas quando toda CC o fornece.
     """
     evs = [e for e in events if e is not None]
     if not evs:

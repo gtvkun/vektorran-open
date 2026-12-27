@@ -6,9 +6,9 @@ efficiency (ITU-R M.2412 §7.1.1–7.1.2 definitions: average SE = cell throughp
 5th-percentile user SE = 5 % UE throughput / bandwidth), the effective PUSCH SINR, the UE
 transmit power and power-headroom distributions and the UL BLER.
 
-PT-BR: Métrica de uplink (kind ``metric``, ``docs/specs/uplink.md`` §10).
+PT-BR: Métrica de enlace de subida (UL, kind ``metric``, ``docs/specs/uplink.md`` §10).
 
-Lê o report de slot de UL — o próprio report com ``link: ul`` (``extra["link"] == "ul"``) ou
+Lê o relatório de slot de UL — o próprio relatório com ``link: ul`` (``extra["link"] == "ul"``) ou
 ``report.extra["ul_report"]`` com ``link: both`` — e resume a vazão de UL e a eficiência espectral (definições
 da ITU-R M.2412 §7.1.1–7.1.2: SE média = vazão da célula / largura de banda, SE do usuário no 5º percentil =
 vazão do UE em 5 % / largura de banda), a SINR efetiva do PUSCH, as distribuições de potência de transmissão e de
@@ -30,7 +30,7 @@ _PH_BINS = np.arange(-40.0, 80.25, 0.25)  # headroom histogram [dB] / PT: histog
 def ul_report_of(report: SlotReport) -> SlotReport | None:
     """The UL report carried by ``report`` (itself with ``link: ul``), or ``None``.
 
-    PT-BR: O report de UL carregado por ``report`` (ele mesmo com ``link: ul``), ou ``None``.
+    PT-BR: O relatório de UL carregado por ``report`` (ele mesmo com ``link: ul``), ou ``None``.
     """
     if report.extra.get("link") == "ul":
         return report
@@ -72,7 +72,7 @@ def _hist_percentile(h: np.ndarray, edges: np.ndarray, q: float) -> float:
 class UplinkMetric(Component):
     """Accumulates the UL reports (see module docstring).
 
-    PT-BR: Acumula os reports de UL (ver a docstring do módulo).
+    PT-BR: Acumula os relatórios de UL (ver a docstring do módulo).
     """
 
     def reset(self, info: SystemInfo) -> None:

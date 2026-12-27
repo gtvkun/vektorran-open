@@ -1,7 +1,7 @@
 # Guia: adicionar um componente de qualquer tipo
 
-Todo modelo do VektorRAN é um componente de um *tipo* (kind). Você adiciona um da mesma forma
-para todos os tipos:
+Todo modelo do VektorRAN é um componente de um *tipo* (kind). O procedimento para adicionar
+um componente é o mesmo para todos os tipos:
 
 1. `vektor new <kind> --from <item mais próximo do catálogo> --name <meu_nome> --dir <pasta>`;
 2. implemente o(s) método(s) do tipo. Os esboços gerados chamam `super()`, então o componente
@@ -10,16 +10,16 @@ para todos os tipos:
 4. preencha a ficha (`summary`, `references`, `author`, `examples`);
 5. `pytest <pasta>` e `vektor test <kind> <meu_nome> --plugin <pasta>/<meu_nome>.py`;
 6. selecione-o a partir de um cenário (`plugins: [./meu_nome.py]` mais a chave de cenário
-   abaixo) ou distribua-o em um pacote ([plugins](plugins.md)).
+   abaixo) ou distribua-o em um pacote ([plugins](plugins.pt.md)).
 
-Os formatos de arrays e as unidades de cada método são fixados em [Interfaces](../INTERFACES.md):
+Os formatos de arrays e as unidades de cada método são fixados em [Interfaces](../INTERFACES.pt.md):
 `C` células, `U` UEs, `B` RBs, dB / dBm / bit / s.
 
 ## Tabela de modelos
 
 | tipo | métodos a implementar | boa base para `--from` | chave no cenário | destaques do contrato |
 |---|---|---|---|---|
-| `deployment` | `place` | `hex_38901`, `ppp`, `explicit` | `deployment` | formatos, posições dentro da área, indicadores de indoor |
+| `deployment` | `place` | `hex_38901`, `ppp`, `explicit` | `deployment` | formatos, posições dentro da área, indicadores de usuário interno (indoor) |
 | `mobility` | `init_velocity`, `update` | `linear`, `random_walk` | `mobility` | posições finitas, velocidade respeitada, determinístico |
 | `los` | `p_los` | `tr38901` | `channel.los` | 0 ≤ p ≤ 1, formato `[C,U]` |
 | `pathloss` | `compute` | `tr38901`, `free_space` | `channel.pathloss` | formato, positiva, não decrescente com a distância |
@@ -38,7 +38,7 @@ Os formatos de arrays e as unidades de cada método são fixados em [Interfaces]
 | `metric` | `on_slot`, `summary` | `throughput`, `jain` | `metrics: [..., my_metric]` | as chaves do resumo são floats |
 | `observation`, `action`, `reward` | veja `docs/specs/rl.md` | extra de RL | argumentos do ambiente de RL | espaços, máscaras, recompensas finitas |
 
-Rode `vektor catalog <kind>` para listar os itens existentes e `vektor show <kind> <name>` para
+Execute `vektor catalog <kind>` para listar os itens existentes e `vektor show <kind> <name>` para
 ver uma ficha.
 
 ## Exemplo: um modelo de perda de percurso do zero
@@ -73,10 +73,10 @@ channel:
   pathloss: {name: log_distance, params: {exponent: 3.0}}
 ```
 
-Como `compute` recebe `**kwargs`, o motor passa a ele todas as palavras-chave opcionais de pathloss
-(`ue_idx`, `cell_site`). Para receber só algumas, ou para que um erro de digitação seja pego no registro,
+Como `compute` recebe `**kwargs`, o motor passa a ele todas as palavras-chave opcionais de perda de percurso
+(`ue_idx`, `cell_site`). Para receber só algumas, ou para que um erro de digitação seja detectado no registro,
 declare-as na ficha: `capabilities=["compute.ue_idx"]`. Acrescente `interface_version="1.7"` se o
-componente depende de um recurso dessa versão (veja [plugins](plugins.md#versao-de-interface-e-capabilities)).
+componente depender de um recurso dessa versão (veja [plugins](plugins.pt.md#versao-de-interface-e-capabilities)).
 
 ## Regras de herança das fichas
 
@@ -96,7 +96,7 @@ recomeça em `experimental`, `version` recomeça em `0.1.0`, e a ficha registra 
 ## Contribuindo para o núcleo
 
 Mova o módulo para o subpacote certo em `src/vektorran/`. O decorador `@register` é a única
-declaração que você escreve: rode `python scripts/gen_cards.py`, que atualiza o índice dos embutidos
-`src/vektorran/core/_builtin_index.py` (usado pelo registry preguiçoso) e regenera as páginas do
-catálogo (`tests/test_registry.py::test_builtin_index_is_current` falha até você rodar). Acrescente
+declaração que você escreve: execute `python scripts/gen_cards.py`, que atualiza o índice dos embutidos
+`src/vektorran/core/_builtin_index.py` (usado pelo carregamento sob demanda do registro) e regenera as páginas do
+catálogo (`tests/test_registry.py::test_builtin_index_is_current` falha enquanto o script não for executado). Acrescente
 testes unitários com valores de referência da fonte citada. Veja o `CONTRIBUTING.md` e a sua **regra de clean-room**.

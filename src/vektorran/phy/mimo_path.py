@@ -34,7 +34,7 @@ Modelo de sinal por RB b e UE u servido por s (link_abstraction.md §3.1): ver a
 
 ``P_c,b`` = potência recebida por RB do enlace (``links.rx_rb_mw``: potência de tx/N_RB × acoplamento com o
 ganho de uma porta), ``H`` o canal de pequena escala normalizado (``E‖H‖²_F = R·T``) e ``X_c,b`` [T,Λ] os
-fluxos transmitidos pela célula c no RB b: os precoders de todo UE co-escalonado empilhados, escalados por
+fluxos transmitidos pela célula c no RB b: os pré-codificadores de todo UE co-escalonado empilhados, escalados por
 ``1/√Λ`` (potência igual por fluxo, ``tr(XXᴴ) = 1``). Enlaces sem canal detalhado (fora do conjunto esparso)
 são espacialmente brancos com potência ``P·background`` por antena de recepção.
 
@@ -47,7 +47,7 @@ Classes:
   ``coherence_rb`` RBs (interpolação linear, renormalizada) evoluindo como AR(1) com a correlação de Jakes
   ``J0(2π f_D Δt)`` (Jakes 1974). A potência SISO equivalente ``‖H_b‖²_F/(RT)`` é exatamente o ganho do
   componente, então 1×1 reproduz o caminho SISO.
-* :class:`MimoPath` — por slot: canal, medição de CSI (canal servidor branqueado), precoders, construção dos
+* :class:`MimoPath` — por slot: canal, medição de CSI (canal servidor branqueado), pré-codificadores, construção dos
   fluxos (grupos SU / MU), covariâncias de interferência e SINR do receptor.
 """
 
@@ -149,7 +149,7 @@ class LinkChannels:
     (:meth:`rows`, :meth:`at`) e guardadas em cache durante o slot.
 
     Construídas a partir de um array explícito (``fading.matrix``) ou de uma função de linhas (o
-    :class:`SpatialFallback`): nesse caso só os enlaces de que o slot realmente precisa (enlaces servidores dos UEs
+    :class:`SpatialFallback`): nesse caso apenas os enlaces de que o slot realmente precisa (enlaces servidores dos UEs
     que medem / escalonados, enlaces interferentes dos UEs escalonados) são calculados. Uma linha é calculada pelas
     mesmas operações em qualquer subconjunto em que for avaliada, então o resultado não depende do que foi pedido.
     """
@@ -392,7 +392,7 @@ class SpatialFallback:
         link computed only when requested).
 
         PT-BR: :class:`LinkChannels` preguiçoso do slot (âncoras evoluídas para todo enlace, matrizes de um enlace
-        calculadas só quando pedidas).
+        calculadas apenas quando pedidas).
         """
         cells, ues, g, bg = self._links(fo, links)
         white = siso = None
@@ -428,7 +428,7 @@ class SpatialFallback:
             return h
 
         def at(k: np.ndarray, b: np.ndarray) -> np.ndarray:  # only the requested (link, RB) pairs
-            # PT: só os pares (enlace, RB) pedidos
+            # PT: apenas os pares (enlace, RB) pedidos
             self._signature_rows(np.unique(k), gather=False)
             G = self._G[k, b if self._G.shape[1] > 1 else 0]  # [n,R,T]
             sg = np.sqrt(g[k, b if g.shape[1] > 1 else 0]).astype(np.float32)[:, None, None]
@@ -494,7 +494,7 @@ class SpatialFallback:
     def _phases(self, links: Any, cells: np.ndarray, ues: np.ndarray) -> None:
         """[K,T] DFT phase of every link from its angles (recomputed only when the geometry changes).
 
-        PT-BR: [K,T] fase DFT de todo enlace a partir dos seus ângulos (recalculada só quando a geometria muda).
+        PT-BR: [K,T] fase DFT de todo enlace a partir dos seus ângulos (recalculada apenas quando a geometria muda).
         """
         key = (getattr(links, "version", None), id(self.keys))
         if self._d is not None and self._d_key == key:
@@ -513,7 +513,7 @@ class SpatialFallback:
         evolve; ``gather=False`` only makes them valid).
 
         PT-BR: [n,B,R,T] assinaturas espaciais normalizadas dos enlaces ``idx`` (em cache em ``self._G`` até evoluírem;
-        ``gather=False`` só as torna válidas).
+        ``gather=False`` apenas as torna válidas).
         """
         k_all, _, r, t = self.Z.shape
         nb = self.info.n_rb if self.n_anchor > 1 else 1
@@ -577,7 +577,7 @@ class MimoPath:
         """Channel matrices of the slot; returns the SISO-equivalent sparse :class:`FadingOutput`
         (for the scalar CSI interference and the legacy ``RxPower``).
 
-        PT-BR: Matrizes de canal do slot; devolve o :class:`FadingOutput` esparso SISO equivalente (para a interferência
+        PT-BR: Matrizes de canal do slot; retorna o :class:`FadingOutput` esparso SISO equivalente (para a interferência
         escalar da CSI e o ``RxPower`` legado).
         """
         info = self.info
@@ -626,7 +626,7 @@ class MimoPath:
             and np.array_equal(c["ues"], ues)
         )
         if not same:  # link set or large scale changed (static UEs: built once)
-            # PT: o conjunto de enlaces ou a grande escala mudou (UEs estáticos: construído uma vez)
+            # PT: o conjunto de enlaces ou a larga escala mudou (UEs estáticos: construído uma vez)
             n_u = info.n_ues
             k = cells.size
             lk = cells * n_u + ues
@@ -730,7 +730,7 @@ class MimoPath:
 
         PT-BR: SINR por camada dos UEs escalonados.
 
-        Devolve ``(sched [K], sinr_layer [K,B,L], mask3 [K,B,L], layers [K])`` (nan onde não alocado).
+        Retorna ``(sched [K], sinr_layer [K,B,L], mask3 [K,B,L], layers [K])`` (nan onde não alocado).
         """
         info = self.info
         n_c, n_b = info.n_cells, info.n_rb
@@ -744,7 +744,7 @@ class MimoPath:
         ks = ks_all[sched]
         hs = self.lc.rows(ks)  # [K,B',R,T]
         # 1. single-user precoders
-        # PT: 1. precoders monousuário
+        # PT: 1. pré-codificadores monousuário
         kw: dict[str, Any] = {}
         if "ues" in self._pre_kw:
             kw["ues"] = sched
@@ -828,7 +828,7 @@ class MimoPath:
         reported PMI beams).
 
         PT-BR: Fluxos multiusuário em RBs com vários UEs co-escalonados: ZF/RZF (``mu_precoder``) sobre os canais
-        efetivos ``w_u,lᴴ`` (as colunas do precoder monousuário dos UEs, isto é, os feixes de PMI reportados).
+        efetivos ``w_u,lᴴ`` (as colunas do pré-codificador monousuário dos UEs, isto é, os feixes de PMI reportados).
         """
         wb = W.shape[1]
         k_mu = users.shape[2]

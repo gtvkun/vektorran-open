@@ -16,7 +16,7 @@ extra is not installed. Options: ``--vektor-kind=scheduler`` (repeatable) restri
 PT-BR: Plugin do pytest (carregado automaticamente pelo entry point ``pytest11``).
 
 Todo teste que pede a fixture ``vektor_component`` é parametrizado sobre todo componente registrado (tuplas
-``(kind, name)``), então um projeto só precisa do código mostrado acima.
+``(kind, name)``), então um projeto precisa apenas do código mostrado acima.
 
 Componentes cuja ficha declara ``requires_extra`` (p.ex. ``optim``) são pulados quando esse extra não está
 instalado. Opções: ``--vektor-kind=scheduler`` (repetível) restringe os kinds; ``--vektor-plugin=path/to/module.py``

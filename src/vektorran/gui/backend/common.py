@@ -1,7 +1,7 @@
 """Shared constants and small helpers of the GUI backend (JSON conversion, dotted paths, ECDF, workspace).
 
 PT-BR: Constantes compartilhadas e pequenos auxiliares do backend da GUI (conversão para JSON, caminhos
-pontuados, ECDF, workspace).
+pontuados, ECDF, área de trabalho).
 """
 
 from __future__ import annotations

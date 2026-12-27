@@ -19,18 +19,18 @@ Figures (``figures/``): ``fig_v2_primary.png`` (paired difference to PF), ``fig_
 PT-BR: Tabelas e figuras do benchmark de DRL v2 (``docs/benchmark_drl.md``, "Benchmark v2"). Uso: ver o comando acima.
 
 O v2 publica só as referências (protocolo de referência; traga seu próprio agente). Agentes avaliados em
-``eval/<bench>/<algo>-s<seed>.json`` (``evaluate.py --run-dir``) são agregados sobre suas sementes de treino
+``eval/<bench>/<algo>-s<seed>.json`` (``evaluate.py --run-dir``) são agregados sobre suas sementes de treinamento
 (melhor checkpoint de validação e último checkpoint). Por benchmark:
 
 * ``tables/<bench>.csv`` — toda política avaliada: média [IC de 95 %] de cada métrica e a diferença pareada para o
   PF [IC de 95 %] (mesmas sementes de avaliação = mesmos canais e chegadas);
 * ``tables/<bench>_agents.csv`` / ``.md`` — por agente e checkpoint: a diferença pareada da métrica principal
-  para o PF de cada semente de treino, a média delas e um IC bootstrap de 95 % das diferenças pareadas agrupadas
-  (sementes de treino × sementes de avaliação), ao lado das referências.
+  para o PF de cada semente de treinamento, a média delas e um IC bootstrap de 95 % das diferenças pareadas agrupadas
+  (sementes de treinamento × sementes de avaliação), ao lado das referências.
 
 Figuras (``figures/``): ``fig_v2_primary.png`` (diferença pareada para o PF), ``fig_v2_tradeoff.png``,
 ``fig_v2_sweep.png`` (varredura de calibração do peso de justiça) e, com ``--learning``, ``fig_v2_learning.png``
-(retorno de validação sobre as sementes de treino).
+(retorno de validação sobre as sementes de treinamento).
 """
 
 from __future__ import annotations

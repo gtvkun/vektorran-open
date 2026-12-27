@@ -1,7 +1,7 @@
 """Contracts of the system kinds: traffic, association / handover, metric, uplink (v1.4), RL (v1.3)
 and CSI predictor.
 
-PT-BR: Contratos dos kinds de sistema: tráfego, associação / handover, métrica, uplink (v1.4), RL (v1.3) e
+PT-BR: Contratos dos kinds de sistema: tráfego, associação / handover, métrica, enlace de subida (UL, v1.4), RL (v1.3) e
 preditor de CSI.
 """
 
@@ -246,7 +246,7 @@ def reward_is_finite(env: ContractEnv) -> None:
 def _ar1_reports(n_ues: int, n: int, n_f: int, seed: int, period: int = 5) -> tuple[np.ndarray, np.ndarray]:
     """Synthetic report sequences [n,U,F] (AR(1) around a per-UE level, dB-like) and slots [n].
 
-    PT-BR: Sequências sintéticas de reports [n,U,F] (AR(1) em torno de um nível por UE, tipo dB) e slots [n].
+    PT-BR: Sequências sintéticas de relatórios [n,U,F] (AR(1) em torno de um nível por UE, tipo dB) e slots [n].
     """
     rng = np.random.default_rng(seed)
     level = rng.uniform(0, 20, (n_ues, n_f))
@@ -301,7 +301,7 @@ def csi_predictor_constant_and_fresh(env: ContractEnv) -> None:
     to the last report.
 
     PT-BR: Uma sequência constante é prevista como essa constante; no horizonte 0 a previsão fica próxima do último
-    report.
+    relatório.
     """
     info = env.info
     p = env.make()

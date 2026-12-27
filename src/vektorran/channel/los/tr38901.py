@@ -11,7 +11,7 @@ PT-BR: Probabilidade de LOS da TR 38.901 Tabela 7.4.2-1 (``docs/specs/pathloss_l
 
 ``p_los`` usa a distância 2D *externa* ``d2D-out`` (o motor passa ``d2D − d2D-in``); para InH a distância é a
 distância 2D BS-UT do enlace dentro do prédio. ``sample`` decide um estado por (sítio, UE) para que setores
-co-localizados o compartilhem (§7.5 passo 2/4); por default o sorteio é indexado por (sítio, índice do UE) e
+co-localizados o compartilhem (§7.5 passo 2/4); por padrão o sorteio é indexado por (sítio, índice do UE) e
 fica fixo sob mobilidade (``draw``: hash / spatial / rng, ver :mod:`vektorran.channel.los.consistent`).
 ``tr38901`` usa o modelo de ``SystemInfo.scenario`` (interfaces v1.1) ou o seu parâmetro ``scenario``.
 """

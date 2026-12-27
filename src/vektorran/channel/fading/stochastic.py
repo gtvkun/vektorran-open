@@ -73,8 +73,8 @@ Mobilidade (``procedure_a=True``): quando um UE se moveu ``update_distance_m`` d
 par, os atrasos, ângulos e potências dos clusters evoluem em passos de ≤ 1 m seguindo a geometria do
 procedimento A da §7.6.3.2: os atrasos mudam de −r̂_rx·Δx/c, os ângulos de chegada giram como vistos do UE em
 movimento a um comprimento de percurso c·τ̃_n, os ângulos de partida pelo deslocamento espelhado (sinal
-aleatório X_n por cluster, fixo no drop), o cluster/raio LOS segue a geometria LOS exata, e as potências são
-recalculadas a partir dos novos atrasos (passo 6) com o Z_n do drop. As fases Doppler dos raios continuam
+aleatório X_n por cluster, fixo na realização), o cluster/raio LOS segue a geometria LOS exata, e as potências são
+recalculadas a partir dos novos atrasos (passo 6) com o Z_n da realização. As fases Doppler dos raios continuam
 contínuas entre atualizações.
 """
 
@@ -385,7 +385,7 @@ class Stochastic38901Fading(RayFadingBase):
             pn = pn / pn.sum(axis=1, keepdims=True)
         ratio = np.where(keep, p_ang / p_ang.max(axis=1, keepdims=True), 1.0)
         # LOS delay scaling (eq. 7.5-3/4), used only in the impulse response
-        # PT: escalonamento de atraso LOS (eq. 7.5-3/4), usado só na resposta ao impulso
+        # PT: escalonamento de atraso LOS (eq. 7.5-3/4), usado apenas na resposta ao impulso
         ctau = np.where(is_los, c_tau(np.where(is_los, k_db, 0.0)), 1.0)
         tau_ir = tau / ctau[:, None]
         # ---- step 7: angles
@@ -609,7 +609,8 @@ class Stochastic38901Fading(RayFadingBase):
             P["los_aod"][r] = los_aod
             P["los_zod"][r] = los_zod
         # powers from the updated delays (step 6, eq. 7.6-10a), drop's cluster shadowing Z_n
-        # PT: potências a partir dos atrasos atualizados (passo 6, eq. 7.6-10a), sombreamento de cluster Z_n do drop
+        # PT: potências a partir dos atrasos atualizados (passo 6, eq. 7.6-10a), sombreamento de cluster Z_n da
+        # PT: realização
         tau = P["tau_abs"][rows]
         keep = P["keep"][rows]
         rel = (tau - np.min(np.where(keep, tau, np.inf), axis=1, keepdims=True)) * P["ctau"][rows][:, None]

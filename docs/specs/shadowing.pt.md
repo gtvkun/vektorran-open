@@ -1,4 +1,4 @@
-# Especificação — `shadowing` (shadow fading log-normal com correlação espacial) e gerador de LSPs
+# Especificação — `shadowing` (sombreamento log-normal com correlação espacial) e gerador de LSPs
 
 Status: especificação para implementação (clean-room). Fontes: 3GPP TR 38.901 v17.0.0 §7.4.1 (Tab. 7.4.1-1),
 §7.4.4 (eq. 7.4-5), §7.5 passo 4, Tab. 7.5-6 (correlação espacial e cruzada dos LSPs), §7.6.3 (consistência espacial,
@@ -6,12 +6,12 @@ Tab. 7.6.3.1-2); literatura de geração de campos gaussianos (Dietrich & Newsam
 
 ## 1. Propósito
 
-1. Gerar o shadow fading SF [dB] por enlace (sítio, UE), gaussiano de média zero, desvio σ_SF por cenário/estado,
+1. Gerar o sombreamento SF [dB] por enlace (sítio, UE), gaussiano de média zero, com desvio-padrão σ_SF por cenário/estado,
    com autocorrelação espacial exponencial (eq. 7.4-5) e independência entre sítios.
 2. Fornecer o **gerador comum de campos gaussianos espacialmente correlacionados** (`CorrelatedFieldBank`), usado também
-   por: LSPs do modelo estocástico (`fading.md` §5 passo 4), estado LOS e variáveis O2I espacialmente consistentes
+   pelos: LSPs do modelo estocástico (`fading.md` §5 passo 4), estado LOS e variáveis O2I espacialmente consistentes
    (§7.6.3.3), e variáveis de cluster/raio (§7.6.3.1).
-3. Manter consistência temporal sob mobilidade: o SF de um UE que se move é lido do mesmo campo.
+3. Manter a consistência temporal sob mobilidade: o SF de um UE que se move é lido do mesmo campo.
 
 ## 2. Interface
 
@@ -26,11 +26,11 @@ sample(positions[U,3], los[C,U], rng, *, indoor[U], floor[U], cell_site[C]) -> s
 sigma_db(los[C,U], indoor[U], d2d[C,U]) -> sigma[C,U]
 ```
 - `sf_db` positivo = mais potência recebida (Tab. 7.5-6 nota 2). O motor aplica `PL_total = PL + O2I − SF`.
-- Enlaces de setores co-localizados recebem o **mesmo** SF (§7.5 passo 4).
-- `rng`: stream `shadowing` (SeedSequence), consumido apenas em `reset` (os campos são gerados uma vez por drop;
-  `sample` é determinístico dada a posição).
+- Enlaces de setores colocalizados recebem o **mesmo** SF (§7.5 passo 4).
+- `rng`: fluxo `shadowing` (SeedSequence), consumido apenas em `reset` (os campos são gerados uma vez por realização;
+  `sample` é determinístico, dada a posição).
 
-Classes: `none` (SF = 0), `iid` (sem correlação espacial), `spatial` (default; campo por circulant embedding),
+Classes: `none` (SF = 0), `iid` (sem correlação espacial), `spatial` (padrão; campo por imersão circulante (circulant embedding)),
 `cholesky` (exato nas posições, U pequeno), `lsp_coupled` (SF extraído do vetor de LSPs gerado com correlação cruzada —
 obrigatório quando `fading=stochastic_38901`, para que SF e DS/AS tenham a correlação da Tab. 7.5-6).
 
@@ -42,7 +42,7 @@ class CorrelatedFieldBank:
     def uniform(key, dcor, xy) -> u[N]                        # = Φ(normal(...)), U(0,1) marginal
 ```
 `key` = (finalidade, sítio, estado, andar, índice) — campos com chaves diferentes são independentes; mesma chave → mesmo
-campo (cache). Campos são criados sob demanda e derivam a semente de `hash(key)` via `SeedSequence.spawn` determinístico
+campo (cache). Os campos são criados sob demanda e derivam a semente de `hash(key)` via `SeedSequence.spawn` determinístico
 (independente da ordem de chamada).
 
 ## 3. Parâmetros
@@ -57,7 +57,7 @@ campo (cache). Campos são criados sob demanda e derivam a semente de `hash(key)
 | InH-Office | 3 | 8.03 | — | 8.29 |
 | TR 36.873 O2I (< 6 GHz, Tab. 7.4.3-3) | — | — | 7 | — |
 
-Para UE O2I: usar σ da coluna O2I (o estado LOS/NLOS do trecho externo afeta o pathloss, não o σ) — decisão alinhada
+Para UE O2I: usar o σ da coluna O2I (o estado LOS/NLOS do trecho externo afeta a perda de percurso, não o σ) — decisão alinhada
 à Tab. 7.5-6, onde O2I é uma coluna própria de LSPs. A perda σ_P de penetração (`pathloss_los.md` §4.9) é separada.
 
 ### 3.2 Distâncias de correlação [m] dos LSPs (Tab. 7.5-6, "Correlation distance in the horizontal plane")
@@ -85,12 +85,12 @@ Para UE O2I: usar σ da coluna O2I (o estado LOS/NLOS do trecho externo afeta o 
 | Estado indoor/outdoor | 50 | 50 | 50 | N/A |
 
 §7.6.3.3: d2D-in espacialmente consistente = mínimo de duas uniformes U(0,25) consistentes com d_cor = 25 m;
-σ_P (desvio da penetração) consistente com d_cor = 10 m; tipo de prédio (low/high loss) com uniforme consistente de
-d_cor = 50 m comparada a P1 (probabilidade de low-loss).
+σ_P (desvio da penetração) consistente com d_cor = 10 m; tipo de prédio (low/high loss) com uma uniforme consistente de
+d_cor = 50 m, comparada a P1 (probabilidade de low-loss).
 
 ### 3.4 Parâmetros do componente
 
-| Parâmetro | Default | Faixa | Unidade | Nota |
+| Parâmetro | Valor padrão | Faixa | Unidade | Nota |
 |---|---|---|---|---|
 | `method` | `circulant` | `circulant`, `cholesky`, `sos`, `iid` | — | §4 |
 | `resolution_factor` | 10 | 4–50 | — | Δ = d_cor / resolution_factor |
@@ -102,25 +102,25 @@ d_cor = 50 m comparada a P1 (probabilidade de low-loss).
 
 ## 4. Método de geração — escolha e justificativa
 
-**Escolhido (default): circulant embedding (FFT) em grade regular + interpolação bilinear normalizada.**
+**Escolhido (padrão): imersão circulante (circulant embedding, via FFT) em grade regular + interpolação bilinear normalizada.**
 
 Justificativa:
 - *Exato* na grade para a covariância exponencial $R(\Delta x)=e^{-\Delta x/d_\text{cor}}$ (eq. 7.4-5), pois a
-  covariância exponencial isotrópica é positiva-definida em R², e o embedding em toro com margem ≥ ~3 d_cor produz
+  covariância exponencial isotrópica é positiva definida em R², e a imersão no toro com margem ≥ ~3 d_cor produz
   autovalores negativos desprezíveis (verificado: razão λ_min/λ_max ≈ −7·10⁻⁵ para grade 400×400, Δ = d_cor/10; são
   zerados).
 - Custo O(G log G) por campo (G pontos de grade), independente do número de UEs; consultas O(1) por posição — adequado
   à mobilidade (o UE lê o mesmo campo ao se mover; consistência temporal automática).
 - Duas realizações independentes por FFT (partes real e imaginária).
-- Alternativas rejeitadas como default: *filtragem 2D de ruído branco* (convolver ruído com kernel exponencial **não**
-  produz covariância exponencial — produz a autoconvolução do kernel; exigiria kernel = raiz espectral, que é
-  exatamente o circulant embedding); *soma de senoides* (aproxima a covariância só assintoticamente no número de
-  senoides e tem artefatos de periodicidade; mantida como opção `sos` para áreas enormes/contínuas);
-  *Cholesky* (exato, mas O(U³) e não suporta mobilidade sem recomputar; opção `cholesky` para U ≤ 3000 e validação).
+- Alternativas rejeitadas como padrão: *filtragem 2D de ruído branco* (a convolução do ruído com um núcleo exponencial **não**
+  produz covariância exponencial — produz a autoconvolução do núcleo; exigiria núcleo = raiz espectral, que é
+  exatamente a imersão circulante); *soma de senoides* (aproxima a covariância apenas assintoticamente no número de
+  senoides e apresenta artefatos de periodicidade; mantida como opção `sos` para áreas enormes/contínuas);
+  *Cholesky* (exato, mas O(U³) e não suporta mobilidade sem recálculo; opção `cholesky` para U ≤ 3000 e validação).
 
-### 4.1 Circulant embedding (Dietrich & Newsam 1997; Wood & Chan 1994)
+### 4.1 Imersão circulante (Dietrich & Newsam 1997; Wood & Chan 1994)
 
-Para um campo com d_cor e bounding box [x0, x1]×[y0, y1] (área de drop + margem de mobilidade):
+Para um campo com d_cor e caixa delimitadora [x0, x1]×[y0, y1] (área da realização + margem de mobilidade):
 1. Δ = d_cor / `resolution_factor`; n_x = ⌈(x1−x0)/Δ⌉+1, n_y idem.
 2. Toro de dimensões P_x ≥ 2 n_x, P_y ≥ 2 n_y (próxima potência com fatores pequenos; e P·Δ ≥ (n+3·d_cor/Δ)·Δ).
 3. Primeira linha do bloco circulante (distâncias toroidais):
@@ -134,7 +134,7 @@ Para um campo com d_cor e bounding box [x0, x1]×[y0, y1] (área de drop + marge
 
 Para um ponto x com os 4 vizinhos de grade q_1..q_4 e pesos bilineares w (Σw = 1):
 $$z(\mathbf x) = \frac{\sum_i w_i f(q_i)}{\sqrt{\mathbf w^T \mathbf R\, \mathbf w}},\qquad R_{ik} = e^{-\|q_i-q_k\|/d_\text{cor}} \tag{S-2}$$
-O denominador (exato, 4×4 com só 3 distâncias distintas: 0, Δ, √2Δ) corrige a perda de variância da interpolação
+O denominador (exato, 4×4 com apenas 3 distâncias distintas: 0, Δ, √2Δ) corrige a perda de variância da interpolação
 (no centro da célula com Δ = d_cor/10: wᵀRw = 0.919, i.e. −8 % sem correção).
 
 ### 4.3 Cholesky (exato nas posições)
@@ -151,11 +151,11 @@ numericamente.)
 
 ## 5. Algoritmo
 
-### 5.1 Shadowing isolado (`method=circulant`, sem fading estocástico)
+### 5.1 Sombreamento isolado (`method=circulant`, sem desvanecimento estocástico)
 1. `reset`: para cada sítio s, estado e ∈ {LOS, NLOS, O2I}, andar f (se `per_floor_independent`), registrar chave
    `("SF", s, e, f)` com d_cor = Tab. 7.5-6 (coluna SF) e σ = §3.1. Campos criados sob demanda.
-2. `sample`: para cada (sítio, UE): estado e = O2I se indoor, senão LOS/NLOS do enlace (o estado do sítio — compartilhado
-   pelos setores); `sf = σ(e) · z_{(SF,s,e,f)}(x_u)`. Broadcast para as células do sítio.
+2. `sample`: para cada (sítio, UE): estado e = O2I se o UE for interno; caso contrário, LOS/NLOS do enlace (o estado do sítio — compartilhado
+   pelos setores); `sf = σ(e) · z_{(SF,s,e,f)}(x_u)`. Replicado para as células do sítio.
 3. Correlação entre sítios (opcional, `inter_site_corr = ρ`): $z_s = \sqrt{\rho}\,z_\text{common} + \sqrt{1-\rho}\,z_{s}^\text{own}$
    com um campo comum por estado.
 
@@ -171,19 +171,19 @@ $\mathbf s_M = [s_\text{SF}, s_K, s_\text{DS}, s_\text{ASD}, s_\text{ASA}, s_\te
    $$SF = \sigma_\text{SF}\,\tilde s_\text{SF}\ [\text{dB}],\quad K = \mu_K + \sigma_K\,\tilde s_K\ [\text{dB}],\quad
    X = 10^{\mu_{\lg X} + \sigma_{\lg X}\tilde s_X}\ (X\in\{DS[s], ASD, ASA, ZSD, ZSA\ [°]\}) \tag{S-3}$$
 5. Limites (passo 4): ASA, ASD ≤ 104°; ZSA, ZSD ≤ 52°.
-6. Iguais para setores co-localizados; descorrelacionados entre andares (Tab. 7.5-6 nota 3).
+6. Iguais para setores colocalizados; descorrelacionados entre andares (Tab. 7.5-6 nota 3).
 
 Nota: a mistura $\mathbf L\boldsymbol\xi$ de campos com d_cor diferentes faz com que a autocorrelação de cada LSP seja uma
 combinação de exponenciais (aproximação aceita no procedimento WINNER/3GPP).
 
 ### 5.3 Consistência espacial (§7.6.3)
 - Estado LOS (§7.6.3.3): `u = bank.uniform(("LOS", s, f), dcor_los, x_u)`; LOS se `u < Pr_LOS(d2D-out)`.
-- Estado indoor: idem com `indoor_ratio` (só se `deployment.spatially_consistent_indoor=True`).
+- Estado interno/externo (indoor): idem, com `indoor_ratio` (apenas se `deployment.spatially_consistent_indoor=True`).
 - O2I: σ_P·`bank.normal(("O2I_P", s?), 10, x)` (por UE: usar chave sem sítio — a penetração é do UE), tipo de prédio
   `bank.uniform(("BLDG",), 50, x) < P1`, d2D-in = 25·min(u1, u2) com `u_i = bank.uniform(("DIN", i), 25, x)`.
-- Variáveis de cluster/raio (atrasos, sombreamento por cluster, offsets e sinais de ângulos — §7.6.3.1): uma chave por
+- Variáveis de cluster/raio (atrasos, sombreamento por cluster, deslocamentos e sinais de ângulos — §7.6.3.1): uma chave por
   (sítio, estado, cluster n, variável), d_cor da Tab. 7.6.3.1-2; consumidas por `fading` quando
-  `spatial_consistency=True`. Sinais de ângulo e acoplamento de raios ficam fixos durante o drop (§7.6.3.1).
+  `spatial_consistency=True`. Os sinais de ângulo e o acoplamento de raios ficam fixos durante a realização (§7.6.3.1).
 
 ## 6. Casos de teste
 
@@ -202,7 +202,7 @@ combinação de exponenciais (aproximação aceita no procedimento WINNER/3GPP).
 | T11 | medianas dos LSPs (UMa NLOS, fc = 3.5 → usa fc = 6, Tab. 7.5-6 nota 6) | mediana DS = 10^{−6.28 − 0.204·log10(6)} s = 10^{−6.43875} = 363.9 ns ± 2 %; mediana ASA = 10^{2.08 − 0.27·log10 6} = 10^{1.86990} = 74.1° ± 2 % (antes do clipping em 104°) |
 | T12 | consistência temporal | UE que se desloca 0.1 m: \|ΔSF\| pequeno, E[ΔSF²] = 2σ²(1 − e^{−0.1/d_cor}) ± 10 % |
 | T13 | LOS consistente (UMi, d_cor 50 m) | P(LOS) marginal = Pr_LOS(d) ± 0.01; dois UEs a 5 m: P(estados iguais) > 0.9 |
-| T14 | reprodutibilidade/ordem | mesmas chaves e seed → mesmos campos, independentemente da ordem de criação |
+| T14 | reprodutibilidade/ordem | mesmas chaves e semente → mesmos campos, independentemente da ordem de criação |
 
 ## 7. Referências
 1. 3GPP TR 38.901 v17.0.0: Tab. 7.4.1-1 (σ_SF); §7.4.4 eq. 7.4-5; §7.5 passo 4; Tab. 7.5-6 Parte 1 e 2 (correlações,

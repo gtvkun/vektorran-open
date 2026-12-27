@@ -9,7 +9,7 @@ PT-BR: CSI ideal (opcionalmente periódica e atrasada) (componente de referênci
 
 Reporta a própria SINR medida por RB (modo ``ideal_sinr`` de ``csi_harq_la.md`` §3: sem quantização de CQI,
 rank 1, sem PMI). Uma medição feita no slot t pode ser usada a partir do slot ``t + delay_slots``; os UEs
-medem a cada ``period_slots`` slots (offset 0). Antes do primeiro report utilizável ``valid = False`` e a
+medem a cada ``period_slots`` slots (offset 0). Antes do primeiro relatório utilizável ``valid = False`` e a
 SINR é 0 (UE não escalonável).
 """
 
@@ -73,8 +73,8 @@ class IdealCsi(Component):
         non-DL slot moves to the next DL slot), usable from the first UL slot ``≥ t + delay``.
         FDD, ``None`` and ``link = "ul"`` (SRS, measured by the gNB) keep the plain timing.
 
-        PT-BR: Hook de TDD (``csi_harq_la.md`` §4.3): medições de DL só em slots DL (uma ocasião num slot sem DL vai
-        para o próximo slot DL), usáveis a partir do primeiro slot UL ``≥ t + atraso``. FDD, ``None`` e
+        PT-BR: Gancho de TDD (``csi_harq_la.md`` §4.3): medições de DL apenas em slots DL (uma ocasião num slot sem DL
+        vai para o próximo slot DL), usáveis a partir do primeiro slot UL ``≥ t + atraso``. FDD, ``None`` e
         ``link = "ul"`` (SRS, medido pelo gNB) mantêm a temporização simples.
         """
         from vektorran.uplink.duplex import SlotTiming
@@ -99,8 +99,8 @@ class IdealCsi(Component):
         """Handover hook: reports of ``ue`` measured up to now are discarded (valid=False until a
         later measurement is usable).
 
-        PT-BR: Hook de handover: os reports de ``ue`` medidos até agora são descartados (valid=False até que uma medição
-        posterior possa ser usada).
+        PT-BR: Gancho de handover: os relatórios de ``ue`` medidos até agora são descartados (valid=False até que uma
+        medição posterior possa ser usada).
         """
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:

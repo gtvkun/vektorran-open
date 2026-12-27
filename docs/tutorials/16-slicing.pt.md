@@ -1,15 +1,15 @@
-# Tutorial 16 — Fatiamento da RAN
+# Tutorial 16 — Fatiamento de rede (slicing)
 
 Este tutorial divide os PRBs de toda célula entre fatias de rede (*network slices*). Ele compara os alocadores entre
 fatias, mede o isolamento e deixa um agente de RL escolher as frações das fatias. O modelo está descrito na
-[spec de fatiamento](../specs/slicing.md).
+[spec de fatiamento](../specs/slicing.pt.md).
 
 Tempo: cerca de 3 min (4 execuções de 600 slots + 9 execuções de 300 slots).
 
 ## 1. Um cenário com fatiamento
 
-`slicing_embb_urllc` estende `drl_small` (21 células, 84 UEs, 24 PRB). Três quartos dos UEs rodam tráfego eMBB FTP3
-que sobrecarrega as células. O quarto restante roda um fluxo CBR tipo URLLC: 200 B a cada 2 ms, 5QI 85, orçamento de
+`slicing_embb_urllc` estende `drl_small` (21 células, 84 UEs, 24 PRB). Três quartos dos UEs geram tráfego eMBB FTP3
+que sobrecarrega as células. O quarto restante gera um fluxo CBR do tipo URLLC: 200 B a cada 2 ms, 5QI 85, orçamento de
 atraso de pacote de 5 ms. Cada grupo de tráfego tem a sua fatia:
 
 ```yaml
@@ -72,7 +72,7 @@ for name, ov in cases.items():
 
 A divisão rígida 70/30 desperdiça os PRBs de URLLC de que a fatia URLLC não precisa: ela usa 10 % dos PRBs de 30 %, e a
 vazão total cai 17 %. `rrm_policy` e `sla_dynamic` emprestam esses PRBs ao eMBB e deixam ociosos só os 10 %
-dedicados. Neste cenário a maior parte das violações de atraso de URLLC vem de retransmissões HARQ e de erros de CSI,
+dedicados. Neste cenário, a maior parte das violações de atraso de URLLC vem de retransmissões HARQ e de erros de CSI,
 não de falta de PRBs. Por isso o fatiamento muda pouco as violações de PDB, embora mude muito a divisão dos PRBs. O
 isolamento abaixo de 1 para URLLC vem de retransmissões que esperam o próximo slot (§3 da spec).
 
@@ -123,7 +123,7 @@ mudar isso.
 `drl_slicing` usa `slicing.allocator: external`. O agente da célula 0 produz um valor por fatia em [−1, 1]
 (`action/slice_shares`), e as frações são `softmax(2·a)`. Ele observa uma matriz `[S, 8]` por fatia
 (`observation/slice_features`). A sua recompensa é `slice_sla + 0.5·throughput`: `slice_sla` é a fração ponderada
-das fatias ativas que cumprem o SLA. A ação é contínua, o que serve a DDPG, TD3 ou SAC.
+das fatias ativas que cumprem o SLA. A ação é contínua, adequada a DDPG, TD3 ou SAC.
 
 ```python
 import numpy as np
@@ -140,7 +140,7 @@ print(core.sim.scheduler.budget.quota[0], info["reward_terms"])   # [21 3] dos 2
 Os termos da recompensa são somados sobre o `decision_period` de 5 slots, então `slice_sla` fica em [0, 5] aqui.
 
 Com o ambiente Gymnasium (`pip install -e ".[rl]"`), você pode treinar nele qualquer agente do
-[tutorial 8](08-rl.md):
+[tutorial 8](08-rl.pt.md):
 
 ```bash
 vektor rl train --scenario drl_slicing --algo ddpg --steps 5000 --out runs/ddpg-slicing
@@ -149,7 +149,7 @@ vektor rl train --scenario drl_slicing --algo ddpg --steps 5000 --out runs/ddpg-
 Um passo são 5 slots da rede de 21 células: cerca de 3 passos/s, então 5000 passos levam cerca de 30 min.
 
 `SliceSharesAction.from_allocation` transforma os PRBs de uma alocação na ação correspondente. Você pode usá-la para
-gravar datasets de um alocador heurístico para RL offline ou clonagem de comportamento ([tutorial 8](08-rl.md)).
+gravar conjuntos de dados de um alocador heurístico para RL offline ou clonagem de comportamento ([tutorial 8](08-rl.pt.md)).
 
 ## 5. O seu próprio alocador
 
@@ -172,5 +172,5 @@ class QueueShare(SliceAllocatorBase):
         return SliceBudget(quota=quota, cap=self._caps(state, quota), dedicated=self._dedicated(state, quota))
 ```
 
-Depois, `vektor test slice_allocator queue_share` roda os contratos `slice_budget_valid` e
+Depois, `vektor test slice_allocator queue_share` executa os contratos `slice_budget_valid` e
 `slice_budget_deterministic`, e `--set slicing.allocator=queue_share` o usa em qualquer cenário com fatiamento.

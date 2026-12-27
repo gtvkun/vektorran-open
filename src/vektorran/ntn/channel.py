@@ -16,7 +16,7 @@ altitude (the cell height). Total basic loss (§6.6.1):
 The shadow fading of §6.6.2 (``SF ~ N(0, σ_SF²)`` with σ_SF per elevation) is the separate
 ``shadowing/ntn_38811`` component (the engine adds ``−SF``), as for the terrestrial models.
 
-PT-BR: Grande escala NTN da 3GPP TR 38.811 V15.4.0 §6.6: probabilidade de LOS, perda de percurso e sombreamento.
+PT-BR: Larga escala NTN da 3GPP TR 38.811 V15.4.0 §6.6: probabilidade de LOS, perda de percurso e sombreamento.
 
 Todo componente recupera a elevação exata do UE a partir da distância planar célula→UE do motor (a distância no
 solo a partir do nadir do satélite, :mod:`vektorran.ntn.geometry`) e da altitude do satélite (a altura da

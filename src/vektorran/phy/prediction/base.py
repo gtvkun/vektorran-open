@@ -10,11 +10,11 @@ horizon in report steps (:meth:`horizon_steps`) and pooled / per-UE autocovarian
 
 PT-BR: Classe base do kind ``csi_predictor`` (``docs/specs/csi_prediction.md`` §4).
 
-Um preditor recebe os reports de CSI entregues ao gNB (``update``), uma linha de features por UE (real: SINR em dB
+Um preditor recebe os relatórios de CSI entregues ao gNB (``update``), uma linha de atributos por UE (real: SINR em dB
 / CQI; complexa: coeficientes de canal), e prevê o valor no instante de uso (``predict``).
-:class:`CsiPredictorBase` mantém um buffer circular por UE com os últimos ``history`` reports e seus slots de
-medição, de modo que uma subclasse só implementa :meth:`CsiPredictorBase._forecast`. Funções auxiliares dão
-janelas alinhadas (:meth:`window`), o horizonte em passos de report (:meth:`horizon_steps`) e autocovariâncias
+:class:`CsiPredictorBase` mantém um buffer circular por UE com os últimos ``history`` relatórios e seus slots de
+medição, de modo que uma subclasse implementa apenas :meth:`CsiPredictorBase._forecast`. Funções auxiliares dão
+janelas alinhadas (:meth:`window`), o horizonte em passos de relatório (:meth:`horizon_steps`) e autocovariâncias
 agregadas / por UE (:meth:`autocov`), todas vetorizadas sobre os UEs.
 """
 
@@ -63,7 +63,7 @@ class CsiPredictorBase(Component):
     params: Params
 
     #: Reports needed before :meth:`_forecast` is used (fewer: last value).
-    # PT: Reports necessários antes de usar :meth:`_forecast` (menos: último valor).
+    # PT: Relatórios necessários antes de usar :meth:`_forecast` (menos: último valor).
     min_history: int = 1
 
     def reset(self, info: SystemInfo) -> None:
@@ -84,7 +84,7 @@ class CsiPredictorBase(Component):
     def update(self, ue: Any, t_meas: Any, x: Any) -> None:
         """Store the reports ``x`` [K,F] of UEs ``ue`` [K] measured at slots ``t_meas`` [K].
 
-        PT-BR: Guarda os reports ``x`` [K,F] dos UEs ``ue`` [K] medidos nos slots ``t_meas`` [K].
+        PT-BR: Guarda os relatórios ``x`` [K,F] dos UEs ``ue`` [K] medidos nos slots ``t_meas`` [K].
         """
         ue = np.asarray(ue, dtype=np.int64).reshape(-1)
         if ue.size == 0:
@@ -105,7 +105,7 @@ class CsiPredictorBase(Component):
     def forget(self, ue: Any) -> None:
         """Drop the history of ``ue`` (handover / reset of the report chain).
 
-        PT-BR: Descarta o histórico de ``ue`` (handover / reinício da cadeia de reports).
+        PT-BR: Descarta o histórico de ``ue`` (handover / reinício da cadeia de relatórios).
         """
         ue = np.asarray(ue, dtype=np.int64).reshape(-1)
         if ue.size:
@@ -116,7 +116,7 @@ class CsiPredictorBase(Component):
         """Last ``n`` reports of ``ue``, oldest first: values [K,n,F], slots [K,n] and a mask
         [K,n] of the entries that exist (missing ones are left-padded with the oldest value).
 
-        PT-BR: Últimos ``n`` reports de ``ue``, do mais antigo ao mais novo: valores [K,n,F], slots [K,n] e uma
+        PT-BR: Últimos ``n`` relatórios de ``ue``, do mais antigo ao mais novo: valores [K,n,F], slots [K,n] e uma
         máscara [K,n] das entradas que existem (as ausentes são preenchidas à esquerda com o valor mais antigo).
         """
         assert self._x is not None
@@ -132,7 +132,7 @@ class CsiPredictorBase(Component):
     def last(self, ue: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Latest report [K,F] and its measurement slot [K].
 
-        PT-BR: Report mais recente [K,F] e o seu slot de medição [K].
+        PT-BR: Relatório mais recente [K,F] e o seu slot de medição [K].
         """
         assert self._x is not None
         pos = (self.count[ue] - 1) % self._w
@@ -141,7 +141,7 @@ class CsiPredictorBase(Component):
     def step_slots(self, ue: np.ndarray) -> np.ndarray:
         """Report spacing [K] in slots (last two reports; 1 with a single report).
 
-        PT-BR: Espaçamento dos reports [K] em slots (dois últimos reports; 1 com um único report).
+        PT-BR: Espaçamento dos relatórios [K] em slots (dois últimos relatórios; 1 com um único relatório).
         """
         _, t, ok = self.window(ue, 2)
         d = t[:, 1] - t[:, 0]
@@ -150,7 +150,7 @@ class CsiPredictorBase(Component):
     def horizon_steps(self, ue: np.ndarray, t_target: np.ndarray) -> np.ndarray:
         """Horizon from the latest report to ``t_target`` in report steps (≥ 0, fractional).
 
-        PT-BR: Horizonte do report mais recente até ``t_target`` em passos de report (≥ 0, fracionário).
+        PT-BR: Horizonte do relatório mais recente até ``t_target`` em passos de relatório (≥ 0, fracionário).
         """
         _, t_last = self.last(ue)
         return np.maximum(t_target - t_last, 0) / self.step_slots(ue)
@@ -198,7 +198,7 @@ class CsiPredictorBase(Component):
 
         PT-BR: Estimativas enviesadas de autocovariância r(0..max_lag) [K,max_lag+1] (por UE, média sobre as F
         colunas; ``pooled`` = uma estimativa sobre todos os UEs dados, difundida) e as médias da janela [K,F] que
-        foram removidas (zeros se ``demean`` for False). Usa a janela inteira do histórico (supõe reports
+        foram removidas (zeros se ``demean`` for False). Usa a janela inteira do histórico (supõe relatórios
         uniformemente espaçados no tempo, como na CSI periódica).
         """
         xw, _, ok = self.window(ue, self._w)
@@ -224,7 +224,7 @@ class CsiPredictorBase(Component):
         history get 0; UEs with fewer than ``min_history`` reports get their last value.
 
         PT-BR: Previsão [K,F] para os UEs ``ue`` nos slots ``t_target`` (escalar ou [K]). UEs sem histórico recebem
-        0; UEs com menos de ``min_history`` reports recebem o último valor.
+        0; UEs com menos de ``min_history`` relatórios recebem o último valor.
         """
         ue = np.asarray(ue, dtype=np.int64).reshape(-1)
         if self._x is None:
@@ -243,20 +243,20 @@ class CsiPredictorBase(Component):
     def _forecast(self, ue: np.ndarray, t_target: np.ndarray) -> np.ndarray:
         """Subclass hook: forecast [K,F] for UEs with ≥ ``min_history`` reports.
 
-        PT-BR: Hook da subclasse: previsão [K,F] para UEs com ≥ ``min_history`` reports.
+        PT-BR: Gancho da subclasse: previsão [K,F] para UEs com ≥ ``min_history`` relatórios.
         """
         return self.last(ue)[0]
 
     def _on_alloc(self, n_f: int) -> None:
         """Called when the feature width / dtype is (re)allocated.
 
-        PT-BR: Chamado quando a largura / tipo das features é (re)alocado.
+        PT-BR: Chamado quando a largura / tipo dos atributos é (re)alocado.
         """
 
     def _on_update(self, ue: np.ndarray, t_meas: np.ndarray, x: np.ndarray) -> None:
         """Called after new reports were stored.
 
-        PT-BR: Chamado depois que novos reports foram guardados.
+        PT-BR: Chamado depois que novos relatórios foram guardados.
         """
 
     def _on_forget(self, ue: np.ndarray) -> None:

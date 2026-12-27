@@ -22,24 +22,24 @@ received power of link (c, u) on RB b is ``P_cu,b · G_bs(c, b_c(b), u)/G*_bs(c,
 B_cu``, with ``b_c(b)`` the beam cell ``c`` points on RB ``b``, ``w_u`` the UE receive beam and ``B_cu`` the
 blockage factor.
 
-PT-BR: Auxiliar do motor para a gestão de feixes (``docs/specs/beam_management.md`` §7): :class:`BeamPath`.
+PT-BR: Auxiliar do motor para o gerenciamento de feixes (``docs/specs/beam_management.md`` §7): :class:`BeamPath`.
 
-O simulador constrói um :class:`BeamPath` só quando o cenário tem uma seção ``beam_management:``; sem ela nenhum
-código deste pacote roda e todo cenário é idêntico bit a bit. O caminho se liga a cinco pontos:
+O simulador constrói um :class:`BeamPath` apenas quando o cenário tem uma seção ``beam_management:``; sem ela nenhum
+código deste pacote é executado e todo cenário é idêntico bit a bit. O caminho se liga a cinco pontos:
 
-1. **grande escala** (``Simulator.update_large_scale``): :meth:`BeamPath.large_scale` calcula o ganho de todo feixe
-   da BS (e do UE) na direção de todo enlace atualizado e devolve o ganho do *melhor* par de feixes como ganho de
-   antena do enlace, então ``links.coupling_db`` / ``links.rx_rb_mw`` guardam o acoplamento com beamforming ideal:
-   associação, handover e SS-RSRP veem o melhor feixe (qualidade da célula pelo melhor SSB, TS 38.215 §5.1.1);
+1. **larga escala** (``Simulator.update_large_scale``): :meth:`BeamPath.large_scale` calcula o ganho de todo feixe
+   da BS (e do UE) na direção de todo enlace atualizado e retorna o ganho do *melhor* par de feixes como ganho de
+   antena do enlace, então ``links.coupling_db`` / ``links.rx_rb_mw`` guardam o acoplamento com conformação de feixe
+   ideal: associação, handover e SS-RSRP veem o melhor feixe (qualidade da célula pelo melhor SSB, TS 38.215 §5.1.1);
 2. **início do slot** (``Simulator.begin_slot``, após as chegadas de tráfego, antes da CSI):
-   :meth:`BeamPath.begin_slot` roda os procedimentos de feixe (bloqueio, medição de SSB P1, refinamento P2/P3,
-   reports de L1-RSRP, detecção e recuperação de falha de feixe), pede ao ``beam_scheduler`` os feixes de toda célula
-   e devolve um :class:`BeamRxPower` que aplica os ganhos dos feixes reais ao sinal e à interferência;
-3. **elegibilidade** (``SlotContext.eligible_base``): :meth:`BeamPath.eligible` mantém só os UEs cujo feixe
+   :meth:`BeamPath.begin_slot` executa os procedimentos de feixe (bloqueio, medição de SSB P1, refinamento P2/P3,
+   relatórios de L1-RSRP, detecção e recuperação de falha de feixe), pede ao ``beam_scheduler`` os feixes de toda célula
+   e retorna um :class:`BeamRxPower` que aplica os ganhos dos feixes reais ao sinal e à interferência;
+3. **elegibilidade** (``SlotContext.eligible_base``): :meth:`BeamPath.eligible` mantém apenas os UEs cujo feixe
    servidor é apontado no slot e que não estão se recuperando de uma falha de feixe;
 4. **alocação** (``Simulator.end_slot``, antes da SINR): :meth:`BeamPath.on_allocation` associa todo RB ao feixe do
    seu dono;
-5. **report** (``Simulator.end_slot``): :meth:`BeamPath.end_slot` acrescenta os KPIs de feixe ao report.
+5. **relatório** (``Simulator.end_slot``): :meth:`BeamPath.end_slot` acrescenta os KPIs de feixe ao relatório.
 
 Todo ganho por slot é a razão entre o ganho do feixe real e o do melhor (``≤ 1``): com feixes analógicos a potência
 recebida do enlace (c, u) no RB b é ``P_cu,b · G_bs(c, b_c(b), u)/G*_bs(c, u) · G_ue(c, u, w_u)/G*_ue(c, u) · B_cu``,
@@ -119,7 +119,7 @@ def ssb_limits(fc_ghz: float, scs_khz: int | None) -> tuple[int, int]:
 def _signal(p: RxPower, serv: Array) -> Array:
     """[U,B'] received power of the serving links only (no interference sum).
 
-    PT-BR: [U,B'] potência recebida só dos enlaces servidores (sem a soma de interferência).
+    PT-BR: [U,B'] potência recebida apenas dos enlaces servidores (sem a soma de interferência).
     """
     u = np.arange(serv.shape[0])
     if p.mode == "sparse":
@@ -136,8 +136,8 @@ def _scaled(base: RxPower, f: Array) -> RxPower:
     (sparse ``S``, ``order``, ``link_key``) and the fading gains are shared, only ``rx``/``delta`` (sparse), ``p3``
     (full) or ``p2`` (flat) are scaled, so no cache is rebuilt when the beams change.
 
-    PT-BR: Cópia de ``base`` com a potência de grande escala de todo enlace multiplicada por ``f`` [C,U]: a seleção
-    de enlaces (``S``, ``order``, ``link_key`` esparsos) e os ganhos de desvanecimento são compartilhados, só
+    PT-BR: Cópia de ``base`` com a potência de larga escala de todo enlace multiplicada por ``f`` [C,U]: a seleção
+    de enlaces (``S``, ``order``, ``link_key`` esparsos) e os ganhos de desvanecimento são compartilhados, apenas
     ``rx``/``delta`` (esparso), ``p3`` (denso) ou ``p2`` (plano) são escalados, então nenhum cache é reconstruído
     quando os feixes mudam.
     """
@@ -174,7 +174,7 @@ class BeamRxPower(RxPower):
 
     PT-BR: :class:`~vektorran.core.engine.RxPower` com feixes analógicos: os feixes ativos das células são divididos
     em ``K`` "posições de feixe" (uma por cadeia de RF); a posição ``k`` é um :class:`RxPower` comum cuja potência
-    de grande escala é ``rx[c,u]·F_k[c,u]`` (``F_k`` = fator de feixe/feixe do UE/bloqueio do feixe que a célula ``c``
+    de larga escala é ``rx[c,u]·F_k[c,u]`` (``F_k`` = fator de feixe/feixe do UE/bloqueio do feixe que a célula ``c``
     aponta na cadeia ``k``). O RB ``b`` da célula ``c`` é irradiado pela posição de feixe ``rb_slot[c,b]``. A
     interferência é ``Σ_k I_k`` (cada ``I_k`` já exclui a célula servidora); o sinal de um RB alocado é o da posição
     de feixe do RB (modo de alocação, após :meth:`BeamPath.on_allocation`); antes da alocação (CSI) o sinal é o do
@@ -228,12 +228,12 @@ class BeamPath:
     the gNB uses), ``ue_beam`` [U] (UE receive beam), ``active`` [C,K] (beams of the slot), ``in_recovery`` [U],
     ``meas_dbm`` [U,NB] (last L1-RSRP measurement), ``report_beams`` / ``report_rsrp_dbm`` [U,N] (last report).
 
-    PT-BR: Estado e ganchos da gestão de feixes de um :class:`~vektorran.core.engine.Simulator` (docstring do módulo).
-    Atributos principais: ``theta_lcs`` / ``phi_lcs`` [NB] (codebook), ``gain_db`` [C,U,NB] ganhos dos feixes da BS
-    (dBi), ``best_db`` / ``best_beam`` [C,U], ``ue_gain_db`` [C,U,NB_ue] (feixes do UE, opcional), ``serving_beam``
-    [U] (feixe que o gNB usa), ``ue_beam`` [U] (feixe de recepção do UE), ``active`` [C,K] (feixes do slot),
-    ``in_recovery`` [U], ``meas_dbm`` [U,NB] (última medição de L1-RSRP), ``report_beams`` / ``report_rsrp_dbm``
-    [U,N] (último report).
+    PT-BR: Estado e ganchos do gerenciamento de feixes de um :class:`~vektorran.core.engine.Simulator` (docstring do
+    módulo). Atributos principais: ``theta_lcs`` / ``phi_lcs`` [NB] (codebook), ``gain_db`` [C,U,NB] ganhos dos feixes
+    da BS (dBi), ``best_db`` / ``best_beam`` [C,U], ``ue_gain_db`` [C,U,NB_ue] (feixes do UE, opcional),
+    ``serving_beam`` [U] (feixe que o gNB usa), ``ue_beam`` [U] (feixe de recepção do UE), ``active`` [C,K] (feixes do
+    slot), ``in_recovery`` [U], ``meas_dbm`` [U,NB] (última medição de L1-RSRP), ``report_beams`` / ``report_rsrp_dbm``
+    [U,N] (último relatório).
     """
 
     def __init__(self, sim: Any, cfg: BeamManagementConfig):
@@ -361,12 +361,12 @@ class BeamPath:
             "mis_sched_n": 0,
         }
 
-    # ------------------------------------------------------------------ large scale / grande escala
+    # ------------------------------------------------------------------ large scale / larga escala
     def large_scale(self, cols: Array, theta_deg: Array, phi_deg: Array) -> Array:
         """Large-scale hook: [C, len(cols)] antenna gain (dBi) of the best BS beam (+ best UE beam) of every link,
         storing the gains of every beam for the per-slot path.
 
-        PT-BR: Gancho de grande escala: [C, len(cols)] ganho de antena (dBi) do melhor feixe da BS (+ melhor feixe do
+        PT-BR: Gancho de larga escala: [C, len(cols)] ganho de antena (dBi) do melhor feixe da BS (+ melhor feixe do
         UE) de todo enlace, guardando os ganhos de todo feixe para o caminho por slot.
         """
         cols = np.asarray(cols, dtype=np.int64)
@@ -399,9 +399,9 @@ class BeamPath:
         (best beam pair) times the mean relative gain of the codebook beams of the cell (every beam used equally
         often) and, with UE beams and ``serv`` given, the gain of the UE beam pointed at the serving cell.
 
-        PT-BR: [C,U] potência interferente esperada por RB para a SINR de geometria (wideband) e a associação: ``rx``
-        (melhor par de feixes) vezes o ganho relativo médio dos feixes do codebook da célula (todo feixe usado com
-        a mesma frequência) e, com feixes no UE e ``serv`` dado, o ganho do feixe do UE apontado para a servidora.
+        PT-BR: [C,U] potência interferente esperada por RB para a SINR de geometria (de banda larga) e a associação:
+        ``rx`` (melhor par de feixes) vezes o ganho relativo médio dos feixes do codebook da célula (todo feixe usado
+        com a mesma frequência) e, com feixes no UE e ``serv`` dado, o ganho do feixe do UE apontado para a servidora.
         """
         out = rx * self.mean_rel
         if self.ue_panel is not None and serv is not None:
@@ -491,10 +491,10 @@ class BeamPath:
         and re-points it only with ``p3``.
 
         PT-BR: L1-RSRP dos feixes da célula servidora dos ``ues`` (None = todo UE). Uma varredura completa de SSB (P1,
-        ``beams=None``) é guardada em ``meas_dbm`` (usada pelos reports periódicos e pela busca de candidato) e é
+        ``beams=None``) é guardada em ``meas_dbm`` (usada pelos relatórios periódicos e pela busca de candidato) e é
         conjunta com os feixes do UE: o UE mede com o seu melhor feixe de recepção e o aponta. Um refinamento por
-        CSI-RS (P2, o subconjunto [U, n] ``beams``) é devolvido [U, n] e não guardado (é reportado na hora); ele mede
-        com o feixe atual do UE e só o reaponta com ``p3``.
+        CSI-RS (P2, o subconjunto [U, n] ``beams``) é retornado [U, n] e não guardado (é reportado na hora); ele mede
+        com o feixe atual do UE e apenas o reaponta com ``p3``.
         """
         sim = self.sim
         serv = np.asarray(sim.ues.serving_cell, dtype=np.int64)
@@ -545,7 +545,7 @@ class BeamPath:
         of the P2 measurement ``values`` [U, n] of the ``candidates`` [U, n]; quantized; the gNB applies the best one
         ``delay_slots`` later.
 
-        PT-BR: Report de L1-RSRP dos ``ues``: os ``n_reported`` melhores feixes da última medição de SSB (report
+        PT-BR: Relatório de L1-RSRP dos ``ues``: os ``n_reported`` melhores feixes da última medição de SSB (relatório
         periódico), ou da medição do P2 ``values`` [U, n] dos ``candidates`` [U, n]; quantizado; o gNB aplica o
         melhor ``delay_slots`` depois.
         """
@@ -586,7 +586,8 @@ class BeamPath:
     def _drop_reports(self, ues: Array) -> None:
         """Discard the pending reports of ``ues`` (serving-cell change: they describe the old cell's beams).
 
-        PT-BR: Descarta os reports pendentes dos ``ues`` (mudança de servidora: descrevem os feixes da célula antiga).
+        PT-BR: Descarta os relatórios pendentes dos ``ues`` (mudança de servidora: descrevem os feixes da célula
+        antiga).
         """
         keep = []
         for due, u, b, c in self._reports:
@@ -614,7 +615,7 @@ class BeamPath:
         """[U] wideband SINR (dB) of the serving beam pair with the interference of the active beams of the other
         cells (every chain loaded equally): the hypothetical-PDCCH quality of TS 38.213 §6.
 
-        PT-BR: [U] SINR wideband (dB) do par de feixes servidor com a interferência dos feixes ativos das outras
+        PT-BR: [U] SINR de banda larga (dB) do par de feixes servidor com a interferência dos feixes ativos das outras
         células (toda cadeia com carga igual): a qualidade do PDCCH hipotético da TS 38.213 §6.
         """
         sim = self.sim
@@ -694,7 +695,7 @@ class BeamPath:
         the old cell dropped.
 
         PT-BR: Nova célula servidora (associação, handover, restabelecimento): o UE mede os SSBs do alvo e acessa no
-        melhor (o seu feixe = feixe servidor, feixe do UE = o melhor), estado de BFD/BFR zerado, reports pendentes
+        melhor (o seu feixe = feixe servidor, feixe do UE = o melhor), estado de BFD/BFR zerado, relatórios pendentes
         da célula antiga descartados.
         """
         self._measure(slot, ues=new)
@@ -743,8 +744,8 @@ class BeamPath:
         with ``delay_slots = 0`` is used in this slot), beam failure detection, beam scheduling (demand of the
         ``eligible`` UEs that are not recovering).
 
-        PT-BR: Gancho do início do slot (docstring do módulo, item 2); devolve a potência recebida do slot com feixes.
-        Ordem: mudanças de célula servidora, bloqueio, recuperação, medições P1 / P2-P3, reports (um report deste
+        PT-BR: Gancho do início do slot (docstring do módulo, item 2); retorna a potência recebida do slot com feixes.
+        Ordem: mudanças de célula servidora, bloqueio, recuperação, medições P1 / P2-P3, relatórios (um relatório deste
         slot com ``delay_slots = 0`` é usado neste slot), detecção de falha de feixe, escalonamento de feixes
         (demanda dos UEs ``eligible`` que não estão em recuperação).
         """
@@ -767,7 +768,8 @@ class BeamPath:
             if waiting.size:
                 self._start_search(slot, waiting)
         # periodic SSB-based report, then the fresher P2 report of the same slot (applied last)
-        # PT: report periódico baseado no SSB, depois o report do P2 do mesmo slot, mais recente (aplicado por último)
+        # PT: relatório periódico baseado no SSB, depois o relatório do P2 do mesmo slot, mais recente (aplicado por
+        # PT: último)
         if slot % self.cfg.report.period_slots == 0:
             self._report(slot, u_all[~self.in_recovery & np.isfinite(self.meas_dbm).any(axis=1)])
         if (
@@ -879,7 +881,7 @@ class BeamPath:
     def end_slot(self, report: SlotReport) -> None:
         """Report hook: per-UE beam fields and the KPI accumulators (module docstring, item 5).
 
-        PT-BR: Gancho do report: campos de feixe por UE e os acumuladores de KPI (docstring do módulo, item 5).
+        PT-BR: Gancho do relatório: campos de feixe por UE e os acumuladores de KPI (docstring do módulo, item 5).
         """
         serv = np.asarray(self.sim.ues.serving_cell, dtype=np.int64)
         u = np.arange(self.n_ues)

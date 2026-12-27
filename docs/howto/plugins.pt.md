@@ -45,7 +45,7 @@ Um plugin que falha ao ser importado gera um aviso e é ignorado. Ele nunca queb
 
 ## 2. Escreva os componentes
 
-São componentes comuns (veja [adicionar um componente](add-component.md)):
+São componentes comuns (veja [adicionar um componente](add-component.pt.md)):
 
 ```python
 @register("scheduler", "pf_min_rate",
@@ -79,13 +79,14 @@ class CloseIn(Component):
     def compute(self, d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, *, ue_idx=None, cell_site=None, **kwargs): ...
 ```
 
-* `interface_version`: a versão mínima de interface de que o componente precisa. Outra versão major é
-  recusada no registro (`InterfaceVersionError`); uma minor mais nova só gera aviso.
+* `interface_version`: a versão mínima de interface de que o componente precisa. Uma versão principal
+  (major) diferente é recusada no registro (`InterfaceVersionError`); uma versão secundária (minor)
+  mais nova gera apenas um aviso.
 * `capabilities`: as palavras-chave opcionais (`"method.keyword"`) que o motor deve passar. Sem o campo,
-  o motor olha a assinatura do método, e um método com `**kwargs` recebe todas as palavras-chave
+  o motor inspeciona a assinatura do método, e um método com `**kwargs` recebe todas as palavras-chave
   opcionais. Com ele, o motor passa exatamente as listadas, e uma palavra-chave listada que o método não
-  recebe é um erro no registro. A lista das palavras-chave opcionais está em
-  [Interfaces, Mudanças na v1.7](../INTERFACES.md#mudancas-na-v17).
+  aceita causa erro no registro. A lista das palavras-chave opcionais está em
+  [Interfaces, Mudanças na v1.7](../INTERFACES.pt.md#mudancas-na-v17).
 
 ## 3. Instale, descubra, teste
 
@@ -123,11 +124,11 @@ def test_all_contracts(vektor_component):
 ```
 
 O `tests/test_examples.py` constrói e instala este pacote de exemplo em uma pasta temporária e
-roda os seus testes. É a verificação da CI de que o mecanismo funciona.
+executa os seus testes. É assim que a CI verifica se o mecanismo funciona.
 
 ## Quando os plugins são importados
 
-O registro é preguiçoso, então `import vektorran` e `vektor --help` continuam rápidos:
+O registro carrega os módulos sob demanda; por isso, `import vektorran` e `vektor --help` continuam rápidos:
 
 | chamada | o que é importado |
 |---|---|
@@ -152,7 +153,7 @@ mesmas regras de busca.
 Os resultados registram o caminho da classe e a versão de cada componente em
 `provenance.json`, então execuções que usam plugins continuam rastreáveis.
 
-## Modelo de confiança: quando o código de um plugin roda
+## Modelo de confiança: quando o código de um plugin é executado
 
 Um plugin é código Python, e importá-lo o executa com as suas permissões. Por isso o VektorRAN
 nunca importa plugins como efeito colateral de *validar* um cenário; ele só os importa quando um
@@ -165,15 +166,15 @@ sob uma política explícita:
 | `True` | toda entrada de `plugins:` | `load_scenario(..., allow_plugins=True)`, `--allow-plugins` na CLI, ou `VEKTORRAN_ALLOW_PLUGINS=1` |
 | `False` | nada | `load_scenario(..., allow_plugins=False)`; o servidor MCP sempre usa isto |
 
-No padrão, uma entrada de `plugins:` que vem só de um dict (por exemplo uma config montada por um
+No padrão, uma entrada de `plugins:` que vem só de um dict (por exemplo, uma configuração montada por um
 programa ou recebida pela rede) e um arquivo fora da pasta do cenário (`../x.py`, um caminho
-absoluto em outro lugar) **não** são importados. Se o cenário então não validar, o erro
+absoluto em outro lugar) **não** são importados. Se, nesse caso, o cenário não passar na validação, o erro
 (`PluginNotLoadedError`) lista os plugins ignorados e como habilitá-los. Componentes carregados
 explicitamente com `--plugin` / `import_path` ou instalados por entry points estão sempre
 disponíveis.
 
-Trate uma pasta de cenário que contém arquivos `.py` como um script: leia-a antes de rodá-la, ou
-carregue-a com `allow_plugins=False`. Pacotes de entry point rodam quando o registro precisa deles
+Trate uma pasta de cenário que contém arquivos `.py` como um script: leia-a antes de executá-la, ou
+carregue-a com `allow_plugins=False`. Pacotes de entry point são executados quando o registro precisa deles
 pela primeira vez (um nome que não é embutido, ou o catálogo completo), como qualquer pacote
 instalado. Para código escrito por um LLM, veja o sandbox do
-[servidor MCP](../mcp.md) (*Modelo de ameaça*).
+[servidor MCP](../mcp.pt.md) (*Modelo de ameaça*).

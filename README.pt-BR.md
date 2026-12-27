@@ -13,15 +13,15 @@
 # VektorRAN
 
 > [!WARNING]
-> **🚧 Em construção.** O VektorRAN ainda está em desenvolvimento (pré-alfa). APIs, padrões,
+> **🚧 Em construção.** O VektorRAN ainda está em desenvolvimento (pré-alfa). APIs, valores padrão,
 > resultados e documentação mudam com frequência, e vários modelos ainda estão sendo validados.
 > Ainda não use o simulador em resultados publicados sem conferir o
 > [FAQ](https://gtvkun.github.io/vektorran-open/pt/faq/) (itens ainda *a confirmar* contra as normas) e o
 > [relatório de validação](https://gtvkun.github.io/vektorran-open/pt/validation/).
 
-**Simulador de nível de sistema para redes de acesso por rádio 5G/6G, vetorizado, de código
+**Simulador em nível de sistema para redes de acesso por rádio 5G/6G, vetorizado, de código
 aberto e em Python puro.** Foi feito para pesquisa em gerenciamento de recursos de rádio, em
-especial **escalonadores**: clássicos, com QoS, baseados em otimização e por **aprendizado por
+especial **escalonadores**: clássicos, com QoS, por otimização e por **aprendizado por
 reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelulares no estilo
 3GPP. Sem MATLAB e sem servidor de licenças. O NumPy é a única dependência pesada.
 
@@ -39,8 +39,8 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
 
 * **Vetorizado.** Células, UEs e enlaces são colunas NumPy (estrutura de arrays). Cada modelo
   opera sobre todos os enlaces e RBs de uma vez, então uma rede TR 38.901 UMa com 57 células e
-  570 UEs roda a cerca de 10–25 slots/s em um núcleo de notebook (veja os
-  [benchmarks](https://gtvkun.github.io/vektorran-open/pt/benchmarks/)).
+  570 UEs é simulada a cerca de 10–25 slots/s em um núcleo de notebook (veja as
+  [medições de desempenho](https://gtvkun.github.io/vektorran-open/pt/benchmarks/)).
 * **Feito para pesquisa em escalonadores.** Cada slot expõe um `SlotContext` tipado (CSI, taxa
   por RB, vazão média EWMA, buffers, atraso HOL, QoS, estado do HARQ). Você pode devolver
   qualquer `Allocation`, ou passar só uma *ação* para os escalonadores `score` / `weighted`
@@ -49,7 +49,7 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
   (parâmetros, unidades, referências, status) e *testes de contrato*. Um escalonador novo é
   escrito como subclasse de um existente (`vektor new scheduler --from proportional_fair`). Um
   cenário novo usa `extends:` sobre um cenário do catálogo e muda só o que for diferente.
-* **Reprodutível.** Há um fluxo aleatório por finalidade, então todos os escalonadores veem a
+* **Reprodutível.** Cada finalidade tem seu próprio fluxo aleatório; assim, todos os escalonadores veem a
   mesma implantação, o mesmo canal e o mesmo tráfego (números aleatórios comuns). Cada
   resultado guarda a configuração resolvida, as versões dos componentes, as sementes e o hash
   do git.
@@ -60,22 +60,22 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
 
 | Área | Componentes |
 |---|---|
-| Implantação | TR 38.901 UMa / UMi / RMa / InH-Office (grade hexagonal com wrap-around, indoor/andares, O2I), presets ITU-R M.2412, PPP, posições explícitas |
+| Implantação | TR 38.901 UMa / UMi / RMa / InH-Office (grade hexagonal com wrap-around, usuários internos/andares, O2I), configurações predefinidas da ITU-R M.2412, PPP, posições explícitas |
 | Canal | probabilidade de LOS do TR 38.901 (inclusive espacialmente consistente), perda de percurso (inclusive modelos opcionais), sombreamento espacialmente correlacionado e LSPs acoplados, TDL-A..E, CDL-A..E, modelo estocástico de clusters completo do §7.5, desvanecimento em bloco/plano |
-| Antenas / MIMO | elemento e painel do 38.901 (tilt), SU-MIMO com o codebook Tipo I do TS 38.214 (RI/PMI/CQI), MU-MIMO (seleção de usuários SUS), pré-codificadores ZF / RZF / SVD, receptores LMMSE/ZF/MRC |
+| Antenas / MIMO | elemento e painel do 38.901 (inclinação), SU-MIMO com o codebook Tipo I do TS 38.214 (RI/PMI/CQI), MU-MIMO (seleção de usuários SUS), pré-codificadores ZF / RZF / SVD, receptores LMMSE/ZF/MRC |
 | PHY | tabelas CQI/MCS/TBS do TS 38.214, abstração de enlace MIESM/EESM com curvas de BLER, adaptação de enlace OLLA, HARQ do NR (chase/IR, atraso K1), CSI periódica e atrasada |
 | Escalonadores MAC | 15 escalonadores, veja a tabela abaixo |
 | Tráfego / QoS | buffer cheio, CBR, modelo FTP 3, VoIP, vídeo NGMN, XR (TR 38.838), misturas com 5QI (TS 23.501), RLC AM (ARQ), atrasos de pacote e PDB |
 | Mobilidade / RRM | estática, linear, random walk/direction, Gauss-Markov, trajetórias em CSV, associação por máximo RSRP, handover A3 com filtro L3, TTT, estatísticas de RLF e MRO |
 | Métricas / saída | vazão (média, 5 %, 50 %, 95 %), Jain, SINR, BLER, handover; saída xarray/NetCDF e Parquet com proveniência |
 | Ferramentas | CLI `vektor` (run, compare com intervalos de confiança, sweep, new, test, catalog), testes de contrato, entry points de plugin |
-| Extras | RL `[rl]` (ambientes Gymnasium / PettingZoo, treinamento SB3 via `vektor rl`, avaliação com ICs, datasets offline, exportação ONNX `[onnx]`), interface gráfica `[gui]` (`vektor gui`), servidor MCP para clientes LLM `[mcp]` (`vektor mcp serve`), escalonador MILP de referência `[optim]` |
+| Extras | RL `[rl]` (ambientes Gymnasium / PettingZoo, treinamento SB3 via `vektor rl`, avaliação com ICs, conjuntos de dados offline, exportação ONNX `[onnx]`), interface gráfica `[gui]` (`vektor gui`), servidor MCP para clientes LLM `[mcp]` (`vektor mcp serve`), escalonador MILP de referência `[optim]` |
 
 ### Escalonadores
 
 | nome | regra | uso típico |
 |---|---|---|
-| `round_robin` | o UE elegível que espera há mais tempo recebe o slot | linha de base |
+| `round_robin` | o UE elegível que espera há mais tempo recebe o slot | referência básica |
 | `proportional_fair` | r / R̄ (expoentes α, β) | referência |
 | `gpf`, `alpha_fair` | rᵅ / R̄ᵝ, gradiente da utilidade α-justa | compromisso de justiça |
 | `max_ci` | taxa máxima | limite superior de vazão |
@@ -84,7 +84,7 @@ reforço profundo** (DDPG/TD3/SAC/PPO), todos avaliados em cenários multicelula
 | `fls` | escalonador em nível de quadro (cotas RT + PF) | QoS |
 | `mu_sus` | seleção semiortogonal de usuários MU-MIMO sobre qualquer escalonador | MIMO |
 | `optim_milp_slot` | MILP por slot (HiGHS), extra `[optim]` | referência de limite superior |
-| `score` | PF modulado por notas externas por UE ou por (UE, RB) | **ação de DRL** (DDPG/TD3/SAC) |
+| `score` | PF modulado por escores externos por UE ou por (UE, RB) | **ação de DRL** (DDPG/TD3/SAC) |
 | `weighted` | métrica log-linear de atributos com pesos externos | ajuste por DRL / LLM |
 
 ## Instalação
@@ -108,8 +108,8 @@ A versão de desenvolvimento se instala a partir do GitHub:
 | `mcp` | mcp | `vektor mcp serve` (clientes LLM) |
 | `optim` | cvxpy, highspy | escalonador de referência `optim_milp_slot` |
 | `io` | pandas, pyarrow, h5netcdf | saída Parquet / NetCDF |
-| `bler` | sionna | curvas de BLER de nível de enlace (pesado: TensorFlow) |
-| `all` | todas as extras acima, exceto `bler` | |
+| `bler` | sionna | curvas de BLER em nível de enlace (pesado: TensorFlow) |
+| `all` | todos os extras acima, exceto `bler` | |
 
 Para um PyTorch só de CPU (download bem menor), instale-o antes:
 `pip install torch --index-url https://download.pytorch.org/whl/cpu`.

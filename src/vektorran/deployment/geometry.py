@@ -179,7 +179,7 @@ def effective_cell_positions(cell_pos_m: Array, ue_pos_m: Array, wrap_offsets_m:
 
     PT-BR: Eq. (D-4): para cada (célula c, UE u), a imagem de wrap ``x_c + w_k*`` mais próxima (2D) do UE.
 
-    Devolve ``pos_eff [C,U,3]`` e ``k_star [C,U]`` (índice em ``wrap_offsets_m``).
+    Retorna ``pos_eff [C,U,3]`` e ``k_star [C,U]`` (índice em ``wrap_offsets_m``).
     """
     cell = np.asarray(cell_pos_m, dtype=float)
     ue = np.asarray(ue_pos_m, dtype=float)
@@ -213,8 +213,8 @@ def fold_by_nearest_site(xy: Array, site_xy: Array, wrap_offsets_m: Array) -> Ar
     """Map points back into the wrap-around cluster: find the closest site image
     ``s + w_k`` and translate by ``-w_k`` (hexagonal layouts, ``mobility.md`` §4.6).
 
-    PT-BR: Traz pontos de volta para dentro do cluster de wrap-around: acha a imagem de sítio ``s + w_k`` mais próxima e
-    translada por ``-w_k`` (layouts hexagonais, ``mobility.md`` §4.6).
+    PT-BR: Traz pontos de volta para dentro do cluster de wrap-around: encontra a imagem de sítio ``s + w_k`` mais
+    próxima e translada por ``-w_k`` (layouts hexagonais, ``mobility.md`` §4.6).
     """
     xy = np.asarray(xy, dtype=float).reshape(-1, 2)
     site = np.asarray(site_xy, dtype=float)[:, :2]

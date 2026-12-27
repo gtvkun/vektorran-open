@@ -31,9 +31,9 @@ Behaviour policies: any scheduler spec (``"proportional_fair"``, ``"round_robin"
 ``"mlwdf"``...), ``"random_valid"``, ``"pf_eps"`` (PF with probability ε of a random valid
 action), a callable ``obs -> action`` or an object with ``predict``.
 
-PT-BR: Datasets de RL offline (``docs/specs/rl.md`` §10).
+PT-BR: Conjuntos de dados de RL offline (``docs/specs/rl.md`` §10).
 
-Formato ``vektorran-offline-v1``: um único ``.npz`` comprimido (só NumPy, sem dependência extra) com o layout de
+Formato ``vektorran-offline-v1``: um único ``.npz`` comprimido (apenas NumPy, sem dependência extra) com o layout de
 episódios do Minari (Farama) — por episódio ``T+1`` observações e ``T`` ações/recompensas — concatenado sobre os
 episódios. As chaves estão na tabela acima: observações, ações (a ação aplicada ou, quando a política de
 comportamento é um escalonador, a ação **equivalente**), recompensas, termos de recompensa, custos de CMDP,
@@ -41,8 +41,8 @@ terminações (sempre False: tarefa contínua), truncamentos, máscara de ação
 comprimentos e sementes dos episódios e ``meta`` (JSON com ``dataset_id``, formato, versões, configuração do
 ambiente, política de comportamento e espaços).
 
-:func:`load_dataset` devolve um :class:`OfflineDataset` com ``episodes()`` e ``transitions()`` (``obs, actions,
-rewards, next_obs, terminals, timeouts`` — estilo D4RL). Políticas de comportamento: qualquer spec de
+:func:`load_dataset` retorna um :class:`OfflineDataset` com ``episodes()`` e ``transitions()`` (``obs, actions,
+rewards, next_obs, terminals, timeouts`` — estilo D4RL). Políticas de comportamento: qualquer especificação de
 escalonador (``"proportional_fair"``, ``"round_robin"``, ``"mlwdf"``...), ``"random_valid"``, ``"pf_eps"`` (PF
 com probabilidade ε de uma ação válida aleatória), um callable ``obs -> action`` ou um objeto com ``predict``.
 """
@@ -229,7 +229,7 @@ class OfflineDataset:
         """Flat transitions ``obs, actions, rewards, next_obs, terminals, timeouts`` (array
         observations/actions only).
 
-        PT-BR: Transições planas ``obs, actions, rewards, next_obs, terminals, timeouts`` (só observações/ações em
+        PT-BR: Transições planas ``obs, actions, rewards, next_obs, terminals, timeouts`` (apenas observações/ações em
         array).
         """
         if "observations" not in self.arrays or "actions" not in self.arrays:

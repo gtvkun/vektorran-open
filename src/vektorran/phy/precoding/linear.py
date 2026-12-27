@@ -27,7 +27,8 @@ interferência (hermitiana positiva definida) ou uma potência branca escalar/[.
   ``γ_n = 1/[(I + Aᴴ K⁻¹ A)⁻¹]_nn − 1`` (por fluxo, todos os outros fluxos como interferência).
 * Filtro linear ``g_n`` (ZF ``G = A⁺``; MRC ``G = Aᴴ``; Paulraj, Nabar & Gore, *Introduction to Space-Time
   Wireless Communications*, 2003, §7): ``γ_n = |g_n a_n|² / (g_n (A Aᴴ − a_n a_nᴴ + K) g_nᴴ)``.
-* Eigen-beamforming: vetores singulares à direita de H (Telatar, Eur. Trans. Telecom. 1999).
+* Conformação de feixe por autovetores (eigen-beamforming): vetores singulares à direita de H (Telatar, Eur. Trans.
+  Telecom. 1999).
 * Precodificação ZF/RZF: ``W = Hᴴ (H Hᴴ + αI)⁻¹`` com colunas de norma unitária (Peel, Hochwald &
   Swindlehurst, IEEE Trans. Commun. 53(1), 2005; α = 0 → ZF).
 """
@@ -113,7 +114,7 @@ def mmse_sinr(A: np.ndarray, K: np.ndarray) -> np.ndarray:
 def mmse_sinr_white(A: np.ndarray, sigma2: np.ndarray | float = 1.0) -> np.ndarray:
     """[...,N] LMMSE SINR with white noise ``σ²`` [...] (or scalar): uses the N×N form only.
 
-    PT-BR: [...,N] SINR LMMSE com ruído branco ``σ²`` [...] (ou escalar): usa só a forma N×N.
+    PT-BR: [...,N] SINR LMMSE com ruído branco ``σ²`` [...] (ou escalar): usa apenas a forma N×N.
     """
     s2 = np.asarray(sigma2, dtype=np.float64)
     n = A.shape[-1]
@@ -146,7 +147,7 @@ def stream_sinr(A: np.ndarray, K: np.ndarray, receiver: str = "mmse", cond_max: 
     PT-BR: [...,N] SINR por fluxo do ``receiver`` (``mmse`` | ``zf`` | ``mrc``).
 
     O ZF usa a pseudo-inversa de ``A`` (anulação exata quando N ≤ R); fluxos de um ``AᴴA`` mal condicionado
-    (cond > ``cond_max``, spec §3.2) recebem SINR 0.
+    (cond > ``cond_max``, especificação §3.2) recebem SINR 0.
     """
     if receiver == "mmse":
         return mmse_sinr(A, K)
@@ -181,7 +182,7 @@ def rzf_precoder(Heff: np.ndarray, alpha: float = 0.0) -> np.ndarray:
     [...,N,T] (row n = stream n): ``W = Hᴴ(HHᴴ + α·tr(HHᴴ)/N·I)⁻¹``, columns normalized to 1.
     α = 0 → ZF (pseudo-inverse; N ≤ T required for nulling).
 
-    PT-BR: [...,T,N] precoder zero-forcing (regularizado) para os canais efetivos empilhados ``Heff`` [...,N,T]
+    PT-BR: [...,T,N] pré-codificador zero-forcing (regularizado) para os canais efetivos empilhados ``Heff`` [...,N,T]
     (linha n = fluxo n): ``W = Hᴴ(HHᴴ + α·tr(HHᴴ)/N·I)⁻¹``, colunas normalizadas para 1. α = 0 → ZF (pseudo-inversa;
     N ≤ T necessário para anulação).
     """

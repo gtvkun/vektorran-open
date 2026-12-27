@@ -3,14 +3,14 @@
 Esta página relata como o VektorRAN foi verificado além dos testes unitários: (1) uma comparação
 caixa-preta com um simulador de referência independente, (2) a calibração completa da TR 38.901
 §7.8.2 contra as curvas 3GPP R1-165975 e (3) a investigação do desvio de ~0,6 dB na SIR da
-calibração de grande escala (§7.8.1). A calibração de grande escala em si (as 9 campanhas passam)
-está documentada em [Referência de calibração](calibration_reference.md). A avaliação de eficiência
+calibração de larga escala (§7.8.1). A calibração de larga escala em si (as 9 campanhas passam)
+está documentada em [Referência de calibração](calibration_reference.pt.md). A avaliação de eficiência
 espectral IMT-2020 (ITU-R M.2412 / M.2410, com os resultados de NR da 3GPP TR 37.910 como faixas de
-referência) tem página própria, [Avaliação IMT-2020](imt2020.md). A camada entre simuladores, uma comparação em condições equivalentes com o
+referência) tem página própria, [Avaliação IMT-2020](imt2020.pt.md). A camada entre simuladores, uma comparação em condições equivalentes com o
 5G-LENA (`nr` do ns-3), de código aberto, no seu cenário de calibração DenseA, que qualquer pessoa pode repetir,
-está em [Comparação entre simuladores com o 5G-LENA](cross_sim_5glena.md).
+está em [Comparação entre simuladores com o 5G-LENA](cross_sim_5glena.pt.md).
 
-Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
+Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.pt.md) e `validation/reference/`.
 
 Tudo aqui pode ser reexecutado a partir do repositório:
 
@@ -19,8 +19,8 @@ Tudo aqui pode ser reexecutado a partir do repositório:
 | comparação com um simulador de referência (exige os dados da referência, ver §1.1) | `python validation/compare_reference.py --reference DIR` | `validation/results/<setup>/`, `validation/results/comparison.csv` |
 | estudo de sensibilidade do desvio de SIR | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | calibração completa (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
-| eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
-| comparação entre simuladores com o 5G-LENA (DenseA), ver [Comparação entre simuladores](cross_sim_5glena.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
+| eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.pt.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
+| comparação entre simuladores com o 5G-LENA (DenseA), ver [Comparação entre simuladores](cross_sim_5glena.pt.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
 | testes | `pytest tests/validation` (`VEKTORRAN_SLOW=1` para os testes de campanha) | |
 
 A pasta `validation/` não faz parte do pacote instalado.
@@ -29,7 +29,7 @@ A pasta `validation/` não faz parte do pacote instalado.
 
 ### 1.1 Método
 
-A referência é **uma implementação de referência independente e privada** de um simulador de
+A referência é **uma implementação de referência independente e privada** de um simulador em
 nível de sistema. Ela **não é distribuída, não é importada e não é descrita aqui**; nem as suas
 saídas nem qualquer adaptador para ela fazem parte deste repositório. Só os resultados agregados
 da comparação são publicados.
@@ -43,7 +43,7 @@ pode, portanto, repetir a comparação contra o seu próprio simulador de refer�
 
 O VektorRAN reconstrói a **mesma geometria** com `deployment: explicit` (as posições de BS e UE
 da referência, os azimutes dos setores e as imagens de wrap-around, pelo parâmetro
-`wrap_offsets_m`) e executa os mesmos escalonadores. As grandezas de grande escala são
+`wrap_offsets_m`) e executa os mesmos escalonadores. As grandezas de larga escala são
 comparadas enlace a enlace; as dinâmicas (vazão, BLER) como distribuições (média, p5, p50, p95,
 distância KS de duas amostras).
 
@@ -54,12 +54,12 @@ Configuração comum: 2 GHz, 5 MHz (25 PRB, 15 kHz), BS 43 dBm (S1: 0 dBm), figu
 | cenário | layout | canal | escalonadores | verificações |
 |---|---|---|---|---|
 | S1 `s1_awgn_single_cell` | 1 BS omni, 24 UEs de 40 m a 6 km em linha | espaço livre, AWGN | RR | SNR por UE; eficiência espectral vs SNR (abstração de enlace + cadeia CQI/MCS/TBS) |
-| S2 `s2_hex21_geometry` | 7 sítios × 3 setores (ISD 500 m) num toro de 1 km × 1 km, 210 UEs | espaço livre, AWGN, diagrama de 3 setores (15 dBi, 65°, 20 dB) | — | ganho de acoplamento por enlace, wrap-around, associação, SINR de banda larga |
+| S2 `s2_hex21_geometry` | 7 sítios × 3 setores (ISD 500 m) em um toro de 1 km × 1 km, 210 UEs | espaço livre, AWGN, diagrama de 3 setores (15 dBi, 65°, 20 dB) | — | ganho de acoplamento por enlace, wrap-around, associação, SINR de banda larga |
 | S3 `s3_hex21_uma_fullbuffer` | como S2 | probabilidade LOS e perda de percurso UMa da TR 38.901, todos os UEs outdoor, sem sombreamento, desvanecimento seletivo em frequência, 30 km/h | RR, PF, Max C/I | perda de percurso por enlace e estado LOS, CDFs de SINR / vazão, ordem dos escalonadores |
 | S4 `s4_hex21_uma_harq_olla` | como S3 | como S3 | PF + HARQ (4 tx) + OLLA (alvo 10 %) | BLER, vazão |
 
 **Diferenças esperadas** (motivo de as métricas dinâmicas serem comparadas como distribuições,
-e não casa a casa): os dois simuladores usam abstrações de PHY diferentes (tabelas CQI/MCS,
+e não valor a valor): os dois simuladores usam abstrações de PHY diferentes (tabelas CQI/MCS,
 curvas de BLER, overhead de RE; VektorRAN: tabela 1 de MCS do NR da TS 38.214, MIESM
 `analytic-v1`, 132 RE/PRB por padrão), modelos de desvanecimento diferentes com o mesmo
 espalhamento de atraso rms (≈45 ns) e Doppler (VektorRAN: TDL-A escalado, `tdl` com
@@ -151,11 +151,11 @@ transmissão 0,12 (alvo do OLLA 0,10) contra 0,07.
 de LSPs correlacionados):
 
 * **UMa e UMi, todas as frequências:** passam o ganho de acoplamento, a SIR de banda larga, ASD,
-  ZSD e as três métricas de valores singulares (σ2 erra o KS por ≤ 0,010 a 6 GHz e em UMi 70 GHz,
+  ZSD e as três métricas de valores singulares (σ2 fica fora do limiar do teste KS por ≤ 0,010 a 6 GHz e em UMi 70 GHz,
   percentis dentro da tolerância); o DS falha no KS, ASA e ZSA falham. A causa está explicada
   (§2.1): a referência de 2016 usou os parâmetros O2I da TR 38.900 V14.0.0 e um SF do ganho de
   acoplamento independente de DS/AS. Com essa configuração (`--variant 2016_sf_indep`) DS, ASA e
-  ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz erra o KS por 0,002).
+  ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz fica fora do limiar do teste KS por 0,002).
   As falhas do ZSA de UMi ficam em 0,91–1,15 desvio-padrão entre empresas (dentro da dispersão da
   referência a 6/70 GHz, marginais a 30/60 GHz, §2.1 item 11). A falha da SIR dá 3,73 desvios-padrão
   por essa medida, mas as empresas concordam tanto (KS de uma empresa 0,014) que a medida não tem
@@ -166,11 +166,11 @@ de LSPs correlacionados):
   claramente (ASA por 3–5 tolerâncias) e na configuração 2 o σ1 falha na cauda inferior. A causa é
   o conjunto de parâmetros: a coluna InH-Office da 3GPP TR 38.900 V14.0.0 (2016-06), usada nas
   campanhas de 2016, difere da V17 na maioria dos valores (§2.1 item 7). Com ela e um SF do ganho
-  de acoplamento independente (`--variant 2016_sf_indep`, configuração 1, 20 drops) passam ganho
+  de acoplamento independente (`--variant 2016_sf_indep`, configuração 1, 20 realizações) passam ganho
   de acoplamento, SIR, DS, ASD e ASA a 6/30/70 GHz e ZSD a 6/30 GHz (falhas só de KS: DS 0,056 a
   60 GHz, ZSD 0,081/0,059 a 60/70 GHz; 60 GHz tem 5 empresas); o ZSA tem os percentis dentro da
   tolerância, mas fica 0,04–0,07 dex abaixo e falha no KS (0,14–0,25). Na configuração 2
-  (10 drops) ganho de acoplamento e SIR passam, σ1 passa a 30–70 GHz, σ2 e σ1/σ2 falham no KS (a
+  (10 realizações) ganho de acoplamento e SIR passam, σ1 passa a 30–70 GHz, σ2 e σ1/σ2 falham no KS (a
   60 GHz também nos percentis, 1,02/1,01). As falhas de KS de DS/ZSD (1,07–1,66
   desvio-padrão entre empresas) e σ2, σ1/σ2 da configuração 2 (1,05–1,84; σ2 depende da leitura de
   Ω_UT,β) são marginais: coerentes com a dispersão entre as empresas da referência, não provadas
@@ -186,18 +186,18 @@ com `Phase2Config1Calibration_v35_CMCC.xlsx` e `Phase2Config2Calibration_v28_CMC
 `scripts/calibrate_extract_r1_165975.py` os reduz (valores da CDF por empresa em 0..100 %) a
 média/desvio/mín/máx/n entre empresas em `tests/calibration/r1_165975_full.csv` (as 12 planilhas
 de cenário/frequência das duas configurações; DS/AS convertidos para log10 por empresa). Detalhes
-em [Referência de calibração](calibration_reference.md), §1.2. Regra de comparação C-3:
+em [Referência de calibração](calibration_reference.pt.md), §1.2. Regra de comparação C-3:
 |Δ(p)| ≤ max(1 dB, 2s) (métricas em dB) ou max(0,05, 2s) (DS/AS em log10) em p = 5/10/50/90/95,
 e KS ≤ 0,05.
 
-**Implementação** (`validation/calibrate_full.py`). Grande escala do motor com
+**Implementação** (`validation/calibrate_full.py`). Larga escala do motor com
 `shadowing/lsp_coupled` (SF e DS/AS/K sorteados juntos) e os raios de `fading/stochastic_38901`
 em t = 0; configuração das Tab. 7.8-1/7.8-2 por campanha (20 MHz a 6 GHz, 100 MHz acima; 49/44 dBm
 UMa/UMi a 6 GHz, 35 dBm acima, 24 dBm InH; InH escritório aberto, 12 sítios × 3 setores); as
 antenas da Tab. 7.8-2 são montadas explicitamente:
 
 * configuração 1: BS M=4, N=4, P=2, M_g=1, N_g=2 (0,5λ / 2,5λ, ±45°); porta 0 = os 16 elementos
-  +45° do painel 0 com os pesos de tilt de coluna (102° UMa/UMi, 110° InH), sem panning;
+  +45° do painel 0 com os pesos de inclinação (tilt) de coluna (102° UMa/UMi, 110° InH), sem panning;
 * configuração 2: BS M=N=2, P=1, cada elemento uma porta (H é 2×4);
 * UE: X-pol 0°/90° isotrópico, orientação Ω_UT,α ~ U[0°, 360°), **Ω_UT,β = 90°**, Ω_UT,γ = 0°
   (Tab. 7.8-2; `--ue-beta`, padrão 90).
@@ -205,21 +205,21 @@ antenas da Tab. 7.8-2 são montadas explicitamente:
 Métricas por enlace servidor: ganho de acoplamento pelo RSRP da porta 0 (|H|² nos RBs e nas duas
 antenas do UE, incluindo atrasos de cluster e fases dos raios), célula servidora pelo RSRP
 máximo; SIR de banda larga (os 20 enlaces mais fortes de cada UE com desvanecimento, o resto com o
-ganho de grande escala); DS pelas potências/atrasos dos percursos e ASD/ASA/ZSD/ZSA pelas
+ganho de larga escala); DS pelas potências/atrasos dos percursos e ASD/ASA/ZSD/ZSA pelas
 potências dos raios, incluindo o raio LOS, sem ponderação de antena, com a "definição circular de
 espalhamento angular da TR 25.996" que a Tab. 7.8-2 prescreve (Anexo A da TR 25.996: rms
 ponderado por potência dos ângulos com wrap, minimizado sobre um deslocamento comum Δ, buscado
-numa grade de 5° refinada para 0,5°; o desvio circular da eq. A-1 da TR 38.901 fica nas colunas
+em uma grade de 5° refinada para 0,5°; o desvio circular da eq. A-1 da TR 38.901 fica nas colunas
 de diagnóstico `*_circ_*`); configuração 2: autovalores de HᴴH por PRB (= valores singulares ao
 quadrado, só pequena escala e antena) e a razão entre eles.
 
-Rodadas: 20 drops na configuração 1 de InH (7200 UEs; foi o primeiro e o mais barato conjunto de
-campanhas, rodado antes de o orçamento de CPU da máquina compartilhada impor 10 drops), 10 drops
-nas outras campanhas (5700 UEs UMa/UMi, 3600 InH), semente 1. Com 10 drops um valor de KS tem
+Execuções: 20 realizações na configuração 1 de InH (7200 UEs; foi o primeiro e o mais barato conjunto de
+campanhas, executado antes de o orçamento de CPU da máquina compartilhada impor 10 realizações), 10 realizações
+nas outras campanhas (5700 UEs UMa/UMi, 3600 InH), semente 1. Com 10 realizações um valor de KS tem
 ruído de amostragem de cerca de ±0,01, então resultados de KS entre 0,04 e 0,06 não são
 significativos em nenhum sentido; `python validation/calibrate_full.py <campanhas> --drops 10 --jobs 2`
-roda as campanhas em processos paralelos e junta o `summary.csv`; os drops concluídos ficam em
-cache em `validation/results/full_calibration/cache/` (não versionado), então uma rodada
+executa as campanhas em processos paralelos e junta o `summary.csv`; as realizações concluídas ficam em
+cache em `validation/results/full_calibration/cache/` (não versionado), então uma execução
 interrompida continua ao ser repetida com os mesmos argumentos.
 `python validation/calibrate_full.py --report v17` imprime a matriz abaixo a partir do
 `summary.csv`. `--merge` e `--report` usam só as linhas de resumo do `--ue-beta`
@@ -257,9 +257,9 @@ distância KS; "✗ ks" = só o critério KS falha. σ1, σ2 = maior/menor valor
 | inh:70:2 | ✓ | ✗ 1.10 / 0.069 |  |  |  |  |  | ✗ 1.25 / 0.106 | ✗ ks 0.073 | ✓ |
 
 Variante `2016_sf_indep` (parâmetros O2I da TR 38.900 V14.0.0, SF do ganho de acoplamento
-independente de DS/AS; UMa/UMi configurações 1 e 2, 10 drops). Em InH as tabelas 2016 são a coluna
-InH-Office da TR 38.900 V14.0.0 (§2.1 item 7; configuração 1 com 20 drops, configuração 2 com 10
-drops):
+independente de DS/AS; UMa/UMi configurações 1 e 2, 10 realizações). Em InH as tabelas 2016 são a coluna
+InH-Office da TR 38.900 V14.0.0 (§2.1 item 7; configuração 1 com 20 realizações, configuração 2 com 10
+realizações):
 
 | campaign | CG | SIR | DS | ASD | ASA | ZSD | ZSA | σ1 | σ2 | σ1/σ2 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -289,7 +289,7 @@ drops):
 | inh:70:2 | ✓ | ✓ |  |  |  |  |  | ✓ | ✗ ks 0.146 | ✗ ks 0.119 |
 
 Variante `2016` em InH (coluna InH-Office da TR 38.900 V14.0.0 com o SF acoplado do vetor de
-LSPs; mesmos drops): o DS falha no KS (0,10–0,14; a 60 GHz também no p5, 2,08), ASD/ASA falham no
+LSPs; mesmas realizações): o DS falha no KS (0,10–0,14; a 60 GHz também no p5, 2,08), ASD/ASA falham no
 KS (0,05–0,10), o ZSA falha e a SIR falha por pouco a 6/30 GHz; a anticorrelação SF–DS/AS do
 vetor de LSPs enviesa os enlaces servidores escolhidos, como em UMa/UMi (§2.1 item 4). Também em
 InH a referência corresponde a um SF do ganho de acoplamento independente:
@@ -349,13 +349,13 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    acoplamento o SF do vetor de LSPs é o que descrevem os passos 4/12 da TR 38.901, então o padrão
    o mantém; as empresas da referência aparentemente não o fizeram (inferência, não declarado no
    R1-165975).
-5. **UEs O2I** fazem parte das CDFs de referência (a Tab. 7.8-2 usa o drop da Tab. 7.8-1, 80 %
-   indoor); excluí-los não é uma explicação.
+5. **UEs O2I** fazem parte das CDFs de referência (a Tab. 7.8-2 usa o sorteio de posições da Tab. 7.8-1, 80 %
+   internos); excluí-los não é uma explicação.
 6. **Orientação do UE (o script de calibração agora segue a Tab. 7.8-2 literalmente).** A
-   Tab. 7.8-2 fixa Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.md),
+   Tab. 7.8-2 fixa Ω_UT,β = 90° (também listado na [verificação de normas](standards_check.pt.md),
    linha 7); o script usava β = 0. Com β = 90° na rotação da §7.1.3 (β = downtilt em torno de y')
    o par X-pol fica girado de modo que uma onda de polarização vertical vinda do horizonte acopla
-   no elemento de 90° (`test_ue_orientation_tab_7_8_2`). O valor é ambíguo: a Tab. 7.8-1 dá o tilt
+   no elemento de 90° (`test_ue_orientation_tab_7_8_2`). O valor é ambíguo: a Tab. 7.8-1 dá a inclinação
    da BS na convenção zenital (102° = 12° abaixo do horizonte, 90° = horizontal), e se
    Ω_UT,β = 90° segue essa convenção significa um UE sem inclinação, isto é, β = 0 na rotação da
    §7.1.3. O ganho de acoplamento, a SIR e os espalhamentos angulares não dependem disso (o par
@@ -364,8 +364,8 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    −21,6 dB (β = 90°) contra −19,0 dB na referência; σ1/σ2 36,5 → 32,7 dB (referência 28,9), isto
    é, melhor com 90°. UMa/UMi configuração 2 a 6 GHz: mediana de σ2 a −0,2 dB da referência com
    β = 0 e +0,9 dB com β = 90° (σ1/σ2 +0,5 / −0,6 dB), isto é, σ2 melhor com 0 (os dois passam na
-   regra dos percentis; com β = 90° σ2 erra o KS por ≤ 0,010). O script usa a leitura literal
-   (`--ue-beta`, padrão 90; `--ue-beta 0` reproduz as rodadas anteriores); todas as campanhas
+   regra dos percentis; com β = 90° σ2 fica fora do limiar do teste KS por ≤ 0,010). O script usa a leitura literal
+   (`--ue-beta`, padrão 90; `--ue-beta 0` reproduz as execuções anteriores); todas as campanhas
    foram refeitas. Só o script de calibração aplica isso: o `fading/stochastic_38901` do motor
    mantém a orientação do UE com β = γ = 0 (só azimute, `ray_base.py`), então as simulações
    não mudam.
@@ -438,7 +438,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
     2016_sf_indep` imprime o KS e a razão KS / esse valor, escrita "σ" abaixo). 0,8 / (x̄(p90) −
     x̄(p10)) é a densidade média da CDF entre p10 e p90, não o seu pico (≈ 22 % menor para uma
     gaussiana), então o KS de uma empresa é subestimado e as razões ficam superestimadas, isto é,
-    conservadoras. A medida ignora o nosso próprio ruído de amostragem (10 drops: KS ±0,01) e o
+    conservadoras. A medida ignora o nosso próprio ruído de amostragem (10 realizações: KS ±0,01) e o
     número pequeno de empresas (5 em InH 60 GHz), e não tem sentido onde as empresas concordam mais
     do que esse ruído: a SIR de UMa 70 GHz, KS 0,052, dá 3,73 σ só porque o KS de uma empresa é
     0,014. **Regra:** ≤ 1 σ = dentro da dispersão da referência; 1–2 σ = marginal, não resolvido só
@@ -458,11 +458,11 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
       diferem em 3,3–4,3 dB na mediana (6 GHz mín–máx −24,0 … −10,3 dB). As duas leituras de
       Ω_UT,β (item 6) ficam dentro dessa faixa e cercam a média: σ2 mediano −14,7 dB (β = 90°) /
       −22,2 dB (β = 0°) a 6 GHz, referência −19,0 dB; −16,8 / −23,3 dB a 60 GHz, referência
-      −22,3 dB (`--ue-beta 0`, 10 drops: a 60 GHz passam então σ1 e σ2 e σ1/σ2 erra o KS por 0,052;
+      −22,3 dB (`--ue-beta 0`, 10 realizações: a 60 GHz passam então σ1 e σ2 e σ1/σ2 fica fora do limiar do teste KS por 0,052;
       a 6 GHz KS de σ2 0,173 → 0,115, σ1/σ2 0,121 → 0,141). A média das empresas fica entre as duas
       leituras, como esperado se ambas foram usadas: **coerente com a dispersão da referência mais
       a ambiguidade de Ω_UT,β, não provado**; a leitura literal continua o padrão.
-    * Configuração 2 de UMa/UMi com `2016_sf_indep` (rodada agora, 10 drops): todas as métricas
+    * Configuração 2 de UMa/UMi com `2016_sf_indep` (executada agora, 10 realizações): todas as métricas
       passam, exceto σ2 de UMa 6 GHz (KS 0,056; v17 0,060), dentro do ruído de amostragem do KS.
     * **Aberto (> 2 σ, ou desvio de mesmo sinal em todas as frequências):** ZSA de InH, 2,20 σ a
       6 GHz e 1,84 / 1,72 / 1,32 σ a 30/60/70 GHz, sempre abaixo da referência; σ1 da configuração
@@ -470,7 +470,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
       empresas mais baixas (no mínimo das empresas em p30–p70 a 6/30/60 GHz). Sondas: (a) C_θ^NLOS
       também para enlaces LOS, i.e. sem a correção de fator K da eq. 7.5-15
       (`fading/stochastic_38901` `los_zenith_scaling: false`, `--variant 2016_sf_indep_cnlos`; InH,
-      UMi, UMa 6 GHz configuração 1, 10 drops): KS do ZSA de InH 0,139 → 0,069, mas a mediana passa
+      UMi, UMa 6 GHz configuração 1, 10 realizações): KS do ZSA de InH 0,139 → 0,069, mas a mediana passa
       do alvo em +0,020 dex, e o ZSD, que passava, falha (KS 0,029 → 0,095, mediana +0,055 dex); KS
       do ZSA de UMi 0,053 → 0,046 com o p5 inalterado; UMa inalterada. Rejeitada: não há melhora
       consistente, e a eq. 7.14 da V14.0.0 (conferida no objeto de equação do documento) prescreve
@@ -480,7 +480,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
       texto da V14.0.0. Resolver isso exige as curvas por empresa ou as versões preliminares
       anteriores à V14.0.0.
 
-Estudo de variantes (configuração 1, 10 drops cada, downtilt do UE 90°; worst |Δ|/tol / KS, ✓ = passa na C-3):
+Estudo de variantes (configuração 1, 10 realizações cada, downtilt do UE 90°; pior |Δ|/tol / KS, ✓ = passa na C-3):
 
 | campaign | variant | DS | ASA | ZSA | ASA (eq. A-1) |
 |---|---|---|---|---|---|
@@ -504,18 +504,18 @@ Estudo de variantes (configuração 1, 10 drops cada, downtilt do UE 90°; worst
 O DS é corrigido só pela independência do SF; o ZSA só pelos parâmetros O2I de 2016; o ASA
 precisa dos dois e da definição da TR 25.996 (com a eq. A-1 falha em todas as variantes). A falha
 restante do ZSA em UMi (KS 0,053–0,062, percentis dentro da tolerância) é a cauda inferior LOS
-(item 8). Testes lentos (`VEKTORRAN_SLOW=1`, 3 drops, margem de 1,5× na tolerância):
+(item 8). Testes lentos (`VEKTORRAN_SLOW=1`, 3 realizações, margem de 1,5× na tolerância):
 `test_full_calibration_6ghz_vs_r1_165975` (modelo padrão, as métricas que passam),
 `test_full_calibration_high_freq_vs_r1_165975` (UMa 70 GHz configuração 1, UMi 60 GHz
 configuração 2), `test_full_calibration_inh_coupling_gain` (InH 6 GHz configuração 2) e
 `test_full_calibration_6ghz_2016_variant_spreads` (variante 2016, DS/ASA/ZSA/ASD/ZSD).
 
-## 3. O desvio de 0,6 dB na SIR da calibração de grande escala
+## 3. O desvio de 0,6 dB na SIR da calibração de larga escala
 
-As campanhas de grande escala passam, mas a SIR de geometria de UMa e UMi fica 0,5–0,7 dB abaixo
+As campanhas de larga escala passam, mas a SIR de geometria de UMa e UMi fica 0,5–0,7 dB abaixo
 da média entre empresas em torno da mediana em todas as frequências (a SIR não depende da
 frequência, da perda O2I nem da potência de transmissão, então uma só causa explica as seis
-campanhas). `validation/sir_offset_study.py` roda de novo UMa/UMi 6 GHz (20 drops, 11 400 UEs)
+campanhas). `validation/sir_offset_study.py` executa de novo UMa/UMi 6 GHz (20 realizações, 11 400 UEs)
 mudando uma escolha de modelagem por vez; Δ = VektorRAN − média do R1-165974 (dB):
 
 | variante | conforme a Tab. 7.8-1 | UMa 6 SIR Δp5 / Δp50 / Δp95 | UMa 6 CG Δp50 | UMi 6 SIR Δp5 / Δp50 / Δp95 | UMi 6 CG Δp50 |
@@ -536,13 +536,13 @@ Constatações:
 * O desvio está **dentro da dispersão das empresas**: na p50 as 21 empresas vão de
   7,80…8,90 dB (UMa) e 6,54…7,79 dB (UMi); o VektorRAN dá 7,90 / 6,72 dB. Na p5 fica na borda
   inferior (UMa −1,43 contra o mínimo das empresas −1,35 dB).
-* É **insensível a toda escolha conforme a norma** que identificamos como ambígua: drop de UE por
+* É **insensível a toda escolha conforme a norma** que identificamos como ambígua: sorteio de UEs por
   setor ou uniforme na área, granularidade de LOS e de sombreamento, sombreamento espacialmente
   correlacionado ou i.i.d., correlação de SF entre sítios de 0,5 (todos a ±0,15 dB da base).
   Tirar o sombreamento por completo só o reduz para −0,48 / −0,24 dB.
 * **É** sensível à quantidade de interferência dos anéis externos e lóbulos laterais (sondas fora
   da norma): sem wrap-around ele vira +0,95 / +0,75 dB; um limite de 20 dB de frente-costas/lóbulo
-  lateral do elemento ou um único elemento com tilt mecânico de 12° o pioram em 1–4 dB. Um desvio
+  lateral do elemento ou um único elemento com inclinação mecânica de 12° o pioram em 1–4 dB. Um desvio
   de 0,6 dB corresponde a ~15 % a mais de potência de interferência total.
 * As verificações determinísticas das peças envolvidas passam: o ganho da coluna 10×1
   (tabela de calibration.md §3.5, ±0,01 dB), a seleção das imagens de wrap-around e a convenção de
@@ -560,7 +560,7 @@ wrap-around.
 
 1. **§7.8.2** (§2.1): DS/ASA/ZSA de UMa/UMi explicados pelo conjunto de parâmetros de 2016 (O2I)
    e pelo acoplamento do SF; com `--variant 2016_sf_indep` só o ZSA em UMi (cauda inferior LOS)
-   erra o KS por ≤ 0,012, i.e. 0,91–1,15 desvio-padrão entre empresas (§2.1 item 11: dentro da
+   fica fora do limiar do teste KS por ≤ 0,012, i.e. 0,91–1,15 desvio-padrão entre empresas (§2.1 item 11: dentro da
    dispersão da referência a 6/70 GHz, marginal a 30/60 GHz). InH: DS/ASD/ASA/ZSD explicados pela
    coluna InH-Office da TR 38.900 V14.0.0 (§2.1 item 7); as falhas de KS do DS a 60 GHz, do ZSD a
    60/70 GHz (1,07–1,66) e de σ2, σ1/σ2 na configuração 2 (1,05–1,84; ambiguidade de Ω_UT,β) são
@@ -571,7 +571,7 @@ wrap-around.
    6 GHz KS 0,056).
 2. **BLER com CSI envelhecida sem OLLA** (§1.3): os escalonadores oportunistas do VektorRAN são bem
    mais sensíveis a um atraso de 1 slot no CQI a 30 km/h do que a referência. Fisicamente
-   coerente, mas vale olhar como o CQI é quantizado por sub-banda (diferencial de 2 bits) e se
+   coerente, mas convém examinar como o CQI é quantizado por sub-banda (diferencial de 2 bits) e se
    deveria existir um recuo de CQI sem OLLA.
 3. **UEs entre os limiares de CQI 1 e MCS 0** são escalonados em MCS 0 com ~20 % de BLER
    (`cqi0_policy` só cobre o CQI 0). Pode-se acrescentar uma opção "inelegível abaixo do limiar

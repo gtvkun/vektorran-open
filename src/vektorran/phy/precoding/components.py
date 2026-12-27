@@ -20,15 +20,15 @@ channels (one row per co-scheduled stream):
 PT-BR: Componentes ``precoder`` registrados (interfaces v1.2, ``docs/INTERFACES.md`` "Changes in v1.2").
 
 Monousuário (``phy.precoder``), chamado pelo motor como ``weights(H, csi, ues=, layers=)`` com ``H`` [K,B,R,T]
-o canal servidor do slot dos UEs escalonados; devolve W [K,B',T,L_max] com colunas de norma unitária para
+o canal servidor do slot dos UEs escalonados; retorna W [K,B',T,L_max] com colunas de norma unitária para
 ``l < layers[k]`` e colunas zero além disso:
 
 * ``type1`` — codebook Type I de painel único (TS 38.214 §5.2.2.2.1) com o PMI **reportado** (``csi.pmi`` [U]
   wideband ou [U,S] por sub-banda, CSI atrasada); ignora ``H``.
-* ``svd`` — eigen-beamforming: vetores singulares à direita do canal do slot por RB ou da covariância wideband
-  (CSIT ideal, limite superior; Telatar 1999).
+* ``svd`` — conformação de feixe por autovetores: vetores singulares à direita do canal do slot por RB ou da covariância
+  wideband (CSIT ideal, limite superior; Telatar 1999).
 * ``dft_grid`` — feixe de rank 1 do tipo analógico: o feixe DFT 2D sobreamostrado de um arranjo de polarização
-  única com a maior potência recebida wideband no canal do slot (busca ideal de feixe).
+  única com a maior potência recebida de banda larga no canal do slot (busca ideal de feixe).
 
 Multiusuário (``phy.mimo.mu_precoder``), ``weights(Heff [G,N,T]) -> [G,T,N]`` sobre canais efetivos empilhados
 (uma linha por fluxo co-escalonado):
@@ -86,7 +86,7 @@ def _ues_layers(H: np.ndarray, csi: Any, ues: Any, layers: Any) -> tuple[np.ndar
 class TypeIPrecoder(Component):
     """Codebook (PMI) precoder.
 
-    PT-BR: Precoder por codebook (PMI).
+    PT-BR: Pré-codificador por codebook (PMI).
     """
 
     class Params(ParamsModel):
@@ -133,7 +133,7 @@ class TypeIPrecoder(Component):
 class SvdPrecoder(Component):
     """SVD/eigen precoder (equal power per layer).
 
-    PT-BR: Precoder SVD/eigen (potência igual por camada).
+    PT-BR: Pré-codificador SVD/eigen (potência igual por camada).
     """
 
     class Params(ParamsModel):

@@ -19,7 +19,7 @@ PT-BR: Duplexação (kind ``duplex``, ``docs/specs/uplink.md`` §8): qual enlace
 * ``tdd``: uma portadora, um padrão periódico de slots como ``DDDSU`` (TS 38.213 §11.1,
   ``tdd-UL-DL-ConfigurationCommon`` da TS 38.331). Um slot especial ``S`` (símbolos de DL, período de guarda,
   símbolos de UL) é contado como um dos enlaces ou como slot de guarda (``special``): o motor tem granularidade
-  de slot, então um slot especial 10:2:2 é aproximado por um slot DL inteiro (default) — ver a spec para a
+  de slot, então um slot especial 10:2:2 é aproximado por um slot DL inteiro (padrão) — ver a especificação para a
   contabilidade resultante.
 
 Todo duplex também expõe ``is_fdd`` (um flag explícito em vez do sentinela ``"F"`` de tipo de slot) e ``period()``

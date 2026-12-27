@@ -1,18 +1,18 @@
 # Dados de referência e resultados de calibração
 
 Números de referência públicos usados por `scripts/calibrate.py` e `tests/calibration/`
-(especificação: [calibration](specs/calibration.md)). Todo valor abaixo vem de um documento
+(especificação: [calibration](specs/calibration.pt.md)). Todo valor abaixo vem de um documento
 público citado ao lado. Nenhum código ou dado de outro simulador foi usado.
 
-Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
+Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.pt.md) e `validation/reference/`.
 
-## 1. Calibração de grande escala da TR 38.901 §7.8.1 (3GPP R1-165974)
+## 1. Calibração de larga escala da TR 38.901 §7.8.1 (3GPP R1-165974)
 
 **Fonte.** 3GPP TSG RAN WG1 #85 (Nanjing, maio de 2016), **R1-165974**, Samsung, *"E-mail
 discussion summary of the large scale calibration"* (discussão por e-mail [85-19]). Tem como anexo
 `Phase1Calibration_v42_CMCC.xlsx` com os resultados de 21 empresas (20 para InH). Download público:
 <https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/TSGR1_85/Docs/R1-165974.zip>. A TR 38.901 §7.8.1
-(V16.1.0 em diante) cita essa contribuição como referência da calibração de grande escala (feita
+(V16.1.0 em diante) cita essa contribuição como referência da calibração de larga escala (feita
 com a TR 38.900 V14.0.0).
 
 **Conteúdo.** Uma planilha por {UMa, UMi-Street Canyon, Indoor-office} × {6, 30, 70} GHz. Para cada
@@ -28,7 +28,7 @@ empresa ela dá o valor x da CDF empírica em 0, 1, …, 100 % de:
 (scenario, fc_ghz, metric, percentil 0..100) guarda a média entre empresas (`mean`), o desvio
 (`std`, ddof = 1), `min`, `max` e `n` (número de empresas). Só essas estatísticas são guardadas,
 não as curvas por empresa. `scripts/calibrate_extract_r1_165974.py` regenera o arquivo a partir da
-planilha (só biblioteca padrão; rode com `python -I`, a planilha é entrada externa).
+planilha (só biblioteca padrão; execute com `python -I`, a planilha é entrada externa).
 
 Valores de referência (média ± desvio entre empresas, dB), percentis 5 / 50 / 95:
 
@@ -45,22 +45,22 @@ Valores de referência (média ± desvio entre empresas, dB), percentis 5 / 50 /
 | InH 70 GHz | −92.4±0.3 / −80.7±0.3 / −66.4±0.3 | −4.3±0.1 / 3.1±0.3 / 18.0±0.3 | ≈ SINR |
 
 **Configuração (Tab. 7.8-1, como em `scripts/calibrate.py`).**
-- UMa/UMi: 19 sítios × 3 setores com wrap-around, 10 UEs por setor, 80 % indoor (andares da
+- UMa/UMi: 19 sítios × 3 setores com wrap-around, 10 UEs por setor, 80 % internos (andares da
   TR 36.873), O2I 50 % baixa perda / 50 % alta perda.
 - InH: 12 sítios × 3 setores, UEs uniformes, **escritório aberto** (probabilidade LOS eq. P-25; o
   padrão de escritório misto de `los/tr38901` dá ganho de acoplamento 5–11 dB menor e falha).
-- Antena da BS: coluna 10×1 (d_V = 0,5λ), tilt elétrico de 102° (UMa/UMi) ou 110° (InH).
+- Antena da BS: coluna 10×1 (d_V = 0,5λ), inclinação elétrica (tilt) de 102° (UMa/UMi) ou 110° (InH).
   Potência: 49 / 44 dBm em 6 GHz (UMa / UMi), 35 dBm em 30/70 GHz, 24 dBm em InH. Banda:
   20 MHz em 6 GHz, 100 MHz acima.
 - UE: isotrópico, NF 9 dB. Sem desvanecimento rápido. Célula servidora = maior ganho de
   acoplamento (margem 0 dB).
-- 20 drops (11 400 UEs em UMa/UMi, 7 200 em InH).
+- 20 realizações, ou drops (11 400 UEs em UMa/UMi, 7 200 em InH).
 
 **Aceitação (calibration.md C-3).** |Δ(p)| ≤ max(1 dB, 2·s(p)) em p = 5, 10, 50, 90, 95 %, e
 distância KS ≤ 0,05 até a CDF média de referência (linear por partes pelos percentis médios de
 1..99 %).
 
-### 1.1 Resultados (VektorRAN, 20 drops, semente 1): **as 9 campanhas passam**
+### 1.1 Resultados (VektorRAN, 20 realizações, semente 1): **as 9 campanhas passam**
 
 Δ = VR − média da referência (dB) em p5 / p50 / p95. O maior |Δ| nos cinco percentis e a
 distância KS estão nas duas últimas colunas.
@@ -80,13 +80,13 @@ distância KS estão nas duas últimas colunas.
 Observação: a SIR de UMa/UMi fica cerca de 0,5–0,7 dB abaixo da média da referência em torno da
 mediana. Está dentro da tolerância, mas é sistemático. Fica dentro da dispersão das 21 empresas
 (UMa 6 GHz p50: mínimo da referência 7,80 dB, nosso 7,90 dB) e não muda com nenhuma escolha de
-modelagem conforme a Tab. 7.8-1 que testamos (método de drop dos UEs, granularidade de LOS e SF,
+modelagem conforme a Tab. 7.8-1 que testamos (método de sorteio das posições dos UEs, granularidade de LOS e SF,
 correlação de SF entre sítios); só variantes fora da norma que mudam a interferência o movem. O
-estudo de sensibilidade está em [Validação](validation.md), §3.
+estudo de sensibilidade está em [Validação](validation.pt.md), §3.
 
 Para reproduzir: `python scripts/calibrate.py` (cerca de 1 min por campanha) ou
 `VEKTORRAN_SLOW=1 pytest tests/calibration`. Os testes rápidos de `tests/calibration` (arquivo de
-referência, ruído T1, auxiliar de comparação, uma rodada UMa de um drop) sempre rodam.
+referência, ruído T1, auxiliar de comparação, uma execução UMa com uma realização) são sempre executados.
 
 ### 1.2 Calibração completa da TR 38.901 §7.8.2 (3GPP R1-165975)
 
@@ -105,34 +105,34 @@ entre eles. Empresas por planilha: 19 (UMa/UMi), 16 (InH; 5 a 60 GHz); algumas m
 tests/calibration/r1_165975_full.csv` (só biblioteca padrão; as planilhas são tratadas como dados
 não confiáveis, sem macros). Colunas de saída: scenario, fc_ghz, config, metric, percentile, mean,
 std (ddof 1), min, max, n. DS/AS são convertidos para log10(s)/log10(graus) por empresa antes da
-média. Resultados e aprovação/reprovação: [Validação](validation.md), §2.
+média. Resultados e aprovação/reprovação: [Validação](validation.pt.md), §2.
 
 **Versão dos parâmetros.** As campanhas de 2016 usaram a TR 38.900 V14.0.0 (arquivo do 3GPP
 `Specs/archive/38_series/38.900/38900-e00.zip`, de 2016-06), cuja coluna O2I de UMa/UMi (ASA/ZSA de
 cluster e correlações cruzadas) e toda a coluna InH-Office (estatísticas dos LSPs, fator K, ZSD,
 correlações cruzadas, parâmetros de cluster; perda de percurso e probabilidade de LOS são iguais)
 diferem das tabelas da TR 38.901 V17; o VektorRAN a oferece como
-`table_version: "2016"`, só para calibração (ver [Validação](validation.md), §2.1). Os
+`table_version: "2016"`, só para calibração (ver [Validação](validation.pt.md), §2.1). Os
 espalhamentos angulares da §7.8.2 usam a definição do Anexo A da TR 25.996 (arquivo do 3GPP
 `Specs/archive/25_series/25.996/`).
 
 **Configuração e resultados (resumo).** Tab. 7.8-2 sobre a Tab. 7.8-1: configuração 1 (4×4×2
-X-pol, 2 painéis, porta 0 = 16 elementos +45° com o downtilt da grande escala) ou configuração 2
+X-pol, 2 painéis, porta 0 = 16 elementos +45° com a inclinação (downtilt) da larga escala) ou configuração 2
 (2×2 vertical, uma porta por elemento); UE X-pol 0°/90° isotrópico, Ω_UT,α aleatório,
-Ω_UT,β = 90°, Ω_UT,γ = 0° (aplicado só no script de calibração, ver [Validação](validation.md),
+Ω_UT,β = 90°, Ω_UT,γ = 0° (aplicado só no script de calibração, ver [Validação](validation.pt.md),
 §2.1); célula servidora pelo RSRP da porta 0; 60 GHz usa a configuração de 30/70 GHz (100 MHz,
-35 dBm). As 24 campanhas foram rodadas (10–20 drops). Modelo padrão: UMa/UMi passam ganho de
-acoplamento, SIR, ASD e ZSD a 6/30/60/70 GHz, e os valores singulares exceto σ2, que erra o KS por
+35 dBm). As 24 campanhas foram executadas (10–20 realizações). Modelo padrão: UMa/UMi passam ganho de
+acoplamento, SIR, ASD e ZSD a 6/30/60/70 GHz, e os valores singulares exceto σ2, que falha no KS por
 pouco em UMa 6 GHz (0,060), UMi 6 GHz (0,057) e UMi 70 GHz (0,055) com os percentis dentro da
 tolerância; DS/ASA/ZSA precisam do conjunto de parâmetros de 2016 com SF do ganho de acoplamento
-independente (aí o ZSA em UMi erra o KS, 0,053–0,062, e a SIR de UMa 70 GHz erra o KS, 0,052);
+independente (nesse caso, o ZSA em UMi falha no KS, 0,053–0,062, e a SIR de UMa 70 GHz falha no KS, 0,052);
 InH passa o ganho de acoplamento, exceto InH 30 GHz configuração 1 (pior |Δ|/tol 1,07), mas não os
 espalhamentos angulares; com a coluna InH da TR 38.900 V14.0.0 e SF do ganho de acoplamento
 independente passam ganho de acoplamento, SIR, DS, ASD, ASA e ZSD de InH (falhas só de KS: DS a
 60 GHz, ZSD a 60/70 GHz), o ZSA fica 0,04–0,07 dex abaixo (percentis dentro da tolerância, KS
 0,14–0,25) e σ2, σ1/σ2
-erram o KS na configuração 2. Tabelas
-completas: [Validação](validation.md), §2.
+falham no KS na configuração 2. Tabelas
+completas: [Validação](validation.pt.md), §2.
 
 ## 2. Requisitos mínimos ITU-R M.2410-0 (eMBB)
 
@@ -152,7 +152,7 @@ experimentada pelo usuário 100 / 50 Mbit/s em Dense Urban (§4.3); capacidade d
 1,12 (DU, 30 km/h), 0,8 (Rural, 120 km/h), 0,45 (Rural, 500 km/h) bit/s/Hz (Tab. 4).
 
 A ITU-R M.2412-0 define as configurações de avaliação (ambientes de teste, antenas, bandas), mas
-não traz CDFs de referência. Esses requisitos exigem uma rodada completa de nível de sistema
-(PHY/MAC) e não fazem parte da calibração de grande escala. A avaliação com buffer cheio contra
+não traz CDFs de referência. Esses requisitos exigem uma execução completa em nível de sistema
+(PHY/MAC) e não fazem parte da calibração de larga escala. A avaliação com buffer cheio contra
 esses requisitos, com os resultados de NR da 3GPP TR 37.910 como faixas de referência, está na página
-[Avaliação IMT-2020](imt2020.md).
+[Avaliação IMT-2020](imt2020.pt.md).

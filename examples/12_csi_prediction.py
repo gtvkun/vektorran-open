@@ -8,11 +8,11 @@ same steps as ``vektor csi dataset / train / evaluate``). Every step is resumabl
     python examples/12_csi_prediction.py --workers 2            # full study (~40 min)
     python examples/12_csi_prediction.py --workers 2 --train    # + train a GRU (needs torch)
 
-PT-BR: Tutorial 12 — predição de CSI: dataset, treino (opcional), NMSE e efeito em nível de sistema.
+PT-BR: Tutorial 12 — predição de CSI: conjunto de dados, treinamento (opcional), NMSE e efeito em nível de sistema.
 
-Roda o estudo inteiro de ``docs/tutorials/12-csi-prediction.pt.md`` com a API da biblioteca (os mesmos passos de
+Executa o estudo inteiro de ``docs/tutorials/12-csi-prediction.pt.md`` com a API da biblioteca (os mesmos passos de
 ``vektor csi dataset / train / evaluate``). Todo passo é retomável: arquivos em ``--out`` são reaproveitados.
-``--quick`` roda uma versão reduzida (3 setores, 2 velocidades, 300 slots).
+``--quick`` executa uma versão reduzida (3 setores, 2 velocidades, 300 slots).
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def main() -> None:
         speeds, seeds, n_slots = [3.0, 30.0, 60.0, 120.0], [1, 2], 2000
 
     # 1. dataset (aged / fresh CSI pairs)
-    # PT: 1. dataset (pares de CSI envelhecida / fresca)
+    # PT: 1. conjunto de dados (pares de CSI envelhecida / fresca)
     generate_dataset(scen, speeds, out / "dataset", seeds=seeds, n_slots=n_slots, overrides=ov, workers=a.workers,
                      progress=print)  # fmt: skip
     runs = load_csi_dataset(out / "dataset")
@@ -69,14 +69,14 @@ def main() -> None:
         preds["gru"] = "nn"
 
     # 3. NMSE vs horizon (wideband CQI)
-    # PT: 3. NMSE vs horizonte (CQI wideband)
+    # PT: 3. NMSE vs horizonte (CQI de banda larga)
     hz = [8, 12, 17] if a.quick else [0, 4, 8, 12, 17, 24]
     rows = offline_nmse(runs, preds, hz, "cqi_wb")
     print("\nwideband-CQI NMSE vs horizon (slots after the measurement)")
     print(table(rows, ["predictor", "speed_kmh", "horizon_slots", "nmse", "rmse", "cqi_acc", "cqi_over"]))
 
     # 4. channel coefficients (Clarke/Jakes, reports every 5 slots, 20 dB SNR)
-    # PT: 4. coeficientes de canal (Clarke/Jakes, reports a cada 5 slots, SNR de 20 dB)
+    # PT: 4. coeficientes de canal (Clarke/Jakes, relatórios a cada 5 slots, SNR de 20 dB)
     jk = coefficient_nmse({k: v for k, v in preds.items() if k in ("none", "ar", "wiener")}, [3.0, 30.0, 120.0],
                           [5, 10], n_reports=80 if a.quick else 200)  # fmt: skip
     print("\ncoefficient NMSE [dB] (Jakes)")

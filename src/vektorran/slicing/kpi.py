@@ -17,7 +17,7 @@ PT-BR: KPIs por fatia ``metric/slicing`` (``docs/specs/slicing.md`` §7).
 Lê ``report.extra["slicing"]`` (publicado pelo ``scheduler/sliced``) e resume por fatia ``<name>``: vazão útil de DL
 da fatia na rede inteira, fração média de todos os PRBs usada, PRBs usados / PRBs da cota, média do maior atraso HOL
 nos pares (célula, slot) ativos, taxa de violação de SLA e razão média de garantia ``prb / min(cota, demanda)`` (1 =
-garantia sempre cumprida, qualquer que seja a carga das outras fatias). Sem dados de fatiamento só
+garantia sempre cumprida, qualquer que seja a carga das outras fatias). Sem dados de fatiamento apenas
 ``slicing_slots`` (0) é reportado.
 """
 

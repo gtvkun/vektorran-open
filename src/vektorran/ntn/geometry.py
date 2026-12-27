@@ -32,7 +32,7 @@ vistos do nadir são exatos; distâncias locais perto de um ponto de ângulo cen
 
 Formas fechadas: ver a lista acima (distância oblíqua, elevação no UE, ângulo de nadir no satélite, distância
 oblíqua a partir da elevação, velocidade de órbita circular, Doppler sem rotação da Terra, tempo de ida e volta
-do enlace UE ↔ gNB com payload regenerativo ou transparente, K_offset ≥ RTT em slots).
+do enlace UE ↔ gNB com carga útil regenerativa ou transparente, K_offset ≥ RTT em slots).
 """
 
 from __future__ import annotations
@@ -258,8 +258,8 @@ def rtt_s(
     """UE ↔ gNB round-trip time [s] (TR 38.821 §5.3.2). Transparent payload: the feeder link (gateway at
     ``feeder_elevation_deg``, or ``feeder_length_m``) is added; regenerative: service link only.
 
-    PT-BR: Tempo de ida e volta UE ↔ gNB [s] (TR 38.821 §5.3.2). Payload transparente: o enlace de alimentação
-    (gateway em ``feeder_elevation_deg``, ou ``feeder_length_m``) é somado; regenerativo: só o enlace de serviço.
+    PT-BR: Tempo de ida e volta UE ↔ gNB [s] (TR 38.821 §5.3.2). Carga útil transparente: o enlace de alimentação
+    (gateway em ``feeder_elevation_deg``, ou ``feeder_length_m``) é somado; regenerativo: apenas o enlace de serviço.
     """
     d = np.asarray(slant_service_m, dtype=float)
     if payload == "regenerative":

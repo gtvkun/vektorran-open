@@ -1,7 +1,7 @@
 """Parallel training environments (``vektorran.rl.vec``): seed shards, reproducibility, vector
 vs single env, subprocess workers (``spawn``), worker errors, ``close()``, SB3 backend, CLI.
 
-PT-BR: Ambientes de treino paralelos (``vektorran.rl.vec``): fatias de sementes, reprodutibilidade, vetorial vs
+PT-BR: Ambientes de treinamento paralelos (``vektorran.rl.vec``): fatias de sementes, reprodutibilidade, vetorial vs
 ambiente único, workers em subprocessos (``spawn``), erros de worker, ``close()``, backend SB3, CLI.
 """
 
@@ -121,7 +121,7 @@ def test_worker_thread_limits(monkeypatch):
         assert os.environ["OMP_NUM_THREADS"] == "1" and os.environ["MKL_NUM_THREADS"] == "3"
     assert "OMP_NUM_THREADS" not in os.environ and os.environ["MKL_NUM_THREADS"] == "3"
     # threadpoolctl only in a worker, never in the process that made the factories
-    # PT: threadpoolctl só num worker, nunca no processo que fez as fábricas
+    # PT: threadpoolctl apenas num worker, nunca no processo que fez as fábricas
     calls = []
     fake = types.SimpleNamespace(threadpool_limits=lambda limits: calls.append(limits) or "limit")
     monkeypatch.setitem(sys.modules, "threadpoolctl", fake)

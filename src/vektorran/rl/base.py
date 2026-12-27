@@ -6,7 +6,7 @@ These components only need NumPy and the core; ``gymnasium`` is imported lazily 
 
 PT-BR: Base comum dos blocos de RL (kinds ``observation``, ``action``, ``reward``).
 
-Estes componentes só precisam de NumPy e do núcleo; o ``gymnasium`` é importado sob demanda por ``space()``, para
+Estes componentes precisam apenas de NumPy e do núcleo; o ``gymnasium`` é importado sob demanda por ``space()``, para
 que o catálogo os liste (e o ``OnnxScheduler`` os use) sem o extra ``[rl]``.
 """
 
@@ -58,7 +58,7 @@ class RlComponent(Component):
     def attach(self, sim: Any) -> None:
         """Optional: access to the simulator (large-scale gains for graph observations).
 
-        PT-BR: Opcional: acesso ao simulador (ganhos de grande escala para observações em grafo).
+        PT-BR: Opcional: acesso ao simulador (ganhos de larga escala para observações em grafo).
         """
         self.sim = sim
 

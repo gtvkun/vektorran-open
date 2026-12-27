@@ -20,15 +20,15 @@ component runs a ``.npz`` GRU with NumPy or any ``.onnx`` model with ONNX Runtim
 
 PT-BR: Preditores de CSI aprendidos (``docs/specs/csi_prediction.md`` §5.2).
 
-A rede é *univariada*: cada sequência (UE, coluna de feature) dos últimos ``window`` reports vira ``window``
+A rede é *univariada*: cada sequência (UE, coluna de atributo) dos últimos ``window`` relatórios se torna ``window``
 tokens de 4 entradas (:func:`make_tokens`, tabela acima: diferença para o último valor / ``scale``, tempo relativo
-do report / ``t_scale``, horizonte / ``t_scale`` e diferença entre a média do histórico e o último valor /
+do relatório / ``t_scale``, horizonte / ``t_scale`` e diferença entre a média do histórico e o último valor /
 ``scale``), e a saída é (x̂ − x_last) / ``scale``. ``scale`` / ``t_scale`` ficam guardados com o modelo. Modelos:
 ``gru`` / ``lstm`` / ``transformer`` (PyTorch, extra ``ml``), treinados por
 :func:`vektorran.phy.prediction.training.train_predictor` e exportados para ONNX (todos) e para um ``.npz`` NumPy
-(GRU: inferência sem PyTorch nem ONNX Runtime). O componente ``csi_predictor/nn`` roda um GRU ``.npz`` com NumPy
+(GRU: inferência sem PyTorch nem ONNX Runtime). O componente ``csi_predictor/nn`` executa um GRU ``.npz`` com NumPy
 ou qualquer modelo ``.onnx`` com o ONNX Runtime (extra ``onnx``); sem ``model`` ele usa o GRU distribuído com o
-pacote (treinado no dataset de CQI do ``3gpp_uma`` do tutorial).
+pacote (treinado no conjunto de dados de CQI do ``3gpp_uma`` do tutorial).
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ def load_model(path: str | Path | None) -> tuple[Any, dict[str, Any]]:
     (metadata in the sidecar ``<model>.json``). Returns ``(callable tokens -> [N,1], meta)``.
 
     PT-BR: Carrega uma rede preditora: ``.npz`` (GRU NumPy, metadados na chave ``meta``) ou ``.onnx`` (metadados no
-    arquivo lateral ``<modelo>.json``). Devolve ``(callable tokens -> [N,1], meta)``.
+    arquivo lateral ``<modelo>.json``). Retorna ``(callable tokens -> [N,1], meta)``.
     """
     p = Path(path) if path is not None else DEFAULT_MODEL
     if not p.exists():

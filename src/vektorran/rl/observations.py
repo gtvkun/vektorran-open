@@ -12,7 +12,7 @@ selects the agent cell; without it the cell ``params.cell`` is used.
 PT-BR: Construtores de observação (kind ``observation``, ``docs/specs/rl.md`` §5).
 
 Todas as observações são o que o gNB sabe no momento da decisão (CSI atrasada, estimativas da LA, filas, estado
-do HARQ, a EWMA do framework) — nunca o canal verdadeiro do slot. A normalização é **fixa e física** (mesmas
+do HARQ, a EWMA do arcabouço) — nunca o canal verdadeiro do slot. A normalização é **fixa e física** (mesmas
 constantes em todo cenário, para que uma política se transfira entre cenários e um modelo ONNX exportado não
 precise de estatísticas de normalização); todo valor está em [0, 1] e as posições de UE de preenchimento são
 todas zero.
@@ -399,7 +399,7 @@ class GraphObservation(RlComponent):
         ei_ur = np.stack([np.where(m_ur, uu.ravel(), -1), np.where(m_ur, bb.ravel(), -1)]).astype(np.int64)
         ea_ur = np.stack([rate.ravel(), sinr.ravel()], axis=1)
         # cell -> UE interference edges (large-scale received power, as reported by L3 RSRP)
-        # PT: arestas de interferência célula -> UE (potência recebida de grande escala, como reportada pelo RSRP de L3)
+        # PT: arestas de interferência célula -> UE (potência recebida de larga escala, como reportada pelo RSRP de L3)
         ei_cu = np.full((2, um * k), -1, dtype=np.int64)
         ea_cu = np.zeros((um * k, 1))
         m_cu = np.zeros(um * k, dtype=bool)

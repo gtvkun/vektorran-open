@@ -126,7 +126,7 @@ class IdealBsr(Component):
 class PeriodicBsr(Component):
     """BSR with periodic/regular triggers, SR latency, report delay and quantization.
 
-    PT-BR: BSR com gatilhos periódico/regular, latência de SR, atraso do report e quantização.
+    PT-BR: BSR com gatilhos periódico/regular, latência de SR, atraso do relatório e quantização.
     """
 
     class Params(ParamsModel):
@@ -163,22 +163,23 @@ class PeriodicBsr(Component):
         p = self.params
         buf = np.asarray(buffer_bits, dtype=float)
         # delivery of pending reports
-        # PT: entrega dos reports pendentes
+        # PT: entrega dos relatórios pendentes
         due = (self.pend_slot >= 0) & (self.pend_slot <= slot)
         if due.any():
             since = self.granted_total[due] - self.pend_granted[due]
             self.known[due] = np.maximum(self.pend_value[due] - since, 0.0)
             self.pend_slot[due] = -1
         # periodic trigger (per-UE offset spreads the reports)
-        # PT: gatilho periódico (o offset por UE espalha os reports)
+        # PT: gatilho periódico (o offset por UE espalha os relatórios)
         # A report already in flight is not replaced (one pending report per UE), except that an
         # in-flight empty report does not block the regular trigger below.
-        # PT: Um report já em trânsito não é substituído (um report pendente por UE), exceto que um report vazio em
+        # PT: Um relatório já em trânsito não é substituído (um relatório pendente por UE), exceto que um relatório
+        # PT: vazio em
         # PT: trânsito não bloqueia o gatilho regular abaixo.
         free = self.pend_slot < 0
         per = ((slot - self._u) % p.period_slots == 0) & free
         # regular trigger: new data, gNB believes the buffer is empty, no non-empty report pending -> SR
-        # PT: gatilho regular: dados novos, o gNB acredita que o buffer está vazio, nenhum report não vazio
+        # PT: gatilho regular: dados novos, o gNB acredita que o buffer está vazio, nenhum relatório não vazio
         # PT: pendente -> SR
         reg = (buf > 0) & (self.known <= 0) & (free | (self.pend_value <= 0)) & ~per
         if per.any():
@@ -191,7 +192,7 @@ class PeriodicBsr(Component):
             self.pend_value[reg] = self._quant(buf[reg])
             self.pend_granted[reg] = self.granted_total[reg]
         # zero-delay reports are usable in the same slot
-        # PT: reports com atraso zero são utilizáveis no mesmo slot
+        # PT: relatórios com atraso zero são utilizáveis no mesmo slot
         now = (self.pend_slot >= 0) & (self.pend_slot <= slot)
         if now.any():
             self.known[now] = self.pend_value[now]

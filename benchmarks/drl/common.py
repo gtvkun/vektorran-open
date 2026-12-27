@@ -17,7 +17,7 @@ PT-BR: Código compartilhado dos scripts do benchmark de DRL (``docs/benchmark_d
 * :data:`ALGO_DEFAULTS` — hiperparâmetros de DDPG, TD3, SAC (``scores`` contínuos em torno do PF) e PPO
   (``rule_choice`` entre as seis regras clássicas); :data:`HP_GRID` é a pequena busca de taxa de aprendizado feita
   em ``bench_fullbuffer_7`` (``run_all.py``).
-* :func:`train_run` — uma execução de treino: normalização de observação/recompensa (``VecNormalize``),
+* :func:`train_run` — uma execução de treinamento: normalização de observação/recompensa (``VecNormalize``),
   inicialização do ator como resíduo do PF, validação periódica nas sementes de validação do benchmark (curva de
   aprendizado ``val_curve.csv``, melhor checkpoint), logs CSV/TensorBoard do SB3.
 * :func:`eval_policy` — métricas por semente de uma execução treinada ou de um escalonador de referência nas
@@ -159,9 +159,9 @@ def make_train_venv(spec: Any, algo: str, seed: int, env_kw: dict[str, Any], ski
     benchmarks, :class:`~vektorran.rl.marl.ParallelVecEnv` (shared policy); training seeds are
     the benchmark's ``train_seeds`` in a run-specific random order.
 
-    PT-BR: ``VecEnv`` de treino: ``DummyVecEnv`` de agente único (Monitor) ou, em benchmarks multiagente,
-    :class:`~vektorran.rl.marl.ParallelVecEnv` (política compartilhada); as sementes de treino são as ``train_seeds``
-    do benchmark numa ordem aleatória própria da execução.
+    PT-BR: ``VecEnv`` de treinamento: ``DummyVecEnv`` de agente único (Monitor) ou, em benchmarks multiagente,
+    :class:`~vektorran.rl.marl.ParallelVecEnv` (política compartilhada); as sementes de treinamento são as
+    ``train_seeds`` do benchmark numa ordem aleatória própria da execução.
     """
     from stable_baselines3.common.monitor import Monitor
     from stable_baselines3.common.vec_env import DummyVecEnv

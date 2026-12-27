@@ -36,7 +36,7 @@ da próxima decisão), ``ue_ids`` (UE global de cada posição da observação/a
 ``skipped_slots`` (slots TDD sem DL simulados desde a última decisão). Com ``decision_period > 1`` a recompensa é a
 soma (``reward_aggregation="mean"``: a média) das recompensas por slot e os custos são a média delas.
 ``reset(seed)`` reproduz canais e tráfego (números aleatórios comuns); ``options={"scenario_overrides": {...}}``
-muda o cenário (randomização de domínio) e ``options={"warmup_policy": ...}`` roda o aquecimento com uma política.
+muda o cenário (randomização de domínio) e ``options={"warmup_policy": ...}`` executa o aquecimento com uma política.
 ``action_masks()`` atende o ``sb3_contrib.MaskablePPO``.
 """
 
@@ -128,8 +128,8 @@ class VektorRanEnv(gym.Env):
         """Step where the agent cells use ``scheduler`` (component or spec) — baselines and
         behaviour policies; ``info["equivalent_action"]`` is the matching action.
 
-        PT-BR: Passo em que as células agente usam ``scheduler`` (componente ou spec) — referências e políticas de
-        comportamento; ``info["equivalent_action"]`` é a ação correspondente.
+        PT-BR: Passo em que as células agente usam ``scheduler`` (componente ou especificação) — referências e políticas
+        de comportamento; ``info["equivalent_action"]`` é a ação correspondente.
         """
         if isinstance(scheduler, str | dict):
             name = name or (scheduler if isinstance(scheduler, str) else scheduler["name"])

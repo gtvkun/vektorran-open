@@ -19,9 +19,9 @@ PT-BR: Testes de contrato: invariantes que todo componente de um kind deve satis
 Um *contrato* é uma função ``check(env) -> None`` que levanta ``AssertionError`` em caso de violação. ``env`` é
 um :class:`ContractEnv` que constrói instâncias novas e reiniciadas do componente sob teste. Os contratos são
 registrados por kind com :func:`contract`; falhas com ``severity="required"`` fazem :func:`assert_contracts`
-falhar, as ``"recommended"`` são só reportadas.
+falhar, as ``"recommended"`` são apenas reportadas.
 
-Uso: ver o exemplo acima. Todo conjunto de parâmetros em ``card.examples`` é testado além dos defaults.
+Uso: ver o exemplo acima. Todo conjunto de parâmetros em ``card.examples`` é testado além dos valores padrão.
 """
 
 from __future__ import annotations

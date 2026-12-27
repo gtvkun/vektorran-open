@@ -112,7 +112,7 @@ def test_builtin_components_are_not_entry_points():
     """The built-ins have one source of truth (``@register`` + generated index); entry points are
     for external packages only.
 
-    PT-BR: Os embutidos têm uma fonte única de verdade (``@register`` + índice gerado); entry points são só para
+    PT-BR: Os embutidos têm uma fonte única de verdade (``@register`` + índice gerado); entry points são apenas para
     pacotes externos.
     """
     from pathlib import Path

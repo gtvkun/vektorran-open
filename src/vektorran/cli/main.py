@@ -12,12 +12,12 @@ PT-BR: Interface de linha de comando ``vektor`` (typer + rich).
 
 Comandos: ``catalog``, ``show``, ``scenarios``, ``new``, ``test``, ``run``, ``compare``, ``sweep``, ``rl``,
 ``csi``, ``llm``, ``gui``, ``mcp``. O trabalho pesado fica em :mod:`vektorran.studies` (compartilhado com o
-servidor MCP); este módulo só interpreta argumentos e renderiza a saída. A ajuda dos comandos segue
+servidor MCP); este módulo interpreta apenas argumentos e renderiza a saída. A ajuda dos comandos segue
 ``VEKTORRAN_LANG`` (``pt`` mostra a parte PT-BR das docstrings).
 
 Cada grupo de comandos fica no seu módulo (``inspect_cmds``, ``study_cmds``, ``dev_cmds``, ``rl_cmds``,
-``csi_tools``, ``llm_cmds``, ``service_cmds``); os módulos pesados só são importados quando um comando roda, então o
-``vektor --help`` é rápido.
+``csi_tools``, ``llm_cmds``, ``service_cmds``); os módulos pesados são importados apenas quando um comando é executado,
+então o ``vektor --help`` é rápido.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ app = typer.Typer(
 def _root() -> None:
     """VektorRAN - open-source system-level simulator for 5G/6G RANs.
 
-    PT-BR: VektorRAN - simulador sistêmico de código aberto para RANs 5G/6G.
+    PT-BR: VektorRAN - simulador em nível de sistema de código aberto para RANs 5G/6G.
     """
     for stream in (sys.stdout, sys.stderr):  # never crash on a legacy (cp1252) Windows console
         # PT: nunca quebrar num console Windows legado (cp1252)

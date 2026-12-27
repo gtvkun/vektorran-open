@@ -45,7 +45,7 @@ As regras de mesclagem (veja `vektorran.core.config`) são:
 * Mapeamentos são mesclados chave a chave. Escalares e **listas são substituídos** por inteiro.
 * Quando uma seção de componente muda seu `name`, a seção é substituída *inteira*, então os
   parâmetros do `full_buffer` não vazam para o `ftp3`. Quando mantém o nome, só os parâmetros
-  dados mudam.
+  informados mudam.
 * `extends:` aceita um nome do catálogo, um caminho relativo ao arquivo atual ou uma lista
   (mesclada da esquerda para a direita). Os caminhos de `plugins:` são resolvidos em relação ao
   arquivo que os declara.
@@ -90,10 +90,10 @@ um artigo sempre pode ser rastreado até a cadeia exata de arquivos.
 
 !!! note "Os próprios cenários do catálogo são montados assim"
     `qos_mix`, `3gpp_uma_mimo`, `3gpp_uma_mobility`, `3gpp_umi`, ... todos usam
-    `extends: 3gpp_uma`. Rode `vektor scenarios` para ver a árvore e leia o YAML deles em
+    `extends: 3gpp_uma`. Execute `vektor scenarios` para ver a árvore e leia o YAML deles em
     `src/vektorran/catalog/` como exemplos adicionais.
 
 ## Próximos passos
 
-O [Tutorial 3](03-new-scheduler.md) adiciona um componente seu e o usa a partir de um cenário
+O [Tutorial 3](03-new-scheduler.pt.md) adiciona um componente seu e o usa a partir de um cenário
 por meio de `plugins:`.

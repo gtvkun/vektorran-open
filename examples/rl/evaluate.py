@@ -8,7 +8,7 @@ scheduler.
     python examples/rl/evaluate.py --dataset runs/pf_dataset --behavior proportional_fair
 
 PT-BR: Avalia uma política contra escalonadores clássicos com números aleatórios comuns e intervalos de confiança
-bootstrap pareados, grava um dataset offline e roda um ator ONNX exportado como escalonador. Uso: ver os
+bootstrap pareados, grava um conjunto de dados offline e executa um ator ONNX exportado como escalonador. Uso: ver os
 comandos acima.
 """
 

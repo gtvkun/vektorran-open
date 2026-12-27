@@ -25,12 +25,12 @@ Para a iteração ``i = 1..iterations``: 1. O LLM recebe o objetivo em linguagem
 ``CellSlot`` / do ambiente e (a partir de ``i = 2``) a melhor recompensa até agora com a sua *reflexão*; ele
 amostra ``samples`` classes candidatas de :class:`~vektorran.rl.extend.CellRewardTerm`. 2. Cada candidato passa
 pela verificação estática e pelos testes de contrato de recompensa no sandbox, e então é usado como a **única**
-recompensa de treino de uma execução curta do agente do scaffold (TorchDDPG ``custom`` por padrão, ou SB3) —
-treino e avaliação rodam dentro do sandbox em subprocesso (operação ``llm_reward``). 3. A aptidão é **fixada pelo
-humano**, não pelo candidato: o ganho relativo pareado ponderado da política treinada sobre o proportional fair
-nos KPIs alvo (sementes de avaliação disjuntas das de treino; o PF é avaliado neste processo). 4. A reflexão —
-aptidão, KPIs vs PF, estatísticas da recompensa no treino (por quarto) e a correlação entre a recompensa do
-episódio e cada KPI — é guardada e devolvida ao LLM.
+recompensa de treinamento de uma execução curta do agente do scaffold (TorchDDPG ``custom`` por padrão, ou SB3) —
+treinamento e avaliação são executados dentro do sandbox em subprocesso (operação ``llm_reward``). 3. A aptidão é
+**fixada pelo humano**, não pelo candidato: o ganho relativo pareado ponderado da política treinada sobre o proportional
+fair nos KPIs alvo (sementes de avaliação disjuntas das de treinamento; o PF é avaliado neste processo). 4. A reflexão —
+aptidão, KPIs vs PF, estatísticas da recompensa no treinamento (por quarto) e a correlação entre a recompensa do
+episódio e cada KPI — é guardada e retornada ao LLM.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ ALGOS = ("custom", "ddpg", "td3", "sac", "ppo")
 class RewardEvalConfig:
     """Short training + evaluation on which reward candidates are scored.
 
-    PT-BR: Treino + avaliação curtos em que as recompensas candidatas são pontuadas.
+    PT-BR: Treinamento + avaliação curtos em que as recompensas candidatas são pontuadas.
     """
 
     scenario: str = "drl_fullbuffer"
@@ -145,7 +145,7 @@ def _clean_train(raw: Any) -> dict[str, Any]:
 def reflection_text(score: float | None, metrics: Mapping[str, Any], train: Mapping[str, Any]) -> str:
     """The reward reflection fed back to the LLM (plain text; Eureka §3.3).
 
-    PT-BR: A reflexão da recompensa devolvida ao LLM (texto simples; Eureka §3.3).
+    PT-BR: A reflexão da recompensa retornada ao LLM (texto simples; Eureka §3.3).
     """
     lines = ["Reward reflection:"]
     if score is not None:
@@ -178,7 +178,7 @@ def reflection_text(score: float | None, metrics: Mapping[str, Any], train: Mapp
 class RewardEvaluator:
     """Validate a ``Reward`` candidate and score it by a short sandboxed training (see module docstring).
 
-    PT-BR: Valida um candidato ``Reward`` e o pontua por um treino curto no sandbox (ver a docstring do módulo).
+    PT-BR: Valida um candidato ``Reward`` e o pontua por um treinamento curto no sandbox (ver a docstring do módulo).
     """
 
     def __init__(self, cfg: RewardEvalConfig, workdir: str | Path, db: ProgramDB | None = None):
@@ -282,7 +282,7 @@ def design_reward(
 ) -> dict[str, Any]:
     """Run (or resume) the reward search in ``run_dir``; returns a summary dict.
 
-    PT-BR: Roda (ou retoma) a busca de recompensa em ``run_dir``; devolve um dict de resumo.
+    PT-BR: Executa (ou retoma) a busca de recompensa em ``run_dir``; retorna um dict de resumo.
     """
     say = progress or (lambda _m: None)
     budget = (budget or Budget()).start()

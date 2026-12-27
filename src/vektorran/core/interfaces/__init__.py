@@ -50,7 +50,7 @@ Convenções (obrigatórias para todo componente):
   ``[U,1]`` difundida para ``[U,B]``) — nunca escreva nas entradas.
 * As unidades ficam no sufixo do nome: ``_m`` metros, ``_s`` segundos, ``_hz`` hertz, ``_deg`` graus, ``_db``
   decibel, ``_dbm`` dBm, ``_lin`` razão de potência linear, ``_mw`` miliwatt, ``_bits`` bits, ``_bps`` bit/s.
-  **Volumes de dados são bits dentro do simulador** (specs escritas em bytes são convertidas na borda:
+  **Volumes de dados são bits dentro do simulador** (especificações escritas em bytes são convertidas na borda:
   ``bytes = bits / 8``).
 * Os ângulos seguem o GCS da TR 38.901 §7.1: azimute ``phi`` a partir de +x, sentido anti-horário; zênite
   ``theta`` a partir de +z (``theta = 90 - elevation``). Posições ``[x, y, z]`` em metros.
@@ -60,7 +60,7 @@ Convenções (obrigatórias para todo componente):
 
 Versionamento: :data:`INTERFACE_VERSION` segue versionamento semântico; adições incrementam a versão minor,
 mudanças incompatíveis a major. v1.5: contrato de :class:`Allocation` verificado pelo motor
-(``docs/INTERFACES.md``, "Mudanças na v1.5"). v1.6: campos de contexto só de UL agrupados em :class:`UlInfo`
+(``docs/INTERFACES.md``, "Mudanças na v1.5"). v1.6: campos de contexto exclusivos do UL agrupados em :class:`UlInfo`
 (``SlotContext.ul``); caminhos MIMO/UL movidos para ``phy.mimo_path`` / ``uplink.path`` ("Mudanças na v1.6").
 v1.7: as fichas de componente declaram ``interface_version`` e ``capabilities``; registry preguiçoso ("Mudanças na
 v1.7").

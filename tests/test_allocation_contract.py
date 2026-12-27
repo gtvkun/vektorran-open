@@ -81,7 +81,7 @@ def test_missing_modcod_is_unknown_not_mcs():
     )
     assert np.all(a.modcod == -1)
     # the old fallback (modcod = mcs) is wrong for every MCS table
-    # PT: o fallback antigo (modcod = mcs) é errado para toda tabela MCS
+    # PT: a alternativa antiga (modcod = mcs) é errado para toda tabela MCS
     for t in (1, 2, 3):
         assert not np.array_equal(MCS_TO_MODCOD[t][:2], [0, 9])
 
@@ -314,7 +314,7 @@ def test_scheduler_runs_are_unchanged_under_strict(sim):
 def test_shannon_la_minimal_unchanged():
     """``minimal`` (Shannon LA, mcs = -1, modcod -1 resolved by the abstraction) runs under strict.
 
-    PT-BR: ``minimal`` (LA Shannon, mcs = -1, modcod -1 resolvido pela abstração) roda sob strict.
+    PT-BR: ``minimal`` (LA Shannon, mcs = -1, modcod -1 resolvido pela abstração) é executado sob strict.
     """
     s = Simulator("minimal", overrides={"simulation.n_slots": 5})
     for _ in range(5):

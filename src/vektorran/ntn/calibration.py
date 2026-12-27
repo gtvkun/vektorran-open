@@ -15,10 +15,10 @@ through :class:`~vektorran.core.engine.Simulator` (only the reset is needed: no 
 and returns the samples and their percentiles. Reuse 3 (and 4) is evaluated on the same drop by
 keeping only the interferers of the serving beam's colour (:func:`~vektorran.ntn.deployment.beam_colors`).
 
-PT-BR: Calibração sistêmica NTN reduzida (TR 38.821 V16.2.0 §6.1.1).
+PT-BR: Calibração em nível de sistema NTN reduzida (TR 38.821 V16.2.0 §6.1.1).
 
-A calibração de downlink da TR 38.821 §6.1.1 compara, entre empresas, as CDFs da **perda de acoplamento** (perda
-de percurso + sombreamento − ganhos de antena do feixe servidor) e da **SINR de
+A calibração de enlace de descida (DL) da TR 38.821 §6.1.1 compara, entre empresas, as CDFs da **perda de acoplamento**
+(perda de percurso + sombreamento − ganhos de antena do feixe servidor) e da **SINR de
 geometria** (SINR wideband a plena carga) de UEs distribuídos nos 19 feixes centrais "de métrica" de um satélite
 visto a 90° de elevação, com 2 anéis extras de feixes interferentes (61 feixes) para reúso de frequência 1 e 4
 anéis extras (127 feixes) para reúso 3 (Tabelas 6.1.1.1-4/-5; casos SC9/SC10 da Tabela 6.1.1.1-9 para LEO-600
@@ -27,9 +27,9 @@ perdas extras; UEs handheld, 10 por feixe de métrica.
 
 :func:`run` monta essa configuração com os componentes do catálogo (``deployment/ntn_beams``,
 ``antenna/ntn_satellite``, ``pathloss/ntn_38811``, ``los/ntn_38811`` com LOS forçado, sem sombreamento) através do
-:class:`~vektorran.core.engine.Simulator` (só o reset é necessário: nenhum slot é simulado) e devolve as amostras e
-os seus percentis. O reúso 3 (e 4) é avaliado no mesmo drop mantendo só os interferentes da cor do feixe servidor
-(:func:`~vektorran.ntn.deployment.beam_colors`).
+:class:`~vektorran.core.engine.Simulator` (apenas o reset é necessário: nenhum slot é simulado) e retorna as amostras e
+os seus percentis. O reúso 3 (e 4) é avaliado na mesma realização mantendo apenas os interferentes da cor do feixe
+servidor (:func:`~vektorran.ntn.deployment.beam_colors`).
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def calibration_scenario(
 ) -> dict[str, Any]:
     """Scenario dict of the TR 38.821 §6.1.1 downlink calibration (S-band, handheld, nadir).
 
-    PT-BR: Dicionário de cenário da calibração de downlink da TR 38.821 §6.1.1 (banda S, handheld, nadir).
+    PT-BR: Dicionário de cenário da calibração de DL da TR 38.821 §6.1.1 (banda S, handheld, nadir).
     """
     n_tiers = 4 if reuse == 1 else 6
     return {
@@ -101,7 +101,7 @@ def run(
 
     Returns ``{"coupling_loss_db": [N], "geometry_sinr_db": [N], "percentiles": {name: {p: value}}}``.
 
-    PT-BR: Amostras de perda de acoplamento e de SINR de geometria de ``n_drops`` drops. Devolve
+    PT-BR: Amostras de perda de acoplamento e de SINR de geometria de ``n_drops`` realizações. Retorna
     ``{"coupling_loss_db": [N], "geometry_sinr_db": [N], "percentiles": {nome: {p: valor}}}``.
     """
     from vektorran.core.engine import Simulator

@@ -16,7 +16,7 @@ PT-BR: Do texto do LLM a um arquivo de plugin verificado (``docs/specs/llm_desig
   pular duplicatas.
 * :func:`scheduler_plugin` / :func:`reward_plugin` — o candidato mais um wrapper fixo que o registra.
 * :func:`static_problems` — :func:`vektorran.mcp.sandbox.check_source` sobre o arquivo de plugin **inteiro**. O
-  plugin depois só é importado dentro de :func:`vektorran.mcp.sandbox.run_sandboxed`, nunca neste processo.
+  plugin depois é importado apenas dentro de :func:`vektorran.mcp.sandbox.run_sandboxed`, nunca neste processo.
 """
 
 from __future__ import annotations

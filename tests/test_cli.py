@@ -290,13 +290,21 @@ def test_gui_and_mcp_commands(monkeypatch):
     import types
 
     fake = types.ModuleType("vektorran.gui.app")
-    fake.serve = lambda port, show, workspace: calls.update(port=port, show=show, workspace=workspace)  # type: ignore[attr-defined]
+    fake.serve = lambda port, show, workspace, lang=None: calls.update(  # type: ignore[attr-defined]
+        port=port, show=show, workspace=workspace, lang=lang
+    )
     monkeypatch.setitem(sys.modules, "vektorran.gui.app", fake)
     monkeypatch.setattr(registry, "missing_extra", lambda extra: [])
     _ok(["gui", "--port", "5123", "--no-show"])
-    assert calls == {"port": 5123, "show": False, "workspace": None}
+    assert calls == {"port": 5123, "show": False, "workspace": None, "lang": None}
     _ok(["gui", "--no-show", "--workspace", "ws"])
     assert str(calls["workspace"]) == "ws"
+    _ok(["gui", "--no-show", "--lang", "pt-BR"])
+    assert calls["lang"] == "pt"
+    _ok(["gui", "--no-show", "--lang", "en"])
+    assert calls["lang"] == "en"
+    res = runner.invoke(app, ["gui", "--no-show", "--lang", "klingon"])
+    assert res.exit_code == 2 and "--lang" in res.output
     monkeypatch.setattr(registry, "missing_extra", lambda extra: ["panel"] if extra == "gui" else ["mcp"])
     res = runner.invoke(app, ["gui"])
     assert res.exit_code == 1 and "vektorran[gui]" in res.output

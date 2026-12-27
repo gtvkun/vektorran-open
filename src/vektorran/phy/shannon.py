@@ -16,9 +16,9 @@ PT-BR: Abstração e adaptação de enlace por Shannon truncado (componentes de 
   ``γ_eff = 2^{mean log2(1+γ)} - 1`` (média de informação mútua com a capacidade de entrada gaussiana como
   medida de informação).
 * Adaptação de enlace: ``TBS = ⌊N'_RE · N_RB · ν · (1-η) · min(log2(1+γ_eff·10^{(Δ_OLLA-Δ_bo)/10}), S_max)⌋``
-  com overhead η, back-off Δ_bo e eficiência espectral máxima S_max (limitante de Shannon atenuado e truncado,
+  com sobrecarga η, back-off Δ_bo e eficiência espectral máxima S_max (limitante de Shannon atenuado e truncado,
   Mogensen et al., IEEE VTC-Spring 2007, eq. (1)). O MCS não é usado (``mcs = modcod = -1``).
-* BLER: um TB falha só se o seu tamanho excede a capacidade de Shannon ``N_RE·ν·log2(1+γ_eff)`` da SINR
+* BLER: um TB falha apenas se o seu tamanho excede a capacidade de Shannon ``N_RE·ν·log2(1+γ_eff)`` da SINR
   efetiva *real* (outage, BLER ∈ {0,1}); sem curva de BLER.
 """
 
@@ -46,7 +46,7 @@ def capacity_mean_sinr(sinr_lin: np.ndarray, mask: np.ndarray) -> np.ndarray:
     [U,B] or [U,B,L] arrays (0 where nothing is masked). Only masked entries are evaluated.
 
     PT-BR: [U] SINR efetiva equivalente em capacidade (linear) sobre as entradas mascaradas de arrays [U,B] ou [U,B,L]
-    (0 onde nada está mascarado). Só as entradas mascaradas são avaliadas.
+    (0 onde nada está mascarado). Apenas as entradas mascaradas são avaliadas.
     """
     n_u = mask.shape[0]
     sb = np.broadcast_to(sinr_lin, mask.shape)

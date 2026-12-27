@@ -24,8 +24,8 @@ metric, with CI), ``summary.csv`` (mean and CI of every policy and metric), ``pe
 
 PT-BR: Avalia a *sua* política no protocolo de um benchmark contra todas as referências (ICs de
 95 % pareados). O benchmark fixa rede, tráfego, recompensa, episódio, sementes e referências.
-Você traz a política e, se ela usar, a sua observação e ação (do ``env.yaml`` do seu projeto ou
-do JSON ao lado de um ator ONNX). Tudo roda nas mesmas sementes de avaliação, então toda
+O usuário fornece a política e, se ela usar, a sua observação e ação (do ``env.yaml`` do seu projeto ou
+do JSON ao lado de um ator ONNX). Tudo é executado nas mesmas sementes de avaliação, então toda
 diferença é pareada. ``policy`` pode ser um checkpoint SB3 (``.zip``), um ator ONNX (``.onnx``),
 um objeto com ``predict``, uma função ``obs -> ação`` ou uma string ``"arquivo.py:nome"``. Os
 resultados das referências não dependem da sua política e ficam em cache por configuração do

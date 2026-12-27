@@ -1,6 +1,6 @@
 """Tests of the example plugin. Run after `pip install` of the package: pytest tests/
 
-PT-BR: Testes do plugin de exemplo. Rode após o `pip install` do pacote: pytest tests/
+PT-BR: Testes do plugin de exemplo. Execute após o `pip install` do pacote: pytest tests/
 """
 
 import numpy as np

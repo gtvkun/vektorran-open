@@ -29,11 +29,11 @@ PT-BR: Maquinaria comum dos componentes de desvanecimento baseados em raios (``c
 * Dois estados de coeficientes independentes construídos sob demanda: SISO (``channel``: um elemento na BS, um
   elemento no UE) e MIMO (``matrix``, interfaces v1.2: ``info.n_tx`` portas da BS na ordem de
   :class:`~vektorran.core.interfaces.PortLayout`, ``info.n_rx`` antenas do UE).
-* Normalização de antena ``mean`` (default): cada enlace é escalado para que sua potência incoerente de raios
+* Normalização de antena ``mean`` (padrão): cada enlace é escalado para que sua potência incoerente de raios
   Σ_r ‖c_r‖²_F seja igual a R·T (interfaces: ``E‖H_b‖²_F = R·T``, sem ganho de antena — o motor aplica
   ``links.antenna_gain_db``); padrões e polarização (XPR) moldam apenas a estrutura espacial, em frequência e
   Doppler. ``los``: divide pelo ganho de potência do elemento na direção LOS (mantém o ganho angular relativo ao
-  ganho da antena na direção LOS; p.ex. enlaces no lóbulo traseiro recebem mais do que o ganho de grande escala
+  ganho da antena na direção LOS; p.ex. enlaces no lóbulo traseiro recebem mais do que o ganho de larga escala
   prevê). ``none``: absoluto.
 
 As subclasses implementam :meth:`_rays` (determinístico nas chaves do enlace) e opcionalmente
@@ -190,7 +190,7 @@ class RayFadingBase(Component):
         self._t: float | None = None
         self._stale = np.zeros(0, dtype=np.int64)
 
-    # ------------------------------------------------------------------ subclass hooks / hooks das subclasses
+    # ------------------------------------------------------------------ subclass hooks / ganchos das subclasses
     def _rays(self, geo: LinkGeometry, t: float) -> RaySet:  # pragma: no cover - abstract
         raise NotImplementedError
 
@@ -204,7 +204,7 @@ class RayFadingBase(Component):
     def _signature(self, geo: LinkGeometry) -> np.ndarray:
         """Integer per link; a change rebuilds the link (default: LOS state).
 
-        PT-BR: Inteiro por enlace; uma mudança reconstrói o enlace (default: estado LOS).
+        PT-BR: Inteiro por enlace; uma mudança reconstrói o enlace (padrão: estado LOS).
         """
         return geo.los.astype(np.int64)
 
@@ -319,7 +319,7 @@ class RayFadingBase(Component):
     def _refresh(self, links: Any, t: float) -> bool:
         """(Re)select the detailed links if the large scale changed. True if anything changed.
 
-        PT-BR: (Re)seleciona os enlaces detalhados se a grande escala mudou. True se algo mudou.
+        PT-BR: (Re)seleciona os enlaces detalhados se a larga escala mudou. True se algo mudou.
         """
         n_c, n_u = np.shape(links.rx_rb_mw)
         version = getattr(links, "version", None)
@@ -500,7 +500,7 @@ class RayFadingBase(Component):
                 s.update_rows(rows, c, v, t, e)
         else:
             # velocity changes (mobility) only change the Doppler of the rays
-            # PT: mudanças de velocidade (mobilidade) só alteram o Doppler dos raios
+            # PT: mudanças de velocidade (mobilidade) alteram apenas o Doppler dos raios
             for m, s in self._states.items():
                 if s.size:
                     nu = self._doppler_rows(m, s)
@@ -547,7 +547,7 @@ class RayFadingBase(Component):
             or self._shape != tuple(np.shape(links.rx_rb_mw))
             # a large-scale or serving-cell change (handover) re-selects at once, so that the new serving link is
             # detailed
-            # PT: uma mudança de grande escala ou de célula servidora (handover) re-seleciona na hora, para que o
+            # PT: uma mudança de larga escala ou de célula servidora (handover) re-seleciona na hora, para que o
             # PT: novo enlace servidor seja detalhado
             or getattr(links, "version", None) != self._version
             or not same_serving(links, snap[1])
@@ -558,7 +558,7 @@ class RayFadingBase(Component):
     def _snap_serving(self, key: str, links: Any) -> None:
         """Remember the serving cells the output ``key`` was evaluated for (hold only).
 
-        PT-BR: Guarda as células servidoras para as quais a saída ``key`` foi avaliada (só com retenção).
+        PT-BR: Guarda as células servidoras para as quais a saída ``key`` foi avaliada (apenas com retenção).
         """
         if self.params.update_period_slots > 1:
             self._cache[key + "_serv"] = (0.0, serving_copy(links))

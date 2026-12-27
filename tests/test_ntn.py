@@ -371,7 +371,7 @@ def test_earth_moving_drift_and_wrap():
 def test_reduced_calibration_quick():
     """LEO-600 set-1 S-band, reuse 1, one drop (TR 38.821 §6.1.1, case SC9).
 
-    PT-BR: LEO-600 set-1 banda S, reúso 1, um drop (TR 38.821 §6.1.1, caso SC9).
+    PT-BR: LEO-600 set-1 banda S, reúso 1, uma realização (TR 38.821 §6.1.1, caso SC9).
     """
     r = calibration.run("leo600", "set1", reuse=1, n_drops=1)
     cl, sinr = r["percentiles"]["coupling_loss_db"], r["percentiles"]["geometry_sinr_db"]

@@ -11,17 +11,17 @@
   exported to ``<out>.onnx`` + ``<out>.json`` (ONNX Runtime) and GRUs also to ``<out>.npz``
   (NumPy inference, used by ``csi_predictor/nn``).
 
-PT-BR: Treino de preditores de CSI a partir de datasets ``vektorran-csi-v1`` (``csi_prediction.md`` §6).
+PT-BR: Treinamento de preditores de CSI a partir de conjuntos de dados ``vektorran-csi-v1`` (``csi_prediction.md`` §6).
 
-* :func:`build_pairs` — pares (histórico envelhecido → report fresco): os reports são reproduzidos na ordem de
-  entrega por um buffer de histórico simples e, depois de cada entrega, a janela dos últimos ``window`` reports de
-  todo UE que entregou é pareada com o report fresco ``h`` slots depois da sua medição (``h`` sorteado em
-  0..``h_max``). Univariado: uma amostra por coluna de feature. Guardado em cache ao lado do modelo
+* :func:`build_pairs` — pares (histórico envelhecido → relatório fresco): os relatórios são reproduzidos na ordem de
+  entrega por um buffer de histórico simples e, depois de cada entrega, a janela dos últimos ``window`` relatórios de
+  todo UE que entregou é pareada com o relatório fresco ``h`` slots depois da sua medição (``h`` sorteado em
+  0..``h_max``). Univariado: uma amostra por coluna de atributo. Guardado em cache ao lado do modelo
   (``<out>.pairs.npz``).
 * :func:`train_predictor` — ``arch`` = ``gru`` / ``lstm`` / ``transformer`` (PyTorch, extra ``ml``; no máximo
   ``threads`` threads de CPU, checkpoint a cada época em ``<out>.ckpt.pt``, retomado quando existe) ou ``ar`` (Yule–
-  Walker agregado, só NumPy). Os modelos neurais são exportados para ``<out>.onnx`` + ``<out>.json`` (ONNX Runtime) e
-  os GRUs também para ``<out>.npz`` (inferência NumPy, usada por ``csi_predictor/nn``).
+  Walker agregado, apenas NumPy). Os modelos neurais são exportados para ``<out>.onnx`` + ``<out>.json`` (ONNX Runtime)
+  e os GRUs também para ``<out>.npz`` (inferência NumPy, usada por ``csi_predictor/nn``).
 """
 
 from __future__ import annotations
@@ -97,7 +97,7 @@ def build_pairs(
 def fit_ar(runs: Sequence[CsiRun], order: int = 4, column: int = 0) -> list[float]:
     """Pooled Yule–Walker AR(p) coefficients of the report sequences (per UE, mean removed).
 
-    PT-BR: Coeficientes AR(p) de Yule–Walker agregados das sequências de reports (por UE, média removida).
+    PT-BR: Coeficientes AR(p) de Yule–Walker agregados das sequências de relatórios (por UE, média removida).
     """
     r = np.zeros(order + 1)
     n_tot = 0
@@ -176,7 +176,7 @@ def train_predictor(
     """Train a predictor and write it next to ``out`` (see module docstring); returns the
     metadata (paths, scales, validation loss / NMSE).
 
-    PT-BR: Treina um preditor e o grava ao lado de ``out`` (ver a docstring do módulo); devolve os metadados
+    PT-BR: Treina um preditor e o grava ao lado de ``out`` (ver a docstring do módulo); retorna os metadados
     (caminhos, escalas, perda / NMSE de validação).
     """
     log = progress or (lambda s: None)
@@ -237,7 +237,7 @@ def train_predictor(
     cfg = {"arch": arch, "window": window, "hidden": hidden, "layers": layers}
     if ckpt.exists():
         # tensors / plain values only: no pickle code execution on resume
-        # PT: só tensores / valores simples: sem execução de código pickle ao retomar
+        # PT: apenas tensores / valores simples: sem execução de código pickle ao retomar
         st = torch.load(ckpt, weights_only=True)
         if st.get("cfg") == cfg:
             model.load_state_dict(st["model"])

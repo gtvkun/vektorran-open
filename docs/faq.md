@@ -3,7 +3,7 @@
 ## General
 
 **What is VektorRAN for?**
-System-level simulation of multi-cell 5G/6G downlink networks. The focus is on
+System-level simulation of multi-cell 5G/6G networks (downlink and uplink). The focus is on
 radio-resource management, especially schedulers (classic, QoS-aware, optimization and
 deep-RL), together with the channel, PHY abstraction, traffic and mobility models that they
 need. It is not a link-level simulator: there is no waveform, coding or detection per
@@ -19,8 +19,10 @@ A 57-cell, 570-UE TR 38.901 UMa network with TDL fading, CQI/OLLA/HARQ and PF ru
 [benchmarks](benchmarks.md) and [performance tips](howto/performance.md).
 
 **Uplink? Sidelink? NTN?**
-Not yet. Version 0.1 simulates the downlink only. Contributions are welcome. The
-component/interface design ([Interfaces](INTERFACES.md)) is the place to start.
+Uplink (PUSCH with power control, SRS CSI, BSR/SR, UL HARQ, FDD and TDD) is supported: see
+[Tutorial 11](tutorials/11-uplink.md). NTN is supported: see [Tutorial 14](tutorials/14-ntn.md).
+Sidelink is not available yet. Contributions are welcome. The component/interface design
+([Interfaces](INTERFACES.md)) is the place to start.
 
 **Which Python versions?**
 3.10 and later. CI runs on Linux and Windows.

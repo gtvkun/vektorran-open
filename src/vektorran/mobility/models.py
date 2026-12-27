@@ -21,7 +21,7 @@ Note on the engine call order: ``init_velocity`` is called *after* ``bind`` and 
 
 PT-BR: Modelos de mobilidade: linear, random walk, random direction, Gauss-Markov (``docs/specs/mobility.md``).
 
-O movimento é só horizontal (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"): ``vel[:, 2] = 0`` e
+O movimento é apenas horizontal (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"): ``vel[:, 2] = 0`` e
 ``z`` nunca muda. Todos os modelos são vetorizados sobre os UEs.
 
 Fronteiras (§4.6), tiradas do :class:`~vektorran.core.interfaces.Layout` vinculado:
@@ -191,7 +191,7 @@ class _MobilityBase(Component):
     def mark_large_scale_updated(self, mask: Array) -> None:
         """Zero the distance counter of the UEs whose large scale was refreshed.
 
-        PT-BR: Zera o contador de distância dos UEs cuja grande escala foi atualizada.
+        PT-BR: Zera o contador de distância dos UEs cuja larga escala foi atualizada.
         """
         self.moved_since_ls[np.asarray(mask)] = 0.0
 

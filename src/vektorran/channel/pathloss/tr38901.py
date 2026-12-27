@@ -19,7 +19,7 @@ Units: distances in m, ``fc`` in GHz in the PL formulas and in Hz in the breakpo
 PT-BR: Modelos de perda de percurso da TR 38.901, Tabela 7.4.1-1 (``docs/specs/pathloss_los.md`` §4.1–4.6, 4.11).
 
 Unidades: distâncias em m, ``fc`` em GHz nas fórmulas de PL e em Hz nas distâncias de breakpoint
-(Tab. 7.4.1-1 notas 1, 5, 6). ``compute`` devolve ``PL_b + L_O2I`` (sombreamento excluído).
+(Tab. 7.4.1-1 notas 1, 5, 6). ``compute`` retorna ``PL_b + L_O2I`` (sombreamento excluído).
 
 * Distâncias abaixo de ``d2d_min_m`` são saturadas e d3D recalculada (§4.1, escolha de implementação); além da
   faixa de validade as fórmulas são extrapoladas.
@@ -28,7 +28,7 @@ Unidades: distâncias em m, ``fc`` em GHz nas fórmulas de PL e em Hz nas distâ
   co-localizados a compartilham); sem ``rng`` h_E = 1 m.
 * As partes aleatórias (h_E por (sítio, UE), O2I N(0, σ_P²) por UE) usam um RNG por hash sem estado indexado por
   (semente, sítio, índice global do UE) — ``ue_idx``/``cell_site`` das interfaces v1.1 — de modo que ficam
-  fixas quando a grande escala de um UE é recalculada (mobilidade, atualizações parciais). A semente é
+  fixas quando a larga escala de um UE é recalculada (mobilidade, atualizações parciais). A semente é
   sorteada uma vez do ``rng`` da primeira chamada.
 * ``tr38901`` despacha para o modelo de ``SystemInfo.scenario`` (ou do seu parâmetro ``scenario``).
 * NLOS = max(PL_LOS, PL'_NLOS) (as fórmulas NLOS "opcionais" são usadas como dadas).
@@ -348,9 +348,9 @@ class _Tr38901Pathloss(Component):
         the O2I penetration loss (σ_P = 4.4 / 6.5 dB low / high loss, Tab. 7.4.3-2; 5 dB in car) is drawn
         separately by ``o2i_loss_db``, so the total spread of an O2I link is √(σ_SF² + σ_P²).
 
-        PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp`` (default, o valor que os
-        kinds de sombreamento sorteiam; não InH), 7 dB para ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3 (só
-        UMa/UMi, os cenários dessa tabela)). É só o σ do sombreamento: a parte aleatória da perda de penetração O2I
+        PT-BR: σ_SF [C,U] (Tab. 7.4.1-1; UEs O2I: Tab. 7.5-6 se ``o2i_sigma_from_lsp`` (padrão, o valor que os
+        kinds de sombreamento sorteiam; não InH), 7 dB para ``o2i_model='tr36873'`` conforme a Tab. 7.4.3-3 (apenas
+        UMa/UMi, os cenários dessa tabela)). É apenas o σ do sombreamento: a parte aleatória da perda de penetração O2I
         (σ_P = 4,4 / 6,5 dB baixa / alta perda, Tab. 7.4.3-2; 5 dB em carro) é sorteada à parte por ``o2i_loss_db``,
         então o espalhamento total de um enlace O2I é √(σ_SF² + σ_P²).
         """
@@ -360,7 +360,7 @@ class _Tr38901Pathloss(Component):
         if indoor is not None:
             ind = np.asarray(indoor, dtype=bool)[None, :]
             # InH has no O2I state; the TR 36.873 option (Tab. 7.4.3-3) covers UMa/UMi only
-            # PT: o InH não tem estado O2I; a opção TR 36.873 (Tab. 7.4.3-3) cobre só UMa/UMi
+            # PT: o InH não tem estado O2I; a opção TR 36.873 (Tab. 7.4.3-3) cobre apenas UMa/UMi
             if self.sigma_o2i_db is not None:
                 if self.params.o2i_model == "tr36873" and self.allow_high_loss:
                     sig = np.where(ind, 7.0, sig)
@@ -514,7 +514,7 @@ class PathlossUmiOptional(PathlossUmi):
 class PathlossRma(_Tr38901Pathloss):
     """RMa pathloss (Tab. 7.4.1-1); only the low-loss O2I model applies (§7.4.3.1).
 
-    PT-BR: Perda de percurso RMa (Tab. 7.4.1-1); só o modelo O2I de baixa perda se aplica (§7.4.3.1).
+    PT-BR: Perda de percurso RMa (Tab. 7.4.1-1); apenas o modelo O2I de baixa perda se aplica (§7.4.3.1).
     """
 
     class Params(_PathlossParams):

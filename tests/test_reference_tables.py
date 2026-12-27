@@ -1,6 +1,6 @@
 """The reference CSVs in validation/reference/ agree with the constants used by the code.
 
-PT-BR: Os CSVs de referência em validation/reference/ batem com as constantes usadas pelo código.
+PT-BR: Os CSVs de referência em validation/reference/ correspondem às constantes usadas pelo código.
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def test_tr37910_oh1_gives_n_re_overhead():
     for r in rows:
         # the rounded value matches its expression / PT: o valor arredondado bate com a sua expressão
         assert re.fullmatch(r"[\d\s.*/+-]+", r["expression"]), r  # digits and operators only
-        # PT: só dígitos e operadores
+        # PT: apenas dígitos e operadores
         assert "**" not in r["expression"], r  # no power operator / PT: sem operador de potência
         expr = eval(r["expression"], {"__builtins__": {}}, {})
         assert float(r["re_per_prb_per_slot"]) == pytest.approx(expr, abs=0.005), r

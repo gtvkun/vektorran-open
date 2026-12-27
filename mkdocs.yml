@@ -29,7 +29,7 @@ plugins:
         - locale: pt
           name: Português (BR)
           build: true
-          site_description: Simulador sistêmico vetorizado e de código aberto para RANs 5G/6G
+          site_description: Simulador vetorizado e de código aberto, em nível de sistema, para RANs 5G/6G
           nav_translations:
             Home: Início
             Getting started: Primeiros passos
@@ -57,7 +57,7 @@ plugins:
             Plugin packages: Pacotes de plugin
             Reproducibility: Reprodutibilidade
             Performance: Desempenho
-            Speed for DRL training: Velocidade para treino de DRL
+            Speed for DRL training: Velocidade para treinamento de DRL
             Analyse results (xarray): Analisar resultados (xarray)
             MCP server: Servidor MCP
             Extending (catalog, inheritance, vektor new): Extensão (catálogo, herança, vektor new)

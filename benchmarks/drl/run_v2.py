@@ -49,7 +49,7 @@ BASELINES = ["round_robin", "proportional_fair", "max_ci", "mlwdf", "exp_rule", 
 #: PT-BR: Regras PF generalizadas fixas da varredura de calibração.
 GPF = {FB: ["gpf_b2", "gpf_b5"], MOB: ["gpf_b2", "gpf_b5"], MC: ["gpf_b2", "gpf_b5"]}
 #: Training demo (usage example and smoke test, not a result).
-#: PT-BR: Demonstração de treino (exemplo de uso e teste rápido, não é resultado).
+#: PT-BR: Demonstração de treinamento (exemplo de uso e teste rápido, não é resultado).
 DEMO = {"bench": FB, "algo": "td3", "steps": 3000, "eval_every": 1000, "seed": 0, "eval_seeds": 5}
 
 

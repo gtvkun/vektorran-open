@@ -31,7 +31,7 @@ Uma :class:`Decision` é produzida por célula agente por um componente de açã
 formas:
 
 * ``metric`` [n, B] ou [n, 1] para os UEs ``ues`` da célula (maior vence) — passadas de métrica;
-* ``owner`` [B] (id global do UE, ``-1`` = deixar vazio, ``-2`` = fallback: argmax de ``metric``) — atribuição
+* ``owner`` [B] (id global do UE, ``-1`` = deixar vazio, ``-2`` = alternativa: argmax de ``metric``) — atribuição
   explícita por RB (``rb_discrete``, ``softmax_share``);
 * ``rule`` — um componente escalonador cuja própria alocação é usada para aquela célula.
 
@@ -119,7 +119,7 @@ class Materializer(MetricScheduler):
     """MetricScheduler that allocates only the agent cells from :class:`Decision` objects
     (not registered: an internal tool of the RL environment and ``OnnxScheduler``).
 
-    PT-BR: MetricScheduler que aloca só as células agente a partir de objetos :class:`Decision` (não registrado:
+    PT-BR: MetricScheduler que aloca apenas as células agente a partir de objetos :class:`Decision` (não registrado:
     ferramenta interna do ambiente de RL e do ``OnnxScheduler``).
     """
 
@@ -174,7 +174,7 @@ class Materializer(MetricScheduler):
             if (elig & ue_m).any():
                 self._assign_new(ctx, owner, elig & ue_m, retx_mask, metric=m)
         # explicit per-RB decisions (+ fallback RBs by metric argmax, without trimming)
-        # PT: decisões explícitas por RB (+ RBs de fallback por argmax da métrica, sem corte)
+        # PT: decisões explícitas por RB (+ RBs alternativos por argmax da métrica, sem corte)
         exp = [d for d in own if d.owner is not None]
         if exp:
             fb = np.zeros((n_c, n_b), dtype=bool)

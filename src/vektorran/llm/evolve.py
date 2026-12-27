@@ -26,7 +26,7 @@ PT-BR: Evolução de métricas de escalonamento no estilo FunSearch: ``vektor ll
 (``llm_design.md`` §6). Referência: B. Romera-Paredes et al., Nature 625, 468–475, 2024.
 
 Laço (uma *proposta* = uma chamada ao LLM): 1. **Semente** — a geração 0 é o proportional fair escrito como um
-programa ``metric(v)`` (nota ≈ 0). 2. **Seleção** — os ``top_k`` melhores programas avaliados do banco viram os
+programa ``metric(v)`` (nota ≈ 0). 2. **Seleção** — os ``top_k`` melhores programas avaliados do banco se tornam os
 pais; com probabilidade ``crossover_rate`` (e ≥ 2 pais) o operador é ``crossover``, senão ``mutation``. 3.
 **Proposta** — um prompt "best-shot" (pais do pior ao melhor, com as notas) pede ao LLM um ``metric`` melhor; o
 bloco de código da resposta é extraído e deduplicado pelo hash da AST normalizada. 4. **Validação** — verificação
@@ -35,7 +35,7 @@ estática do plugin inteiro, depois os testes de contrato de escalonador no sand
 (embutido, calculado uma vez e guardado em cache), com as mesmas sementes (números aleatórios comuns). Nota =
 ``Σ_k w_k · média_sementes((c_k − pf_k) / |pf_k|)``: o ganho relativo pareado ponderado sobre o PF nos KPIs do
 objetivo; ICs bootstrap por KPI são guardados junto. 6. **Registro** — código, pais, operador, nota, métricas e o
-modelo vão para o :class:`~vektorran.llm.db.ProgramDB`; rodar o comando de novo na mesma pasta retoma.
+modelo vão para o :class:`~vektorran.llm.db.ProgramDB`; executar o comando de novo na mesma pasta retoma.
 
 O melhor programa é exportado com :func:`export_scheduler` como uma pasta de componente no estilo ``vektor new``
 (módulo + teste de contrato + cenário de exemplo).
@@ -85,7 +85,7 @@ Progress = Callable[[str], None]
 class SchedulerEvalConfig:
     """Short benchmark on which candidates are scored (part of the run's identity in the database).
 
-    PT-BR: Benchmark curto em que os candidatos são pontuados (parte da identidade da execução no banco).
+    PT-BR: Cenário de avaliação curto em que os candidatos são pontuados (parte da identidade da execução no banco).
     """
 
     scenario: str = "minimal"
@@ -146,7 +146,7 @@ def paired_score(
     Returns ``(score, metrics)`` with ``metrics = {"rel", "diff", "ci", "cand", "ref"}``; ``ci`` is the 95 %
     bootstrap CI of the mean relative gain of each KPI.
 
-    PT-BR: Ganho relativo pareado ponderado de ``cand`` sobre ``ref`` (listas por semente de cada KPI). Devolve
+    PT-BR: Ganho relativo pareado ponderado de ``cand`` sobre ``ref`` (listas por semente de cada KPI). Retorna
     ``(score, metrics)`` com ``metrics = {"rel", "diff", "ci", "cand", "ref"}``; ``ci`` é o IC bootstrap de 95 %
     da média do ganho relativo de cada KPI.
     """
@@ -184,8 +184,8 @@ class SchedulerEvaluator:
     ``db`` (optional) caches the PF summaries per job.
 
     PT-BR: Valida e pontua um programa ``metric(v)`` (verificação estática → contratos → execuções pareadas vs PF).
-    O código candidato só roda no sandbox em subprocesso; o PF roda neste processo (componente embutido). ``db``
-    (opcional) guarda em cache os resumos do PF por job.
+    O código candidato é executado apenas no sandbox em subprocesso; o PF é executado neste processo (componente
+    embutido). ``db`` (opcional) guarda em cache os resumos do PF por job.
     """
 
     def __init__(self, cfg: SchedulerEvalConfig, workdir: str | Path, db: ProgramDB | None = None):
@@ -302,7 +302,7 @@ def evolve_scheduler(
     Stops after ``generations × candidates_per_generation`` proposals in total, or earlier when the
     ``budget`` is exhausted (the summary's ``stopped`` says why).
 
-    PT-BR: Roda (ou retoma) a busca em ``run_dir``; devolve um dict de resumo (ver a docstring do módulo). Para
+    PT-BR: Executa (ou retoma) a busca em ``run_dir``; retorna um dict de resumo (ver a docstring do módulo). Para
     depois de ``generations × candidates_per_generation`` propostas no total, ou antes quando o ``budget`` acaba (o
     ``stopped`` do resumo diz por quê).
     """

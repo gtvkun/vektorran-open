@@ -29,7 +29,7 @@ Regras de consulta (robustas por construção — nunca NaN):
   último → 0, NaN interiores interpolados; depois forçadas a não crescentes e cortadas em [0, 1];
 * a interpolação é linear em γ_dB de log10(BLER) (com piso em 1e−12 — tomar log10(0) na borda da curva
   transformaria a interpolação em NaN); fora da grade o valor da borda é mantido (as curvas vão de BLER≈1 a
-  ≈0); resultados abaixo de ``zero_below`` (default 1e−5) viram 0;
+  ≈0); resultados abaixo de ``zero_below`` (padrão 1e−5) se tornam 0;
 * SINR NaN → BLER 1 (sem informação); tamanho do bloco: curva de referência com o maior N_RE ≤ o real
   (conservador), ou interpolação em log-N_RE (``size_interp``).
 """
@@ -231,8 +231,8 @@ class CurveSet:
         (Φ^{-1}(BLER), nearly linear for steep waterfall curves).
 
         PT-BR: BLER ∈ [0,1] (broadcasting sobre as três entradas; nunca NaN). ``interp``: domínio da interpolação linear
-        em SNR — ``log`` (log10 BLER, default da spec) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de cascata
-        íngremes).
+        em SNR — ``log`` (log10 BLER, padrão da especificação) ou ``probit`` (Φ^{-1}(BLER), quase linear para curvas de
+        cascata íngremes).
         """
         x = np.asarray(snr_db, dtype=np.float64)
         m0, n0 = np.asarray(modcod), np.asarray(n_re)

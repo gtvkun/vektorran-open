@@ -26,7 +26,7 @@ PT-BR: Informação mútua BICM de QAM quadrada (QPSK … 1024QAM) — tabelas e
 Definição (normativa no simulador): constelação X com |X| = 2^m, energia média unitária, rotulação Gray, ruído
 CN(0, 1/γ), conforme a fórmula acima (Caire, Taricco & Biglieri, IEEE Trans. IT 44(3), 1998). Para QAM
 quadrada com rotulação Gray separável em I/Q (os mapeamentos da TS 38.211 V17.4.0 §5.1.3–5.1.5 são Gray por
-eixo), cada bit depende só de uma dimensão real, então a esperança se reduz *exatamente* a um problema 1-D de
+eixo), cada bit depende apenas de uma dimensão real, então a esperança se reduz *exatamente* a um problema 1-D de
 √M-PAM (energia ½ por dimensão, variância do ruído 1/(2γ)), integrado aqui com quadratura de Gauss–Hermite
 (``N_GH`` nós, determinística).
 

@@ -18,7 +18,7 @@ Usage (the workbook is untrusted input: run with ``python -I``)::
 
 Only the standard library is used (minimal xlsx reader).
 
-PT-BR: Extrai a referência de calibração de grande escala da TR 38.901 §7.8.1 da 3GPP R1-165974.
+PT-BR: Extrai a referência de calibração de larga escala da TR 38.901 §7.8.1 da 3GPP R1-165974.
 
 Fonte (pública): 3GPP TSG RAN WG1 #85, R1-165974, Samsung, "E-mail discussion summary of the large scale
 calibration" (Nanjing, maio de 2016), anexo ``Phase1Calibration_v42_CMCC.xlsx``,
@@ -30,7 +30,7 @@ acoplamento), SINR de geometria com ruído branco (dB) e SIR de geometria (dB). 
 fc, métrica, percentil), a média entre empresas, o desvio-padrão (ddof=1), mín, máx e o número de empresas — a
 forma usada por ``scripts/calibrate.py`` e ``docs/specs/calibration.md`` (C-3).
 
-Uso: ver o comando acima (a planilha é entrada não confiável: rode com ``python -I``). Só a biblioteca padrão é
+Uso: ver o comando acima (a planilha é entrada não confiável: execute com ``python -I``). Apenas a biblioteca padrão é
 usada (leitor xlsx mínimo).
 """
 

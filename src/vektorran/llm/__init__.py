@@ -22,7 +22,7 @@ PT-BR: Laços de projeto assistidos por LLM (``docs/specs/llm_design.md``; CLI `
   importar).
 * :mod:`vektorran.llm.db` — banco SQLite de programas, notas e linhagem (retomada, exportação).
 
-Código gerado nunca é importado no processo chamador: ele só roda em :func:`vektorran.mcp.sandbox.run_sandboxed`
-(modelo de ameaça: ``docs/mcp.md#threat-model``). Importar este pacote é barato (sem SDK, sem simulador); os
-submódulos carregam o que precisam.
+Código gerado nunca é importado no processo chamador: ele é executado apenas em
+:func:`vektorran.mcp.sandbox.run_sandboxed` (modelo de ameaça: ``docs/mcp.md#threat-model``). Importar este pacote é
+barato (sem SDK, sem simulador); os submódulos carregam o que precisam.
 """

@@ -25,7 +25,7 @@ ambiente):
   restantes são preenchimento (``valid = False``). Quando um UE entra ou sai da célula, os UEs de índice maior
   andam uma posição.
 * ``"persistent"`` (:func:`cell_view` com ``prev``): um UE mantém sua posição enquanto estiver na célula; uma
-  posição liberada vira preenchimento e é reaproveitada pelo próximo UE que entrar (menor posição livre, novos UEs
+  posição liberada se torna preenchimento e é reaproveitada pelo próximo UE que entrar (menor posição livre, novos UEs
   pelo índice global). As posições válidas então não são necessariamente um prefixo.
 
 UEs além de ``U_max`` (``overflow``) não são visíveis ao agente e recebem a ação neutra do modo (ex.: PF para
@@ -134,7 +134,7 @@ def hold_view(view: CellView, serving_cell: np.ndarray) -> CellView:
 
     PT-BR: ``view`` (tomada quando a ação foi escolhida) reconferida com a associação atual. Usada enquanto uma ação é
     mantida por ``decision_period`` slots: a linha ``i`` da ação continua significando o UE ``view.ues[i]``
-    (identidade, não posição). Um UE que saiu da célula vira preenchimento (sua linha da ação é ignorada); um UE que
+    (identidade, não posição). Um UE que saiu da célula se torna preenchimento (sua linha da ação é ignorada); um UE que
     entrou na célula depois da decisão vai para ``overflow`` (ação neutra, como qualquer UE além de ``U_max``) até a
     próxima decisão lhe dar uma posição.
     """

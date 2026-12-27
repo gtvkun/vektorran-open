@@ -12,7 +12,7 @@ Um arquivo por execução (``<run>/programs.sqlite``). Todo candidato é guardad
 verificação estática, com falha no sandbox ou duplicado — com o seu código, pais, operador (``seed``,
 ``mutation``, ``crossover``, ``sample``), nota, métricas e o modelo que o escreveu. Um laço iniciado de novo no
 mesmo arquivo retoma de onde parou (mesma configuração exigida). Nenhuma credencial é guardada: a coluna do LLM
-tem só ``provedor:modelo`` e uma ``base_url`` sanitizada.
+tem apenas ``provedor:modelo`` e uma ``base_url`` sanitizada.
 """
 
 from __future__ import annotations
@@ -149,7 +149,7 @@ class ProgramDB:
     def add_usage(self, usage: Mapping[str, Any]) -> dict[str, Any]:
         """Add one invocation's LLM usage to the cumulative totals; returns them.
 
-        PT-BR: Soma o uso de LLM de uma invocação aos totais acumulados; devolve-os.
+        PT-BR: Soma o uso de LLM de uma invocação aos totais acumulados; retorna-os.
         """
         tot = dict(self.get_meta("usage", {}) or {})
         for k in ("calls", "tokens"):
@@ -235,7 +235,7 @@ class ProgramDB:
     def top(self, k: int, kind: str | None = None) -> list[ProgramRecord]:
         """Best ``k`` evaluated programs (status ``ok``), highest score first.
 
-        PT-BR: Os ``k`` melhores programas avaliados (estado ``ok``), maior nota primeiro.
+        PT-BR: Os ``k`` melhores programas avaliados (estado ``ok``), maior pontuação primeiro.
         """
         where, args = "status = 'ok' AND score IS NOT NULL", []
         if kind:

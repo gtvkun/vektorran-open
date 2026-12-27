@@ -48,11 +48,11 @@ class CarrierAggregationMetric(Component):
     def reset(self, info: SystemInfo) -> None:
         """Clear the accumulators (the per-CC arrays are sized at the first report).
 
-        PT-BR: Zera os acumuladores (os arrays por CC são dimensionados no primeiro report).
+        PT-BR: Zera os acumuladores (os arrays por CC são dimensionados no primeiro relatório).
         """
         super().reset(info)
         self.n_slots = 0
-        self.bits: np.ndarray | None = None  # [K,U], sized at the first report / PT: dimensionado no primeiro report
+        self.bits: np.ndarray | None = None  # [K,U], sized at the first report / PT: dimensionado no primeiro relatório
         self.rb_used = np.zeros(0)
         self.rb_cap = np.zeros(0)
         self.n_new = np.zeros(0)
@@ -64,7 +64,7 @@ class CarrierAggregationMetric(Component):
         """Accumulate the served bits, RB use, new-TB NACKs and multi-CC scheduling of every CC report.
 
         PT-BR: Acumula os bits servidos, o uso de RB, os NACKs de TBs novos e o escalonamento em várias CCs de todo
-        report de CC.
+        relatório de CC.
         """
         reps = report.extra.get("cc_reports") or [report]
         k = len(reps)

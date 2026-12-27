@@ -9,14 +9,14 @@
 
 On a DL context (no ``phr_db`` / ``bsr_bits``) both columns are 0.
 
-PT-BR: Observação de uplink (kind ``observation``, ``docs/specs/uplink.md`` §9, ``rl.md`` §5).
+PT-BR: Observação de enlace de subida (UL, kind ``observation``, ``docs/specs/uplink.md`` §9, ``rl.md`` §5).
 
 ``ul_ue_features`` = as colunas de ``ue_features`` calculadas sobre o :class:`SlotContext` de UL (``link: ul``:
 estimativa de SINR baseada em SRS, buffer limitado por PHR, HARQ de UL) mais duas colunas de UL:
 
 * ``phr``: headroom de potência reportado de um PUSCH de 1 PRB, ``(PH + 32) / 70`` (faixa da TS 38.133
   −32..38 dB → [0, 1]);
-* ``bsr``: buffer do último BSR utilizável, ``log1p(bytes) / log1p(1e8)`` (report sem limite = 1).
+* ``bsr``: buffer do último BSR utilizável, ``log1p(bytes) / log1p(1e8)`` (relatório sem limite = 1).
 
 Num contexto de DL (sem ``phr_db`` / ``bsr_bits``) as duas colunas são 0.
 """

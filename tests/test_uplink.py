@@ -2,9 +2,9 @@
 accounting, BSR, MCS table 4, per-PRB UL SINR against a brute-force sum, config handling and
 the downlink-unchanged regression.
 
-PT-BR: Caminho de uplink (PUSCH), interfaces v1.4 (docs/specs/uplink.md): matemática do controle de potência,
-contabilidade de slots TDD, BSR, tabela MCS 4, SINR de UL por PRB contra uma soma por força bruta, tratamento da
-config e a regressão de downlink inalterado.
+PT-BR: Caminho de enlace de subida (UL, PUSCH), interfaces v1.4 (docs/specs/uplink.md): matemática do controle de
+potência, contabilidade de slots TDD, BSR, tabela MCS 4, SINR de UL por PRB contra uma soma por força bruta, tratamento
+da config e a regressão de enlace de descida (DL) inalterado.
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ def test_tdd_engine_blanks_the_other_link():
     """link: both + DDDSU: DL allocations only in D/S slots, UL only in U slots; the uplink metric
     counts 1 UL slot in 5.
 
-    PT-BR: link: both + DDDSU: alocações de DL só em slots D/S, de UL só em slots U; a métrica de uplink conta 1
+    PT-BR: link: both + DDDSU: alocações de DL apenas em slots D/S, de UL apenas em slots U; a métrica de UL conta 1
     slot UL em cada 5.
     """
     ov = {
@@ -132,7 +132,7 @@ def test_tdd_engine_blanks_the_other_link():
     dl_used, ul_used = np.array(dl_used), np.array(ul_used)
     u_slot = np.arange(20) % 5 == 4
     # the first DL CSI report rides on the PUCCH of the first U slot (slot 4): DL from slot 5 on
-    # PT: o primeiro report de CSI de DL vai no PUCCH do primeiro slot U (slot 4): DL a partir do slot 5
+    # PT: o primeiro relatório de CSI de DL vai no PUCCH do primeiro slot U (slot 4): DL a partir do slot 5
     after = np.arange(20) >= 5
     assert np.all(dl_used[u_slot] == 0) and np.all(dl_used[~u_slot & after] > 0)
     assert np.all(ul_used[~u_slot] == 0) and np.all(ul_used[u_slot][1:] > 0)
@@ -252,7 +252,7 @@ def test_phr_aware_cap_limits_prbs_of_power_limited_ues():
     allocations to a few PRBs per UE and spreads the PRBs over more UEs (spec §7.3).
 
     PT-BR: Com a PSD muito acima de P_CMAX todo UE tem m_max = 1 PRB: o limite de buffer ciente do PHR reduz as
-    alocações a poucos PRBs por UE e espalha os PRBs por mais UEs (spec §7.3).
+    alocações a poucos PRBs por UE e espalha os PRBs por mais UEs (especificação §7.3).
     """
     ov = {"uplink.power_control.params.p0_dbm": -20.0, "uplink.power_control.params.alpha": 1.0}
 
@@ -332,9 +332,9 @@ def test_dl_unchanged_regression(scenario):
     (Checked once against the pre-uplink engine as well; digests are not hard-coded because they
     depend on the platform's floating-point libraries.)
 
-    PT-BR: O DL é idêntico bit a bit com ou sem uma seção uplink (sem uso), e quando o UL roda junto em FDD
+    PT-BR: O DL é idêntico bit a bit com ou sem uma seção uplink (sem uso), e quando o UL é executado junto em FDD
     (``link: both``: streams de RNG e instâncias de componentes separados). (Também conferido uma vez contra o motor
-    anterior ao uplink; os digests não ficam fixos no código porque dependem das bibliotecas de ponto flutuante da
+    anterior ao UL; os digests não ficam fixos no código porque dependem das bibliotecas de ponto flutuante da
     plataforma.)
     """
     n = 30
@@ -371,7 +371,7 @@ def test_tdd_dl_csi_measured_in_dl_slots_reported_in_ul_slots():
     """DDDSU: no CSI-RS measurement in the U slot (the occasion moves to the next DL slot) and a
     report is usable from the first U slot ≥ t + delay (PUCCH).
 
-    PT-BR: DDDSU: nenhuma medição de CSI-RS no slot U (a ocasião vai para o próximo slot DL) e um report pode ser
+    PT-BR: DDDSU: nenhuma medição de CSI-RS no slot U (a ocasião vai para o próximo slot DL) e um relatório pode ser
     usado a partir do primeiro slot U ≥ t + atraso (PUCCH).
     """
     from vektorran.core.interfaces import SinrMeasurement
@@ -407,7 +407,7 @@ def test_tdd_dl_csi_measured_in_dl_slots_reported_in_ul_slots():
 def _record_dl_fading(sim):
     """Wrap the engine's fading instance to keep the DL realization of each slot (test only).
 
-    PT-BR: Envolve a instância de fading do motor para guardar a realização de DL de cada slot (só teste).
+    PT-BR: Envolve a instância de desvanecimento do motor para guardar a realização de DL de cada slot (apenas teste).
     """
     seen = []
     orig = sim.fading.channel

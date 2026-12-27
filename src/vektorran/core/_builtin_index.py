@@ -6,7 +6,7 @@ truth); do not edit. The registry uses it to import only the module of the compo
 PT-BR: Índice dos componentes embutidos: ``kind -> name -> "module:Class"`` e ``kind -> alias -> name``.
 
 GERADO por ``python scripts/gen_cards.py`` a partir dos decoradores ``@register`` (a fonte única de verdade); não
-edite. O registry o usa para importar só o módulo do componente pedido.
+edite. O registry o usa para importar apenas o módulo do componente pedido.
 """
 
 COMPONENTS: dict[str, dict[str, str]] = {

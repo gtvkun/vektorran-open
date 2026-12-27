@@ -12,17 +12,17 @@
 Between tabulated elevations the value is linearly interpolated (``interp="linear"``, default) or
 taken at the nearest tabulated elevation (``"nearest"``); elevations are clamped to [10°, 90°].
 
-PT-BR: Tabelas dependentes da elevação da 3GPP TR 38.811 V15.4.0 §6.6 (grande escala NTN).
+PT-BR: Tabelas dependentes da elevação da 3GPP TR 38.811 V15.4.0 §6.6 (larga escala NTN).
 
 * Probabilidade de LOS: Tabela 6.6.1-1 (urbano denso, urbano, suburbano/rural), elevações 10°…90°.
 * Sombreamento σ_SF (LOS, NLOS) e perda de clutter CL (NLOS) para as bandas S e Ka: Tabela 6.6.2-1 (urbano denso),
   Tabela 6.6.2-2 (urbano), Tabela 6.6.2-3 (suburbano e rural).
 * Absorção gasosa (atmosférica), §6.6.4: ``PL_g = A_zenith(f) / sin ε`` (válida para ε ≥ 10°).
   ``A_zenith`` é uma leitura linear por partes, grosseira, da atmosfera padrão da ITU-R P.676 (7,5 g/m³ de vapor
-  d'água), usada só quando nenhum valor é dado; abaixo de 6 GHz vale alguns centésimos de dB (a §6.6.4 permite
+  d'água), usada apenas quando nenhum valor é dado; abaixo de 6 GHz vale alguns centésimos de dB (a §6.6.4 permite
   desprezá-la abaixo de 10 GHz). Passe um valor explícito em estudos em que ela importe.
 
-Entre elevações tabeladas o valor é interpolado linearmente (``interp="linear"``, default) ou tomado na elevação
+Entre elevações tabeladas o valor é interpolado linearmente (``interp="linear"``, padrão) ou tomado na elevação
 tabelada mais próxima (``"nearest"``); as elevações são limitadas a [10°, 90°].
 """
 

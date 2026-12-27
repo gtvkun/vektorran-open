@@ -15,7 +15,7 @@ Verifica, num cenário pequeno:
 
 1. mesmo cenário + mesma semente -> resultados idênticos bit a bit;
 2. CRN: dois escalonadores com a mesma semente veem a mesma implantação e o mesmo canal (posições dos UEs e SINR
-   wideband idênticas no primeiro slot), então a diferença entre eles é do escalonador;
+   de banda larga idênticas no primeiro slot), então a diferença entre eles é do escalonador;
 3. uma execução pode ser reconstruída a partir do seu ``provenance.json`` salvo (a config resolvida é guardada).
 """
 

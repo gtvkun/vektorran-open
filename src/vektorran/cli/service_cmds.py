@@ -29,13 +29,22 @@ def gui_cmd(
         None, "--workspace", help="Folder for scenarios/results/components (default ./vektor_workspace)."
     ),
     allow_plugins: bool = AllowPluginsOpt,
+    lang: str = typer.Option(
+        None,
+        "--lang",
+        help="Interface language: en (default) or pt (pt-BR). Also $VEKTOR_LANG; ?lang= in the URL overrides it.",
+    ),
 ) -> None:
     """Start the graphical interface (needs the `gui` extra).
 
-    PT-BR: Inicia a interface gráfica (precisa do extra `gui`).
+    PT-BR: Inicia a interface gráfica (requer o extra `gui`).
     """
     from vektorran.core import registry
+    from vektorran.gui.i18n import normalize_lang
 
+    code = normalize_lang(lang)
+    if lang is not None and code is None:
+        raise _fail(f"unknown --lang {lang!r}: use en or pt (pt-BR)", 2)
     _allow_plugins(allow_plugins)
     miss = registry.missing_extra("gui")
     if miss:
@@ -46,7 +55,7 @@ def gui_cmd(
         from vektorran.gui.app import serve
     except ImportError as exc:
         raise _fail(f"the GUI is not available in this installation ({exc})", 1)
-    serve(port=port, show=show, workspace=workspace)
+    serve(port=port, show=show, workspace=workspace, lang=code)
 
 
 mcp_app = typer.Typer(help="Model Context Protocol server for LLM clients (needs the `mcp` extra).")
@@ -85,7 +94,7 @@ def mcp_serve(
 ) -> None:
     """Start the MCP server (stdio by default).
 
-    PT-BR: Inicia o servidor MCP (stdio por default).
+    PT-BR: Inicia o servidor MCP (stdio por padrão).
     """
     from vektorran.studies.names import did_you_mean
 

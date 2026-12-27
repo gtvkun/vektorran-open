@@ -6,7 +6,7 @@ minor release.
 
 PT-BR: Alias obsoleto de :mod:`vektorran.uplink.path` (interfaces v1.6, ``docs/ARCHITECTURE.md``).
 
-O caminho de uplink (PUSCH) é física e saiu do ``core``; importe-o de ``vektorran.uplink.path``. Este shim
+O caminho de enlace de subida (UL, PUSCH) é física e saiu do ``core``; importe-o de ``vektorran.uplink.path``. Este shim
 reexporta os nomes públicos e será removido numa versão minor futura.
 """
 

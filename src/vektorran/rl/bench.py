@@ -19,7 +19,7 @@ PT-BR: Suíte de benchmark de DRL (``catalog/bench/*.yaml``, ``docs/benchmark_dr
 Um cenário de benchmark traz, na sua seção ``rl:``, os padrões do ambiente (ação, observação, recompensa, células
 agente, duração do episódio) e um bloco ``benchmark:`` com o protocolo de avaliação: ``version``, ``env``
 (``gymnasium`` ou ``pettingzoo``), faixas inclusivas de sementes ``train_seeds`` / ``val_seeds`` / ``eval_seeds``
-(disjuntas), ``primary_metric``, ``metrics`` e ``baselines``. :func:`load_benchmark` o devolve como
+(disjuntas), ``primary_metric``, ``metrics`` e ``baselines``. :func:`load_benchmark` o retorna como
 :class:`BenchSpec`; :func:`make_env` monta o ambiente do protocolo. Exemplo: ver acima.
 """
 

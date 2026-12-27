@@ -14,7 +14,7 @@ Coupling SF with DS/AS (mandatory with ``fading/stochastic_38901``): the shadowi
 the fading component looks it up with :func:`find_generator` (same layout object, scenario and
 carrier) so that SF and the small-scale LSPs come from the *same* correlated vector.
 
-PT-BR: Parâmetros de grande escala correlacionados (TR 38.901 §7.5 passo 4) e o sombreamento ``lsp_coupled``.
+PT-BR: Parâmetros de larga escala correlacionados (TR 38.901 §7.5 passo 4) e o sombreamento ``lsp_coupled``.
 
 :class:`LspGenerator` produz, para um (sítio, estado, andar) e posições de UE, o vetor de normais padrão
 correlacionadas ``s̃ = L ξ(x)`` na ordem ``[SF, K, DS, ASD, ASA, ZSD, ZSA]`` (``shadowing.md`` §5.2): ``ξ_k``
@@ -73,7 +73,7 @@ class LspGenerator:
     PT-BR: Normais LSP correlacionadas por (sítio, estado, andar) — ver a docstring do módulo.
 
     ``state`` é um índice em ``("LOS", "NLOS", "O2I")``. ``bbox`` é a área coberta pelos campos em grade (método
-    ``circulant``/``auto``); o método default ``sos`` não precisa de grade.
+    ``circulant``/``auto``); o método padrão ``sos`` não precisa de grade.
     """
 
     def __init__(

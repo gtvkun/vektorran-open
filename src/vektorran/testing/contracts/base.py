@@ -94,7 +94,7 @@ def run_contracts(
 ) -> list[ContractResult]:
     """Run all contracts of ``kind`` on a registered name or a class.
 
-    PT-BR: Roda todos os contratos de ``kind`` sobre um nome registrado ou uma classe.
+    PT-BR: Executa todos os contratos de ``kind`` sobre um nome registrado ou uma classe.
     """
     cls = registry.get(kind, component) if isinstance(component, str) else component
     name = getattr(cls, "name", "") or cls.__name__
@@ -123,7 +123,7 @@ def assert_contracts(
 ) -> list[ContractResult]:
     """Run contracts and raise ``AssertionError`` listing every *required* failure.
 
-    PT-BR: Roda os contratos e levanta ``AssertionError`` listando toda falha *obrigatória*.
+    PT-BR: Executa os contratos e levanta ``AssertionError`` listando toda falha *obrigatória*.
     """
     res = run_contracts(kind, component, params)
     failed = [r for r in res if not r.passed and r.severity == "required"]

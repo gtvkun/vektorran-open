@@ -59,7 +59,7 @@ def test_tdl_hold_error_is_bounded(period: int):
     var = _kpis("drl_small", 200, {HOLD: period})
     assert var["mean_ue_tput_mbps"] == pytest.approx(ref["mean_ue_tput_mbps"], rel=0.05)
     assert abs(var["mean_wideband_sinr_db"] - ref["mean_wideband_sinr_db"]) < 1e-9  # large scale untouched
-    # PT: grande escala intocada
+    # PT: larga escala intocada
     assert abs(var["mean_effective_sinr_db"] - ref["mean_effective_sinr_db"]) < 0.5
 
 
@@ -86,7 +86,7 @@ def test_ray_hold_returns_cached_output():
 def test_rxpower_reuses_delta_for_same_fading_output():
     """Same fading output and large scale -> ``delta`` is reused, with the same SINR as a fresh build.
 
-    PT-BR: Mesma saída de desvanecimento e grande escala -> ``delta`` é reutilizado, com a mesma SINR de uma
+    PT-BR: Mesma saída de desvanecimento e larga escala -> ``delta`` é reutilizado, com a mesma SINR de uma
     construção nova.
     """
     sim = Simulator("drl_small")
@@ -222,13 +222,13 @@ def test_hold_keeps_serving_link_detailed_across_handover(fading: str, mimo: boo
         sim.step()
         versions.add(sim.links.version)
     assert len(versions) > 1  # the large scale / serving cells did change
-    # PT: a grande escala / células servidoras mudaram de fato
+    # PT: a larga escala / células servidoras mudaram de fato
 
 
 def test_hold_with_carrier_aggregation_keeps_large_scale():
     """Hold on a CA scenario: the run works and the wideband SINR (large scale) is unchanged.
 
-    PT-BR: Retenção num cenário com CA: a execução funciona e a SINR wideband (grande escala) não muda.
+    PT-BR: Retenção num cenário com CA: a execução funciona e a SINR de banda larga (larga escala) não muda.
     """
     ref = _kpis("3gpp_uma_ca", 8)
     var = _kpis("3gpp_uma_ca", 8, {HOLD: 4})

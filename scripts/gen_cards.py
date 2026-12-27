@@ -19,10 +19,10 @@ partir das fichas dos componentes e dos cenários embutidos, e a seção "Catalo
 marcadores ``# BEGIN catalog`` / ``# END catalog`` do mkdocs.yml). O índice é escrito primeiro: ele varre o pacote
 em busca dos decoradores ``@register`` (a fonte única de verdade dos componentes embutidos) e mapeia todo
 ``kind/name`` e alias para o seu ``module:Class``, que o registry usa para importar os componentes sob demanda.
-``--check`` só verifica se o índice está atualizado (código de saída 1 caso contrário) e não escreve nada.
+``--check`` verifica apenas se o índice está atualizado (código de saída 1 caso contrário) e não escreve nada.
 
 Cada página é escrita duas vezes: ``page.md`` (inglês, padrão) e ``page.pt.md`` (português do Brasil, para o
-mkdocs-static-i18n). Só títulos e rótulos são traduzidos; resumos, descrições e tabelas de parâmetros vêm do
+mkdocs-static-i18n). Apenas títulos e rótulos são traduzidos; resumos, descrições e tabelas de parâmetros vêm do
 código e são compartilhados.
 """
 
@@ -87,6 +87,10 @@ _L: dict[str, dict[str, str]] = {
         "`vektor run <nome> --show-config`.",
     },
     "card_head": {"en": "| kind | name | status | summary |", "pt": "| tipo | nome | status | resumo |"},
+    "index_note": {
+        "en": "",
+        "pt": "_As descrições dos componentes e cenários são extraídas do código e aparecem em inglês._",
+    },
     "shared_note": {
         "en": "",
         "pt": "_Resumos e tabelas de parâmetros são gerados do código-fonte e ficam em inglês; "
@@ -258,7 +262,7 @@ truth); do not edit. The registry uses it to import only the module of the compo
 PT-BR: Índice dos componentes embutidos: ``kind -> name -> "module:Class"`` e ``kind -> alias -> name``.
 
 GERADO por ``python scripts/gen_cards.py`` a partir dos decoradores ``@register`` (a fonte única de verdade); não
-edite. O registry o usa para importar só o módulo do componente pedido.
+edite. O registry o usa para importar apenas o módulo do componente pedido.
 """
 '''
 
@@ -320,6 +324,10 @@ def main() -> None:
         index = [
             f"# {_t('catalog', lang)}",
             "",
+        ]
+        if _t("index_note", lang):
+            index += [_t("index_note", lang), ""]
+        index += [
             f"## {_t('scenarios', lang)}",
             "",
             _t("scen_head", lang),

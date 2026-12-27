@@ -11,15 +11,15 @@ from the report delivered by ``csi/predictive`` (:class:`PredictedCsiReport`):
 Without a predictive CSI model the columns are neutral (reported = current CQI, Δ = 0.5,
 horizon = report age), so the same policy runs with or without prediction.
 
-PT-BR: Observação de RL com features de CSI prevista vs reportada (``docs/specs/csi_prediction.md`` §8).
+PT-BR: Observação de RL com atributos de CSI prevista vs reportada (``docs/specs/csi_prediction.md`` §8).
 
-``observation/ue_features_csi`` = ``observation/ue_features`` mais três colunas por UE tiradas do report entregue
-por ``csi/predictive`` (:class:`PredictedCsiReport`): ``cqi_reported`` (CQI wideband do report envelhecido / 15),
+``observation/ue_features_csi`` = ``observation/ue_features`` mais três colunas por UE tiradas do relatório entregue
+por ``csi/predictive`` (:class:`PredictedCsiReport`): ``cqi_reported`` (CQI wideband do relatório envelhecido / 15),
 ``cqi_pred_delta`` ((CQI wideband previsto − reportado), clip(Δ/8 + 0,5, 0, 1); 0,5 = o preditor concorda com o
-report) e ``pred_horizon`` (horizonte de predição clip(h / ``csi_age_ref_slots``, 0, 2) / 2).
+relatório) e ``pred_horizon`` (horizonte de predição clip(h / ``csi_age_ref_slots``, 0, 2) / 2).
 
-Sem um modelo de CSI preditivo as colunas são neutras (reportado = CQI atual, Δ = 0,5, horizonte = idade do report),
-então a mesma política roda com ou sem predição.
+Sem um modelo de CSI preditivo as colunas são neutras (reportado = CQI atual, Δ = 0,5, horizonte = idade do relatório),
+então a mesma política é executada com ou sem predição.
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def csi_prediction_columns(ctx: SlotContext, u: np.ndarray, age_ref_slots: float
 class UeFeaturesCsi(UeFeatures):
     """Per-UE features with CSI-prediction columns.
 
-    PT-BR: Features por UE com colunas de predição de CSI.
+    PT-BR: Atributos por UE com colunas de predição de CSI.
     """
 
     @property

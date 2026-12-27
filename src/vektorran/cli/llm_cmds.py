@@ -17,7 +17,7 @@ PT-BR: ``vektor llm``: laços de projeto assistidos por LLM (``docs/specs/llm_de
 
 ``--provider mock`` (padrão) é offline e determinístico; ``anthropic`` precisa do extra ``llm`` e de
 ``ANTHROPIC_API_KEY`` (ou de um perfil do ``ant auth login``); ``openai`` fala com qualquer servidor compatível
-com a OpenAI (``--base-url`` para Ollama / vLLM). O código gerado só roda no sandbox em subprocesso.
+com a OpenAI (``--base-url`` para Ollama / vLLM). O código gerado é executado apenas no sandbox em subprocesso.
 """
 
 from __future__ import annotations
@@ -200,7 +200,8 @@ def reward_cmd(
 ) -> None:
     """Design a DRL reward term with an LLM (Eureka-style): short sandboxed trainings, reflection.
 
-    PT-BR: Projeta um termo de recompensa DRL com um LLM (estilo Eureka): treinos curtos no sandbox, reflexão.
+    PT-BR: Projeta um termo de recompensa DRL com um LLM (estilo Eureka): execuções curtas de treinamento no sandbox,
+    reflexão.
     """
     from vektorran.core import registry
 

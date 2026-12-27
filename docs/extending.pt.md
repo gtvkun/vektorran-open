@@ -6,7 +6,7 @@ Todo modelo é um **componente**: uma classe que
 
 1. é subclasse de `vektorran.core.component.Component`;
 2. implementa o Protocol do seu **tipo** (kind) (`vektorran.core.interfaces`, veja
-   [INTERFACES.md](INTERFACES.md), que fixa os formatos de arrays `[C,U,B]` e as unidades);
+   [INTERFACES.md](INTERFACES.pt.md), que fixa os formatos de arrays `[C,U,B]` e as unidades);
 3. declara seus parâmetros em um modelo pydantic aninhado `Params`;
 4. é registrada com `@register(kind, name, summary=..., references=[...], ...)`, que anexa uma
    **ficha** (`ComponentCard`: nome, tipo, resumo, parâmetros, referências, status, versão,
@@ -60,11 +60,11 @@ class MaxCI(MetricScheduler):
 ```
 
 A classe base atende primeiro as retransmissões HARQ pendentes, depois executa o argmax
-vetorizado por célula e por RB sobre os UEs elegíveis (com dados, processo HARQ livre, fora de
-interrupção por handover), corta RBs além do buffer de cada UE (`buffer_aware`) e preenche
+vetorizado por célula e por RB sobre os UEs elegíveis (com dados, processo HARQ livre e sem
+interrupção por handover), descarta os RBs que excedem o buffer de cada UE (`buffer_aware`) e preenche
 MCS/TBS pela adaptação de enlace configurada. A vazão média `ctx.avg_tput_bps` é mantida pelo
-framework (`mac.tc_slots`). Use `post_allocate(ctx, alloc)` e `observe(report)` para estado
-extra. As assinaturas exatas de cada tipo estão em [INTERFACES.md](INTERFACES.md).
+arcabouço (`mac.tc_slots`). Use `post_allocate(ctx, alloc)` e `observe(report)` para manter
+estado adicional. As assinaturas exatas de cada tipo estão em [INTERFACES.md](INTERFACES.pt.md).
 
 ## `vektor new`
 
@@ -86,10 +86,10 @@ Depois, `pytest my_sched/`, `vektor run my_sched/example.yaml`,
 
 ## Testes de contrato
 
-`vektorran.testing.contracts` guarda invariantes por tipo (por exemplo, escalonador: no máximo
+`vektorran.testing.contracts` reúne invariantes por tipo (por exemplo, escalonador: no máximo
 um dono por RB e célula, RBs só para UEs daquela célula com dados, determinístico para uma
 semente; perda de percurso: formato correto, positiva, não decrescente com a distância).
-Rode-os com `vektor test <kind> <name>` ou no pytest:
+Execute-os com `vektor test <kind> <name>` ou no pytest:
 
 ```python
 from vektorran.testing import assert_contracts

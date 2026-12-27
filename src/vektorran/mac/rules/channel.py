@@ -7,7 +7,7 @@ Notation: r_{u,b} = estimated bits per RB per slot, R̄_u = framework EWMA throu
 PT-BR: Regras de canal / justiça (``docs/specs/schedulers.md`` §3): Max C/I, PF generalizado, gradiente α-fair e Blind
 Equal Throughput.
 
-Notação: r_{u,b} = bits estimados por RB por slot, R̄_u = vazão EWMA do framework (bits por slot), ε = ``eps``
+Notação: r_{u,b} = bits estimados por RB por slot, R̄_u = vazão EWMA do arcabouço (bits por slot), ε = ``eps``
 (evita divisão por zero).
 """
 
