@@ -17,6 +17,10 @@ measurements are derived from the accumulated fields by :func:`finalize`:
 :func:`synthetic_node` and :func:`synthetic_report` build stand-ins without a simulator (contract tests, unit tests
 of xApps).
 
+A collector with a ``scope`` (the cells of the subscribed E2 nodes, ``oran.node_scope: per_gnb``) accumulates the
+same global sample and masks it when a granularity period closes: the cells outside the scope and the UEs whose
+serving cell at the end of the period is outside it become NaN, with weight 0.
+
 PT-BR: Coleta de medidas no estilo KPM (``docs/specs/oran.md`` §3).
 
 :class:`KpmCollector` acumula as amostras por slot de :meth:`vektorran.oran.e2node.E2Node.sample` em períodos de
@@ -36,6 +40,10 @@ medidas são obtidas dos campos acumulados por :func:`finalize`:
 
 :func:`synthetic_node` e :func:`synthetic_report` constroem substitutos sem simulador (testes de contrato, testes
 unitários de xApps).
+
+Um coletor com ``scope`` (as células dos nós E2 assinados, ``oran.node_scope: per_gnb``) acumula a mesma amostra
+global e a mascara quando um período de granularidade se fecha: as células fora do escopo e os UEs cuja célula
+servidora ao fim do período está fora dele passam a valer NaN, com peso 0.
 """
 
 from __future__ import annotations
@@ -160,13 +168,28 @@ class KpmCollector:
     PT-BR: Acumula as amostras de uma assinatura e monta os seus relatórios (docstring do módulo).
     """
 
-    def __init__(self, sub: KpmSubscription, xapp: str, index: int, node: E2NodeInfo, start_slot: int = 0):
+    def __init__(
+        self,
+        sub: KpmSubscription,
+        xapp: str,
+        index: int,
+        node: E2NodeInfo,
+        start_slot: int = 0,
+        scope: tuple[int, ...] | None = None,
+    ):
         self.sub, self.xapp, self.index, self.node = sub, xapp, int(index), node
         self.window_start = int(start_slot)
         self._acc: dict[str, dict[str, np.ndarray]] | None = None
         self._n = 0
         self._bins: list[dict[str, dict[str, np.ndarray]]] = []
         self._wbins: list[dict[str, dict[str, np.ndarray]]] = []
+        #: Cells in scope (``None`` = every cell: no masking). / PT: Células no escopo (``None`` = todas: sem máscara).
+        self.scope = None if scope is None else tuple(int(c) for c in scope)
+        self._out: np.ndarray | None = None
+        if self.scope is not None:
+            self._out = np.ones(node.n_cells, dtype=bool)
+            self._out[list(self.scope)] = False
+        self._ue_masks: list[np.ndarray] = []
 
     def add(self, sample: dict[str, dict[str, np.ndarray]]) -> None:
         """Accumulate one slot.
@@ -189,11 +212,36 @@ class KpmCollector:
         self._n += 1
         if self._n == self.sub.granularity:
             node = self.node
-            self._bins.append(
-                {lv: finalize(lv, self._acc[lv], self._n, node.slot_duration_s, node.n_rb) for lv in self.sub.levels}
-            )
-            self._wbins.append({lv: ratio_weights(lv, self._acc[lv]) for lv in self.sub.levels})
+            vals = {lv: finalize(lv, self._acc[lv], self._n, node.slot_duration_s, node.n_rb) for lv in self.sub.levels}
+            wts = {lv: ratio_weights(lv, self._acc[lv]) for lv in self.sub.levels}
+            if self._out is not None:
+                self._mask(vals, wts)
+            self._bins.append(vals)
+            self._wbins.append(wts)
             self._acc, self._n = None, 0
+
+    def _mask(self, vals: dict[str, dict[str, np.ndarray]], wts: dict[str, dict[str, np.ndarray]]) -> None:
+        """Set the entries outside the scope to NaN (weights to 0) in one finalized granularity period.
+
+        PT-BR: Define como NaN (pesos como 0) as entradas fora do escopo num período de granularidade já finalizado.
+        """
+        out = self._out
+        assert out is not None
+        for lv in ("cell", "slice"):
+            if lv in vals:
+                for a in vals[lv].values():
+                    a[out] = np.nan
+                for a in wts[lv].values():
+                    a[out] = 0.0
+        if "ue" in vals:
+            serv = vals["ue"]["serving_cell"]
+            idx = np.clip(serv.astype(np.int64), 0, len(out) - 1)
+            ue_out = (serv < 0) | out[idx]
+            for a in vals["ue"].values():
+                a[ue_out] = np.nan
+            for a in wts["ue"].values():
+                a[ue_out] = 0.0
+            self._ue_masks.append(~ue_out)
 
     @property
     def ready(self) -> bool:
@@ -219,11 +267,18 @@ class KpmCollector:
             slot_duration_s=node.slot_duration_s,
             slice_names=node.slice_names,
         )
+        if self.scope is not None:
+            rep.node = sub.node
+            rep.cells = self.scope
+            if self._ue_masks:
+                rep.ue_mask = np.stack(self._ue_masks)
+        elif sub.node is not None:
+            rep.node = sub.node
         for lv in sub.levels:
             names = [k for k in self._bins[0][lv] if sub.wants(lv, k)]
             setattr(rep, lv, {k: np.stack([b[lv][k] for b in self._bins]) for k in names})
             rep.weights[lv] = {k: np.stack([b[lv][k] for b in self._wbins]) for k in self._wbins[0][lv] if k in names}
-        self._bins, self._wbins = [], []
+        self._bins, self._wbins, self._ue_masks = [], [], []
         self.window_start = int(slot_end) + 1
         return rep
 

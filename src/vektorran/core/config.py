@@ -857,12 +857,14 @@ class SlicingConfig(_Section):
 # PT: ---------------------------------------------------------- INÍCIO O-RAN (docs/specs/oran.md)
 class OranConfig(_Section):
     """O-RAN-style near-RT RIC section (``docs/specs/oran.md``): the xApps (kind ``xapp``) run by the in-process
-    RIC, the control delay and the policy for invalid controls. ``None`` (default) = no RIC: the engine runs
-    unchanged and ``vektorran.oran`` is not imported.
+    RIC, the control delay, the policy for invalid controls, the E2 node scope (one node for the RAN or one per
+    gNB) and the policy for conflicting controls. ``None`` (default) = no RIC: the engine runs unchanged and
+    ``vektorran.oran`` is not imported.
 
     PT-BR: Seção do RIC near-RT no estilo O-RAN (``docs/specs/oran.md``): os xApps (kind ``xapp``) executados pelo
-    RIC interno ao processo, o atraso de controle e a política para controles inválidos. ``None`` (padrão) = sem
-    RIC: o motor executa sem alterações e ``vektorran.oran`` não é importado.
+    RIC interno ao processo, o atraso de controle, a política para controles inválidos, o escopo dos nós E2 (um nó
+    para a RAN ou um por gNB) e a política para controles conflitantes. ``None`` (padrão) = sem RIC: o motor
+    executa sem alterações e ``vektorran.oran`` não é importado.
     """
 
     enabled: bool = Field(True, description="Run the RIC (false keeps the section but switches it off).")
@@ -876,6 +878,21 @@ class OranConfig(_Section):
         description=(
             "Control invalid at submission: raise ControlError, or drop it and log it in ric.rejected "
             "(a failure when it is applied is always dropped and logged)."
+        ),
+    )
+    node_scope: Literal["ran", "per_gnb"] = Field(
+        "ran",
+        description=(
+            "E2 nodes: one for the whole RAN (default), or one per gNB (site), with reports and controls "
+            "limited to the cells of the nodes an xApp subscribes to (xApp parameter nodes)."
+        ),
+    )
+    conflict: Literal["last_wins", "reject", "priority"] = Field(
+        "last_wins",
+        description=(
+            "Two xApps controlling the same target: the later control wins (default), it is rejected, or the "
+            "xApp with the higher priority parameter wins (ties are rejected). Every conflict is logged in "
+            "ric.conflicts."
         ),
     )
 

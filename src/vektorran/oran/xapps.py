@@ -83,6 +83,9 @@ class SliceDelayBalancer(XApp):
         self.shares = np.tile(self.initial, (node.n_cells, 1))
         self.budget = np.asarray(node.slice_delay_budget_s, dtype=float)
         self._changed: list[int] = []
+        # only the cells of the subscribed E2 node(s) (every cell by default)
+        # PT: só as células do(s) nó(s) E2 assinado(s) (todas por padrão)
+        self.cells = self.node.scope_cells
         return subs
 
     def on_report(self, report: KpmReport) -> None:
@@ -94,7 +97,7 @@ class SliceDelayBalancer(XApp):
             pressure = np.where(np.isfinite(self.budget)[None, :], delay / self.budget[None, :], 0.0)
         pressure = np.where(active, pressure, 0.0)
         self._changed = []
-        for c in range(self.shares.shape[0]):
+        for c in self.cells:
             sh, pr = self.shares[c], pressure[c]
             hot = int(np.argmax(pr))
             old = sh.copy()
@@ -150,10 +153,12 @@ class PfFairnessTuner(XApp):
     params: Params
 
     def start(self, node: E2NodeInfo) -> list[KpmSubscription]:
+        subs = super().start(node)
+        if not self.node.full_scope:
+            raise ValueError("xapp/pf_fairness_tuner changes a RAN-wide parameter: subscribe to every E2 node")
         ok = node.supports("scheduler_params") and all("beta" in s.params for s in node.schedulers.values())
         if not ok:
             raise ValueError("xapp/pf_fairness_tuner needs proportional-fair schedulers (parameter beta)")
-        subs = super().start(node)
         first = next(iter(node.schedulers.values()))
         self.beta = float(first.params["beta"])
         self._send = False
