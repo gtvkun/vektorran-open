@@ -9,6 +9,47 @@ are on the [GitHub releases](https://github.com/gtvkun/vektorran-open/releases) 
     versions. Check the [FAQ](faq.md) (items still to be confirmed against the standards) and
     the [validation report](validation.md) before you rely on a number.
 
+## 0.2.0 — 2026-12-27
+
+Second pre-alpha release: an O-RAN-style RIC, carrier aggregation, slicing, beam management,
+a cross-simulator comparison with 5G-LENA and a bilingual GUI.
+
+### What is new
+
+| area | highlights | read more |
+|---|---|---|
+| O-RAN-style RIC | package `vektorran.oran`: E2-inspired KPM reports and RC controls, near-RT RIC, rule-based and DRL xApps (Gymnasium `XAppEnv`), opt-in E2 node per gNB, conflict policies between xApps; available from the MCP server and the GUI | [O-RAN](specs/oran.md), [Tutorial 17](tutorials/17-oran-xapp.md) |
+| Carrier aggregation | up to 15 secondary component carriers in the downlink, each with its own pathloss, fading, CSI, OLLA, HARQ and scheduler | [Carrier aggregation](specs/carrier_aggregation.md) |
+| RAN slicing | S-NSSAI-like slices with PRB quotas and an inter-slice allocator kind | [Slicing](specs/slicing.md), [Tutorial 16](tutorials/16-slicing.md) |
+| Beam management | FR2 analog beamforming: SSB sweep, optional CSI-RS refinement, L1-RSRP reports, beam failure recovery and a `beam_scheduler` kind | [Beam management](specs/beam_management.md) |
+| Validation | TR 38.901 §7.8.2 against all 24 campaigns of 3GPP R1-165975, IMT-2020 downlink spectral efficiency, and a cross-simulator comparison with 5G-LENA (ns-3) on its DenseA scenario | [Validation](validation.md), [IMT-2020](imt2020.md), [5G-LENA](cross_sim_5glena.md) |
+| DRL speed | parallel training environments (`make_vec_env`, `--n-envs`), opt-in block fading, a faster default path with bit-identical results | [Performance](performance.md) |
+| GUI | English and Brazilian Portuguese (`vektor gui --lang pt`), an O-RAN card and the RIC log | [Getting started](getting-started.md) |
+| Standards | standards check of 83 items, 58 confirmed and 23 corrected | [Standards check](standards_check.md) |
+
+### Behaviour changes
+
+* `pathloss` (TR 38.901 kinds): `o2i_sigma_from_lsp` now defaults to `true`.
+* The `bler` metric, reward and RL statistics count the transport blocks of every HARQ attempt.
+* The engine passes a copy of the traffic buffer in `SlotContext.buffer_bits` and in the slot report.
+* macOS is no longer supported or tested (Linux and Windows only).
+
+### Known issues
+
+* Carrier aggregation, slicing and beam management are downlink-only and cannot yet be combined
+  with one another.
+* 5G-LENA comparison: the medians agree within 0.3–0.4 dB, but 3.6–4.7 dB of the upper-tail gap is
+  still unexplained ([5G-LENA §6](cross_sim_5glena.md)).
+* The items of 0.1.0 that are still open are listed in the CHANGELOG.
+
+### Install
+
+```bash
+pip install "vektorran==0.2.0"
+```
+
+(or `pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open@v0.2.0"`)
+
 ## 0.1.0 — 2026-12-23
 
 First public release.

@@ -9,6 +9,48 @@ pacotes ficam na página de [releases do GitHub](https://github.com/gtvkun/vekto
     menores. Consulte o [FAQ](faq.pt.md) (itens ainda a confirmar com as normas) e o
     [relatório de validação](validation.pt.md) antes de confiar em um número.
 
+## 0.2.0 — 2026-12-27
+
+Segunda versão pré-alfa: um RIC no estilo O-RAN, agregação de portadoras, fatiamento,
+gerenciamento de feixes, uma comparação com a 5G-LENA e uma GUI bilíngue.
+
+### O que há de novo
+
+| área | destaques | para saber mais |
+|---|---|---|
+| RIC no estilo O-RAN | pacote `vektorran.oran`: relatórios KPM e controles RC inspirados na E2, RIC quase em tempo real, xApps por regras e por DRL (`XAppEnv` do Gymnasium), nó E2 por gNB opcional, políticas de conflito entre xApps; disponível no servidor MCP e na GUI | [O-RAN](specs/oran.pt.md), [Tutorial 17](tutorials/17-oran-xapp.pt.md) |
+| Agregação de portadoras | até 15 portadoras componentes secundárias no enlace de descida, cada uma com sua perda de percurso, desvanecimento, CSI, OLLA, HARQ e escalonador | [Agregação de portadoras](specs/carrier_aggregation.pt.md) |
+| Fatiamento da RAN | fatias no estilo S-NSSAI com cotas de PRB e um tipo de alocador entre fatias | [Fatiamento](specs/slicing.pt.md), [Tutorial 16](tutorials/16-slicing.pt.md) |
+| Gerenciamento de feixes | conformação analógica de feixes em FR2: varredura de SSB, refinamento opcional por CSI-RS, relatos de L1-RSRP, recuperação de falha de feixe e o tipo `beam_scheduler` | [Gerenciamento de feixes](specs/beam_management.pt.md) |
+| Validação | §7.8.2 do TR 38.901 contra as 24 campanhas do R1-165975 do 3GPP, eficiência espectral do IMT-2020 no enlace de descida e comparação com a 5G-LENA (ns-3) no cenário DenseA | [Validação](validation.pt.md), [IMT-2020](imt2020.pt.md), [5G-LENA](cross_sim_5glena.pt.md) |
+| Velocidade para DRL | ambientes de treinamento paralelos (`make_vec_env`, `--n-envs`), desvanecimento em blocos opcional e um caminho padrão mais rápido com resultados idênticos bit a bit | [Desempenho](performance.pt.md) |
+| GUI | inglês e português do Brasil (`vektor gui --lang pt`), um cartão de O-RAN e o registro do RIC | [Primeiros passos](getting-started.pt.md) |
+| Normas | verificação de 83 itens contra as normas, 58 confirmados e 23 corrigidos | [Verificação das normas](standards_check.pt.md) |
+
+### Mudanças de comportamento
+
+* `pathloss` (tipos do TR 38.901): `o2i_sigma_from_lsp` passa a ter padrão `true`.
+* A métrica `bler`, a recompensa `bler` e as estatísticas de RL contam os blocos de transporte de
+  todas as tentativas de HARQ.
+* O motor passa uma cópia do buffer de tráfego em `SlotContext.buffer_bits` e no relatório do slot.
+* O macOS deixa de ser suportado e testado (só Linux e Windows).
+
+### Problemas conhecidos
+
+* Agregação de portadoras, fatiamento e gerenciamento de feixes valem só para o enlace de descida e
+  ainda não podem ser combinados entre si.
+* Comparação com a 5G-LENA: as medianas concordam dentro de 0,3–0,4 dB, mas 3,6–4,7 dB da
+  diferença na cauda superior continuam sem explicação ([5G-LENA §6](cross_sim_5glena.pt.md)).
+* Os itens da 0.1.0 ainda em aberto estão listados no CHANGELOG.
+
+### Instalação
+
+```bash
+pip install "vektorran==0.2.0"
+```
+
+(ou `pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open@v0.2.0"`)
+
 ## 0.1.0 — 2026-12-23
 
 Primeira versão pública.

@@ -27,7 +27,7 @@ server. NumPy is the only heavy dependency.
 
 [Português (pt-BR)](https://github.com/gtvkun/vektorran-open/blob/main/README.pt-BR.md) · [Documentation](https://gtvkun.github.io/vektorran-open/) · [Tutorials](https://gtvkun.github.io/vektorran-open/tutorials/) · [Catalog](https://gtvkun.github.io/vektorran-open/catalog/) · [Glossary](https://gtvkun.github.io/vektorran-open/glossary/)
 
-> **Status: pre-alpha (0.1.0).** The APIs can still change. The large-scale channel
+> **Status: pre-alpha (0.2.0).** The APIs can still change. The large-scale channel
 > passes the TR 38.901 §7.8.1 calibration against 3GPP R1-165974 (9 of 9 campaigns). The
 > §7.8.2 full calibration against R1-165975 (UMa/UMi, 6 and 30 GHz) has been run: coupling
 > gain, SIR, ASD, ZSD and the singular-value metrics pass, and the remaining DS/ASA/ZSA gaps are
@@ -172,7 +172,7 @@ If you use VektorRAN in academic work, please cite it. The metadata is in
   title   = {VektorRAN: an open-source vectorized system-level simulator for 5G/6G RANs},
   author  = {Domingos, Gustavo and {The VektorRAN contributors}},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   doi     = {10.5281/zenodo.25565599},
   url     = {https://github.com/gtvkun/vektorran-open},
   license = {Apache-2.0}

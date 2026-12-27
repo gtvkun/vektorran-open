@@ -18,8 +18,8 @@ authors:
   - family-names: "Domingos"
     given-names: "Gustavo"
   - name: "The VektorRAN contributors"
-version: "0.1.0"
-date-released: "2026-12-23"
+version: "0.2.0"
+date-released: "2026-12-27"
 doi: "10.5281/zenodo.25565599"
 license: Apache-2.0
 repository-code: "https://github.com/gtvkun/vektorran-open"
