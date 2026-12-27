@@ -853,6 +853,33 @@ class SlicingConfig(_Section):
 # PT: ---------------------------------------------------------- FIM FATIAMENTO
 
 
+# ---------------------------------------------------------------- BEGIN O-RAN (docs/specs/oran.md)
+# PT: ---------------------------------------------------------- INÍCIO O-RAN (docs/specs/oran.md)
+class OranConfig(_Section):
+    """O-RAN-style near-RT RIC section (``docs/specs/oran.md``): the xApps (kind ``xapp``) run by the in-process
+    RIC, the control delay and the policy for invalid controls. ``None`` (default) = no RIC: the engine runs
+    unchanged and ``vektorran.oran`` is not imported.
+
+    PT-BR: Seção do RIC near-RT no estilo O-RAN (``docs/specs/oran.md``): os xApps (kind ``xapp``) executados pelo
+    RIC interno ao processo, o atraso de controle e a política para controles inválidos. ``None`` (padrão) = sem
+    RIC: o motor executa sem alterações e ``vektorran.oran`` não é importado.
+    """
+
+    enabled: bool = Field(True, description="Run the RIC (false keeps the section but switches it off).")
+    xapps: list[ComponentSpec] = Field(default_factory=list, description="xApps run by the RIC (kind xapp).")
+    control_delay_slots: int = Field(
+        0, ge=0, description="Slots between the end of a report window and the first slot a control acts on, minus 1."
+    )
+    near_rt_bounds: bool = Field(True, description="Require control periods within the near-RT range 10 ms to 1 s.")
+    on_invalid: Literal["raise", "drop"] = Field(
+        "raise", description="Invalid control: raise ControlError, or drop it and log it in ric.rejected."
+    )
+
+
+# ---------------------------------------------------------------- END O-RAN
+# PT: ---------------------------------------------------------- FIM O-RAN
+
+
 # ------------------------------------------------- BEGIN CA (docs/specs/carrier_aggregation.md)
 # PT: -------------------------------------------- INÍCIO CA (docs/specs/carrier_aggregation.md)
 #: Per-CC component choices that default to the PCell's (``phy.*``, ``mac.scheduler``, ``channel.fading``).
@@ -1052,6 +1079,13 @@ class ScenarioConfig(_Section):
         None, description="Carrier aggregation: secondary CCs and cross-CC policy (docs/specs/carrier_aggregation.md)."
     )
     # END CA / PT: FIM CA
+    # BEGIN O-RAN / PT: INÍCIO O-RAN
+    oran: OranConfig | None = Field(
+        None,
+        description="O-RAN-style near-RT RIC with xApps (docs/specs/oran.md).",
+        exclude_if=lambda v: v is None,
+    )
+    # END O-RAN / PT: FIM O-RAN
     rl: dict[str, Any] = Field(
         default_factory=dict,
         description=(
@@ -1099,6 +1133,9 @@ class ScenarioConfig(_Section):
                 raise ValueError("beam_management: not supported together with RAN slicing (slicing: / sliced)")
         if self.carriers is not None:  # CA: per-CC choices and numerology / PT: CA: escolhas por CC e numerologia
             self._resolve_carriers(self.carriers)
+        if self.oran is not None:  # O-RAN xApps / PT: xApps O-RAN
+            for i, spec in enumerate(self.oran.xapps):
+                _validate_spec(spec, "xapp", f"oran.xapps[{i}]")
         if self.channel.scenario is not None:
             from vektorran.core import scenarios as scn
 

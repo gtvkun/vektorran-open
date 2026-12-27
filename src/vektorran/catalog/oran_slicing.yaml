@@ -1,0 +1,13 @@
+# O-RAN-style near-RT RIC with an xApp (docs/specs/oran.md, tutorial 17-oran-xapp).
+# drl_slicing (eMBB FTP3 overload + URLLC 5 ms, slicing.allocator external) where the slice shares are set
+# by the rule-based xApp slice_delay_balancer: every 20 ms it reads a KPM-style slice report and, per cell,
+# moves 5 % of the PRB share towards the slice whose maximum HOL delay exceeds 80 % of its budget. Controls act
+# 2 slots after the end of the report window (control_delay_slots). E2-inspired, not O-RAN conformant.
+extends: drl_slicing
+name: oran_slicing
+description: Near-RT RIC with the slice_delay_balancer xApp (20 ms period, 2-slot control delay) on drl_slicing.
+oran:
+  control_delay_slots: 2
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20.0, step: 0.05, target: 0.8}

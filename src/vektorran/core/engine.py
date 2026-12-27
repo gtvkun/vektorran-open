@@ -363,6 +363,11 @@ class Simulator:
         # ``"clamp"`` corrige TBS/modcod, ``"off"`` = só verificações estruturais. Uma futura chave de config
         # ``simulation.validate_allocations`` é respeitada quando existir.
         self.allocation_check: str = str(getattr(self.config.simulation, "validate_allocations", None) or "strict")
+        #: O-RAN-style near-RT RIC (``docs/specs/oran.md``): built from the ``oran:`` section, or attached with
+        #: ``vektorran.oran.NearRtRic.attach``; ``None`` = no RIC (default path untouched).
+        # PT: RIC near-RT no estilo O-RAN (``docs/specs/oran.md``): construído a partir da seção ``oran:`` ou anexado
+        # com ``vektorran.oran.NearRtRic.attach``; ``None`` = sem RIC (caminho padrão intacto).
+        self.ric: Any = None
         self.reset(seed)
 
     # ================================================================== lifecycle / ciclo de vida
@@ -590,6 +595,15 @@ class Simulator:
                 ue_f += [f for f in CA_UE_FIELDS if f not in ue_f]
                 cell_f += [f for f in CA_CELL_FIELDS if f not in cell_f]
             self.recorder = ResultsRecorder(info, ue_f, cell_f, cfg.results.every)
+        # ---- BEGIN O-RAN (docs/specs/oran.md): optional near-RT RIC; ``None`` = default path untouched
+        # PT: ---- INÍCIO O-RAN (docs/specs/oran.md): RIC near-RT opcional; ``None`` = caminho padrão intacto
+        if self.ric is None and cfg.oran is not None and cfg.oran.enabled:
+            from vektorran.oran.ric import NearRtRic
+
+            self.ric = NearRtRic.from_config(self, cfg.oran)
+        if self.ric is not None:
+            self.ric.on_reset(self)
+        # ---- END O-RAN / PT: ---- FIM O-RAN
         for obs in self._observers:
             hook = getattr(obs, "on_reset", None)
             if hook is not None:
@@ -1079,6 +1093,8 @@ class Simulator:
             self.recorder.on_slot(report)
         for obs in self._observers:
             (obs.on_slot if hasattr(obs, "on_slot") else obs)(report)
+        if self.ric is not None:  # O-RAN: KPM collection, xApp period / PT: O-RAN: coleta KPM, período dos xApps
+            self.ric.on_slot(report, self._ctx)
 
         self._ctx = None
         self.slot += 1
