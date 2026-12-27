@@ -11,10 +11,10 @@ Calcular, para cada enlace (célula c, UE u):
 1. a probabilidade de LOS e o estado LOS/NLOS sorteado (`kind="los"`);
 2. a perda de percurso básica PL_b [dB] para os cenários UMa, UMi-Street Canyon, RMa, InH-Office (`kind="pathloss"`);
 3. a perda O2I (prédio ou carro) por UE;
-4. o desvio-padrão de shadow fading aplicável (consumido por `shadowing`).
+4. o desvio-padrão do sombreamento (shadow fading) aplicável (usado por `shadowing`).
 
-Fora do escopo: shadowing (ver `shadowing.md`), ganhos de antena (`antenna.md`), InF (pode ser adicionado depois
-seguindo o mesmo padrão), absorção de oxigênio (§7.6.1), bloqueio (§7.6.4).
+Fora do escopo: sombreamento (ver `shadowing.md`), ganhos de antena (`antenna.md`), InF (pode ser acrescentado posteriormente,
+seguindo a mesma estrutura), absorção de oxigênio (§7.6.1), bloqueio (§7.6.4).
 
 ## 2. Interface
 
@@ -23,12 +23,12 @@ seguindo o mesmo padrão), absorção de oxigênio (§7.6.1), bloqueio (§7.6.4)
 p_los(d2d_out[C,U], h_ut[U], **kw) -> prob[C,U]          # float64 em [0,1]
 sample(prob[C,U], rng, site_of_cell[C]) -> los[C,U]      # bool
 ```
-- `d2d_out`: distância 2D externa (= d2D para UEs outdoor; d2D − d2D-in para indoor), em m.
+- `d2d_out`: distância 2D externa (= d2D para UEs externos; d2D − d2D-in para internos), em m.
 - Sorteio (TR 38.901 §7.5 passo 2): "propagation conditions for different BS-UT links are uncorrelated" →
-  um U(0,1) por (sítio, UE); **células co-localizadas (mesmo sítio) compartilham o estado** (mesmo raio físico; decisão
+  uma U(0,1) por (sítio, UE); **células colocalizadas (mesmo sítio) compartilham o estado** (mesmo raio físico; decisão
   coerente com "LSPs for links from co-sited sectors to a UT are the same", §7.5 passo 4). `los = U < prob`.
-- Modo espacialmente consistente (§7.6.3.3): `U` vem de um campo uniforme correlacionado (gerado por `shadowing`,
-  método de `shadowing.md` §4, transformado por Φ(·) da normal), com distância de correlação da Tab. 7.6.3.1-2
+- Modo espacialmente consistente (§7.6.3.3): `U` provém de um campo uniforme correlacionado (gerado por `shadowing`,
+  pelo método de `shadowing.md` §4 e transformado pela Φ(·) da normal), com distância de correlação da Tab. 7.6.3.1-2
   (RMa 60 m, UMi 50 m, UMa 50 m, Indoor 10 m).
 
 ### 2.2 `kind = "pathloss"`
@@ -39,16 +39,16 @@ sigma_sf_db(d2d[C,U], los[C,U], indoor[U]) -> sigma[C,U]
 o2i_loss_db(fc_ghz, d2d_in[U], o2i_high_loss[U], in_car[U], indoor[U], rng) -> L_o2i[U]
 ```
 - `d2d`, `d3d`: distâncias totais (com wrap-around já aplicado — `deployment.md` §4.2), m.
-- `pl_db = PL_b + L_O2I` (o termo O2I por UE é somado a todas as células do UE). Shadowing NÃO incluso.
+- `pl_db = PL_b + L_O2I` (o termo O2I por UE é somado a todas as células do UE). Sombreamento NÃO incluído.
 - `rng` necessário apenas para UMa (sorteio de h_E por enlace) e para a parte aleatória da O2I.
 - Saídas float64, dB, positivas.
 
 Classes registradas: `uma`, `uma_optional`, `umi`, `umi_optional`, `rma`, `inh_office`, `inh_office_optional`,
-`free_space`. Cada uma com `ComponentCard` (faixas de validade abaixo).
+`free_space`. Cada uma tem um `ComponentCard` (faixas de validade abaixo).
 
 ## 3. Parâmetros
 
-| Parâmetro | Default | Faixa | Unidade | Fonte |
+| Parâmetro | Valor padrão | Faixa | Unidade | Fonte |
 |---|---|---|---|---|
 | `fc_ghz` | 3.5 | 0.5–100 (RMa: 0.5–30) | GHz | Tab. 7.4.1-1 nota 5 |
 | `h_bs` UMa / UMi / RMa / InH | 25 / 10 / 35 / 3 | UMa/UMi: — ; RMa 10–150 | m | Tab. 7.4.1-1, 7.2-1/2/3 |
@@ -65,8 +65,8 @@ Classes registradas: `uma`, `uma_optional`, `umi`, `umi_optional`, `rma`, `inh_o
 | `car_mu`, `car_sigma` | 9, 5 (opcional µ=20 vidro metalizado) | — | dB | §7.4.3.2 |
 | `use_optional_nlos` | false | bool | — | Tab. 7.4.1-1 ("Optional") |
 
-Convenções: na Tab. 7.4.1-1, **fc é em GHz** (normalizado por 1 GHz) e distâncias em m (nota 6); no breakpoint,
-**fc é em Hz** (notas 1 e 5). Implementação: `fc_hz = fc_ghz·1e9` só no breakpoint.
+Convenções: na Tab. 7.4.1-1, **fc é dado em GHz** (normalizado por 1 GHz) e as distâncias, em m (nota 6); no ponto de quebra (breakpoint),
+**fc é dado em Hz** (notas 1 e 5). Implementação: `fc_hz = fc_ghz·1e9` apenas no ponto de quebra.
 
 ## 4. Equações
 
@@ -74,14 +74,14 @@ Convenções: na Tab. 7.4.1-1, **fc é em GHz** (normalizado por 1 GHz) e distâ
 
 $$d_\text{3D} = \sqrt{d_\text{2D}^2 + (h_\text{BS}-h_\text{UT})^2} \tag{P-1}$$
 
-UE indoor: `d2D-out = d2D − d2D-in`, e PL_b é avaliado com `d3D-out + d3D-in` (eq. 7.4-2), que por (7.4-1) é igual a
-$\sqrt{(d_\text{2D-out}+d_\text{2D-in})^2 + (h_\text{BS}-h_\text{UT})^2} = d_\text{3D}$ total. Portanto PL_b usa o d3D
+UE interno: `d2D-out = d2D − d2D-in`, e PL_b é avaliado com `d3D-out + d3D-in` (eq. 7.4-2), que por (7.4-1) é igual a
+$\sqrt{(d_\text{2D-out}+d_\text{2D-in})^2 + (h_\text{BS}-h_\text{UT})^2} = d_\text{3D}$ total. Portanto, PL_b usa o d3D
 total e o d2D total; **a probabilidade de LOS usa d2D-out** (Tab. 7.4.2-1).
 
 Tratamento fora da faixa (decisão de implementação): `d2D ← max(d2D, d2d_min)` antes de qualquer cálculo
-(recalcular d3D); acima de `d2d_max`, extrapolar a fórmula e contar ocorrências num aviso único por drop.
+(recalcular d3D); acima de `d2d_max`, extrapolar a fórmula e contar as ocorrências em um aviso único por realização.
 
-### 4.2 Breakpoints
+### 4.2 Pontos de quebra (breakpoints)
 
 UMa/UMi (nota 1):
 $$d'_\text{BP} = \frac{4\,h'_\text{BS}\,h'_\text{UT}\,f_c}{c},\quad h'_\text{BS}=h_\text{BS}-h_E,\ h'_\text{UT}=h_\text{UT}-h_E \tag{P-2}$$
@@ -91,7 +91,7 @@ $$d_\text{BP} = \frac{2\pi\,h_\text{BS}\,h_\text{UT}\,f_c}{c} \tag{P-3}$$
 
 Altura efetiva do ambiente h_E:
 - UMi: h_E = 1.0 m.
-- UMa: h_E = 1 m com probabilidade $1/(1+C(d_\text{2D},h_\text{UT}))$; caso contrário h_E ~ uniforme discreta em
+- UMa: h_E = 1 m com probabilidade $1/(1+C(d_\text{2D},h_\text{UT}))$; caso contrário, h_E ~ uniforme discreta em
   {12, 15, …, h_UT − 1.5} m, com
 
 $$C(d_\text{2D},h_\text{UT}) = \begin{cases}0, & h_\text{UT} < 13\,\text{m}\\ \left(\frac{h_\text{UT}-13}{10}\right)^{1.5} g(d_\text{2D}), & 13 \le h_\text{UT} \le 23\,\text{m}\end{cases} \tag{P-4}$$
@@ -99,8 +99,8 @@ $$C(d_\text{2D},h_\text{UT}) = \begin{cases}0, & h_\text{UT} < 13\,\text{m}\\ \l
 $$g(d_\text{2D}) = \begin{cases}0, & d_\text{2D}\le 18\,\text{m}\\ \frac54\left(\frac{d_\text{2D}}{100}\right)^3 \exp\!\left(-\frac{d_\text{2D}}{150}\right), & d_\text{2D} > 18\,\text{m}\end{cases} \tag{P-5}$$
 
 h_E é sorteado **independentemente por enlace (sítio, UE)** (nota 1: "needs to be independently determined for every link
-between BS sites and UTs"); setores co-localizados usam o mesmo h_E. Se o conjunto {12, 15, …} ∩ (−∞, h_UT−1.5] for vazio,
-usar h_E = 1 (decisão). Com alturas discretas da `deployment` (1.5 + 3k), h_UT = 13.5 → {12}; 22.5 → {12,15,18,21}.
+between BS sites and UTs"); setores colocalizados usam o mesmo h_E. Se o conjunto {12, 15, …} ∩ (−∞, h_UT−1.5] for vazio,
+usa-se h_E = 1 (decisão de implementação). Com alturas discretas da `deployment` (1.5 + 3k), h_UT = 13.5 → {12}; 22.5 → {12,15,18,21}.
 
 ### 4.3 UMa (Tab. 7.4.1-1)
 
@@ -120,7 +120,7 @@ Opcional NLOS: $PL = 32.4 + 20\log_{10}(f_c) + 30\log_{10}(d_\text{3D})$, σ_SF 
 LOS:
 $$PL_1 = 32.4 + 21\log_{10}(d_\text{3D}) + 20\log_{10}(f_c) \tag{P-10}$$
 $$PL_2 = 32.4 + 40\log_{10}(d_\text{3D}) + 20\log_{10}(f_c) - 9.5\log_{10}\!\big((d'_\text{BP})^2 + (h_\text{BS}-h_\text{UT})^2\big) \tag{P-11}$$
-mesmo chaveamento em d'_BP que UMa; σ_SF = 4 dB.
+mesma comutação em d'_BP que na UMa; σ_SF = 4 dB.
 
 NLOS:
 $$PL'_\text{UMi-NLOS} = 35.3\log_{10}(d_\text{3D}) + 22.4 + 21.3\log_{10}(f_c) - 0.3\,(h_\text{UT}-1.5) \tag{P-12}$$
@@ -135,7 +135,7 @@ $$PL_1(d) = 20\log_{10}\!\left(\frac{40\pi\,d\,f_c}{3}\right) + \min(0.03h^{1.72
 $$PL_2 = PL_1(d_\text{BP}) + 40\log_{10}\!\left(\frac{d_\text{3D}}{d_\text{BP}}\right) \tag{P-15}$$
 $$PL_\text{RMa-LOS} = \begin{cases}PL_1(d_\text{3D}), & 10\,\text{m}\le d_\text{2D}\le d_\text{BP}, & \sigma_\text{SF}=4\\ PL_2, & d_\text{BP} < d_\text{2D}\le 10\,\text{km}, & \sigma_\text{SF}=6\end{cases}$$
 
-Decisão (conferida com a TR 38.901 V17.0.0 Tab. 7.4.1-1): em (P-15) a norma escreve PL1(d_BP) e d3D/d_BP; avaliamos PL1 com d = d_BP diretamente (leitura
+Decisão (conferida com a TR 38.901 V17.0.0 Tab. 7.4.1-1): em (P-15), a norma escreve PL1(d_BP) e d3D/d_BP; PL1 é avaliado diretamente com d = d_BP (leitura
 literal). A alternativa (PL1 em d3D correspondente a d2D = d_BP) difere < 0.01 dB nos casos de teste.
 
 NLOS, 10 m ≤ d2D ≤ 5 km:
@@ -149,7 +149,7 @@ $$PL'_\text{InH-NLOS} = 38.3\log_{10}(d_\text{3D}) + 17.30 + 24.9\log_{10}(f_c),
 
 Opcional NLOS: $PL = 32.4 + 20\log_{10}(f_c) + 31.9\log_{10}(d_\text{3D})$, σ_SF = 8.29 dB. (P-19)
 
-### 4.7 Espaço livre (referência, não-3GPP)
+### 4.7 Espaço livre (referência, não 3GPP)
 $$FSPL = 20\log_{10}\!\left(\frac{4\pi d_\text{3D} f_c}{c}\right) = 32.45 + 20\log_{10}(f_c[\text{GHz}]) + 20\log_{10}(d_\text{3D}[\text{m}]) \tag{P-20}$$
 
 ### 4.8 Probabilidade de LOS (Tab. 7.4.2-1)
@@ -170,8 +170,8 @@ $$Pr_\text{LOS} = \begin{cases}1, & d_\text{2D-in}\le 1.2\\ \exp\!\left(-\frac{d
 InH-Open office:
 $$Pr_\text{LOS} = \begin{cases}1, & d_\text{2D-in}\le 5\\ \exp\!\left(-\frac{d_\text{2D-in}-5}{70.8}\right), & 5 < d_\text{2D-in}\le 49\\ \exp\!\left(-\frac{d_\text{2D-in}-49}{211.7}\right)\cdot 0.54, & d_\text{2D-in} > 49\end{cases} \tag{P-25}$$
 
-(Para InH, "d2D-in" na Tab. 7.4.2-1 é a distância 2D BS-UT dentro do prédio, i.e. o d2D do enlace.)
-Nota da tabela: derivada para alturas de antena 3 m (indoor), 10 m (UMi), 25 m (UMa).
+(Para InH, "d2D-in" na Tab. 7.4.2-1 é a distância 2D BS-UT dentro do prédio, isto é, o d2D do enlace.)
+Nota da tabela: derivada para alturas de antena de 3 m (interno), 10 m (UMi) e 25 m (UMa).
 
 Soft LOS (opcional, §7.6.3.3, eq. 7.6-18/19): $LOS_\text{soft} = \frac12 + \frac1\pi\arctan\!\big(20\,(G + F(d))/\lambda\big)$,
 $F(d) = \sqrt2\,\mathrm{erf}^{-1}(2Pr_\text{LOS}(d)-1)$, G gaussiano espacialmente consistente — constantes conferidas
@@ -188,7 +188,7 @@ Materiais (Tab. 7.4.3-1, f em GHz):
 
 | Material | Perda [dB] |
 |---|---|
-| Vidro multi-camada padrão | L_glass = 2 + 0.2 f |
+| Vidro multicamada padrão | L_glass = 2 + 0.2 f |
 | Vidro IRR (metalizado) | L_IIRglass = 23 + 0.3 f |
 | Concreto | L_concrete = 5 + 4 f |
 | Madeira | L_wood = 4.85 + 0.12 f |
@@ -200,54 +200,54 @@ Modelos (Tab. 7.4.3-2), com PL_npi = 5 dB:
 | Low-loss | 5 − 10log10(0.3·10^(−L_glass/10) + 0.7·10^(−L_concrete/10)) | 0.5·d2D-in | 4.4 |
 | High-loss | 5 − 10log10(0.7·10^(−L_IIRglass/10) + 0.3·10^(−L_concrete/10)) | 0.5·d2D-in | 6.5 |
 
-- Aplicabilidade: low e high para UMa/UMi; só low-loss para RMa (§7.4.3.1).
+- Aplicabilidade: low-loss e high-loss para UMa/UMi; apenas low-loss para RMa (§7.4.3.1).
 - A O2I é gerada por UE ("UT-specifically") e **somada à realização de SF em dB** (§7.4.3.1).
 - Tab. 7.4.3-3 (compatibilidade TR 36.873, UMa/UMi, < 6 GHz, `o2i_model="tr36873"`): PL_tw = 20 dB, PL_in = 0.5·d2D-in
   (d2D-in ~ U(0,25) único), σ_P = 0 dB, e σ_SF = 7 dB substitui o valor da Tab. 7.4.1-1.
 
 ### 4.10 Perda O2I em carro (§7.4.3.2, eq. 7.4-4)
 $$PL = PL_b + \mathcal N(\mu, \sigma_P^2),\quad \mu = 9\ \text{dB},\ \sigma_P = 5\ \text{dB}\ (\mu=20\ \text{opcional, janelas metalizadas}) \tag{P-28}$$
-por UE; válido em 0.6–60 GHz.
+por UE; válida em 0.6–60 GHz.
 
 ### 4.11 Desvio-padrão de SF a reportar (`sigma_sf_db`)
 Tab. 7.4.1-1: UMa 4/6 (LOS/NLOS); UMi 4/7.82; RMa LOS 4 (d2D ≤ d_BP) ou 6 (d2D > d_BP), NLOS 8; InH 3/8.03;
-opcionais 7.8 (UMa), 8.2 (UMi), 8.29 (InH). Para UEs **O2I** em UMa/UMi, Tab. 7.5-6 dá σ_SF = 7 dB (coluna O2I) e
-RMa O2I 8 dB — usar estes para todo UE com `indoor=True` (exceto InH), tanto no modo só-grande-escala quanto com o
-modelo de fading estocástico.
+opcionais 7.8 (UMa), 8.2 (UMi), 8.29 (InH). Para UEs **O2I** em UMa/UMi, a Tab. 7.5-6 fornece σ_SF = 7 dB (coluna O2I) e,
+para RMa O2I, 8 dB — esses valores devem ser usados para todo UE com `indoor=True` (exceto InH), tanto no modo apenas de grande escala quanto com o
+modelo de desvanecimento estocástico.
 
-**Decisão (fecha o item 44 da [Conferência com as normas](../standards_check.md))**. A TR 38.901 V17.0.0 não tem
-σ_SF separado de "só larga escala" para enlaces O2I, então a questão é qual das suas duas tabelas vale. Raciocínio:
-(1) o §7.4.3.1 soma a perda de penetração O2I à perda de percurso externa básica PL_b e diz que a parte aleatória O2I
-é gerada por UT e somada à realização do SF — o SF continua um único termo log-normal por enlace, não existe um "SF do
-trecho externo" separado; (2) SF é um parâmetro de larga escala, e o único σ_SF que a TR dá para um enlace O2I é a
+**Decisão (fecha o item 44 da [Conferência com as normas](../standards_check.md))**. A TR 38.901 V17.0.0 não define um
+σ_SF separado "apenas de grande escala" para enlaces O2I; a questão, portanto, é qual das suas duas tabelas se aplica. Raciocínio:
+(1) o §7.4.3.1 soma a perda de penetração O2I à perda de percurso externa básica PL_b e estabelece que a parte aleatória O2I
+é gerada por UT e somada à realização do SF — o SF continua sendo um único termo log-normal por enlace, e não existe um "SF do
+trecho externo" separado; (2) o SF é um parâmetro de grande escala, e o único σ_SF que a TR dá para um enlace O2I é a
 coluna O2I da Tab. 7.5-6 (UMa/UMi 7 dB, RMa 8 dB); a Tab. 7.4.1-1 é indexada por LOS/NLOS de um UT externo e não tem
 entrada O2I; (3) a opção O2I compatível com a TR 36.873 (Tab. 7.4.3-3) substitui explicitamente o σ_SF da
-Tab. 7.4.1-1 por 7 dB para UTs O2I, ou seja, a própria TR nunca usa o σ LOS/NLOS externo para um UT indoor; (4) o
-gerador de fato já fazia isso: os kinds de sombreamento (`shadowing/spatial`, `shadowing/iid`) sorteiam UEs O2I com
-o σ da Tab. 7.5-6, e só o auxiliar de relatório `pathloss.sigma_sf_db` usava a Tab. 7.4.1-1 por padrão. Esse auxiliar
+Tab. 7.4.1-1 por 7 dB para UTs O2I, ou seja, a própria TR nunca usa o σ LOS/NLOS externo para um UT interno; (4) o
+gerador, na prática, já fazia isso: os kinds de sombreamento (`shadowing/spatial`, `shadowing/iid`) sorteiam UEs O2I com
+o σ da Tab. 7.5-6, e apenas a função auxiliar de relatório `pathloss.sigma_sf_db` usava a Tab. 7.4.1-1 por padrão. Essa função auxiliar
 agora usa por padrão o valor da Tab. 7.5-6 (`o2i_sigma_from_lsp: true`; `false` mantém o comportamento antigo). O
-motor não chama o auxiliar, então nenhum resultado de simulação muda. Os TDocs de calibração (R1-165974/-165975) não
-informam o valor usado por cada empresa, então as CDFs entre empresas não decidem além desta leitura da TR.
-σ_SF é só a parte de sombreamento: a parte aleatória da perda de penetração O2I (σ_P = 4,4 dB baixa perda, 6,5 dB alta
-perda, Tab. 7.4.3-2; 5 dB em carro, §7.4.3.2) é sorteada à parte por `o2i_loss_db`, então o espalhamento log-normal
+motor não chama essa função; portanto, nenhum resultado de simulação muda. Os TDocs de calibração (R1-165974/-165975) não
+informam o valor usado por cada empresa; assim, as CDFs das empresas não permitem ir além desta leitura da TR.
+σ_SF corresponde apenas ao sombreamento: a parte aleatória da perda de penetração O2I (σ_P = 4,4 dB baixa perda, 6,5 dB alta
+perda, Tab. 7.4.3-2; 5 dB em carro, §7.4.3.2) é sorteada separadamente por `o2i_loss_db`; assim, o espalhamento log-normal
 total de um enlace O2I é √(σ_SF² + σ_P²) (p.ex. UMa baixa perda √(7² + 4,4²) ≈ 8,3 dB). A opção `o2i_model: tr36873`
-(σ_SF = 7 dB, Tab. 7.4.3-3) vale só para UMa/UMi; para RMa e InH o auxiliar a ignora (RMa: Tab. 7.5-6, InH:
+(σ_SF = 7 dB, Tab. 7.4.3-3) vale apenas para UMa/UMi; para RMa e InH, a função auxiliar a ignora (RMa: Tab. 7.5-6, InH:
 Tab. 7.4.1-1).
 
 ## 5. Algoritmo
 
-1. `los` component: calcular `d2d_out = d2d − d2d_in·indoor`; `prob = p_los(d2d_out, h_ut)`; sortear por (sítio, UE).
+1. Componente `los`: calcular `d2d_out = d2d − d2d_in·indoor`; `prob = p_los(d2d_out, h_ut)`; sortear por (sítio, UE).
 2. `pathloss.compute`:
-   a. clamp de distâncias (§4.1);
-   b. (UMa) sortear h_E por (sítio, UE): `u ~ U(0,1)`; se `u < 1/(1+C)` → 1; senão escolha uniforme no conjunto;
-   c. breakpoint (P-2/P-3) vetorizado `[C,U]`;
+   a. limitação das distâncias (§4.1);
+   b. (UMa) sortear h_E por (sítio, UE): `u ~ U(0,1)`; se `u < 1/(1+C)` → 1; caso contrário, escolha uniforme no conjunto;
+   c. ponto de quebra (P-2/P-3) vetorizado `[C,U]`;
    d. PL_LOS em todos os enlaces; PL'_NLOS; `pl = where(los, PL_LOS, max(PL_LOS, PL'_NLOS))`;
-   e. somar `o2i_loss_db` (por UE, broadcast em C).
+   e. somar `o2i_loss_db` (por UE, replicado em C).
 3. Tudo vetorizado em `[C,U]` (sem laços Python).
 
 ## 6. Casos de teste numéricos
 
-Condições padrão: outdoor, h_E = 1 m (UMa) salvo indicação; d2D em m; valores em dB.
+Condições padrão: UE externo, h_E = 1 m (UMa), salvo indicação em contrário; d2D em m; valores em dB.
 
 ### 6.1 UMi-Street Canyon (h_BS = 10, h_UT = 1.5)
 
@@ -328,7 +328,7 @@ d_BP: 0.7 GHz → 769.69 m; 3.5 GHz → 3848.45 m.
 | 2000 | 105.42 | 128.07 | 113.02 | 142.05 |
 | 5000 | 121.33 | 143.44 | 125.97 | 157.42 |
 
-(Em d2D = 10 m, PL'_NLOS = 60.17 / 74.15 < PL_LOS → max devolve o LOS — testa o `max`.)
+(Em d2D = 10 m, PL'_NLOS = 60.17 / 74.15 < PL_LOS → max retorna o LOS — testa o `max`.)
 
 ### 6.5 InH-Office (d3D em m)
 
@@ -378,7 +378,7 @@ C'(16.5) = 0.20706; C'(22.5) = 0.92595.
 | 80 | 0.0336 | 0.4664 |
 | 100 | 0.0182 | 0.4244 |
 
-(Note a descontinuidade do open office em 49 m: 0.5372 → 0.54 — característica da norma, não bug.)
+(Observe a descontinuidade do open office em 49 m: 0.5372 → 0.54 — característica da norma, não um defeito.)
 
 Teste estatístico do sorteio: UMi, 10⁵ enlaces em d2D = 50 m → fração LOS = 0.5196 ± 0.005.
 
@@ -398,7 +398,7 @@ Exemplos: 3.5 GHz, low-loss, d2D-in = 5 m → PL_tw + PL_in = 15.198 dB (média)
 Estatística: 10⁵ UEs low-loss com d2D-in fixo = 0 → média 12.698 ± 0.03, desvio 4.4 ± 0.03. Carro: média 9.0 ± 0.04,
 desvio 5.0 ± 0.04. `tr36873`: PL_tw + PL_in com d2D-in ~ U(0,25) → média 26.25 dB, desvio 3.608 dB (= 0.5·25/√12).
 
-### 6.8 Propriedades (property-based)
+### 6.8 Propriedades (testes baseados em propriedades)
 - PL_NLOS ≥ PL_LOS sempre (por construção do max).
 - PL_LOS contínuo em d'_BP para UMa/UMi (|PL1 − PL2| < 0.01 dB em d2D = d'_BP; ex.: UMa 3.5 GHz → 99.35 dB,
   UMi 3.5 GHz → 92.06 dB, UMa 28 GHz → 137.27 dB, UMi 28 GHz → 129.07 dB) e estritamente crescente em d2D.
