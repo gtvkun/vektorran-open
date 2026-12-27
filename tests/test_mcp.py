@@ -283,6 +283,85 @@ def test_client_config():
     assert client_config(use_python=True)["mcpServers"]["vektorran"]["args"][:2] == ["-m", "vektorran"]
 
 
+# ---------------------------------------------------------------------------- O-RAN tools / ferramentas O-RAN
+BAL = {"name": "slice_delay_balancer", "params": {"period_ms": 10, "target": 0.3}}
+
+
+def test_oran_list_xapps_and_nodes(tools):
+    out = tools.list_xapps()
+    by = {x["name"]: x for x in out["xapps"]}
+    assert {"slice_delay_balancer", "pf_fairness_tuner"} <= set(by)
+    params = {p["name"] for p in by["pf_fairness_tuner"]["params"]}
+    assert {"period_ms", "nodes", "priority", "target_jain"} <= params
+    assert out["node_scopes"] == ["ran", "per_gnb"] and "priority" in out["conflict_policies"]
+    json.dumps(out)
+    nodes = tools.describe_e2_nodes("oran_slicing")
+    assert nodes["n_nodes"] == 7 and nodes["nodes"][0]["cells"] == [0, 1, 2]
+    assert set(nodes["ran_wide_controls"]) == {"scheduler_params", "slice_weight"}
+    assert "slice_quota" in nodes["nodes"][3]["controls"]
+    one = tools.describe_e2_nodes(yaml_text="extends: minimal\n", node_scope="ran")
+    assert one["n_nodes"] == 1 and one["nodes"][0]["n_cells"] == 21 and one["ran_wide_controls"] == []
+    assert tools.describe_e2_nodes("minimal", node_scope="per_cell")["error"]["code"] == "invalid_input"
+    assert tools.describe_e2_nodes("C:/x/y")["error"]["code"] == "invalid_input"
+
+
+def test_oran_run_returns_the_ric_log(tools):
+    out = tools.run_oran("oran_slicing", xapps=[BAL, BAL], conflict="reject", slots=100, seed=1, max_rows=3)
+    assert "error" not in out, out
+    c = out["ric"]["counts"]
+    assert c["reports"] == 10 and c["applied"] > 0 and c["conflicts"] > 0 and c["rejected"] == c["conflicts"]
+    assert out["ric"]["conflict_policy"] == "reject" and len(out["ric"]["applied"]) <= 3 and out["ric"]["truncated"]
+    row = out["ric"]["conflicts"][0]
+    assert row["resolution"] == "rejected" and row["targets"][0].startswith("slice_quota/cell")
+    assert out["ric"]["rejected"][0]["reason"].startswith("conflict with")
+    assert "mean_ue_tput_mbps" in out["summary"] and out["n_slots"] == 100
+    json.dumps(out)
+    # per-gNB split: no conflict, every node has its xApp / PT: sem conflito, cada nó tem o seu xApp
+    split = [{**BAL, "params": {**BAL["params"], "nodes": n}} for n in ([0, 1, 2], [3, 4, 5, 6])]
+    per = tools.run_oran("oran_slicing", xapps=split, node_scope="per_gnb", slots=60, seed=1)
+    assert per["ric"]["counts"]["conflicts"] == 0 and per["ric"]["node_scope"] == "per_gnb"
+    assert [x["scope"] for x in per["ric"]["xapps"]] == [[0, 1, 2], [3, 4, 5, 6]]
+    assert all(len(n["xapps"]) == 1 for n in per["nodes"])
+    # the scenario's own section is kept when no xApps are given / PT: a seção do cenário é mantida
+    own = tools.run_oran("oran_slicing", slots=40)
+    assert own["ric"]["xapps"][0]["name"].endswith("slice_delay_balancer")
+    # validation and budget errors / PT: erros de validação e de orçamento
+    base = tools.run_oran("minimal", slots=10)  # no xApps: a baseline run / PT: sem xApps: execução de referência
+    assert base["ric"]["counts"]["reports"] == 0 and base["ric"]["xapps"] == []
+    assert tools.run_oran("minimal", xapps=["no_such_xapp"], slots=10)["error"]["code"] == "invalid_input"
+    assert tools.run_oran("minimal", xapps=[{"name": BAL["name"], "code": "x"}])["error"]["code"] == "invalid_input"
+    assert tools.run_oran("minimal", xapps=["pf_fairness_tuner"] * 17)["error"]["code"] == "invalid_input"
+    assert tools.run_oran("minimal", xapps=["pf_fairness_tuner"], conflict="x")["error"]["code"] == "invalid_input"
+    assert tools.run_oran("minimal", xapps=["pf_fairness_tuner"], slots=10**9)["error"]["code"] == "budget_exceeded"
+    assert tools.run_oran("../secret", xapps=["pf_fairness_tuner"])["error"]["code"] == "invalid_input"
+    big = "extends: minimal\ndeployment: {params: {ue_per_cell: 500}}\n"
+    assert tools.run_oran(yaml_text=big, xapps=["pf_fairness_tuner"])["error"]["code"] == "budget_exceeded"
+    bad_scope = tools.run_oran(
+        "minimal", xapps=[{"name": "pf_fairness_tuner", "params": {"nodes": 0}}], node_scope="per_gnb", slots=10
+    )
+    assert bad_scope["error"]["code"] == "invalid_input" and "RAN-wide" in bad_scope["error"]["message"]
+
+
+def test_oran_tools_with_plugins_run_only_in_the_sandbox(tools, monkeypatch):
+    """A scenario with workspace plugins is sent to the sandbox op ``oran``, never run in the server.
+
+    PT-BR: Um cenário com plugins do workspace é enviado à operação ``oran`` do sandbox, nunca executado no servidor.
+    """
+    tools.scaffold_component("scheduler", "rr", "ws_rr_oran")
+    calls = []
+
+    def fake(op, timeout_s=None, **payload):
+        calls.append((op, payload))
+        return {"n_nodes": 1, "nodes": [], "ric": {"counts": {}}}
+
+    monkeypatch.setattr(tools, "_sandbox", fake)
+    monkeypatch.setattr(tools, "_oran_local", lambda payload: pytest.fail("ran in the server"))
+    y = "extends: minimal\nplugins: [ws_rr_oran]\nmac: {scheduler: ws_rr_oran}\n"
+    assert tools.describe_e2_nodes(yaml_text=y)["n_nodes"] == 1
+    assert calls[0][0] == "oran" and calls[0][1]["what"] == "nodes"
+    assert calls[0][1]["plugins"][0].endswith("ws_rr_oran.py")
+
+
 # ---------------------------------------------------------------------------- with the SDK
 mcp = pytest.importorskip("mcp")
 
@@ -294,6 +373,7 @@ def test_server_in_process(tools):
     listed = asyncio.run(srv.list_tools())
     names = {t.name for t in listed}
     assert {"list_catalog", "run_scenario", "compare", "sweep", "test_component", "validate_scenario"} <= names
+    assert {"list_xapps", "describe_e2_nodes", "run_oran"} <= names
     schema = next(t for t in listed if t.name == "sweep")
     sch = getattr(schema, "input_schema", None) or schema.inputSchema
     assert "grid" in sch["required"]  # M8: tool schemas come from the typed signatures

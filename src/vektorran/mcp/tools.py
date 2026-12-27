@@ -940,6 +940,130 @@ class VektorTools:
         ) + f"; status {current} -> {rep['suggested_status']} (never 'validated' automatically)"
         return _clean(rep)
 
+    # ================================================================ O-RAN / O-RAN
+    def _oran_cfg(self, payload: Mapping[str, Any]) -> ScenarioConfig:
+        """The scenario of ``payload`` with its overrides and ``oran`` fields applied (budget checked).
+
+        PT-BR: O cenário de ``payload`` com as suas substituições e os campos de ``oran`` aplicados (orçamento
+        verificado).
+        """
+        from vektorran.oran.service import oran_section
+
+        cfg = self._load_local(payload["raw"])
+        if payload.get("overrides"):
+            cfg = cfg.with_overrides(dict(payload["overrides"]))
+        oran = payload.get("oran")
+        if oran is not None:
+            cfg = cfg.with_overrides({"oran": oran_section(cfg, **oran)})
+        self._estimate({cfg.name: cfg}, 1, payload.get("slots"))
+        return cfg
+
+    def _oran_local(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """``describe_e2_nodes`` / ``run_oran`` in this process (or in the sandbox child, plugins already imported).
+
+        PT-BR: ``describe_e2_nodes`` / ``run_oran`` neste processo (ou no filho do sandbox, com os plugins já
+        importados).
+        """
+        from vektorran.oran.service import describe_nodes, run_with_ric
+
+        if payload.get("what") == "nodes":
+            return describe_nodes(self._oran_cfg(payload), str(payload.get("node_scope") or "per_gnb"))
+        cfg = self._oran_cfg(payload)
+        return run_with_ric(cfg, payload.get("slots"), payload.get("seed"), int(payload.get("max_rows") or 50))
+
+    def _oran(self, ref: Any, timeout_s: float, **payload: Any) -> dict[str, Any]:
+        payload["raw"] = ref if isinstance(ref, Mapping) else str(ref)
+        if _has_plugins(ref):  # workspace xApps / components: only in the sandbox / PT: só no sandbox
+            return self._sandbox("oran", timeout_s=timeout_s, plugins=list(ref["plugins"]), **payload)
+        return self._oran_local(payload)
+
+    @tool
+    def list_xapps(self) -> dict:
+        """Registered xApps (kind xapp) with their parameters, and the values of the oran: options.
+
+        PT-BR: xApps registrados (kind xapp) com os seus parâmetros, e os valores das opções de oran:.
+        """
+        from vektorran.oran.model import NODE_SCOPES
+        from vektorran.oran.ric import CONFLICT_POLICIES
+        from vektorran.oran.service import xapp_catalog
+
+        xs = xapp_catalog()
+        return {
+            "xapps": xs,
+            "count": len(xs),
+            "node_scopes": list(NODE_SCOPES),
+            "conflict_policies": list(CONFLICT_POLICIES),
+            "on_invalid": ["raise", "drop"],
+            "howto": "Give run_oran a list of {name, params}; with node_scope per_gnb the params `nodes` (an id or a "
+            "list of ids, see describe_e2_nodes) limit an xApp to some gNBs, and `priority` ranks xApps under "
+            "conflict: priority.",
+            "message": f"{len(xs)} xApp(s)",
+        }
+
+    @tool
+    def describe_e2_nodes(
+        self,
+        scenario: str | None = None,
+        yaml_text: str | None = None,
+        node_scope: str = "per_gnb",
+        overrides: dict[str, Any] | None = None,
+    ) -> dict:
+        """E2 nodes of a scenario for a node scope (ran | per_gnb): cells and accepted controls of each node.
+
+        PT-BR: Nós E2 de um cenário para um escopo de nós (ran | per_gnb): células e controles aceitos de cada nó.
+        """
+        ref = self._scenario_ref(scenario, yaml_text)
+        out = self._oran(ref, self.limits.test_timeout_s, what="nodes", node_scope=node_scope, overrides=overrides)
+        out["message"] = f"{out['n_nodes']} E2 node(s) with node_scope={node_scope}"
+        return _clean(out)
+
+    @tool
+    def run_oran(
+        self,
+        scenario: str | None = None,
+        yaml_text: str | None = None,
+        xapps: list[Any] | None = None,
+        node_scope: str | None = None,
+        conflict: str | None = None,
+        control_delay_slots: int | None = None,
+        on_invalid: str | None = "drop",
+        slots: int | None = None,
+        seed: int | None = None,
+        overrides: dict[str, Any] | None = None,
+        max_rows: int = 50,
+    ) -> dict:
+        """Run one seed of a scenario with an O-RAN-style RIC and return the summary metrics plus the RIC log
+        (counts and rows of applied, rejected and conflicting controls). Arguments left out keep the scenario's
+        oran: section.
+
+        PT-BR: Executa uma semente de um cenário com um RIC no estilo O-RAN e devolve as métricas de resumo mais o log
+        do RIC (contagens e linhas dos controles aplicados, rejeitados e conflitantes). Os argumentos omitidos
+        mantêm a seção oran: do cenário.
+        """
+        if not 0 <= int(max_rows) <= 1000:
+            raise ToolError("invalid_input", "max_rows must be in 0..1000")
+        if slots is not None and not 0 < int(slots) <= self.limits.max_slots_per_run:
+            raise ToolError("budget_exceeded", f"slots must be in 1..{self.limits.max_slots_per_run}")
+        ref = self._scenario_ref(scenario, yaml_text)
+        self._check_session()
+        oran = {
+            "xapps": xapps,
+            "node_scope": node_scope,
+            "conflict": conflict,
+            "control_delay_slots": control_delay_slots,
+            "on_invalid": on_invalid,
+        }
+        out = self._oran(
+            ref, self.limits.max_wait_s, oran=oran, slots=slots, seed=seed, overrides=overrides, max_rows=max_rows
+        )
+        self.jobs.cpu_used_s += float(out.get("wall_s", 0.0))
+        c = out["ric"]["counts"]
+        out["message"] = (
+            f"{out['n_slots']} slots: {c['reports']} reports, {c['applied']} controls applied, {c['rejected']} "
+            f"rejected, {c['conflicts']} conflicts ({out['ric']['conflict_policy']}, {out['ric']['node_scope']})"
+        )
+        return _clean(out)
+
     # ================================================================ misc / diversos
     @tool
     def get_limits(self) -> dict:
