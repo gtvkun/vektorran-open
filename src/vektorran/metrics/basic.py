@@ -154,7 +154,7 @@ class BlerMetric(Component):
 
     def on_slot(self, report: SlotReport) -> None:
         # carrier aggregation: one TB per UE and CC, counted on every CC report
-        # PT: agregação de portadoras: um TB por UE e CC, contado em todo report de CC
+        # PT: agregação de portadoras: um TB por UE e CC, contado em todo relatório de CC
         for rep in report.extra.get("cc_reports") or (report,):
             self._count(rep)
 
