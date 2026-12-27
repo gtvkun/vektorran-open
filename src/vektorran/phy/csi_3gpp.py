@@ -17,17 +17,17 @@
 PT-BR: CSI realista: CQI wideband/sub-banda por alvo de BLER, periodicidade, offset e atraso
 (``docs/specs/csi_harq_la.md`` §3, ``docs/specs/link_abstraction.md`` §7).
 
-* O UE u mede no slot t se ``(t − offset_u) mod period == 0``; o report pode ser usado no gNB a partir de
-  ``t + delay_slots``; vale o último report entregue. ``delay_slots = None`` (default) dá 4·2^μ slots = 4 ms,
-  o offset do recurso de referência de CSI n_CSI_ref da TS 38.214 V17.5.0 §5.2.2.5 (report periódico /
+* O UE u mede no slot t se ``(t − offset_u) mod period == 0``; o relatório pode ser usado no gNB a partir de
+  ``t + delay_slots``; vale o último relatório entregue. ``delay_slots = None`` (padrão) dá 4·2^μ slots = 4 ms,
+  o offset do recurso de referência de CSI n_CSI_ref da TS 38.214 V17.5.0 §5.2.2.5 (relatório periódico /
   semi-persistente, um recurso).
 * CQI wideband / por sub-banda = maior CQI cujo modcod tem BLER ≤ alvo no recurso de referência de CSI (ESM
   sobre os RBs da banda, curvas AWGN da abstração de enlace).
 * O CQI de sub-banda é enviado como o diferencial de 2 bits da TS 38.214 Tab. 5.2.2.1-1 e reconstruído no gNB
   (≥2 → +2, ≤−1 → −1), a menos que ``subband_differential=False``.
 * Rank 1, sem PMI na v1 (``ri = 1``, ``pmi = -1``).
-* Antes do primeiro report: ``valid = False``, ``cqi_wb = cqi_before_first_report``.
-* Modos: ``3gpp`` (só CQI), ``ideal_sinr`` (+ SINR efetiva wideband não quantizada ``sinr_eff_db``),
+* Antes do primeiro relatório: ``valid = False``, ``cqi_wb = cqi_before_first_report``.
+* Modos: ``3gpp`` (apenas CQI), ``ideal_sinr`` (+ SINR efetiva wideband não quantizada ``sinr_eff_db``),
   ``perfect`` (período 1, atraso 0, offsets 0, + SINR por RB: limite superior).
 """
 
@@ -88,7 +88,7 @@ class _Pending:
 class CqiCsi(Component):
     """CQI-based CSI reporting.
 
-    PT-BR: Report de CSI baseado em CQI.
+    PT-BR: Relatório de CSI baseado em CQI.
     """
 
     class Params(ParamsModel):
@@ -161,7 +161,7 @@ class CqiCsi(Component):
         ``≥ t + delay``. FDD, ``None`` and ``link = "ul"`` keep the plain timing.
 
         PT-BR: Hook de TDD (``csi_harq_la.md`` §4.3): uma ocasião de CSI-RS de DL que cai num slot sem DL é medida no
-        próximo slot DL, e o report pode ser usado a partir do primeiro slot UL (PUCCH) ``≥ t + atraso``. FDD,
+        próximo slot DL, e o relatório pode ser usado a partir do primeiro slot UL (PUCCH) ``≥ t + atraso``. FDD,
         ``None`` e ``link = "ul"`` mantêm a temporização simples.
         """
         from vektorran.uplink.duplex import SlotTiming
@@ -174,7 +174,7 @@ class CqiCsi(Component):
         """Default measurement-to-use delay: n_CSI_ref = 4·2^μ slots (4 ms) for periodic /
         semi-persistent CSI with one resource (TS 38.214 V17.5.0 §5.2.2.5).
 
-        PT-BR: Atraso default entre medição e uso: n_CSI_ref = 4·2^μ slots (4 ms) para CSI periódica / semi-persistente
+        PT-BR: Atraso padrão entre medição e uso: n_CSI_ref = 4·2^μ slots (4 ms) para CSI periódica / semi-persistente
         com um recurso (TS 38.214 V17.5.0 §5.2.2.5).
         """
         return 4 * 2 ** int(info.numerology)
@@ -184,7 +184,7 @@ class CqiCsi(Component):
         """Measure the UEs whose report instance is ``slot`` (``rng`` reserved for optional
         CQI measurement error — not used in v1).
 
-        PT-BR: Mede os UEs cuja instância de report é ``slot`` (``rng`` reservado para um erro opcional de medição de
+        PT-BR: Mede os UEs cuja instância de relatório é ``slot`` (``rng`` reservado para um erro opcional de medição de
         CQI — não usado na v1).
         """
         ue = self.measuring(slot)
@@ -197,7 +197,7 @@ class CqiCsi(Component):
     def measuring(self, slot: int) -> np.ndarray:
         """UEs whose report instance is ``slot``.
 
-        PT-BR: UEs cuja instância de report é ``slot``.
+        PT-BR: UEs cuja instância de relatório é ``slot``.
         """
         t = getattr(self, "_timing", None)
         if t is None:
@@ -222,9 +222,9 @@ class CqiCsi(Component):
         wideband effective SINR [U'] in dB (or None if the mode does not report it). Also used by
         ``csi/predictive`` to compute the *fresh* (unaged) report at the time of use.
 
-        PT-BR: Conteúdo do report de uma matriz de SINR por RB ``s`` [U',B] (linear) como o gNB o receberia: CQI
+        PT-BR: Conteúdo do relatório de uma matriz de SINR por RB ``s`` [U',B] (linear) como o gNB o receberia: CQI
         wideband [U'], CQI de sub-banda reconstruído [U',S] (ou None) e a SINR efetiva wideband não quantizada [U']
-        em dB (ou None se o modo não a reporta). Usado também por ``csi/predictive`` para calcular o report *fresco*
+        em dB (ou None se o modo não a reporta). Usado também por ``csi/predictive`` para calcular o relatório *fresco*
         (sem envelhecimento) no instante de uso.
         """
         cqi_wb, cqi_sb, eff_wb = self.mapper.cqi_matrix(s, self.subband_size)
@@ -275,8 +275,8 @@ class CqiCsi(Component):
         """Handover hook (rrm.md §7): the reports of ``ue`` become invalid until a report measured
         after now arrives; reports still in flight (measured on the old cell) are discarded.
 
-        PT-BR: Hook de handover (rrm.md §7): os reports de ``ue`` ficam inválidos até chegar um report medido depois de
-        agora; reports ainda em trânsito (medidos na célula antiga) são descartados.
+        PT-BR: Hook de handover (rrm.md §7): os relatórios de ``ue`` ficam inválidos até chegar um relatório medido
+        depois de agora; relatórios ainda em trânsito (medidos na célula antiga) são descartados.
         """
         ue = np.asarray(ue, dtype=np.int64)
         if ue.size == 0:
@@ -352,11 +352,11 @@ class BeamCqiCsi(CqiCsi):
     the CQI can be on a different (better-SINR) beam than the transmitted one; link adaptation (OLLA) absorbs
     the bias. Without ``h_white`` (non-MIMO path) it falls back to ``CqiCsi``.
 
-    PT-BR: CQI sobre a SINR do melhor feixe de uma grade DFT ou de varredura de célula. Em cada instância de report
+    PT-BR: CQI sobre a SINR do melhor feixe de uma grade DFT ou de varredura de célula. Em cada instância de relatório
     o feixe é buscado de novo sobre o canal *branqueado* ``h_white`` (máxima SINR), e a SINR por RB
     ``Σ_r |h_white,r · v|²`` desse feixe alimenta a cadeia usual de CQI. É um CQI idealizado ciente do feixe: não
-    está ligado ao feixe que um precoder de fato usa. O precoder ``cellscan_grid`` escolhe sobre o canal *não
-    branqueado* (máxima potência) e mantém seu feixe por ``period_slots``, de modo que o CQI pode estar num feixe
+    está ligado ao feixe que um pré-codificador de fato usa. O pré-codificador ``cellscan_grid`` escolhe sobre o canal
+    *não branqueado* (máxima potência) e mantém seu feixe por ``period_slots``, de modo que o CQI pode estar num feixe
     diferente (de SINR melhor) do transmitido; a adaptação de enlace (OLLA) absorve o viés. Sem ``h_white``
     (caminho não-MIMO) recai em ``CqiCsi``.
     """

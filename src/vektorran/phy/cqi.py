@@ -46,7 +46,7 @@ def default_bler_target(cqi_table: int) -> float:
 def default_subband_size(n_rb: int) -> int | None:
     """Smaller sub-band size of TS 38.214 Tab. 5.2.1.4-2 (None below 24 PRB: wideband only).
 
-    PT-BR: Menor tamanho de sub-banda da TS 38.214 Tab. 5.2.1.4-2 (None abaixo de 24 PRB: só wideband).
+    PT-BR: Menor tamanho de sub-banda da TS 38.214 Tab. 5.2.1.4-2 (None abaixo de 24 PRB: apenas wideband).
     """
     if n_rb < 24:
         return None

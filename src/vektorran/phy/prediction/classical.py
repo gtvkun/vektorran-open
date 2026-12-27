@@ -14,17 +14,17 @@ are estimated online from the last ``history`` reports (per UE or pooled over UE
 
 PT-BR: Preditores clássicos de CSI (``docs/specs/csi_prediction.md`` §5.1).
 
-* ``none`` — sem predição: o report envelhecido é usado como está (default; ``csi/predictive`` o contorna, então a
+* ``none`` — sem predição: o relatório envelhecido é usado como está (padrão; ``csi/predictive`` o contorna, então a
   execução é idêntica bit a bit à do modelo de CSI puro).
 * ``last_value`` — a mesma estimativa, mas calculada pelo pipeline de predição.
-* ``linear`` — extrapolação de primeira ordem a partir dos dois últimos reports.
-* ``ar`` — AR(p) por Yule–Walker sobre o histórico de reports, iterado até o horizonte.
+* ``linear`` — extrapolação de primeira ordem a partir dos dois últimos relatórios.
+* ``ar`` — AR(p) por Yule–Walker sobre o histórico de relatórios, iterado até o horizonte.
 * ``wiener`` — preditor linear MMSE (Wiener) direto de h passos a partir das mesmas autocovariâncias.
 * ``kalman`` — filtro de Kalman num modelo de estado nível local + AR(1), com o passo de tempo em slots (aceita
-  qualquer período de report e horizonte).
+  qualquer período de relatório e horizonte).
 
-Todos funcionam com features reais (dB / CQI) e complexas (coeficientes de canal); as autocovariâncias são
-estimadas online a partir dos últimos ``history`` reports (por UE ou agregadas sobre os UEs).
+Todos funcionam com atributos reais (dB / CQI) e complexos (coeficientes de canal); as autocovariâncias são
+estimadas online a partir dos últimos ``history`` relatórios (por UE ou agregadas sobre os UEs).
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ class LastValuePredictor(NoPredictor):
 class LinearPredictor(CsiPredictorBase):
     """x̂(n+h) = x(n) + d·h·(x(n) − x(n−1)), h in report steps (clamped at ``max_steps``).
 
-    PT-BR: x̂(n+h) = x(n) + d·h·(x(n) − x(n−1)), h em passos de report (limitado a ``max_steps``).
+    PT-BR: x̂(n+h) = x(n) + d·h·(x(n) − x(n−1)), h em passos de relatório (limitado a ``max_steps``).
     """
 
     class Params(CsiPredictorBase.Params):
@@ -401,7 +401,7 @@ class KalmanPredictor(CsiPredictorBase):
     def innovation_var(self, ue: np.ndarray, dt: float) -> np.ndarray:
         """Predicted report variance S = H P⁻ Hᵀ + r for a step of ``dt`` slots (diagnostics).
 
-        PT-BR: Variância prevista do report S = H P⁻ Hᵀ + r para um passo de ``dt`` slots (diagnóstico).
+        PT-BR: Variância prevista do relatório S = H P⁻ Hᵀ + r para um passo de ``dt`` slots (diagnóstico).
         """
         a = self._rho[ue] ** dt
         pm = self._p[ue]

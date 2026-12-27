@@ -22,7 +22,7 @@ PT-BR: Adaptação de enlace MCS/TBS com Outer-Loop Link Adaptation (``docs/spec
 
 Estimativa de SINR a partir da CSI (§5.2), por RB:
 
-* SINR por RB se o report trouxer ``sinr_rb_lin`` (CSI ideal/perfeita);
+* SINR por RB se o relatório trouxer ``sinr_rb_lin`` (CSI ideal/perfeita);
 * senão a ``sinr_eff_db`` wideband não quantizada (modo ``ideal_sinr``);
 * senão γ_th(CQI): SNR na qual o modcod do CQI atinge o alvo de BLER do CQI no recurso de referência (CQI de
   sub-banda → por sub-banda, com o N_RE da sub-banda).
@@ -30,8 +30,8 @@ Estimativa de SINR a partir da CSI (§5.2), por RB:
 OLLA (Nakamura, Awad & Vadgama, WPMC 2002; Pedersen et al., VTC 2007-Fall): γ_adj = γ_est + Δ_u; ACK da
 primeira transmissão → Δ += s_up, NACK → Δ −= s_down, cortado em ±Δ_max, com s_up = s_down·BLER_T/(1 − BLER_T)
 para que a BLER da primeira transmissão convirja para BLER_T. Anti-windup (``anti_windup``, ligado por
-default): o último MCS dado a cada UE por ``decide`` é guardado; um ACK não aumenta Δ enquanto esse MCS for o
-MCS mais alto da tabela (um Δ maior não compra um MCS mais alto, só atrasa a reação ao próximo desvanecimento),
+padrão): o último MCS dado a cada UE por ``decide`` é guardado; um ACK não aumenta Δ enquanto esse MCS for o
+MCS mais alto da tabela (um Δ maior não compra um MCS mais alto, atrasa apenas a reação ao próximo desvanecimento),
 e um NACK não diminui Δ enquanto ele for o MCS 0.
 
 MCS (§5.4): entre os MCS válidos cuja BLER em ESM(γ_adj sobre os RBs alocados) com o tamanho de bloco da
@@ -197,7 +197,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
 
         PT-BR: (γ_est [N] dB nas entradas (``rows``, ``cols``) da grade [U,B], flag de CQI wideband 0 [U]); dois slices
         completos dão a grade [U,B] inteira. Elemento a elemento o mesmo valor da estimativa [U,B] completa, de modo
-        que quem só precisa dos RBs alocados pula o resto da grade.
+        que quem precisa apenas dos RBs alocados pula o resto da grade.
         """
         assert self.info is not None, "reset(info) must be called first"
         n_u, n_b = self.info.n_ues, self.info.n_rb
@@ -228,8 +228,8 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         """γ_th(CQI) [dB] for CQI ``q`` on a block of ``n_re`` REs (broadcast). The curve lookup
         runs once per distinct N_RE (cached for the run) and is then gathered by CQI index.
 
-        PT-BR: γ_th(CQI) [dB] para o CQI ``q`` num bloco de ``n_re`` REs (com broadcasting). A consulta às curvas roda
-        uma vez por N_RE distinto (em cache durante a execução) e depois é reunida pelo índice do CQI.
+        PT-BR: γ_th(CQI) [dB] para o CQI ``q`` num bloco de ``n_re`` REs (com broadcasting). A consulta às curvas é
+        feita uma vez por N_RE distinto (em cache durante a execução) e depois é reunida pelo índice do CQI.
         """
         q = np.asarray(q, dtype=np.int64)
         qq = uclip(q, 1, 15)
@@ -289,7 +289,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         mcs_out = np.full(n_u, -1, dtype=np.int16)
         chosen_out = np.full(n_u, np.nan)
         # only the UEs with RBs are evaluated (every step below is row-wise)
-        # PT: só os UEs com RBs são avaliados (todo passo abaixo é por linha)
+        # PT: apenas os UEs com RBs são avaliados (todo passo abaixo é por linha)
         act = np.flatnonzero(n_rb > 0)
         rows_u, cols = np.nonzero(rbs)
         g, cqi0 = self._gamma_at(csi, rows_u, cols)

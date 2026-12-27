@@ -165,7 +165,7 @@ CQI_TO_MODCOD: dict[int, np.ndarray] = {t: _map(v) for t, v in CQI_TABLES.items(
 # with q = 2 (tp-pi2BPSK not configured): rows 0..27 valid, 28..31 reserved (Qm q, 2, 4, 6).
 # Every (Qm, R) pair is already in the unified modcod set (it is table 1 without (6, 438)),
 # so the BLER curves of the DL tables apply. CP-OFDM PUSCH uses tables 1..3 (TS 38.214 §6.1.4.1).
-# PT: PUSCH (uplink, v1.4) — tabela MCS 4 = TS 38.214 Tabela 6.1.4.1-1 (PUSCH com transform precoding /
+# PT: PUSCH (UL, v1.4) — tabela MCS 4 = TS 38.214 Tabela 6.1.4.1-1 (PUSCH com transform precoding /
 # DFT-s-OFDM, 64QAM) com q = 2 (tp-pi2BPSK não configurado): linhas 0..27 válidas, 28..31 reservadas (Qm q, 2,
 # 4, 6). Todo par (Qm, R) já está no conjunto unificado de modcods (é a tabela 1 sem (6, 438)), então as curvas
 # de BLER das tabelas de DL valem. O PUSCH CP-OFDM usa as tabelas 1..3 (TS 38.214 §6.1.4.1).
@@ -406,7 +406,7 @@ def tbs_scalar(
     override the MCS table (spec test T9).
 
     PT-BR: Cálculo escalar completo do TBS com valores intermediários (para testes/depuração). ``rate``/``qm``
-    substituem a tabela MCS (teste T9 da spec).
+    substituem a tabela MCS (teste T9 da especificação).
     """
     nre_prb = n_re_per_prb(n_symb_sh, n_dmrs_prb, n_oh_prb)
     n_re = nre_prb * int(n_prb)

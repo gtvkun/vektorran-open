@@ -15,7 +15,7 @@ PT-BR: Mapeamentos de SINR efetiva (``docs/specs/link_abstraction.md`` §4).
 
 * EESM: γ_eff = −β·ln((1/N) Σ exp(−γ_i/β)) (Ericsson R1-031303, 2003; Brueninghaus et al., PIMRC 2005),
   avaliado como um log-sum-exp estável em torno do mínimo de cada grupo.
-* MIESM (default): γ_eff = α₂·I_m^{-1}((1/N) Σ I_m(γ_i/α₁)) com a MI BICM de :mod:`vektorran.phy.mi`
+* MIESM (padrão): γ_eff = α₂·I_m^{-1}((1/N) Σ I_m(γ_i/α₁)) com a MI BICM de :mod:`vektorran.phy.mi`
   (Brueninghaus et al. 2005; IEEE 802.16m-08/004r5 EMD).
 * Referências ``mean`` (média linear) e ``min``; ``capacity`` = média de capacidade gaussiana
   2^{mean log2(1+γ)} − 1 (usada quando a modulação é desconhecida).
@@ -90,7 +90,7 @@ def miesm_rows_multi(
     computed once instead of once per call).
 
     PT-BR: MIESM dos mesmos valores ``vals`` [N] para vários agrupamentos ``[(rows [N], n_rows), ...]`` e várias
-    ordens de modulação ``qms`` [Q] de uma vez: devolve um array linear [n_rows, Q] por agrupamento. Igual,
+    ordens de modulação ``qms`` [Q] de uma vez: retorna um array linear [n_rows, Q] por agrupamento. Igual,
     elemento a elemento, a ``esm_rows(vals, rows, n_rows, "miesm", qm_row=np.full(n_rows, q))`` para cada ``q``
     (a MI por valor e o mínimo/máximo por grupo são calculados uma vez em vez de uma vez por chamada).
     """
@@ -136,7 +136,7 @@ def esm_rows(
     [min, max] of the group (guards numerical saturation of the MI tables).
 
     PT-BR: SINR efetiva (linear) por grupo: ``vals`` [N] SINRs lineares ≥ 0, ``rows`` [N] ids de grupo em
-    ``[0, n_rows)``. Devolve [n_rows]; NaN para grupos vazios. O resultado é cortado em [min, max] do grupo
+    ``[0, n_rows)``. Retorna [n_rows]; NaN para grupos vazios. O resultado é cortado em [min, max] do grupo
     (protege contra saturação numérica das tabelas de MI).
     """
     vals = np.maximum(np.asarray(vals, dtype=np.float64), 0.0)
@@ -200,7 +200,7 @@ def esm_masked(
     group per leading index. Returns linear [R] (NaN where nothing is masked).
 
     PT-BR: ESM sobre as entradas mascaradas de ``sinr_lin`` (difundível para ``mask`` [R, ...]); um grupo por índice
-    inicial. Devolve linear [R] (NaN onde nada está mascarado).
+    inicial. Retorna linear [R] (NaN onde nada está mascarado).
     """
     mask = np.asarray(mask, dtype=bool)
     n = mask.shape[0]

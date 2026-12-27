@@ -15,7 +15,7 @@ PT-BR: BLER analítica (aproximação normal de blocklength finito para BICM) e 
 
 Y. Polyanskiy, H. V. Poor, S. Verdú, "Channel coding rate in the finite blocklength regime", IEEE Trans. IT
 56(5), 2010 (aproximação normal), aplicada à densidade de informação BICM (A. Martinez et al., IEEE Trans. IT
-55(6), 2009). Δ = gap de implementação da decodificação LDPC prática (default 1 dB, validado contra pontos de
+55(6), 2009). Δ = gap de implementação da decodificação LDPC prática (padrão 1 dB, validado contra pontos de
 referência LDPC do NR simulados com o Sionna: Δ ajustado médio de 0,96 dB, erro de SNR de BLER 10 % dentro de
 ±0,3 dB em 28 casos — ``validation/link_abstraction_check.py``, ``docs/standards_check.md`` item 31).
 """
@@ -154,8 +154,8 @@ def freq_selective_sinr(
     (deviation from spec §4.4, which prescribes TDL-C: not available in the core yet).
 
     PT-BR: [n_real, n_rb] ganhos de potência por RB (média 1) de um canal Rayleigh com perfil potência-atraso
-    exponencial (taps a cada rms/2, E[|H|²] = 1). Usado só na calibração do β do EESM (desvio da spec §4.4, que
-    prescreve TDL-C: ainda não disponível no núcleo).
+    exponencial (taps a cada rms/2, E[|H|²] = 1). Usado apenas na calibração do β do EESM (desvio da especificação §4.4,
+    que prescreve TDL-C: ainda não disponível no núcleo).
     """
     tau = np.arange(n_taps) * rms_delay_s / 2.0
     p = np.exp(-tau / rms_delay_s)
@@ -178,9 +178,9 @@ def calibrate_eesm_beta(
     ``curve_bler(snr_db [P], modcod int, n_re int) -> BLER [P]`` (the AWGN curves).
     Returns (β [M], RMSE [M] of γ_eff,EESM − γ_eff,MIESM in dB over the fitted points).
 
-    PT-BR: β do EESM por modcod ajustado ao MIESM (spec §4.4 opção (b)).
+    PT-BR: β do EESM por modcod ajustado ao MIESM (especificação §4.4 opção (b)).
 
-    ``curve_bler(snr_db [P], modcod int, n_re int) -> BLER [P]`` (as curvas AWGN). Devolve (β [M], RMSE [M] de
+    ``curve_bler(snr_db [P], modcod int, n_re int) -> BLER [P]`` (as curvas AWGN). Retorna (β [M], RMSE [M] de
     γ_eff,EESM − γ_eff,MIESM em dB sobre os pontos ajustados).
     """
     if beta_grid is None:

@@ -7,7 +7,7 @@ thousands of calls of one slot. For floating-point arrays with floating-point (o
 every call site here, the results are identical; unlike :func:`numpy.clip` it does not adapt Python-int
 bounds that overflow an integer array's dtype (it raises ``OverflowError``).
 
-PT-BR: Auxiliares NumPy de baixo overhead para os caminhos quentes por slot (idênticos bit a bit às chamadas
+PT-BR: Auxiliares NumPy de baixa sobrecarga para os caminhos quentes por slot (idênticos bit a bit às chamadas
 públicas).
 
 ``uclip`` é o ufunc ``clip`` que :func:`numpy.clip` acaba chamando para arrays de ponto flutuante com os dois
@@ -45,5 +45,6 @@ def _find_clip() -> Callable[..., Any]:
 
 
 #: ``uclip(x, lo, hi)`` == ``np.clip(x, lo, hi)`` for float arrays with both bounds (no wrapper overhead).
-# PT: ``uclip(x, lo, hi)`` == ``np.clip(x, lo, hi)`` para arrays float com os dois limites (sem overhead de wrapper).
+# PT: ``uclip(x, lo, hi)`` == ``np.clip(x, lo, hi)`` para arrays float com os dois limites (sem a sobrecarga do
+# PT: wrapper).
 uclip: Callable[..., Any] = _find_clip()

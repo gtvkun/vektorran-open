@@ -23,17 +23,17 @@ in straight lines at that speed; large-scale changes included). :func:`load_csi_
 returns :class:`CsiRun` objects; :func:`replay` feeds the reports to any predictor in
 delivery order (the same API as in the simulator) and calls back after each delivery.
 
-PT-BR: Datasets de predição de CSI (``docs/specs/csi_prediction.md`` §6).
+PT-BR: Conjuntos de dados de predição de CSI (``docs/specs/csi_prediction.md`` §6).
 
-:func:`generate_dataset` roda um cenário uma vez por (velocidade do UE, semente) com o seu modelo de CSI envolvido
+:func:`generate_dataset` executa um cenário uma vez por (velocidade do UE, semente) com o seu modelo de CSI envolvido
 em ``csi/predictive`` (``record: true``) e grava um ``.npz`` por execução (formato ``vektorran-csi-v1``, chaves na
-tabela acima: slot de entrega, UE, slot de medição e features de cada report; verdade fresca de todo UE em todo slot
+tabela acima: slot de entrega, UE, slot de medição e atributos de cada relatório; verdade fresca de todo UE em todo slot
 gravado, máscara de validade, slots e metadados JSON), pulando as execuções que já existem (retomável).
 
-A velocidade define o Doppler do modelo de desvanecimento (``channel.fading.params.speed_kmh``, ou seja, só o
+A velocidade define o Doppler do modelo de desvanecimento (``channel.fading.params.speed_kmh``, ou seja, apenas o
 envelhecimento do desvanecimento rápido, posições inalteradas), a menos que ``speed_mode="mobility"`` (os UEs se
-movem em linha reta nessa velocidade; com variações de larga escala). :func:`load_csi_dataset` devolve objetos
-:class:`CsiRun`; :func:`replay` entrega os reports a qualquer preditor na ordem de entrega (a mesma API do simulador)
+movem em linha reta nessa velocidade; com variações de larga escala). :func:`load_csi_dataset` retorna objetos
+:class:`CsiRun`; :func:`replay` entrega os relatórios a qualquer preditor na ordem de entrega (a mesma API do simulador)
 e chama de volta depois de cada entrega.
 """
 
@@ -169,7 +169,7 @@ def generate_dataset(
 ) -> list[Path]:
     """Generate (or complete) a dataset; returns the run files (existing ones are kept).
 
-    PT-BR: Gera (ou completa) um dataset; devolve os arquivos das execuções (os existentes são mantidos).
+    PT-BR: Gera (ou completa) um conjunto de dados; retorna os arquivos das execuções (os existentes são mantidos).
     """
     if speed_mode not in ("doppler", "mobility"):
         raise ValueError("speed_mode must be 'doppler' or 'mobility'")
@@ -227,7 +227,7 @@ def replay(run: CsiRun, predictor: Any, on_delivery: Callable[[int, np.ndarray, 
     """Feed the reports of ``run`` to ``predictor`` (``reset`` with the run size first) in
     delivery order; after each delivery slot call ``on_delivery(slot, ue, t_meas)``.
 
-    PT-BR: Entrega os reports de ``run`` ao ``predictor`` (antes ``reset`` com o tamanho da execução) na ordem de
+    PT-BR: Entrega os relatórios de ``run`` ao ``predictor`` (antes ``reset`` com o tamanho da execução) na ordem de
     entrega; depois de cada slot de entrega chama ``on_delivery(slot, ue, t_meas)``.
     """
     from vektorran.testing.fixtures import make_info

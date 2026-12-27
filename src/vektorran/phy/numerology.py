@@ -90,7 +90,7 @@ def ms_to_slots(t_ms: float | np.ndarray, mu: int, mode: Literal["ceil", "floor"
     PT-BR: Conversão vetorizada ms → slots para a numerologia ``mu`` (CP normal: 2^μ slots por ms, TS 38.211 §4.3.2).
 
     ``ceil``/``floor`` usam tolerância de 1e-9 contra ruído de ponto flutuante; ``round`` = floor(x + 0.5).
-    Devolve int64 (array 0-d para entrada escalar).
+    Retorna int64 (array 0-d para entrada escalar).
     """
     x = np.asarray(t_ms, dtype=float) * float(2**mu)
     if mode == "ceil":

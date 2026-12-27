@@ -12,11 +12,11 @@
 
 PT-BR: Avaliação de preditores de CSI (``docs/specs/csi_prediction.md`` §7).
 
-* :func:`offline_nmse` — NMSE vs horizonte num dataset gravado (qualquer preditor, reproduzido na ordem de entrega);
-  NMSE = Σ(x̂−x)² / Σ(x−x̄_u)², x̄_u = média por UE do report fresco (1 = tão bom quanto a média por UE, 2 ≈ uma
-  amostra antiga descorrelacionada).
+* :func:`offline_nmse` — NMSE vs horizonte num conjunto de dados gravado (qualquer preditor, reproduzido na ordem de
+  entrega); NMSE = Σ(x̂−x)² / Σ(x−x̄_u)², x̄_u = média por UE do relatório fresco (1 = tão bom quanto a média por UE, 2
+  ≈ uma amostra antiga descorrelacionada).
 * :func:`coefficient_nmse` — NMSE vs horizonte de coeficientes complexos de canal de um processo Rayleigh de
-  Clarke/Jakes (soma de senoides, Zheng–Xiao 2002) observado a cada período de report com ruído: o benchmark
+  Clarke/Jakes (soma de senoides, Zheng–Xiao 2002) observado a cada período de relatório com ruído: o benchmark
   clássico de predição de canal, NMSE = Σ|ĥ−h|² / Σ|h|².
 * :func:`system_eval` — efeito em nível de sistema: BLER inicial, vazão e estatísticas online de predição do
   ``csi/predictive`` por (velocidade, preditor, OLLA ligado/desligado, semente), retomável (uma linha JSON por
@@ -176,8 +176,8 @@ def coefficient_nmse(
     """NMSE (dB) vs horizon of complex coefficients (one channel tap per link) predicted from
     noisy reports every ``period_slots`` slots, per speed and predictor.
 
-    PT-BR: NMSE (dB) vs horizonte de coeficientes complexos (um tap de canal por enlace) previstos a partir de reports
-    ruidosos a cada ``period_slots`` slots, por velocidade e preditor.
+    PT-BR: NMSE (dB) vs horizonte de coeficientes complexos (um tap de canal por enlace) previstos a partir de
+    relatórios ruidosos a cada ``period_slots`` slots, por velocidade e preditor.
     """
     from vektorran.testing.fixtures import make_info
 
@@ -283,7 +283,7 @@ def system_eval(
 ) -> list[dict[str, Any]]:
     """Run the system-level grid; rows already in ``out`` (JSON lines) are not re-run.
 
-    PT-BR: Roda a grade em nível de sistema; linhas que já estão em ``out`` (linhas JSON) não são reexecutadas.
+    PT-BR: Executa a grade em nível de sistema; linhas que já estão em ``out`` (linhas JSON) não são reexecutadas.
     """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
