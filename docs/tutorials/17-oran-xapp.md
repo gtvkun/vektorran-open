@@ -1,0 +1,167 @@
+# Tutorial 17 — O-RAN-style xApps on a near-RT RIC
+
+This tutorial puts a near-RT RIC on top of the simulator. You will run a built-in xApp from YAML, write your own
+xApp in a few lines, check the timing of its controls, and turn a DRL agent into an xApp with a Gymnasium
+wrapper. The model is described in the [O-RAN spec](../specs/oran.md). It is **E2-inspired**: it reproduces the
+observe–decide–act loop of an xApp, not the O-RAN protocols.
+
+Time: about 1.5 min for `rule_xapp.py` (3 runs of 2000 slots) and 1 min for `drl_xapp.py`.
+
+## 1. The loop
+
+```
+ simulator (E2 node)                    near-RT RIC (in-process)
+ ───────────────────                    ────────────────────────
+ slots kP … (k+1)P−1  ── KPM report ──►  xApp.on_indication(report)
+                                         xApp.control() → [RcControl, ...]
+ slot (k+1)P + d      ◄── RC control ──  validated, queued d slots
+```
+
+Every `P` slots the RIC hands each xApp a report with measurements per cell, per slice and per UE (PRB usage,
+throughput, buffer, HOL delay, CQI, SINR, BLER, active UEs). The xApp answers with controls: slice PRB shares,
+slice weights, scheduler parameters, per-UE weights or handover offsets. A control acts `d` slots after the slot
+that follows the report (`control_delay_slots`).
+
+## 2. A built-in xApp from YAML
+
+The catalog scenario `oran_slicing` extends `drl_slicing`. That scenario has two slices: eMBB (FTP3 overload)
+and URLLC (200-byte packets every 2 ms, 5 ms delay budget). Their shares are set by the `external` allocator.
+`oran_slicing` adds one section:
+
+```yaml
+oran:
+  control_delay_slots: 2
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20.0, step: 0.05, target: 0.8}
+```
+
+Every 20 ms (40 slots at 30 kHz SCS), `slice_delay_balancer` reads the slice report. In each cell it moves 5 % of
+the PRB share towards a slice whose maximum HOL delay is above 80 % of its budget. Run it like any scenario:
+
+```bash
+vektor run oran_slicing --slots 2000
+```
+
+Without an `oran:` section nothing changes. `Simulator.ric` is `None` and `vektorran.oran` is not even imported.
+
+## 3. Your own xApp
+
+An xApp is a subclass of `XApp`. `start` receives the static description of the node (`E2NodeInfo`: cells, slices,
+delay budgets, supported controls), `on_report` receives each `KpmReport`, and `control` returns the controls.
+This one is in `examples/17_oran/rule_xapp.py`:
+
+```python
+from vektorran.oran import NearRtRic, SliceQuotaControl, XApp
+
+class UrllcGuard(XApp):
+    def start(self, node):
+        subs = super().start(node)                  # one subscription from period_ms / levels
+        self.u = node.slice_names.index("urllc")
+        self.budget = node.slice_delay_budget_s[self.u]
+        self.share = np.full(node.n_cells, 0.5)
+        return subs
+
+    def on_report(self, report):
+        hol = report.mean("slice")["hol_delay_max_s"][:, self.u]   # [C]
+        self.share = np.clip(self.share + np.where(hol > 0.5 * self.budget, 0.1, -0.05), 0.2, 0.7)
+
+    def control(self):
+        return [SliceQuotaControl((1.0 - s, s), cell=c) for c, s in enumerate(self.share)]
+
+sim = Simulator("drl_slicing", seed=1)
+ric = NearRtRic.attach(sim, [UrllcGuard({"period_ms": 20.0})], control_delay_slots=2)
+sim.run(2000)
+```
+
+`report.slice["hol_delay_max_s"]` has shape `[G, C, S]`, one row per granularity period. `report.mean("slice")`
+averages the rows. The controls are checked against the node before they are queued. A wrong number of shares, a
+negative share or an unknown cell raises `ControlError` (or is logged in `ric.rejected` with
+`on_invalid="drop"`).
+
+## 4. Results
+
+```bash
+python examples/17_oran/rule_xapp.py
+```
+
+| run | URLLC SLA violation | URLLC HOL [ms] | eMBB [Mbit/s] | controls applied |
+|---|---|---|---|---|
+| baseline (equal shares) | 0.184 | 12.15 | 268.0 | 0 |
+| custom xApp (UrllcGuard, 20 ms) | 0.212 | 14.07 | 269.1 | 1029 |
+| built-in xApp (oran_slicing YAML) | 0.194 | 14.39 | 266.8 | 114 |
+
+(21 cells, 84 UEs, 2000 slots = 1 s, seed 1.)
+
+Neither xApp improves URLLC here, and that is the point of testing an xApp in simulation first. The URLLC delay
+of this scenario is dominated by two or three cell-edge UEs with a wideband SINR near −10 dB. Their packets need
+many HARQ retransmissions. More PRBs for the slice do not help them: the link, not the share, is the bottleneck.
+The xApps still move a lot of PRBs (1029 controls for `UrllcGuard`), and that changes which PRBs each slice gets
+on a frequency-selective channel. A useful xApp for this case would act on a different lever, for example per-UE
+weights (`UeWeightControl`) or handover offsets (`HandoverOffsetControl`). With `--quick` (3 cells, 400 slots) the
+script runs in about 15 s.
+
+## 5. Timing and logs
+
+Every applied control is logged:
+
+```python
+>>> ric.applied[0]
+ControlRecord(report_slot=39, apply_slot=42, xapp='0:UrllcGuard', control=SliceQuotaControl(shares=(0.55, 0.45), cell=0), reason='')
+```
+
+The report covers slots 0–39. The control is queued on `Simulator.events` and applied at the start of slot
+`39 + 1 + 2 = 42`, before that slot's scheduling decision. Periods must lie within 10 ms to 1 s
+(`near_rt_bounds`); `period_slots` sets the period in slots directly. The RIC draws no random numbers, and each
+xApp gets its own stream `self.rng`, so a run is reproducible with the seed.
+
+To use your xApp from YAML, register it:
+
+```python
+from vektorran.core.registry import register
+
+@register("xapp", "urllc_guard", summary="Raise the URLLC share where its HOL delay is high.")
+class UrllcGuard(XApp): ...
+```
+
+Then list it under `oran.xapps` (and in `plugins:` if it lives in your own module). Registered xApps are checked by
+the `xapp` contracts (`vektor test xapp urllc_guard --plugin my_xapps.py`).
+
+## 6. A DRL agent as an xApp
+
+`vektorran.oran.env.XAppEnv` is a Gymnasium environment in which one step is one control period:
+
+```python
+from vektorran.oran.env import XAppEnv
+
+env = XAppEnv("drl_slicing", cell=0, period_ms=20, control_delay_slots=2, episode_reports=20)
+obs, _ = env.reset(seed=1)              # obs: Box(0, 1, (S·7,)) from the KPM report of cell 0
+obs, r, term, trunc, info = env.step(env.action_space.sample())   # action: slice shares softmax(2a)
+```
+
+The reward is the fraction of active slices that met their delay budget plus 0.5 × the normalized cell throughput.
+Pass `reward_fn=` to use your own. `examples/17_oran/drl_xapp.py` is a skeleton: it compares fixed policies
+and, with `--train`, trains a Stable-Baselines3 DDPG agent:
+
+```bash
+python examples/17_oran/drl_xapp.py                    # 3 cells, 3 episodes of 20 periods per policy
+python examples/17_oran/drl_xapp.py --train --train-steps 2000
+```
+
+| policy | mean episode return | periods |
+|---|---|---|
+| random | 21.186 | 20 |
+| equal shares | 22.641 | 20 |
+| URLLC first | 23.022 | 20 |
+
+Replace `policy` with your agent. Keep in mind that one step costs `P` simulated slots: with `P = 40`, a training
+of 10⁴ steps simulates 4·10⁵ slots.
+
+## 7. Where to go next
+
+- The [O-RAN spec](../specs/oran.md) lists every measurement, every control and its validation, and the
+  limitations: one E2 node, no E2 transport or jitter, no conflict mitigation between xApps.
+- [Tutorial 16](16-slicing.md) explains the slices, the allocators and the RRM-policy ratios that
+  `SliceQuotaControl` acts on.
+- [Tutorial 10](10-drl-from-scratch.md) shows how to build a per-slot DRL scheduler. An xApp works on a slower
+  time scale and can sit on top of it.

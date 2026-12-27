@@ -51,6 +51,7 @@ plugins:
             14. Non-terrestrial networks (NTN): 14. Redes não terrestres (NTN)
             15. LLM-assisted design: 15. Projeto assistido por LLM
             16. RAN slicing: 16. Fatiamento da RAN
+            17. O-RAN xApps: 17. xApps O-RAN
             How-to guides: Guias práticos
             Add a component: Adicionar um componente
             Plugin packages: Pacotes de plugin
@@ -107,6 +108,7 @@ nav:
       - 14. Non-terrestrial networks (NTN): tutorials/14-ntn.md
       - 15. LLM-assisted design: tutorials/15-llm-design.md
       - 16. RAN slicing: tutorials/16-slicing.md
+      - 17. O-RAN xApps: tutorials/17-oran-xapp.md
   - How-to guides:
       - Overview: howto/index.md
       - Add a component: howto/add-component.md
@@ -155,6 +157,7 @@ nav:
           - minimal_dense: catalog/scenario__minimal_dense.md
           - ntn_geo: catalog/scenario__ntn_geo.md
           - ntn_leo600: catalog/scenario__ntn_leo600.md
+          - oran_slicing: catalog/scenario__oran_slicing.md
           - qos_mix: catalog/scenario__qos_mix.md
           - slicing_embb_urllc: catalog/scenario__slicing_embb_urllc.md
       - Components:
@@ -344,6 +347,9 @@ nav:
               - rrm_policy: catalog/slice_allocator__rrm_policy.md
               - sla_dynamic: catalog/slice_allocator__sla_dynamic.md
               - static: catalog/slice_allocator__static.md
+          - xapp:
+              - pf_fairness_tuner: catalog/xapp__pf_fairness_tuner.md
+              - slice_delay_balancer: catalog/xapp__slice_delay_balancer.md
   # END catalog
   - Specs:
       - antenna: specs/antenna.md
@@ -359,6 +365,7 @@ nav:
       - llm_mcp: specs/llm_mcp.md
       - mobility: specs/mobility.md
       - ntn: specs/ntn.md
+      - oran: specs/oran.md
       - pathloss_los: specs/pathloss_los.md
       - phy_tables: specs/phy_tables.md
       - ris: specs/ris.md

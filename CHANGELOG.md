@@ -10,6 +10,16 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Added
+- O-RAN-style (E2-inspired) interface, package `vektorran.oran` (docs/specs/oran.md, tutorial 17): an
+  `E2Node` view of the simulated cells and gNBs; KPM-style subscriptions and reports per cell, slice and UE (PRB
+  usage, throughput, buffer, HOL delay, CQI, SINR, BLER, active UEs) with report and granularity periods in slots;
+  RC-style controls validated against the configuration (slice PRB quotas and weights, scheduler parameters, per-UE
+  weights, A3 handover offsets); an `XApp` base class and the new component kind `xapp` with contracts; an
+  in-process `NearRtRic` that applies controls after `control_delay_slots` through the engine event queue and checks
+  the near-RT range (10 ms to 1 s); built-in xApps `slice_delay_balancer` and `pf_fairness_tuner`; the Gymnasium
+  wrapper `vektorran.oran.env.XAppEnv` (the DRL agent is the xApp); the optional scenario section `oran:` and the
+  catalog scenario `oran_slicing`; examples `examples/17_oran/`. Without an `oran:` section nothing changes
+  (`Simulator.ric` is `None`, goldens unchanged). No conformance with the O-RAN specifications is claimed.
 - Cross-simulator comparison with 5G-LENA (ns-3 `nr` v5.4) on its DenseA calibration scenario
   (docs/cross_sim_5glena.md): `scripts/cross_sim_5glena.py` (VektorRAN runs with the `cellscan`, `mimo_dft` and
   `analog_grid` beam models, per-UE CSV, `compare` with percentiles, KS statistic and CDF plot),
