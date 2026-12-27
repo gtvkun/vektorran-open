@@ -2,7 +2,8 @@
 
 > Kind: `xapp` (novo). Seção do cenário: `oran:`. Wrapper do Gymnasium: `vektorran.oran.env.XAppEnv`.
 > Módulos: `oran/model.py`, `oran/e2node.py`, `oran/kpm.py`, `oran/xapp.py`, `oran/ric.py`, `oran/xapps.py`,
-> `oran/env.py`, `testing/contracts/oran.py`.
+> `oran/env.py`, `oran/service.py`, `testing/contracts/oran.py`; ferramentas MCP em `mcp/tools.py`, GUI em
+> `gui/backend/oran.py` e `gui/app/tab_run.py`.
 > Dependências: [fatiamento](slicing.pt.md) (cotas e pesos das fatias), [escalonadores](schedulers.pt.md)
 > (parâmetros do escalonador, pesos por UE), [rrm](rrm.pt.md) (offsets individuais de célula do A3),
 > [rl](rl.pt.md) (Gymnasium).
@@ -20,18 +21,20 @@ opera entre 10 ms e 1 s.
 Este módulo reproduz esse laço dentro do simulador, de modo que um pesquisador possa escrever um xApp (baseado em
 regras ou em aprendizado por reforço profundo, DRL) e avaliá-lo sobre a RAN simulada:
 
-- uma visão de nó E2 dos gNBs e das células simulados (§2);
+- uma visão de nó E2 dos gNBs e das células simulados: um nó para a RAN inteira ou um nó por gNB (§2);
 - assinaturas e relatórios de medidas de desempenho (*Key Performance Measurement*, KPM) por célula, por fatia e
   por equipamento de usuário (UE), com período de relatório e período de granularidade em slots (§3);
 - uma classe base `XApp` e o kind registrado `xapp` (§4);
 - um RIC near-RT interno ao processo, com atraso de controle configurável (§5);
 - controles no estilo RC (*RAN Control*) validados contra a configuração: cotas de blocos de recursos físicos
   (PRBs) e pesos das fatias, parâmetros do escalonador, pesos por UE e offsets de transferência (handover) (§6);
-- dois xApps embutidos baseados em regras (§7) e um wrapper do Gymnasium em que o agente é o próprio xApp (§8).
+- uma política configurável para xApps que controlam o mesmo alvo (§5.2);
+- dois xApps embutidos baseados em regras (§7) e um wrapper do Gymnasium em que o agente é o próprio xApp (§8);
+- ferramentas MCP e um painel na GUI para executar xApps e consultar o log do RIC (§12).
 
 Não são modelados: o transporte e as codificações da E2 (E2AP, ASN.1, SCTP), as interfaces A1 e O1, o RIC
-não-RT, a mitigação de conflitos entre xApps e os procedimentos de estabelecimento da E2, de remoção de assinatura
-e de falha.
+não-RT, os procedimentos de estabelecimento da E2, de remoção de assinatura e de falha, nem qualquer lógica de
+mitigação de conflitos além da política simples de reivindicação de alvos descrita na §5.2.
 
 Um cenário sem a seção `oran:` executa exatamente como antes: `Simulator.ric` vale `None`, nenhum módulo de
 `vektorran.oran` é importado e os testes de referência (*golden*) passam sem alterações.
@@ -40,7 +43,7 @@ Um cenário sem a seção `oran:` executa exatamente como antes: `Simulator.ric`
 
 | Conceito da O-RAN | Objeto do VektorRAN | Observações |
 |---|---|---|
-| Nó E2 (gNB) | `E2Node` (visão dinâmica), `E2NodeInfo` (descrição estática) | Um único nó E2 para toda a RAN simulada; `E2NodeInfo.cell_site` indica o gNB (site) de cada célula. |
+| Nó E2 (gNB) | `E2Node` (visão dinâmica), `E2NodeInfo` (descrição estática) | `oran.node_scope: ran` (padrão): um único nó E2 para toda a RAN simulada. `per_gnb`: um nó E2 por gNB (site de `E2NodeInfo.cell_site`); §2.1. |
 | Célula NR | índice de célula `0..C-1` | Arrays por célula têm forma `[C]`. |
 | Terminação E2, mensagens E2AP | chamadas Python dentro do processo | Sem codificação, sem transporte, sem perda de mensagens. |
 | RIC near-RT | `NearRtRic` | Construído a partir de `oran:` ou anexado com `NearRtRic.attach(sim, xapps)`. |
@@ -58,7 +61,25 @@ Um cenário sem a seção `oran:` executa exatamente como antes: `Simulator.ric`
 | Controle de mobilidade (offset de transferência) | `HandoverOffsetControl` | `A3Handover.set_cio` (offsets individuais de célula). |
 | Laço near-RT, de 10 ms a 1 s | verificação de `oran.near_rt_bounds` | §5. |
 | Latência da E2 e de processamento | `oran.control_delay_slots` | §5. |
-| Mitigação de conflitos | não modelada | Os controles são aplicados em ordem: o último prevalece. |
+| Tratamento de conflitos entre xApps | `oran.conflict`, `NearRtRic.conflicts` | `last_wins` (padrão), `reject` ou `priority`; todo conflito é registrado (§5.2). |
+
+### 2.1 Escopo de nós
+
+Com `oran.node_scope: per_gnb`, cada gNB é um nó E2 cujo id é o seu índice de site (`E2NodeInfo.node_ids`,
+`E2NodeInfo.node_cells(id)`). Um xApp escolhe os nós que assina pelo parâmetro `nodes` (`None` = todos os nós, um
+id ou uma lista de ids) ou, no seu próprio `start`, com `KpmSubscription(..., node=...)`. O seu *escopo* é a união
+das células desses nós; `XApp.start` guarda a visão `E2NodeInfo.select(nodes)` em `self.node` (`node`, `cells`,
+`scope_cells`, `full_scope`, `in_scope(cell)`).
+
+- Os índices continuam globais em toda visão: células `0..C-1`, UEs `0..U-1`, formas de array `[G,C]`, `[G,C,S]`,
+  `[G,U]`.
+- Um relatório de escopo parcial (`report.node`, `report.cells`) é mascarado: as linhas das células de outros nós
+  valem NaN (peso 0), assim como os UEs cuja célula servidora ao fim de um período de granularidade está fora do
+  escopo. `report.ue_mask [G,U]` marca os UEs no escopo. Assim, após um handover, o UE passa para o nó da sua nova
+  célula servidora a partir do período de granularidade seguinte.
+- Os controles são validados contra o escopo (§5.1).
+- Com `node_scope: ran`, o único nó é o `0`; `nodes: 0` corresponde à RAN inteira. Um xApp que assina todos os nós
+  se comporta exatamente como com `ran`.
 
 ## 3. Relatórios no estilo KPM
 
@@ -73,7 +94,9 @@ KpmSubscription(period_slots=40, granularity_slots=10, levels=("cell", "slice"),
   granularity_slots` linhas, da mais antiga para a mais recente;
 - `levels`: subconjunto não vazio de `cell`, `slice`, `ue`; níveis que nenhuma assinatura solicita não são
   calculados;
-- `metrics`: subconjunto opcional, na forma `"nível.nome"` ou apenas `nome` para todos os níveis.
+- `metrics`: subconjunto opcional, na forma `"nível.nome"` ou apenas `nome` para todos os níveis;
+- `node`: o(s) nó(s) E2 assinado(s): `None` (padrão, todos os nós), um id ou uma sequência de ids (armazenada como
+  tupla ordenada); ver §2.1.
 
 `XApp.start` constrói uma assinatura a partir dos parâmetros `period_ms` (ou `period_slots`), `granularity_slots`
 e `levels`. Um xApp pode devolver várias assinaturas; `control()` é chamado uma vez após os relatórios de um slot.
@@ -158,7 +181,42 @@ slot t+1+d           ──►  evento aplicado no início do slot, antes do esc
   registrados em `NearRtRic.applied` (`ControlRecord`: slot do relatório, slot de aplicação, xApp, controle).
 - O RIC não sorteia números aleatórios. Mesma semente → mesmos relatórios → mesmos controles.
 - `Simulator.reset` esvazia a fila de eventos e reinicia o RIC: nova visão de nó E2, xApps reiniciados e iniciados
-  outra vez, logs vazios.
+  outra vez, logs e reivindicações de conflito vazios.
+
+### 5.1 Escopo dos controles
+
+Um controle de um xApp é verificado contra o `E2NodeInfo.select(escopo)` desse xApp. Com escopo parcial (alguns nós
+de uma RAN `per_gnb`), ele é inválido, e tratado conforme `on_invalid` como qualquer controle inválido, quando
+
+- cita uma célula fora do escopo (`SliceQuotaControl.cell`, as chaves de um mapeamento de `HandoverOffsetControl`);
+- atua sobre todas as células de uma vez: `SliceQuotaControl(cell=None)`, um vetor `[C]` completo de
+  `HandoverOffsetControl`, um vetor `[U]` completo de `UeWeightControl` ou os tipos de alcance global
+  `slice_weight` e `scheduler_params` (`RAN_WIDE_CONTROLS`: um único escalonador e uma única tabela de pesos
+  atendem todas as células; eles são retirados dos `controls` de uma visão parcial);
+- cita um UE (mapeamento de `UeWeightControl`) que não é servido por uma célula do escopo no momento da submissão.
+
+Controles submetidos de fora dos xApps (`NearRtRic.submit(..., xapp=None)`) não passam pela verificação de escopo.
+
+### 5.2 Conflitos entre xApps
+
+Todo controle validado de um xApp *reivindica* os seus alvos (`RcControl.claims(node)`): um rótulo por célula para
+`slice_quota` e `handover_offset` (`slice_quota/cell3`), por UE para `ue_weight`, por escalonador de fatia e
+parâmetro para `scheduler_params` (`scheduler_params/embb/beta`) e um único rótulo para `slice_weight`. Um controle
+entre cujos alvos há algum reivindicado por último por outro xApp configura um conflito. `oran.conflict` decide:
+
+| política | o controle posterior | a reivindicação |
+|---|---|---|
+| `last_wins` (padrão) | é aplicado (o comportamento anterior a esta opção) | passa para o xApp posterior |
+| `reject` | é rejeitado | permanece com o xApp anterior |
+| `priority` | é aplicado apenas se a `priority` do seu xApp for maior que a de todo detentor; empates são rejeitados | muda apenas quando ele é aplicado |
+
+Todo conflito é registrado em `NearRtRic.conflicts` (`ConflictRecord`: slots do relatório e de aplicação, xApp,
+detentores, alvos, controle, resolução, política) e numa mensagem INFO de `logging`. Um conflito rejeitado também
+é registrado em `NearRtRic.rejected`, com um motivo que começa com `conflict with`; ele nunca levanta exceção. As
+reivindicações são verificadas na submissão, na ordem dos xApps dentro de um slot, e valem pela execução inteira
+(até o `reset`). Controles vindos de fora dos xApps não reivindicam alvos nem geram conflitos.
+`NearRtRic.log(max_rows)` devolve as contagens e as linhas das três listas em dados simples; `NearRtRic.nodes()`
+lista os nós E2 e os xApps assinantes de cada um.
 
 ## 6. Controles no estilo RC
 
@@ -234,6 +292,8 @@ oran:
   control_delay_slots: 2     # o controle atua no slot t + 1 + 2 após um relatório que termina no slot t
   near_rt_bounds: true       # períodos entre 10 ms e 1 s
   on_invalid: raise          # ou drop (registrado em ric.rejected)
+  node_scope: ran            # ou per_gnb: um nó E2 por gNB (§2.1)
+  conflict: last_wins        # ou reject | priority (§5.2)
   xapps:
     - name: slice_delay_balancer
       params: {period_ms: 20, step: 0.05, target: 0.8}
@@ -241,16 +301,37 @@ oran:
       params: {period_ms: 100, target_jain: 0.6}
 ```
 
+Todo xApp aceita também `nodes` (`None`, um id ou uma lista de ids; §2.1) e `priority` (inteiro, padrão 0; §5.2).
+Dois balanceadores, cada um responsável por um grupo de gNBs:
+
+```yaml
+oran:
+  node_scope: per_gnb
+  conflict: reject
+  xapps:
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [0, 1, 2]}
+    - name: slice_delay_balancer
+      params: {period_ms: 20, nodes: [3, 4, 5, 6]}
+```
+
+O `slice_delay_balancer` controla apenas as células dos seus nós. O `pf_fairness_tuner` altera um parâmetro de
+alcance global e, por isso, recusa um escopo parcial.
+
 As especificações dos xApps são validadas como as de qualquer componente (`ValueError` para um nome desconhecido ou
 parâmetros inválidos).
 
 ## 10. Limitações
 
-- Um único nó E2 para toda a RAN; a divisão por gNB é apenas o índice `cell_site`.
+- Um nó E2 por gNB compartilha com os demais nós o único escalonador e a única tabela de pesos de fatia do
+  simulador; por isso, os controles de alcance global exigem um xApp assinante de todos os nós. Os relatórios
+  mantêm as formas globais dos arrays (as entradas fora do escopo valem NaN), e a associação de UEs a nós usa a
+  célula servidora ao fim de cada período de granularidade.
 - Não há codificação, transporte, perda ou variação de atraso (*jitter*) na E2: o atraso de controle é um número
   fixo de slots e o atraso de medida é nulo (um relatório fica disponível ao fim da sua janela).
-- Não há mitigação de conflitos: vários xApps podem controlar o mesmo parâmetro; os controles são aplicados em
-  ordem.
+- O tratamento de conflitos é feito por alvo e em primeira ordem: considera reivindicações, não intenções nem
+  efeitos. Dois xApps que atuam sobre alvos diferentes com efeitos opostos (p.ex. a cota de uma célula e o CIO da
+  célula vizinha) não são detectados.
 - Os controles atuam sobre a portadora primária (DL, ou UL com `link: ul`); os escalonadores das portadoras
   secundárias (agregação de portadoras) não são controlados.
 - `UeWeightControl` e `SchedulerParamsControl` só funcionam nos escalonadores que declaram `supports_ue_weight` e
@@ -269,6 +350,37 @@ falhas no momento da aplicação descartadas e registradas, sementes de episódi
 Gymnasium, relatórios iguais aos relatórios de slot do motor (vazão, PRBs, PRBs por fatia, BLER,
 atraso HOL), verificações da assinatura, atraso de controle `d ∈ {0, 3}`, limites near-RT, rejeição de controles
 inválidos (`raise` e `drop`), efeito de cada controle, a seção YAML e os xApps embutidos, determinismo com a semente
-e após `reset`, e o wrapper do Gymnasium. Os contratos do kind `xapp` são executados para todo xApp registrado
+e após `reset`, e o wrapper do Gymnasium. Escopo de nós e conflitos: `node_scope: ran` / `conflict: last_wins`
+explícitos e `per_gnb` com xApps assinantes de todos os nós são idênticos bit a bit ao padrão; dois balanceadores
+em conjuntos complementares de gNBs reproduzem um único balanceador na RAN; os relatórios por nó são iguais ao
+relatório completo nas células e nos UEs do escopo e valem NaN nas demais posições; os UEs mudam de nó no handover;
+controles fora do escopo e de alcance global são rejeitados; cada política de conflito (`last_wins`, `reject`,
+`priority`, empates) e as prioridades vindas do YAML; determinismo de execuções `per_gnb` com conflitos, também
+após `reset`. Ferramentas MCP: `tests/test_mcp.py`; GUI: `tests/test_gui_backend.py`, `tests/test_gui_app.py`. Os
+contratos do kind `xapp` são executados para todo xApp registrado
 (`tests/test_contracts.py`). Exemplos: `examples/17_oran/rule_xapp.py` e `examples/17_oran/drl_xapp.py`
 (`tests/test_examples.py`, `--quick`).
+
+## 12. Ferramentas MCP e GUI
+
+Servidor MCP ([mcp](../mcp.pt.md)), construído sobre as funções auxiliares em dados simples de
+`vektorran.oran.service`:
+
+- `list_xapps` — os xApps registrados com as suas tabelas de parâmetros e os valores aceitos de `node_scope`,
+  `conflict` e `on_invalid`;
+- `describe_e2_nodes(scenario | yaml, node_scope)` — os nós E2 de um cenário: células e controles aceitos de cada
+  nó, além dos controles de alcance global; constrói o simulador, mas não executa nenhum slot;
+- `run_oran(scenario | yaml, xapps, node_scope, conflict, control_delay_slots, on_invalid, slots, seed,
+  overrides, max_rows)` — uma semente, de forma síncrona: métricas de resumo, nós E2 com os seus xApps e o log do RIC
+  (`NearRtRic.log`). Os argumentos omitidos mantêm a seção `oran:` do cenário; aqui, `on_invalid` vale `drop` por
+  padrão, para que um controle rejeitado apareça no log em vez de encerrar a execução.
+
+Elas seguem as regras das demais ferramentas: nomes de cenário, nunca caminhos; os limites de orçamento; xApps
+apenas pelo nome registrado, com os parâmetros validados pelo respectivo modelo; um cenário que cita plugins do
+workspace é executado somente no subprocesso isolado (operação `oran` do sandbox).
+
+GUI (`vektor gui`), aba Execução, cartão "RIC near-RT O-RAN (xApps)": habilitar o RIC, adicionar xApps e editar os
+seus parâmetros (inclusive `nodes` e `priority`), escolher o escopo de nós, a política de conflito, o atraso de
+controle e a política para controles inválidos, e exibir os nós E2 do cenário selecionado. Ao fim da execução, a
+aba exibe as contagens e uma tabela dos controles aplicados, rejeitados e conflitantes. A lógica fica em
+`vektorran.gui.backend.oran` (`oran_overrides`, `e2_nodes`, `ric_log`, `ric_rows`).

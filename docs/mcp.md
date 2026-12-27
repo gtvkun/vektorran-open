@@ -50,6 +50,9 @@ the app, use the interpreter explicitly:
 | `compare` | schedulers / variants on the same seeds (CRN), paired difference to the first |
 | `sweep` | cartesian grid over dotted paths, refused above `max_runs_per_call` |
 | `scaffold_component` / `write_component` / `test_component` | new component in the workspace, static check, contract tests in a sandboxed subprocess |
+| `list_xapps` | O-RAN-style xApps (kind `xapp`) with their parameters, and the values of `node_scope` / `conflict` / `on_invalid` |
+| `describe_e2_nodes` | E2 nodes of a scenario for `node_scope` `ran` or `per_gnb`: cells and accepted controls of each node (no slot run) |
+| `run_oran` | one synchronous seed with the near-RT RIC: `xapps`, `node_scope`, `conflict`, `control_delay_slots`, `on_invalid` (default `drop`); returns summary metrics, E2 nodes and the RIC log (counts, applied / rejected / conflicting controls). Spec [oran §12](specs/oran.md#12-mcp-tools-and-gui) |
 | `get_limits` | limits and compute used |
 
 Resources: `vektorran://catalog`, `vektorran://scenario/{name}`, `vektorran://run/{run_id}/summary`,
