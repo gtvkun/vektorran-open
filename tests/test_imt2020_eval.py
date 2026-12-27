@@ -54,7 +54,7 @@ def test_overrides_build_m2412_config():
 def test_smoke_evaluation(env):
     """A tiny run gives finite, positive SE values consistent with the §7.1 definitions.
 
-    PT-BR: Uma rodada mínima dá SEs finitas e positivas, consistentes com as definições do §7.1.
+    PT-BR: Uma execução mínima dá SEs finitas e positivas, consistentes com as definições do §7.1.
     """
     r = ev.evaluate(env, drops=2, slots=30, warmup=10, smoke=True)
     assert r["drops"] == 2 and r["seeds"] == [1, 2]

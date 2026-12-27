@@ -3,7 +3,7 @@ the ``sector_hexagon`` UE drop, the ``ground_floor_outdoor`` O2I rule, the ``dro
 ``beam_management.enforce_ssb_l_max`` switch.
 
 PT-BR: Comparação entre simuladores com o 5G-LENA (scripts/cross_sim_5glena.py) e as opções de que ela depende: o
-drop de UEs ``sector_hexagon``, a regra O2I ``ground_floor_outdoor``, a associação ``dropped_cell`` e a chave
+sorteio de UEs ``sector_hexagon``, a regra O2I ``ground_floor_outdoor``, a associação ``dropped_cell`` e a chave
 ``beam_management.enforce_ssb_l_max``.
 """
 
@@ -74,7 +74,7 @@ def test_sector_hexagons_tile_on_the_cloverleaf_lattice(n_rings):
     not (some UEs are nearer another sector's centre).
 
     PT-BR: Com site_rotation_deg = 30 os hexágonos dos setores ladrilham o plano: todo UE está mais perto (Voronoi,
-    incluindo wrap-around) do centro de sua própria célula de drop, e os centros distam ISD/√3. Na rede padrão não
+    incluindo wrap-around) do centro de sua própria célula sorteada, e os centros distam ISD/√3. Na rede padrão não
     (alguns UEs ficam mais perto do centro de outro setor).
     """
     isd = 200.0
@@ -106,7 +106,7 @@ def test_sector_hexagons_tile_on_the_cloverleaf_lattice(n_rings):
 def test_rotated_lattice_keeps_ues_in_the_area(drop):
     """Other drops on the rotated lattice: UEs stay in the rotated site hexagons, at >= min_d2d from every site.
 
-    PT-BR: Outros drops na rede girada: os UEs ficam nos hexágonos girados dos sítios, a >= min_d2d de todo sítio.
+    PT-BR: Outras realizações na rede girada: os UEs ficam nos hexágonos girados dos sítios, a >= min_d2d de todo sítio.
     """
     from vektorran.deployment.geometry import in_hex_cluster
 
@@ -144,7 +144,7 @@ def test_ground_floor_outdoor_links_o2i_to_height():
 def test_dropped_cell_association_uses_the_hint():
     """dropped_cell returns the drop cell whatever the RSRP, and argmax(RSRP) without a hint.
 
-    PT-BR: dropped_cell devolve a célula do drop qualquer que seja o RSRP, e argmax(RSRP) sem dica.
+    PT-BR: dropped_cell retorna a célula sorteada qualquer que seja o RSRP, e argmax(RSRP) sem dica.
     """
     lay = Hex38901(n_rings=1, ue_per_cell=3).place(np.random.default_rng(2))
     rng = np.random.default_rng(0)
@@ -396,7 +396,7 @@ def test_cellscan_precoder_holds_the_beam_per_period():
 def test_cellscan_smoke_run_short_window():
     """cellscan variant runs; the 20-slot mean column is present.
 
-    PT-BR: A variante cellscan roda; a coluna da média de 20 slots está presente.
+    PT-BR: A variante cellscan é executada; a coluna da média de 20 slots está presente.
     """
     rows, s = cs.run(drops=1, slots=8, warmup=1, beamforming="cellscan", smoke=True)
     assert len(rows) == 42 and s["beamforming"] == "cellscan"

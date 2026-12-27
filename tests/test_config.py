@@ -142,7 +142,7 @@ def _evil(path, marker, register_as=None):
 
 def test_validation_never_imports_plugins(tmp_path):
     # HIG-04/ARQ-06: a `plugins:` entry must not run code while the config is validated
-    # PT: uma entrada `plugins:` não pode rodar código enquanto a config é validada
+    # PT: uma entrada `plugins:` não pode executar código enquanto a config é validada
     marker = tmp_path / "pwned"
     evil = _evil(tmp_path / "evil.py", marker)
     cfg = ScenarioConfig.model_validate({"plugins": [str(evil)]})

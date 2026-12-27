@@ -1,7 +1,7 @@
 """Beam management (``docs/specs/beam_management.md``): codebook gains, reporting, analog constraint, beam-aware
 SINR, beam failure detection/recovery, blockage, engine integration and bit-exactness.
 
-PT-BR: Gestão de feixes (``docs/specs/beam_management.md``): ganhos do codebook, report, restrição analógica, SINR
+PT-BR: Gestão de feixes (``docs/specs/beam_management.md``): ganhos do codebook, relatório, restrição analógica, SINR
 com feixes, detecção/recuperação de falha de feixe, bloqueio, integração com o motor e exatidão bit a bit.
 """
 
@@ -208,7 +208,7 @@ def test_selected_beam_is_the_exhaustive_optimum():
     """Ideal P1 (no error, no delay): after the first report the serving beam is the argmax of an exhaustive search
     of the beam gains of the serving link.
 
-    PT-BR: P1 ideal (sem erro, sem atraso): após o primeiro report o feixe servidor é o argmax de uma busca exaustiva
+    PT-BR: P1 ideal (sem erro, sem atraso): após o primeiro relatório o feixe servidor é o argmax de uma busca exaustiva
     dos ganhos de feixe do enlace servidor.
     """
     sim = _sim(_bm())
@@ -310,8 +310,8 @@ NO_REPORTS = {"period_slots": 10**6, "delay_slots": 0, "quantize": False}
 def _misalign(sim: Simulator) -> None:
     """Point every UE's serving beam at its worst beam (reports off: only beam recovery can fix it).
 
-    PT-BR: Aponta o feixe servidor de todo UE para o seu pior feixe (reports desligados: só a recuperação de feixe
-    pode corrigi-lo).
+    PT-BR: Aponta o feixe servidor de todo UE para o seu pior feixe (relatórios desligados: apenas a recuperação de
+    feixe pode corrigi-lo).
     """
     bm = sim.bm
     serv = np.asarray(sim.ues.serving_cell, dtype=np.int64)
@@ -667,7 +667,7 @@ def test_serving_cell_change_remeasures_and_drops_old_reports():
     """After a cell change the UE accesses on the best measured SSB of the target; the pending reports of the old
     cell are dropped (they would point an old-cell beam).
 
-    PT-BR: Após uma troca de célula o UE acessa no melhor SSB medido do alvo; os reports pendentes da célula antiga
+    PT-BR: Após uma troca de célula o UE acessa no melhor SSB medido do alvo; os relatórios pendentes da célula antiga
     são descartados (apontariam um feixe da célula antiga).
     """
     sim = _sim(_bm(report={"period_slots": 1, "delay_slots": 3, "quantize": False}))
@@ -820,7 +820,7 @@ def test_csi_and_sinr_use_the_same_serving_beam_with_report_delay():
     """With a report delay the serving beam changes at the delayed slot; in every slot the CSI signal (serving
     beam factor) equals the allocation signal of the RBs of the UE's beam.
 
-    PT-BR: Com atraso de report o feixe servidor muda no slot atrasado; em todo slot o sinal da CSI (fator do feixe
+    PT-BR: Com atraso de relatório o feixe servidor muda no slot atrasado; em todo slot o sinal da CSI (fator do feixe
     servidor) é igual ao sinal de alocação dos RBs do feixe do UE.
     """
     mob = {"name": "linear", "params": {"speed_kmh": 120.0}}

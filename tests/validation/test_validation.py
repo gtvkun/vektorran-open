@@ -178,7 +178,7 @@ def test_config1_port_array_uses_port0_elements_only() -> None:
     """Config 1 keeps only the 16 +45° elements of panel 0 (zero-weight elements dropped) and
     gives the same port field as the full 32-element weighting.
 
-    PT-BR: A configuração 1 mantém só os 16 elementos +45° do painel 0 (elementos de peso nulo
+    PT-BR: A configuração 1 mantém apenas os 16 elementos +45° do painel 0 (elementos de peso nulo
     descartados) e dá o mesmo campo de porta que a ponderação completa de 32 elementos."""
     from vektorran.antenna.tr38901 import Tr38901Panel
 
@@ -200,7 +200,7 @@ def test_config1_port_array_uses_port0_elements_only() -> None:
 def test_report_matrix() -> None:
     """Pass/fail matrix of ``--report``: ✓, KS-only failure and percentile failure.
 
-    PT-BR: Matriz de aprovação do ``--report``: ✓, falha só no KS e falha de percentil."""
+    PT-BR: Matriz de aprovação do ``--report``: ✓, falha apenas no KS e falha de percentil."""
 
     def row(metric: str, d: float, ks: float) -> dict:
         r = {"campaign": "uma:6:1", "variant": "v17", "metric": metric, "ks": str(ks), "ue_beta_deg": "90"}
@@ -220,8 +220,8 @@ def test_report_filters_ue_beta() -> None:
     """``report`` only uses the rows of the selected UE downtilt (rows without the column = β 0),
     so runs with another β never overwrite the cells of the default runs.
 
-    PT-BR: ``report`` só usa as linhas do downtilt do UE selecionado (linhas sem a coluna = β 0),
-    então rodadas com outro β nunca sobrescrevem as células das rodadas padrão."""
+    PT-BR: ``report`` usa apenas as linhas do downtilt do UE selecionado (linhas sem a coluna = β 0),
+    então execuções com outro β nunca sobrescrevem as células das execuções padrão."""
 
     def row(d: float, beta: str | None) -> dict:
         r = {"campaign": "uma:6:2", "variant": "v17", "metric": "sir_db", "ks": "0.01"}
@@ -241,7 +241,7 @@ def test_report_filters_ue_beta() -> None:
 def _annex_a_exact(power: np.ndarray, ang_deg: np.ndarray) -> np.ndarray:
     # exact Annex A minimum: the spread is piecewise constant in Δ and only changes where a ray
     # crosses ±180°, so evaluating one Δ inside every interval between breakpoints is exhaustive
-    # PT: mínimo exato do Anexo A: o espalhamento é constante por partes em Δ e só muda quando um raio
+    # PT: mínimo exato do Anexo A: o espalhamento é constante por partes em Δ e muda apenas quando um raio
     # cruza ±180°, então avaliar um Δ dentro de cada intervalo entre pontos de quebra é exaustivo
     p = power / power.sum(axis=1, keepdims=True)
     out = np.empty(p.shape[0])
@@ -363,7 +363,7 @@ def test_run_campaign_cache_key_includes_ue_beta(tmp_path: Path, monkeypatch: py
     """The drop cache is keyed by the UE downtilt: a run with another β does not reuse it, and
     files of older formats (``*_m3.npz``) are ignored.
 
-    PT-BR: O cache de drops tem o downtilt do UE na chave: uma rodada com outro β não o reaproveita, e
+    PT-BR: O cache de realizações tem o downtilt do UE na chave: uma execução com outro β não o reaproveita, e
     arquivos de formatos antigos (``*_m3.npz``) são ignorados."""
     import vektorran.core.engine as eng
 
@@ -394,7 +394,7 @@ def test_run_campaign_cache_key_includes_ue_beta(tmp_path: Path, monkeypatch: py
 
 # metrics that pass C-3 (5 percentiles) in the UMa/UMi runs of every frequency (docs/validation.md §2);
 # the ASA/ZSA lower tails and the DS KS distance do not and are tracked there
-# PT: métricas que passam na C-3 (5 percentis) nas rodadas UMa/UMi de todas as frequências
+# PT: métricas que passam na C-3 (5 percentis) nas execuções UMa/UMi de todas as frequências
 # (docs/validation.md §2); as caudas inferiores de ASA/ZSA e o KS do DS não passam e são acompanhados lá
 _FULL_PASS = {
     1: ("coupling_gain_db", "sir_db", "ds_log10_s", "asd_log10_deg", "zsd_log10_deg"),
@@ -410,7 +410,7 @@ def test_full_calibration_6ghz_vs_r1_165975(scen: str, cfg: int) -> None:
     docs/validation.md §2).
 
     PT-BR: §7.8.2 a 6 GHz contra as curvas do 3GPP R1-165975: regra de percentis da C-3 com margem
-    de 1,5x para o ruído de amostragem de 3 drops (as rodadas de 10 drops passam sem margem,
+    de 1,5x para o ruído de amostragem de 3 realizações (as execuções de 10 realizações passam sem margem,
     docs/validation.md §2)."""
     ref = cf.load_full_reference()
     assert ref is not None
@@ -427,7 +427,7 @@ def test_full_calibration_high_freq_vs_r1_165975(scen: str, fc: float, cfg: int)
     at 6 GHz also pass here (C-3 percentile rule, 1.5x margin for 3 drops).
 
     PT-BR: §7.8.2 a 60/70 GHz contra o R1-165975: as métricas que passam a 6 GHz também passam
-    aqui (regra C-3 dos percentis, margem 1,5x para 3 drops)."""
+    aqui (regra C-3 dos percentis, margem 1,5x para 3 realizações)."""
     ref = cf.load_full_reference()
     assert ref is not None
     r = cf.run_campaign(scen, fc, cfg, drops=3, seed=1)
@@ -442,7 +442,7 @@ def test_full_calibration_inh_coupling_gain() -> None:
     1.5x margin for 3 drops); the InH angle spreads do not pass (docs/validation.md §2.1).
 
     PT-BR: InH (escritório aberto, 6 GHz, configuração 2): ganho de acoplamento contra o
-    R1-165975 (percentis da C-3, margem 1,5x para 3 drops); os espalhamentos angulares de InH não
+    R1-165975 (percentis da C-3, margem 1,5x para 3 realizações); os espalhamentos angulares de InH não
     passam (docs/validation.md §2.1)."""
     ref = cf.load_full_reference()
     assert ref is not None
@@ -459,7 +459,7 @@ def test_full_calibration_6ghz_2016_variant_spreads(scen: str) -> None:
     (1.5x margin for 3 drops; docs/validation.md §2.1).
 
     PT-BR: Com o conjunto de parâmetros das campanhas de 2016 e SF do ganho de acoplamento
-    independente dos LSPs, DS/ASA/ZSA também cumprem a regra C-3 (margem 1,5x para 3 drops)."""
+    independente dos LSPs, DS/ASA/ZSA também cumprem a regra C-3 (margem 1,5x para 3 realizações)."""
     ref = cf.load_full_reference()
     assert ref is not None
     r = cf.run_campaign(scen, 6.0, 1, drops=3, seed=1, variant="2016_sf_indep")
@@ -515,7 +515,7 @@ def test_full_calibration_inh_2016_variant_spreads() -> None:
 
     PT-BR: InH 6 GHz configuração 1 com a coluna InH-Office da TR 38.900 V14.0.0 e SF do ganho de
     acoplamento independente: DS/ASD/ASA/ZSD/ZSA cumprem a regra de percentis da C-3 (margem 1,5x
-    para 3 drops; ZSA falha só no KS, docs/validation.md §2.1 item 7)."""
+    para 3 realizações; ZSA falha apenas no KS, docs/validation.md §2.1 item 7)."""
     ref = cf.load_full_reference()
     assert ref is not None
     r = cf.run_campaign("inh", 6.0, 1, drops=3, seed=1, variant="2016_sf_indep")

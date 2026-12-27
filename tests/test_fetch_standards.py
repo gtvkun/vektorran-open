@@ -151,7 +151,7 @@ def test_unknown_id_is_an_error(capsys):
 def test_known_hash_verified(mock_net, tmp_path):
     """An entry with a manifest SHA-256 is stored only if the bytes match it.
 
-    PT-BR: Uma entrada com SHA-256 no manifesto só é gravada se os bytes baterem com ele.
+    PT-BR: Uma entrada com SHA-256 no manifesto é gravada apenas se os bytes corresponderem a ele.
     """
     served, calls, _ = mock_net
     data = b"PK\x03\x04 official archive bytes"

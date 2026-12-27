@@ -498,7 +498,7 @@ def test_bler_metric_and_reward_count_every_cc():
     aggregated HARQ events see the SCell TBs (the aggregated TB fields alone would show only the PCell).
 
     PT-BR: Um slot em que a PCell dá ACK e a SCell NACK em todo TB: a métrica de BLER, a recompensa de BLER e os
-    eventos HARQ agregados veem os TBs da SCell (só os campos de TB agregados mostrariam apenas a PCell).
+    eventos HARQ agregados veem os TBs da SCell (somente os campos de TB agregados mostrariam apenas a PCell).
     """
     n_u = 4
     sched = np.ones(n_u, bool)
@@ -547,7 +547,7 @@ def test_scell_harq_requeue_on_handover_conserves_bits():
     """``rrm.harq_on_ho: drop`` requeues the payload of the flushed SCell HARQ processes into the shared buffer;
     the bits stay conserved and are delivered later.
 
-    PT-BR: ``rrm.harq_on_ho: drop`` reenfileira no buffer compartilhado o payload dos processos HARQ esvaziados da
+    PT-BR: ``rrm.harq_on_ho: drop`` reenfileira no buffer compartilhado a carga útil dos processos HARQ esvaziados da
     SCell; os bits continuam conservados e são entregues depois.
     """
     sim = Simulator(ca_cfg(SC_26, base="drl_small", extra={"rrm": {"harq_on_ho": "drop"}}), seed=2)
@@ -575,7 +575,8 @@ def test_scell_harq_requeue_on_handover_conserves_bits():
 def test_dataset_without_carriers_is_unchanged():
     """``carriers: null`` is the single-carrier path: same dataset (values and attrs), no ``cc`` dimension.
 
-    PT-BR: ``carriers: null`` é o caminho de portadora única: mesmo dataset (valores e attrs), sem dimensão ``cc``.
+    PT-BR: ``carriers: null`` é o caminho de portadora única: mesmo conjunto de dados (valores e attrs), sem dimensão
+    ``cc``.
     """
     rec = {"results": {"record": True}}
     a = Simulator({"extends": "minimal", **rec}, seed=1).run(20)

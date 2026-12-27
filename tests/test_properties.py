@@ -16,14 +16,14 @@ entrada válida.
 
 Cobertos: monotonicidade do TBS (TS 38.214 §5.1.3.2), BLER monotônica na SINR para toda abstração
 de enlace, o contrato de alocação de todo escalonador embutido (``validate_allocation``, um dono por
-PRB, UEs co-escalonados distintos, bits tirados de uma fila <= o seu buffer), pathloss do TR 38.901
+PRB, UEs co-escalonados distintos, bits tirados de uma fila <= o seu buffer), perda de percurso da TR 38.901
 monotônico na distância (LOS e NLOS, NLOS >= LOS), o limite de transmissões do HARQ, determinismo e
 números aleatórios comuns (streams de RNG independentes) e o round trip de config YAML -> modelo ->
 YAML.
 
 Todo teste sorteia poucos exemplos pequenos (implantação de 3 células, poucos slots), então o módulo
-inteiro roda bem abaixo de um minuto; ``derandomize=True`` torna os exemplos iguais em toda execução
-e toda máquina (uma rede contra regressões, não um fuzzer — rode ``pytest --hypothesis-seed=<n>``
+inteiro é executado em bem menos de um minuto; ``derandomize=True`` torna os exemplos iguais em toda execução
+e toda máquina (uma rede contra regressões, não um fuzzer — execute ``pytest --hypothesis-seed=<n>``
 com ``derandomize`` desligado localmente para explorar mais).
 """
 
@@ -128,7 +128,7 @@ def test_tbs_monotonic_in_mcs_index_except_spec_inversion():
     """TBS grows with the MCS *index* too, except where the spec table itself inverts Qm·R: Table
     5.1.3.1-1 MCS 16 (16QAM, R 658/1024, SE 2.5703) -> MCS 17 (64QAM, R 438/1024, SE 2.5664).
 
-    PT-BR: O TBS cresce com o *índice* de MCS também, exceto onde a própria tabela da spec inverte
+    PT-BR: O TBS cresce com o *índice* de MCS também, exceto onde a própria tabela da especificação inverte
     Qm·R: Tabela 5.1.3.1-1 MCS 16 (16QAM, R 658/1024, SE 2,5703) -> MCS 17 (64QAM, R 438/1024, SE 2,5664).
     """
     for table, n_mcs in _MCS_TABLES.items():
@@ -318,7 +318,7 @@ def test_pathloss_monotonic_in_distance(case):
     """TR 38.901 pathloss (mean, no random h_E) is non-decreasing in distance, for LOS and NLOS, and
     NLOS >= LOS (PL_NLOS = max(PL_LOS, PL'_NLOS)).
 
-    PT-BR: O pathloss do TR 38.901 (médio, sem h_E aleatório) é não decrescente na distância, para LOS e
+    PT-BR: A perda de percurso da TR 38.901 (média, sem h_E aleatório) é não decrescente na distância, para LOS e
     NLOS, e NLOS >= LOS (PL_NLOS = max(PL_LOS, PL'_NLOS)).
     """
     name, h_bs, h_ut, fc, d = case
@@ -426,7 +426,7 @@ _TDL = {
 def test_same_seed_same_run(seed, scenario):
     """Same config + seed -> bit-identical slot reports and summary; another seed -> another run.
 
-    PT-BR: Mesma config + semente -> reports de slot e resumo idênticos bit a bit; outra semente -> outra
+    PT-BR: Mesma config + semente -> relatórios de slot e resumo idênticos bit a bit; outra semente -> outra
     execução.
     """
     cfg = SMALL if scenario == "small" else _TDL

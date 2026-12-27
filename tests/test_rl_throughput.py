@@ -202,7 +202,7 @@ def test_joint_ul_actions_change_ul_and_flatten_wrapper():
             a = env.action_space.sample()
             a["dl"] = np.zeros_like(a["dl"])
             # u_max = leave every UL RB empty; 0 = first UE slot (PF fallback when invalid)
-            # PT: u_max = deixa todo RB de UL vazio; 0 = primeira posição de UE (fallback PF se inválida)
+            # PT: u_max = deixa todo RB de UL vazio; 0 = primeira posição de UE (PF como alternativa se inválida)
             a["ul"] = np.full_like(a["ul"], env.core.u_max if fill == "empty" else 0)
             env.step(a)
         owners.append(np.stack([r[2] for r in rec]))

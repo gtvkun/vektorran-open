@@ -287,7 +287,7 @@ def test_los_cluster_direction_t10_and_zenith_range_t11():
 def test_los_zenith_scaling_probe():
     """``los_zenith_scaling=False`` (calibration probe) widens only the LOS zenith clusters.
 
-    PT-BR: ``los_zenith_scaling=False`` (sonda de calibração) alarga só os clusters zenitais LOS.
+    PT-BR: ``los_zenith_scaling=False`` (sonda de calibração) alarga apenas os clusters zenitais LOS.
     """
     _i, _l, f1 = _pairs(n_ues=300, los=True)
     _i, _l, f2 = _pairs(n_ues=300, los=True, los_zenith_scaling=False)

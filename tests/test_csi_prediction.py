@@ -1,8 +1,8 @@
 """CSI prediction: predictor contracts, AR / Kalman correctness, bit-exact default, pipeline,
 RL hook, CLI and a slow end-to-end dataset → training → evaluation run.
 
-PT-BR: Predição de CSI: contratos dos preditores, correção do AR / Kalman, default idêntico bit a bit, pipeline,
-hook de RL, CLI e um teste lento ponta a ponta dataset → treino → avaliação.
+PT-BR: Predição de CSI: contratos dos preditores, correção do AR / Kalman, padrão idêntico bit a bit, pipeline,
+hook de RL, CLI e um teste lento ponta a ponta conjunto de dados → treino → avaliação.
 """
 
 from __future__ import annotations
@@ -168,7 +168,7 @@ def test_track_truth_and_prediction_improves_nmse():
     st = sim.csi.stats()
     assert {"nmse_cqi_wb_rep", "nmse_cqi_wb_pred", "cqi_acc_rep", "cqi_over_pred"} <= set(st)
     # at 120 km/h the aged report is uncorrelated (NMSE ≈ 2); AR shrinks towards the mean
-    # PT: a 120 km/h o report envelhecido é descorrelacionado (NMSE ≈ 2); o AR encolhe para a média
+    # PT: a 120 km/h o relatório envelhecido é descorrelacionado (NMSE ≈ 2); o AR encolhe para a média
     assert st["nmse_cqi_wb_rep"] > 1.5
     assert st["nmse_cqi_wb_pred"] < st["nmse_cqi_wb_rep"] - 0.3
 

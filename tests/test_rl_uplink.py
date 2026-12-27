@@ -1,8 +1,8 @@
 """RL environment on the uplink (``link: ul``, docs/specs/uplink.md §9): the neutral action is
 proportional fair slot by slot, and ``ul_ue_features`` exposes PHR and BSR.
 
-PT-BR: Ambiente de RL no uplink (``link: ul``, docs/specs/uplink.md §9): a ação neutra é proportional fair slot a
-slot, e ``ul_ue_features`` expõe PHR e BSR.
+PT-BR: Ambiente de RL no enlace de subida (UL, ``link: ul``, docs/specs/uplink.md §9): a ação neutra é proportional fair
+slot a slot, e ``ul_ue_features`` expõe PHR e BSR.
 """
 
 from __future__ import annotations

@@ -635,7 +635,7 @@ def test_rl_rejects_non_slice_action_on_slicing():
 def test_rl_sliced_scheduler_runs_once_per_slot():
     """With agent and non-agent cells the slice schedulers' post_allocate runs once per slot.
 
-    PT-BR: Com células agente e não agente o post_allocate dos escalonadores das fatias roda uma vez por slot.
+    PT-BR: Com células agente e não agente o post_allocate dos escalonadores das fatias é executado uma vez por slot.
     """
     core = _core(decision_period=1)
     core.reset(seed=1)

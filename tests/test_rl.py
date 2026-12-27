@@ -756,7 +756,7 @@ def test_onnx_scheduler_persistent_slots_match_training(tmp_path):
     torch.manual_seed(1)
     lin = torch.nn.Linear(n_in, env.core.u_max)
     torch.nn.init.normal_(lin.weight, std=3.0)  # saturated scores: the slot order matters
-    # PT: scores saturados: a ordem das posições importa
+    # PT: pontuações saturadas: a ordem das posições importa
     actor = torch.nn.Sequential(torch.nn.Flatten(), lin, torch.nn.Tanh()).eval()
     to_onnx(actor, env, tmp_path / "actor.onnx")
 

@@ -33,13 +33,13 @@ Tolerância (``scripts/update_golden.py``, ``TOLERANCES``):
 
 * ``exact`` (rtol 1e-9): a execução tem a mesma impressão digital numérica (SO, modelo da CPU,
   Python, NumPy, BLAS, nível SIMD) dos valores guardados — o simulador é determinístico, então eles
-  têm de bater;
-* ``portable`` (rtol 0.1, atol 1e-3): qualquer outra plataforma (o CI roda Linux, Windows e macOS em várias
+  devem coincidir;
+* ``portable`` (rtol 0.1, atol 1e-3): qualquer outra plataforma (a CI é executada em Linux, Windows e macOS em várias
   versões de Python/NumPy). O arredondamento de libm/SIMD/BLAS é ~1e-8 relativo, mas inverte algumas
   decisões discretas (sorteios de ACK perto do limiar da BLER, escolhas de MCS) numa execução de 30
   slots, o que move os KPIs em até alguns por cento (observado: 5 % num percentil de cauda,
-  macOS/Accelerate vs Windows/OpenBLAS). Este nível só pega regressões grosseiras; o nível exato na
-  plataforma de referência pega as sutis.
+  macOS/Accelerate vs Windows/OpenBLAS). Este nível detecta apenas regressões grosseiras; o nível exato na
+  plataforma de referência detecta as sutis.
 
 A variável de ambiente ``VEKTORRAN_GOLDEN_TIER`` (``exact`` / ``portable``) força um nível.
 
