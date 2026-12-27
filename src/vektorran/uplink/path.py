@@ -331,7 +331,7 @@ class UplinkPath:
         # UE buffers and what the gNB knows of them
         # PT: buffers dos UEs e o que o gNB sabe deles
         self.traffic.arrive(slot, t_s, T, sim.rng["ul_traffic"])
-        ue_buf = np.asarray(self.traffic.buffer_bits(), dtype=float)
+        ue_buf = np.array(self.traffic.buffer_bits(), dtype=float, copy=True)
         self.bsr.update(slot, ue_buf)
         known = np.array(self.bsr.known_bits(slot), dtype=float)
 

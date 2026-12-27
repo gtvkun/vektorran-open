@@ -789,7 +789,7 @@ class BeamPath:
         r = harq.pending_retx(slot)
         if r.size:
             retx[np.asarray(r.ue, dtype=np.int64)] = True
-        buf = np.asarray(sim.traffic.buffer_bits(), dtype=float)
+        buf = np.array(sim.traffic.buffer_bits(), dtype=float, copy=True)
         elig = np.ones(self.n_ues, dtype=bool) if eligible is None else np.asarray(eligible, dtype=bool)
         view = BeamView(
             slot=slot,

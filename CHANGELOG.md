@@ -146,6 +146,8 @@ release is in the release notes page of the documentation.
 - Standards check: 83 items, 58 confirmed, 23 corrected, 2 open (O-RAN loop timing documents).
 
 ### Fixed
+- The engine passes a copy of the traffic buffer in `SlotContext.buffer_bits` and in the slot report (`ue["buffer_bits"]`), and the beam and uplink paths copy it too. Traffic models may return their live
+  buffer, so a component or observer holding it saw values change during the slot. Results are unchanged.
 - `validation/calibrate_full.py` applies the Tab. 7.8-2 UE array orientation Ω_UT,β = 90° (it used 0°;
   `--ue-beta` restores the old value). This changes the config-2 singular values (InH σ2 median −25.3 → −21.6 dB,
   reference −19.0 dB). Calibration script only.

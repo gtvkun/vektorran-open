@@ -157,3 +157,20 @@ def test_config_object_accepted():
     cfg = load_scenario("minimal")
     sim = Simulator(cfg)
     assert sim.config is cfg
+
+
+def test_context_buffer_is_a_snapshot():
+    """``ctx.buffer_bits`` is the start-of-slot buffer, not the traffic model's live array.
+
+    PT-BR: ``ctx.buffer_bits`` é o buffer do início do slot, não o array vivo do modelo de tráfego.
+    """
+    sim = _sim(**{"traffic.name": "ftp3"})
+    for _ in range(5):
+        sim.step()
+    ctx = sim.begin_slot()
+    before = ctx.buffer_bits.copy()
+    live = np.asarray(sim.traffic.buffer_bits())
+    assert not np.shares_memory(ctx.buffer_bits, live)
+    rep = sim.end_slot(sim.scheduler.allocate(ctx))
+    np.testing.assert_array_equal(ctx.buffer_bits, before)
+    assert not np.shares_memory(rep.ue["buffer_bits"], np.asarray(sim.traffic.buffer_bits()))

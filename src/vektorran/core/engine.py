@@ -944,7 +944,9 @@ class Simulator:
             rate_rb_bps=rate,
             avg_tput_bps=self.avg_tput_bps,
             wideband_sinr_db=self.wideband_sinr_db,
-            buffer_bits=np.asarray(self.traffic.buffer_bits()),
+            # snapshot: traffic models may return their live buffer, which changes during the slot
+            # PT: cópia: modelos de tráfego podem retornar o buffer vivo, que muda ao longo do slot
+            buffer_bits=np.array(self.traffic.buffer_bits(), copy=True),
             hol_delay_s=np.asarray(self.traffic.hol_delay_s(self.t_s)),
             deadline_remaining_s=np.asarray(self.traffic.deadline_remaining_s(self.t_s)),
             qos=self.traffic.qos(),
@@ -1044,7 +1046,7 @@ class Simulator:
                 serv,
                 out,
                 alloc,
-                np.asarray(self.traffic.buffer_bits()),
+                np.array(self.traffic.buffer_bits(), copy=True),  # end-of-slot snapshot / PT: cópia do fim do slot
                 self.wideband_sinr_db,
                 self.avg_tput_bps,
                 qos_group(ctx.qos, n_u),
