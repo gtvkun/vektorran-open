@@ -60,6 +60,7 @@ from vektorran.oran.model import (
     KpmReport,
     KpmSubscription,
     SchedulerInfo,
+    normalize_nodes,
 )
 
 __all__ = ["OPS", "KpmCollector", "finalize", "ratio_weights", "synthetic_node", "synthetic_report"]
@@ -268,12 +269,12 @@ class KpmCollector:
             slice_names=node.slice_names,
         )
         if self.scope is not None:
-            rep.node = sub.node
+            rep.node = normalize_nodes(sub.node)
             rep.cells = self.scope
             if self._ue_masks:
                 rep.ue_mask = np.stack(self._ue_masks)
         elif sub.node is not None:
-            rep.node = sub.node
+            rep.node = normalize_nodes(sub.node)
         for lv in sub.levels:
             names = [k for k in self._bins[0][lv] if sub.wants(lv, k)]
             setattr(rep, lv, {k: np.stack([b[lv][k] for b in self._bins]) for k in names})

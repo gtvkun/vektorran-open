@@ -37,7 +37,7 @@ from vektorran.oran.model import (
     SchedulerParamsControl,
     SliceQuotaControl,
 )
-from vektorran.oran.xapp import XApp
+from vektorran.oran.xapp import XApp, report_levels
 
 __all__ = ["PfFairnessTuner", "SliceDelayBalancer"]
 
@@ -61,7 +61,9 @@ class SliceDelayBalancer(XApp):
 
     class Params(XApp.Params):
         levels: list[Literal["cell", "slice", "ue"]] = Field(
-            default_factory=lambda: ["slice"], min_length=1, description="Report levels."
+            default_factory=lambda: report_levels("slice"),
+            min_length=1,
+            description="Report levels.",
         )
         step: float = Field(0.05, gt=0, le=0.5, description="Share moved per control period.")
         target: float = Field(0.8, gt=0, description="Pressure (delay / budget) above which a slice is served.")
@@ -136,7 +138,9 @@ class PfFairnessTuner(XApp):
 
     class Params(XApp.Params):
         levels: list[Literal["cell", "slice", "ue"]] = Field(
-            default_factory=lambda: ["ue"], min_length=1, description="Report levels."
+            default_factory=lambda: report_levels("ue"),
+            min_length=1,
+            description="Report levels.",
         )
         target_jain: float = Field(0.6, gt=0, le=1, description="Target Jain index of the UE throughputs.")
         band: float = Field(0.05, ge=0, description="Dead band around the target.")

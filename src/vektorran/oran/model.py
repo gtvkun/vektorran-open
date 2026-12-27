@@ -138,6 +138,7 @@ class ReadOnlyMap(Mapping):
     """
 
     __slots__ = ("_d",)
+    _d: dict[Any, Any]
 
     def __init__(self, data: Mapping[Any, Any] | None = None):
         object.__setattr__(self, "_d", dict(data or {}))

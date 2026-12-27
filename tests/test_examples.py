@@ -6,6 +6,7 @@ page. Runs that take more than ~30 s are marked ``slow`` (deselect with ``-m "no
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -39,7 +40,12 @@ FAST = [
     ("examples/analyze_results.py", "UE throughput"),
     ("examples/reproducibility.py", "rerun from provenance identical: True"),
     ("examples/17_oran/rule_xapp.py", "built-in xApp (oran_slicing YAML)"),
-    ("examples/17_oran/drl_xapp.py", "mean episode return"),
+    pytest.param(
+        "examples/17_oran/drl_xapp.py",
+        "mean episode return",
+        # needs the [rl] extra / PT: precisa do extra [rl]
+        marks=pytest.mark.skipif(importlib.util.find_spec("gymnasium") is None, reason="needs gymnasium ([rl] extra)"),
+    ),
 ]
 SLOW = [
     ("examples/03_new_scheduler/compare.py", "pf_delay w=4"),
@@ -49,7 +55,11 @@ SLOW = [
 ]
 
 
-@pytest.mark.parametrize(("script", "expect"), FAST, ids=[s for s, _ in FAST])
+def _ids(cases: list) -> list[str]:
+    return [str(c.values[0]) if hasattr(c, "values") else c[0] for c in cases]
+
+
+@pytest.mark.parametrize(("script", "expect"), FAST, ids=_ids(FAST))
 def test_example_fast(script: str, expect: str) -> None:
     assert expect in _run([script, "--quick"])
 

@@ -171,7 +171,7 @@ class XAppEnv(gym.Env):
         PT-BR: Frações das fatias de uma ação: ``softmax(kappa·a)``.
         """
         a = np.clip(np.asarray(action, dtype=float).reshape(-1), -1.0, 1.0) * self.kappa
-        e = np.exp(a - a.max())
+        e = np.exp(a - np.max(a))
         return e / e.sum()
 
     def _next_report(self) -> KpmReport:
