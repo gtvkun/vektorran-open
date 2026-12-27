@@ -26,7 +26,7 @@ regras ou em aprendizado por reforço profundo, DRL) e avaliá-lo sobre a RAN si
 - uma classe base `XApp` e o kind registrado `xapp` (§4);
 - um RIC near-RT interno ao processo, com atraso de controle configurável (§5);
 - controles no estilo RC (*RAN Control*) validados contra a configuração: cotas de blocos de recursos físicos
-  (PRBs) e pesos das fatias, parâmetros do escalonador, pesos por UE e offsets de handover (§6);
+  (PRBs) e pesos das fatias, parâmetros do escalonador, pesos por UE e offsets de transferência (handover) (§6);
 - dois xApps embutidos baseados em regras (§7) e um wrapper do Gymnasium em que o agente é o próprio xApp (§8).
 
 Não são modelados: o transporte e as codificações da E2 (E2AP, ASN.1, SCTP), as interfaces A1 e O1, o RIC
@@ -55,7 +55,7 @@ Um cenário sem a seção `oran:` executa exatamente como antes: `Simulator.ric`
 | Prioridade da fatia | `SliceWeightControl` | Pesos na divisão dos PRBs acima das garantias. |
 | Configuração do escalonador | `SchedulerParamsControl` | `params` escalares do escalonador (p.ex. `alpha` e `beta` do PF). |
 | Prioridade por UE | `UeWeightControl` | Multiplica a métrica dos escalonadores baseados em métrica. |
-| Controle de mobilidade (offset de handover) | `HandoverOffsetControl` | `A3Handover.set_cio` (offsets individuais de célula). |
+| Controle de mobilidade (offset de transferência) | `HandoverOffsetControl` | `A3Handover.set_cio` (offsets individuais de célula). |
 | Laço near-RT, de 10 ms a 1 s | verificação de `oran.near_rt_bounds` | §5. |
 | Latência da E2 e de processamento | `oran.control_delay_slots` | §5. |
 | Mitigação de conflitos | não modelada | Os controles são aplicados em ordem: o último prevalece. |
@@ -94,17 +94,22 @@ granularidade de `n` slots de duração `T`:
 | `buffer_bits` | célula, fatia, UE | bits em buffer ao fim do período | bit |
 | `hol_delay_s` | célula, fatia, UE | atraso médio de cabeça de fila (HOL) sobre os pares UE-slot ativos (0 se não houver) | s |
 | `hol_delay_max_s` | célula, fatia | atraso HOL máximo de um UE ativo | s |
-| `cqi` | célula, UE | indicador de qualidade de canal (CQI) wideband médio (NaN se o modelo de CSI não fornece CQI) | — |
-| `sinr_db` | célula, UE | SINR wideband média | dB |
+| `cqi` | célula, UE | indicador de qualidade de canal (CQI) de banda larga (wideband) médio (NaN se o modelo de CSI não fornece CQI) | — |
+| `sinr_db` | célula, UE | SINR de banda larga média | dB |
 | `bler` | célula, fatia, UE | blocos de transporte com erro divididos pelos blocos enviados (NaN se nenhum) | — |
 | `serving_cell`, `slice` | UE | ao fim do período | índice |
 
 ¹ Um UE está ativo num slot se tem dados em fila ao fim do slot, se foi escalonado nele ou se tinha atraso HOL
 positivo no seu início. O atraso HOL e o CQI são os valores que o escalonador observou no início do slot.
 
-Sem fatiamento, o nível de fatia tem uma única fatia, `"default"`, com todos os UEs. `KpmReport.mean(level)` calcula
-a média sobre os períodos de granularidade (máximos continuam máximos; buffer e índices são o último valor);
-`KpmReport.latest(level)` devolve o último período.
+Sem fatiamento, o nível de fatia tem uma única fatia, `"default"`, com todos os UEs. `KpmReport.mean(level)` dá o
+valor sobre a janela inteira do relatório. As medidas que são razões são agregadas: `KpmReport.weights` guarda os
+seus denominadores por período de granularidade (pares UE-slot ativos para `hol_delay_s`, blocos de transporte
+enviados para `bler`, amostras de CQI para `cqi`, pares UE-slot para a `sinr_db` da célula), e `mean` devolve a
+soma dos numeradores sobre a soma dos denominadores. Assim, um período ocioso não puxa `hol_delay_s` para 0, e
+`bler` é a taxa de erro da janela, e não uma média de razões. Máximos continuam máximos; `buffer_bits`,
+`prb_quota` e os índices são o último valor; as demais medidas são médias simples sobre os períodos, que têm a
+mesma duração. `KpmReport.latest(level)` devolve o último período.
 
 ## 4. xApps (kind `xapp`)
 
@@ -131,12 +136,15 @@ O motor chama `NearRtRic.on_slot(report, ctx)` ao fim de cada slot, depois das m
 controle de `d` slots:
 
 ```
-slots kP … (k+1)P−1  ──►  relatório entregue ao fim do slot t = (k+1)P−1
+slots s0+kP … s0+(k+1)P−1  ──►  relatório entregue ao fim do slot t = s0+(k+1)P−1
                          xApp.control() executa imediatamente (tempo de decisão nulo)
                          controle agendado em Simulator.events para o slot t+1+d
 slot t+1+d           ──►  evento aplicado no início do slot, antes do escalonamento
 ```
 
+- `s0` é o slot em que o RIC é iniciado: 0 quando ele vem da seção `oran:` (ele reinicia a cada
+  `Simulator.reset`), o slot atual quando `NearRtRic.attach` é chamado no meio de uma execução. As janelas de
+  relatório ficam alinhadas a `s0`, e não aos múltiplos de `P`.
 - `d = 0` significa que o controle atua no slot seguinte. O atraso total do laço, do último slot medido ao
   primeiro slot controlado, é de `d + 1` slots.
 - Os períodos são números inteiros de slots: `period_ms` é arredondado para `round(period_ms / duração do slot)`.
@@ -144,8 +152,10 @@ slot t+1+d           ──►  evento aplicado no início do slot, antes do esc
   é iniciado.
 - Os controles são validados no momento da submissão, contra o `E2NodeInfo` atual. Com `on_invalid: raise`
   (padrão), um controle inválido levanta `ControlError`; com `drop`, ele é registrado em `NearRtRic.rejected` e a
-  execução continua. Os controles aplicados são registrados em `NearRtRic.applied` (`ControlRecord`: slot do
-  relatório, slot de aplicação, xApp, controle).
+  execução continua. Um controle que passou na validação mas falha ao ser aplicado (o nó mudou nesse intervalo) é
+  sempre descartado, registrado em `NearRtRic.rejected` e informado com um aviso de `logging`, independentemente
+  de `on_invalid`: levantar uma exceção nesse ponto interromperia o slot pela metade. Os controles aplicados são
+  registrados em `NearRtRic.applied` (`ControlRecord`: slot do relatório, slot de aplicação, xApp, controle).
 - O RIC não sorteia números aleatórios. Mesma semente → mesmos relatórios → mesmos controles.
 - `Simulator.reset` esvazia a fila de eventos e reinicia o RIC: nova visão de nó E2, xApps reiniciados e iniciados
   outra vez, logs vazios.
@@ -156,12 +166,24 @@ slot t+1+d           ──►  evento aplicado no início do slot, antes do esc
 |---|---|---|---|---|
 | `SliceQuotaControl` | `shares [S]`, `cell` (None = todas) | finitas, ≥ 0, soma positiva, célula válida | `set_shares` do alocador externo: frações projetadas nas razões da política de RRM | `slicing.allocator: external` |
 | `SliceWeightControl` | `weights [S]` | finitos, > 0 | pesos das fatias na divisão dos PRBs acima das garantias | fatiamento |
-| `SchedulerParamsControl` | `params {nome: valor}`, `slice` | valores escalares; nomes e faixas verificados pelo modelo `Params` de cada escalonador atingido | novos `params` do escalonador (de uma fatia ou de todas) | — |
-| `UeWeightControl` | `weights [U]` ou `{ue: w}` | finitos, > 0, UE válido | métrica × peso nos escalonadores baseados em métrica (peso 1 = inalterado) | escalonadores por métrica |
-| `HandoverOffsetControl` | `cio_db [C]` ou `{célula: dB}` | finitos, dentro de ±24 dB, célula válida | `A3Handover.set_cio` | `rrm.handover: a3` |
+| `SchedulerParamsControl` | `params {nome: valor}`, `slice` | valores escalares; nomes em `runtime_params` do escalonador; faixas verificadas pelo modelo `Params` de cada escalonador atingido | novos `params` do escalonador (de uma fatia ou de todas) | escalonador com `runtime_params` |
+| `UeWeightControl` | `weights [U]` ou `{ue: w}` | escalares finitos em `(0, 10⁶]`, UE válido | métrica × peso (peso 1 = inalterado) | todo escalonador atingido tem `supports_ue_weight` |
+| `HandoverOffsetControl` | `cio_db [C]` ou `{célula: dB}` | escalares finitos dentro de ±24 dB, célula válida | `A3Handover.set_cio` | `rrm.handover: a3` |
 
 `E2NodeInfo.controls` lista os controles que o nó aceita; um controle que o nó não suporta é rejeitado
-(`ControlError`). Os controles alteram apenas o estado que nomeiam: uma execução cujos xApps não enviam controles é
+(`ControlError`). Dois atributos de classe de `MetricScheduler` indicam o que um escalonador aceita, e ambos exigem
+adesão explícita (por padrão, nada):
+
+- `supports_ue_weight = True` nos escalonadores cuja métrica é uma prioridade não negativa usada pela atribuição
+  padrão: `proportional_fair` (e `gpf`), `max_ci`, `alpha_fair`, `bet`, as regras de atraso (`mlwdf`, `exp_pf`,
+  `exp_rule`, `log_rule`) e `fls`. Fica desligado no `round_robin` (a sua métrica de idade vale 0 para um UE
+  recém-servido), no `score` (pontuações brutas podem ser negativas), no `weighted` (métrica log-linear), no `onnx`
+  (a política substitui `allocate`) e no `optim_milp_slot` (`assign_new` próprio).
+- `runtime_params`: os parâmetros que o escalonador lê a cada slot, de modo que uma mudança entre dois slots tem
+  efeito. `SchedulerParamsControl.check` rejeita qualquer outro parâmetro (por exemplo, `max_frames` do `fls`, que
+  dimensiona um estado criado em `reset`). `SchedulerInfo.runtime_params` expõe esse conjunto aos xApps.
+
+`E2NodeInfo.schedulers` e `SchedulerInfo.params` são mapeamentos somente leitura. Os controles alteram apenas o estado que nomeiam: uma execução cujos xApps não enviam controles é
 idêntica bit a bit a uma execução sem RIC.
 
 ## 7. xApps embutidos
@@ -169,10 +191,12 @@ idêntica bit a bit a uma execução sem RIC.
 - `xapp/slice_delay_balancer` — em cada célula, se a fatia com a maior pressão de atraso (`hol_delay_max_s /
   orçamento de atraso`) está acima de `target`, uma fração `step` é transferida para ela a partir da fatia com a
   menor pressão; se nenhuma fatia está acima de `target/2`, as frações voltam gradualmente aos valores iniciais.
-  Exige `slicing.allocator: external`.
-- `xapp/pf_fairness_tuner` — calcula o índice de justiça de Jain das vazões médias dos UEs em cada relatório e
-  ajusta o expoente `beta` do PF em `step` para manter o índice dentro de `target_jain ± band` (`beta` maior =
-  mais justo).
+  Exige `slicing.allocator: external`. O xApp mantém a sua própria cópia das frações que comandou e não relê
+  `prb_quota` (com atraso de controle, o relatório ainda mostra a cota anterior); por isso, deve ser o único
+  controlador das frações das fatias.
+- `xapp/pf_fairness_tuner` — calcula o índice de justiça de Jain das vazões médias dos UEs ativos na janela e
+  ajusta o expoente `beta` do PF em `step`, dentro de `[beta_min, beta_max]` (verifica-se que
+  `beta_min ≤ beta_max`), para manter o índice dentro de `target_jain ± band` (`beta` maior = mais justo).
 
 Ambos são referências simples, não controladores otimizados. O cenário de catálogo `oran_slicing` executa o
 `slice_delay_balancer` sobre o `drl_slicing`, com período de 20 ms e atraso de controle de 2 slots.
@@ -186,9 +210,18 @@ Ambos são referências simples, não controladores otimizados. O cenário de ca
 - observação `Box(0, 1, (S·7,))`: para cada fatia da `cell`, fração de PRBs, fração da cota, fração da vazão, UEs
   ativos por UE da célula, `log(1 + buffer)` normalizado em 100 Mbit, atraso HOL máximo dividido pelo dobro do
   orçamento e BLER;
-- recompensa: fração das fatias ativas que cumpriram o seu orçamento de atraso mais `thp_weight` × a vazão da
-  célula dividida por um pico nominal (`n_rb·12·14·6` bits por slot); `reward_fn(report, env)` a substitui;
-- o episódio é truncado após `episode_reports` passos; o episódio `k` usa a semente `base + k`.
+- recompensa: `sla − delay_weight · excesso + thp_weight · atendido`, em que `sla` é a fração das fatias ativas que
+  cumpriram o seu orçamento de atraso, `excesso` é a média, sobre as fatias ativas com orçamento, de
+  `min(max(0, hol_delay_max_s / orçamento − 1), 10)` (um termo de atraso graduado: uma violação por pouco e uma de
+  10× se distinguem) e `atendido` é a parcela da demanda da célula atendida na janela, bits entregues / (bits
+  entregues + bits ainda em fila); com filas infinitas de buffer cheio, `atendido` recai na vazão dividida por um
+  pico nominal (`n_rb·12·14·6` bits por slot). `reward_fn(report, env)` a substitui;
+- após o `reset`, o simulador executa `warmup_reports + 1` períodos de relatório com as frações iniciais; o último
+  fornece a primeira observação;
+- o episódio é truncado após `episode_reports` passos. O episódio `k` após `reset(seed=b)` (ou a semente do
+  construtor) usa a semente de simulador `SeedSequence([b, k]).generate_state(1)[0]` (`XAppEnv.episode_seed`).
+  Com a regra anterior, `b + k`, o episódio 1 da base 0 era a mesma execução que o episódio 0 da base 1; as
+  sementes derivadas de pares `(b, k)` diferentes não se repetem (testado com 20 bases × 50 episódios).
 
 Os xApps de uma seção `oran:` do cenário não são executados pelo wrapper; apenas o seu `control_delay_slots` é
 usado.
@@ -220,17 +253,20 @@ parâmetros inválidos).
   ordem.
 - Os controles atuam sobre a portadora primária (DL, ou UL com `link: ul`); os escalonadores das portadoras
   secundárias (agregação de portadoras) não são controlados.
-- `UeWeightControl` supõe uma métrica de escalonamento não negativa; o peso padrão 1 mantém a métrica inalterada.
-- `SchedulerParamsControl` supõe que o escalonador lê os seus `params` a cada alocação (o que vale para os
-  escalonadores por métrica embutidos); um escalonador que armazena os seus parâmetros em `reset` precisa de
-  tratamento próprio.
+- `UeWeightControl` e `SchedulerParamsControl` só funcionam nos escalonadores que declaram `supports_ue_weight` e
+  `runtime_params` (§6). Um novo escalonador herda ambos da sua classe base (uma subclasse de `proportional_fair`
+  os mantém e deve desligar `supports_ue_weight` se a sua métrica puder ser negativa); uma subclasse direta de
+  `MetricScheduler` não tem nenhum dos dois até que o seu autor faça a adesão.
 - Os nomes e as definições das medidas são do próprio VektorRAN; não são os identificadores de medidas das
   especificações da O-RAN ou do 3GPP.
 
 ## 11. Testes
 
 `tests/test_oran.py`: caminho padrão intacto (sem a chave `oran`, módulo não importado, seção desativada e xApp
-passivo idênticos bit a bit), relatórios iguais aos relatórios de slot do motor (vazão, PRBs, PRBs por fatia, BLER,
+passivo idênticos bit a bit nos bits servidos, UEs escalonados, células servidoras e PRBs de cada slot, com e sem
+fatiamento), médias agregadas das medidas que são razões, as adesões `supports_ue_weight` / `runtime_params`,
+falhas no momento da aplicação descartadas e registradas, sementes de episódio sem sobreposição no wrapper do
+Gymnasium, relatórios iguais aos relatórios de slot do motor (vazão, PRBs, PRBs por fatia, BLER,
 atraso HOL), verificações da assinatura, atraso de controle `d ∈ {0, 3}`, limites near-RT, rejeição de controles
 inválidos (`raise` e `drop`), efeito de cada controle, a seção YAML e os xApps embutidos, determinismo com a semente
 e após `reset`, e o wrapper do Gymnasium. Os contratos do kind `xapp` são executados para todo xApp registrado

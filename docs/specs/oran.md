@@ -98,9 +98,13 @@ duration `T`:
 ¹ A UE is active in a slot if it has data queued at the end of the slot, was scheduled in it, or had a positive
 HOL delay at its start. HOL delay and CQI are the values the scheduler saw at the start of the slot.
 
-Without slicing the slice level has one slice, `"default"`, with all the UEs. `KpmReport.mean(level)` averages
-over the granularity periods (maxima stay maxima, buffer and indices are the last value); `KpmReport.latest(level)`
-returns the last period.
+Without slicing the slice level has one slice, `"default"`, with all the UEs. `KpmReport.mean(level)` gives the
+value over the whole report window. Ratio measurements are pooled: `KpmReport.weights` carries their denominators
+per granularity period (active UE-slots for `hol_delay_s`, transport blocks sent for `bler`, CQI samples for `cqi`,
+UE-slots for the cell `sinr_db`), and `mean` returns the sum of numerators over the sum of denominators. An idle
+period therefore does not pull `hol_delay_s` towards 0, and `bler` is the error ratio of the window, not a mean of
+ratios. Maxima stay maxima, `buffer_bits`, `prb_quota` and the indices are the last value, and the other
+measurements are plain means over the equal-length periods. `KpmReport.latest(level)` returns the last period.
 
 ## 4. xApps (kind `xapp`)
 
@@ -127,20 +131,25 @@ and `NearRtRic.on_reset(sim)` at every `Simulator.reset`. For a report period of
 `d` slots:
 
 ```
-slots kP … (k+1)P−1  ──►  report delivered at the end of slot t = (k+1)P−1
+slots s0+kP … s0+(k+1)P−1  ──►  report delivered at the end of slot t = s0+(k+1)P−1
                          xApp.control() runs at once (zero decision time)
                          control scheduled on Simulator.events for slot t+1+d
 slot t+1+d           ──►  event applied at the start of the slot, before scheduling
 ```
 
+- `s0` is the slot at which the RIC starts: 0 when it comes from the `oran:` section (it starts at every
+  `Simulator.reset`), the current slot when `NearRtRic.attach` is called in the middle of a run. Report windows are
+  aligned to `s0`, not to multiples of `P`.
 - `d = 0` means that the control acts on the next slot. The total loop delay from the last measured slot to the
   first controlled slot is `d + 1` slots.
 - Periods are whole numbers of slots: `period_ms` is rounded to `round(period_ms / slot duration)`. With
   `near_rt_bounds: true` (default) a period outside 10 ms to 1 s raises `ValueError` when the RIC starts.
 - Controls are validated when they are submitted, against the current `E2NodeInfo`. With `on_invalid: raise`
   (default) an invalid control raises `ControlError`; with `drop` it is logged in `NearRtRic.rejected` and the run
-  continues. Applied controls are logged in `NearRtRic.applied` (`ControlRecord`: report slot, apply slot, xApp,
-  control).
+  continues. A control that passed validation but fails when it is applied (the node changed in between) is always
+  dropped, logged in `NearRtRic.rejected` and reported with a `logging` warning, whatever `on_invalid` says:
+  raising at that point would abort the slot half-way. Applied controls are logged in `NearRtRic.applied`
+  (`ControlRecord`: report slot, apply slot, xApp, control).
 - The RIC draws no random numbers. Same seed → same reports → same controls.
 - `Simulator.reset` clears the event queue and restarts the RIC: new E2 node view, xApps reset and started again,
   empty logs.
@@ -151,12 +160,24 @@ slot t+1+d           ──►  event applied at the start of the slot, before s
 |---|---|---|---|---|
 | `SliceQuotaControl` | `shares [S]`, `cell` (None = all) | finite, ≥ 0, positive sum, valid cell | `set_shares` of the external allocator: shares projected onto the RRM-policy ratios | `slicing.allocator: external` |
 | `SliceWeightControl` | `weights [S]` | finite, > 0 | weights of the slices in the sharing of the PRBs above the guarantees | slicing |
-| `SchedulerParamsControl` | `params {name: value}`, `slice` | scalar values, parameter names and ranges checked by the `Params` model of each target scheduler | new `params` of the scheduler (of one slice or all slices) | — |
-| `UeWeightControl` | `weights [U]` or `{ue: w}` | finite, > 0, valid UE | metric × weight for metric-based schedulers (weight 1 = unchanged) | metric schedulers |
-| `HandoverOffsetControl` | `cio_db [C]` or `{cell: dB}` | finite, within ±24 dB, valid cell | `A3Handover.set_cio` | `rrm.handover: a3` |
+| `SchedulerParamsControl` | `params {name: value}`, `slice` | scalar values, names in the scheduler's `runtime_params`, ranges checked by the `Params` model of each target scheduler | new `params` of the scheduler (of one slice or all slices) | a scheduler with `runtime_params` |
+| `UeWeightControl` | `weights [U]` or `{ue: w}` | finite scalars in `(0, 10⁶]`, valid UE | metric × weight (weight 1 = unchanged) | every target scheduler has `supports_ue_weight` |
+| `HandoverOffsetControl` | `cio_db [C]` or `{cell: dB}` | finite scalars within ±24 dB, valid cell | `A3Handover.set_cio` | `rrm.handover: a3` |
 
 `E2NodeInfo.controls` lists the controls the node accepts; a control the node does not support is rejected
-(`ControlError`). The controls change only the state they name: a run whose xApps send no control is bit-exact with
+(`ControlError`). Two class attributes of `MetricScheduler` say what a scheduler honours, and both are explicit
+opt-ins (default: nothing):
+
+- `supports_ue_weight = True` on the schedulers whose metric is a non-negative priority used by the standard
+  assignment: `proportional_fair` (and `gpf`), `max_ci`, `alpha_fair`, `bet`, the delay rules (`mlwdf`, `exp_pf`,
+  `exp_rule`, `log_rule`) and `fls`. It is off for `round_robin` (its age metric is 0 for a UE just served),
+  `score` (raw scores can be negative), `weighted` (log-linear metric), `onnx` (the policy overrides
+  `allocate`) and `optim_milp_slot` (its own `assign_new`).
+- `runtime_params`: the parameters the scheduler reads at every slot, so that a change between two slots takes
+  effect. `SchedulerParamsControl.check` rejects any other parameter (for example `max_frames` of `fls`, which sizes
+  state built in `reset`). `SchedulerInfo.runtime_params` exposes the set to the xApps.
+
+`E2NodeInfo.schedulers` and `SchedulerInfo.params` are read-only mappings. The controls change only the state they name: a run whose xApps send no control is bit-exact with
 a run without RIC.
 
 ## 7. Built-in xApps
@@ -164,8 +185,11 @@ a run without RIC.
 - `xapp/slice_delay_balancer` — per cell, if the slice with the highest delay pressure (`hol_delay_max_s /
   delay budget`) is above `target`, a share `step` moves to it from the slice with the lowest pressure; if no slice
   is above `target/2`, the shares move back towards their initial values. Needs `slicing.allocator: external`.
-- `xapp/pf_fairness_tuner` — computes the Jain index of the mean UE throughputs of each report and moves the PF
-  exponent `beta` by `step` to keep the index within `target_jain ± band` (larger `beta` = fairer).
+  The xApp keeps its own copy of the shares it commanded and does not read `prb_quota` back (with a control delay
+  the report still shows the old quota), so it must be the only controller of the slice shares.
+- `xapp/pf_fairness_tuner` — computes the Jain index of the mean throughputs of the UEs active in the window and
+  moves the PF exponent `beta` by `step`, within `[beta_min, beta_max]` (`beta_min ≤ beta_max` is checked), to keep
+  the index within `target_jain ± band` (larger `beta` = fairer).
 
 Both are baselines, not optimized controllers. The catalog scenario `oran_slicing` runs `slice_delay_balancer` on
 `drl_slicing` with a 20 ms period and a 2-slot control delay.
@@ -178,9 +202,18 @@ Both are baselines, not optimized controllers. The catalog scenario `oran_slicin
 - action `Box(-1, 1, (S,))`: shares `softmax(kappa·a)` of the slices of `cell`, sent as a `SliceQuotaControl`;
 - observation `Box(0, 1, (S·7,))`: per slice of `cell`, PRB share, quota share, throughput share, active UEs per
   UE of the cell, `log(1 + buffer)` normalized at 100 Mbit, maximum HOL delay over twice the budget, BLER;
-- reward: fraction of the active slices that met their delay budget plus `thp_weight` × the cell throughput over a
-  nominal peak (`n_rb·12·14·6` bit per slot); `reward_fn(report, env)` replaces it;
-- the episode is truncated after `episode_reports` steps; episode `k` uses seed `base + k`.
+- reward: `sla − delay_weight · excess + thp_weight · served`, where `sla` is the fraction of the active slices
+  that met their delay budget, `excess` the mean over the active slices with a budget of
+  `min(max(0, hol_delay_max_s / budget − 1), 10)` (a graded delay term: a near miss and a 10× miss differ), and
+  `served` the share of the cell's demand served in the window, bits delivered / (bits delivered + bits still
+  queued); with infinite full-buffer queues `served` falls back to the throughput over a nominal peak
+  (`n_rb·12·14·6` bit per slot). `reward_fn(report, env)` replaces it;
+- after `reset` the simulator runs `warmup_reports + 1` report periods with the initial shares; the last one gives
+  the first observation;
+- the episode is truncated after `episode_reports` steps. Episode `k` after `reset(seed=b)` (or the constructor
+  seed) uses the simulator seed `SeedSequence([b, k]).generate_state(1)[0]` (`XAppEnv.episode_seed`). With the
+  former `b + k`, episode 1 of base 0 was the same run as episode 0 of base 1; the derived seeds of different
+  `(b, k)` pairs do not repeat (tested over 20 bases × 50 episodes).
 
 The xApps of an `oran:` section of the scenario are not run by the wrapper; only its `control_delay_slots` is used.
 
@@ -210,16 +243,19 @@ parameters).
 - No conflict mitigation: several xApps may control the same parameter; controls are applied in order.
 - Controls act on the primary carrier (downlink, or uplink with `link: ul`); the schedulers of secondary carriers
   (carrier aggregation) are not controlled.
-- `UeWeightControl` assumes a non-negative scheduler metric; the default weight of 1 leaves the metric unchanged.
-- `SchedulerParamsControl` assumes the scheduler reads its `params` at each allocation (true for the built-in
-  metric schedulers); a scheduler that caches its parameters in `reset` needs its own handling.
+- `UeWeightControl` and `SchedulerParamsControl` work only on the schedulers that declare `supports_ue_weight` and
+  `runtime_params` (§6). A new scheduler inherits both from its base class (a subclass of `proportional_fair`
+  keeps them, and must turn `supports_ue_weight` off if its metric can be negative); a direct subclass of
+  `MetricScheduler` has neither until its author opts in.
 - Measurement names and definitions are VektorRAN's own; they are not the measurement identifiers of the O-RAN
   or 3GPP specifications.
 
 ## 11. Tests
 
 `tests/test_oran.py`: default path untouched (no `oran` key, module not imported, a disabled section and a
-passive xApp are bit-exact), reports equal to the engine slot reports (throughput, PRBs, slice PRBs, BLER, HOL
+passive xApp are bit-exact in the per-slot served bits, scheduled UEs, serving cells and PRBs, with and without
+slicing), pooled means of ratio measurements, the `supports_ue_weight` / `runtime_params` opt-ins, apply-time
+failures dropped and logged, non-overlapping episode seeds of the Gymnasium wrapper, reports equal to the engine slot reports (throughput, PRBs, slice PRBs, BLER, HOL
 delay), subscription checks, control delay `d ∈ {0, 3}`, near-RT bounds, rejection of invalid controls
 (`raise` and `drop`), each control's effect, the YAML section and the built-in xApps, determinism with the seed and
 after `reset`, and the Gymnasium wrapper. Contracts of the kind `xapp` run for every registered xApp

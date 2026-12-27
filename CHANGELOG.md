@@ -20,6 +20,9 @@ release is in the release notes page of the documentation.
   wrapper `vektorran.oran.env.XAppEnv` (the DRL agent is the xApp); the optional scenario section `oran:` and the
   catalog scenario `oran_slicing`; examples `examples/17_oran/`. Without an `oran:` section nothing changes
   (`Simulator.ric` is `None`, goldens unchanged). No conformance with the O-RAN specifications is claimed.
+  Interfaces v1.10 (additive): kind `xapp`, `Simulator.ric`, section `oran:`, and the opt-in scheduler flags
+  `MetricScheduler.supports_ue_weight` / `runtime_params`, which decide which schedulers accept the `ue_weight` and
+  `scheduler_params` controls.
 - Bilingual GUI (English by default, Brazilian Portuguese): `vektor gui --lang en|pt`, the `VEKTOR_LANG`
   environment variable, the URL query `?lang=` and an `EN | PT-BR` selector in the header. Translations live in
   `vektorran.gui.i18n` (plain Python dictionaries, missing Portuguese keys fall back to English); `build_app` /

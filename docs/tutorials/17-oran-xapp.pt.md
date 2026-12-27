@@ -97,12 +97,31 @@ python examples/17_oran/rule_xapp.py
 (21 células, 84 UEs, 2000 slots = 1 s, semente 1.)
 
 Nenhum dos dois xApps melhora o URLLC neste caso, e é justamente por isso que convém avaliar um xApp em simulação
-antes de implantá-lo. O atraso do URLLC neste cenário é dominado por dois ou três UEs de borda de célula, com SINR
-wideband próxima de −10 dB. Os pacotes desses UEs precisam de muitas retransmissões HARQ, e mais PRBs para a fatia
-não resolvem o problema: o gargalo é o enlace, e não a fração. Ainda assim, os xApps movimentam muitos PRBs (1029
-controles no caso do `UrllcGuard`), o que altera quais PRBs cada fatia recebe num canal seletivo em frequência. Um
-xApp útil para este caso atuaria sobre outra alavanca, por exemplo pesos por UE (`UeWeightControl`) ou offsets de
-handover (`HandoverOffsetControl`). Com `--quick` (3 células, 400 slots), o script termina em cerca de 15 s.
+antes de implantá-lo. Para ver de onde vem o atraso, o script também acopla um xApp passivo, `UeAudit`, que lê o
+relatório KPM por UE a cada 20 ms e não envia controles (a tabela acima não muda). Para a referência, ele
+imprime:
+
+```
+URLLC UEs: 21, median wideband SINR 2.5 dB; over budget in some window:
+| UE | windows over budget | mean HOL [ms] | SINR [dB] | BLER |
+|---|---|---|---|---|
+| 74 | 0.96 | 77.60 | -9.4 | 0.408 |
+| 6 | 0.44 | 23.06 | -9.9 | 0.510 |
+| 37 | 0.14 | 2.38 | -2.7 | 0.134 |
+| 7 | 0.10 | 1.84 | 0.6 | 0.107 |
+| 55 | 0.08 | 1.66 | 0.1 | 0.113 |
+```
+
+Dois dos 21 UEs URLLC, ambos com SINR de banda larga (wideband) próxima de −10 dB e BLER de 0,4–0,5, ultrapassam o
+orçamento de 5 ms na maioria das janelas; os demais, em no máximo 14 % delas. Com o `UrllcGuard`, os mesmos dois UEs
+continuam no topo (UE 74: 0,96 das janelas; UE 6: 0,62), ou seja, uma fração maior para o URLLC não chega até eles.
+A nossa hipótese, que esses números sustentam mas não comprovam, é que o gargalo desses UEs é o enlace, e não a
+fração da fatia: com essa BLER, a maior parte dos seus blocos de transporte precisa de retransmissões HARQ. Por que
+os xApps pioram um pouco a fatia não foi medido aqui. Uma explicação possível é que as mudanças frequentes de fração
+(1029 controles no caso do `UrllcGuard`) alteram quais PRBs cada fatia recebe; para testá-la, seria preciso uma
+execução com as frações fixas nos valores médios do xApp. Um xApp para este caso atuaria diretamente sobre esses dois
+UEs, por exemplo com pesos por UE (`UeWeightControl`) ou offsets de transferência
+(`HandoverOffsetControl`). Com `--quick` (3 células, 400 slots), o script termina em cerca de 15 s.
 
 ## 5. Temporização e registros
 
@@ -142,8 +161,10 @@ obs, _ = env.reset(seed=1)              # obs: Box(0, 1, (S·7,)) a partir do re
 obs, r, term, trunc, info = env.step(env.action_space.sample())   # ação: frações das fatias softmax(2a)
 ```
 
-A recompensa é a fração das fatias ativas que cumpriram o seu orçamento de atraso mais 0,5 × a vazão normalizada da
-célula; use `reward_fn=` para definir a sua. `examples/17_oran/drl_xapp.py` é um esqueleto: ele compara políticas
+A recompensa padrão tem três termos: a fração das fatias ativas que cumpriram o seu orçamento de atraso, menos o
+quanto os orçamentos foram ultrapassados (`max(0, hol_max / orçamento − 1)`, em média sobre as fatias com orçamento,
+de modo que uma violação por pouco e uma de 10× se distinguem), mais 0,5 × a parcela da demanda da célula que foi
+atendida (bits entregues sobre bits entregues mais bits ainda em fila); use `reward_fn=` para definir a sua. `examples/17_oran/drl_xapp.py` é um esqueleto: ele compara políticas
 fixas e, com `--train`, treina um agente DDPG do Stable-Baselines3:
 
 ```bash
@@ -153,9 +174,14 @@ python examples/17_oran/drl_xapp.py --train --train-steps 2000
 
 | política | retorno médio por episódio | períodos |
 |---|---|---|
-| aleatória | 21.186 | 20 |
-| frações iguais | 22.641 | 20 |
-| URLLC primeiro | 23.022 | 20 |
+| aleatória | 19.633 | 20 |
+| frações iguais | 20.953 | 20 |
+| URLLC primeiro | 18.584 | 20 |
+
+Com estas sementes, as frações fixas que priorizam o URLLC pontuam abaixo das frações iguais: o orçamento de atraso
+do URLLC é ultrapassado com mais frequência (termo de atraso), como ocorreu com o `UrllcGuard` na seção 4. O episódio
+`k` após `reset(seed=b)` usa a semente de simulador `SeedSequence([b, k])`, de modo que os episódios de sementes
+base diferentes nunca se repetem entre si.
 
 Substitua `policy` pelo seu agente. Lembre-se de que cada passo custa `P` slots simulados: com `P = 40`, um treino
 de 10⁴ passos simula 4·10⁵ slots.

@@ -93,13 +93,30 @@ python examples/17_oran/rule_xapp.py
 
 (21 cells, 84 UEs, 2000 slots = 1 s, seed 1.)
 
-Neither xApp improves URLLC here, and that is the point of testing an xApp in simulation first. The URLLC delay
-of this scenario is dominated by two or three cell-edge UEs with a wideband SINR near −10 dB. Their packets need
-many HARQ retransmissions. More PRBs for the slice do not help them: the link, not the share, is the bottleneck.
-The xApps still move a lot of PRBs (1029 controls for `UrllcGuard`), and that changes which PRBs each slice gets
-on a frequency-selective channel. A useful xApp for this case would act on a different lever, for example per-UE
-weights (`UeWeightControl`) or handover offsets (`HandoverOffsetControl`). With `--quick` (3 cells, 400 slots) the
-script runs in about 15 s.
+Neither xApp improves URLLC here, and that is the point of testing an xApp in simulation first. To see where the
+delay comes from, the script also attaches a passive xApp, `UeAudit`, that reads the per-UE KPM report every
+20 ms and sends no controls (the table above does not change). For the baseline it prints:
+
+```
+URLLC UEs: 21, median wideband SINR 2.5 dB; over budget in some window:
+| UE | windows over budget | mean HOL [ms] | SINR [dB] | BLER |
+|---|---|---|---|---|
+| 74 | 0.96 | 77.60 | -9.4 | 0.408 |
+| 6 | 0.44 | 23.06 | -9.9 | 0.510 |
+| 37 | 0.14 | 2.38 | -2.7 | 0.134 |
+| 7 | 0.10 | 1.84 | 0.6 | 0.107 |
+| 55 | 0.08 | 1.66 | 0.1 | 0.113 |
+```
+
+Two of the 21 URLLC UEs, both near −10 dB wideband SINR and with a BLER of 0.4–0.5, exceed the 5 ms budget in
+most windows; the others do so in at most 14 % of them. With `UrllcGuard` the same two UEs stay on top (UE 74:
+0.96 of the windows, UE 6: 0.62), so a larger URLLC share does not reach them. Our hypothesis, which these numbers
+support but do not prove, is that their link, not the slice share, is the bottleneck: at that BLER most of their
+transport blocks need HARQ retransmissions. Why the xApps make the slice slightly worse is not measured here. One
+possible reason is that frequent share changes (1029 controls for `UrllcGuard`) change which PRBs each slice gets;
+testing it would need a run with the shares fixed at the xApp's mean values. An xApp for this case would rather
+act on those two UEs, for example with per-UE weights (`UeWeightControl`) or handover offsets
+(`HandoverOffsetControl`). With `--quick` (3 cells, 400 slots) the script runs in about 15 s.
 
 ## 5. Timing and logs
 
@@ -139,8 +156,10 @@ obs, _ = env.reset(seed=1)              # obs: Box(0, 1, (S·7,)) from the KPM r
 obs, r, term, trunc, info = env.step(env.action_space.sample())   # action: slice shares softmax(2a)
 ```
 
-The reward is the fraction of active slices that met their delay budget plus 0.5 × the normalized cell throughput.
-Pass `reward_fn=` to use your own. `examples/17_oran/drl_xapp.py` is a skeleton: it compares fixed policies
+The default reward has three terms: the fraction of active slices that met their delay budget, minus how far the
+budgets were overshot (`max(0, hol_max / budget − 1)`, averaged over the slices with a budget, so that a near miss
+and a 10× miss differ), plus 0.5 × the share of the cell's demand that was served (bits delivered over bits
+delivered plus bits still queued). Pass `reward_fn=` to use your own. `examples/17_oran/drl_xapp.py` is a skeleton: it compares fixed policies
 and, with `--train`, trains a Stable-Baselines3 DDPG agent:
 
 ```bash
@@ -150,9 +169,13 @@ python examples/17_oran/drl_xapp.py --train --train-steps 2000
 
 | policy | mean episode return | periods |
 |---|---|---|
-| random | 21.186 | 20 |
-| equal shares | 22.641 | 20 |
-| URLLC first | 23.022 | 20 |
+| random | 19.633 | 20 |
+| equal shares | 20.953 | 20 |
+| URLLC first | 18.584 | 20 |
+
+Fixed URLLC-first shares score below equal shares on these seeds: their URLLC delay budget is overshot more often
+(the delay term), as with `UrllcGuard` in section 4. Episode `k` after `reset(seed=b)` uses the simulator
+seed `SeedSequence([b, k])`, so the episodes of different base seeds never repeat each other.
 
 Replace `policy` with your agent. Keep in mind that one step costs `P` simulated slots: with `P = 40`, a training
 of 10⁴ steps simulates 4·10⁵ slots.

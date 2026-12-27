@@ -29,6 +29,8 @@ v1.8: kind ``ris_control`` and the optional scenario section ``ris`` (``docs/spe
 v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` and ``slice_allocator``,
 ``MetricScheduler.rb_allowed`` and the optional sections ``carriers``, ``slicing``, ``beam_management``
 ("Changes in v1.9").
+v1.10: kind ``xapp`` (:class:`XAppProtocol`), ``Simulator.ric``, the optional section ``oran`` and the scheduler
+flags ``supports_ue_weight`` / ``runtime_params`` (``docs/specs/oran.md``, "Changes in v1.10").
 
 Package layout: :mod:`~vektorran.core.interfaces.static` (port layout, system info, layout),
 :mod:`~vektorran.core.interfaces.phy` (channel / PHY data), :mod:`~vektorran.core.interfaces.mac` (allocation, slot
@@ -68,6 +70,8 @@ v1.8: kind ``ris_control`` e a seção opcional de cenário ``ris`` (``docs/spec
 v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` e ``slice_allocator``,
 ``MetricScheduler.rb_allowed`` e as seções opcionais ``carriers``, ``slicing``, ``beam_management``
 ("Mudanças na v1.9").
+v1.10: kind ``xapp`` (:class:`XAppProtocol`), ``Simulator.ric``, a seção opcional ``oran`` e os atributos de
+escalonador ``supports_ue_weight`` / ``runtime_params`` (``docs/specs/oran.md``, "Mudanças na v1.10").
 
 Organização do pacote: :mod:`~vektorran.core.interfaces.static` (layout de portas, informação do sistema, layout),
 :mod:`~vektorran.core.interfaces.phy` (dados de canal / PHY), :mod:`~vektorran.core.interfaces.mac` (alocação,

@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.9)
+# Interfaces v1 (v1.10)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.9"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.10"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces/` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -35,6 +35,9 @@ v1.9 (additive, see [Changes in v1.9](#changes-in-v19)) adds carrier aggregation
 `carriers:`), RAN slicing (kind `slice_allocator`, section `slicing:`, `MetricScheduler.rb_allowed`) and FR2 beam
 management (kind `beam_scheduler`, section `beam_management:`) (specs [carrier_aggregation](specs/carrier_aggregation.md),
 [slicing](specs/slicing.md), [beam_management](specs/beam_management.md)).
+v1.10 (additive, see [Changes in v1.10](#changes-in-v110)) adds an O-RAN-style near-RT RIC: the kind `xapp`
+(`XAppProtocol`), `Simulator.ric`, the optional scenario section `oran:` and the scheduler flags
+`supports_ue_weight` / `runtime_params` (spec [oran](specs/oran.md)).
 
 ## Conventions
 
@@ -330,3 +333,17 @@ be combined with one another yet (rejected at validation).
 | Engine | `Simulator.ca` (`CarrierAggregationPath`: `contexts()`, `set_allocation(k, alloc)`, `clear_allocation(k)`, `configured`, `infos()`); `Simulator.bm` (`BeamPath` or `None`); `Simulator.reset` wraps `mac.scheduler` into `scheduler/sliced` when `slicing:` is set. New RNG streams `slicing` and `beam`. |
 | Report | With CA: per-CC keys `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; the additive fields are aggregated over the CCs; the results dataset can have a `cc` dimension. With slicing: `extra["slicing"]` (`SliceSlotStats`). With beam management: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` and beam KPIs in `Simulator.summary()`. |
 | RL | Actions `slice_shares` and `beam_select`, observations `slice_features` and `beam_features`, reward `slice_sla`; the RL core rejects a scheduling action without `slice_aware = True` on a slicing scenario. |
+
+## Changes in v1.10
+
+O-RAN-style near-RT RIC (spec [oran](specs/oran.md), tutorial
+[17](tutorials/17-oran-xapp.md)). Additive: a scenario without `oran:` runs exactly as in v1.9 (bit-exact;
+`vektorran.oran` is not imported), and so does a run whose xApps send no controls.
+
+| Area | Addition |
+|---|---|
+| Kinds | `xapp` (`XAppProtocol`: `start(node) -> [KpmSubscription]`, `on_indication(report)`, `control() -> [RcControl]`; base class `vektorran.oran.XApp`; contracts `xapp_controls_valid`, `xapp_deterministic`, recommended `xapp_period_near_rt`). Built-ins `slice_delay_balancer`, `pf_fairness_tuner`. |
+| Config | `ScenarioConfig.oran` (`OranConfig`: `enabled`, `xapps` [component specs of kind `xapp`], `control_delay_slots`, `near_rt_bounds`, `on_invalid: raise \| drop`); omitted from dumps when unused. Catalog scenario `oran_slicing`. |
+| Engine | `Simulator.ric` (`NearRtRic` or `None`): created at `reset` from the `oran:` section, or attached with `NearRtRic.attach(sim, xapps)`; called at the end of every slot after the observers; controls are applied through `Simulator.events`. New RNG stream `oran` (one per xApp). |
+| MAC | Class attributes `MetricScheduler.supports_ue_weight` (default `False`) and `MetricScheduler.runtime_params` (default empty), set on the built-in schedulers that honour per-UE weights and runtime parameter changes; constant `vektorran.mac.base.RUNTIME_BASE`. They change no scheduling decision. |
+| RL | `vektorran.oran.env.XAppEnv` (Gymnasium; one step = one control period; extra `[rl]`). |

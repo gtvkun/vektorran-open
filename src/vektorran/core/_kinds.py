@@ -39,5 +39,5 @@ KIND_NAMES: tuple[str, ...] = (
     "ris_control",  # v1.8 (docs/specs/ris.md)
     "beam_scheduler",  # beam management / PT: gerenciamento de feixes (docs/specs/beam_management.md)
     "slice_allocator",  # RAN slicing (docs/specs/slicing.md)
-    "xapp",  # O-RAN-style near-RT RIC xApps (docs/specs/oran.md)
+    "xapp",  # v1.10: O-RAN-style near-RT RIC xApps / PT: xApps do RIC near-RT (docs/specs/oran.md)
 )
