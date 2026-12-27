@@ -150,12 +150,14 @@ def draw_link_d2d_in(
     """[n_keys, U] O2I depth d2D-in drawn independently per channel-draw key and UE (opt-in ``o2i_draw: link``).
 
     Same distribution and d2D bound as the per-UE draw (eq. D-7, re-drawn where it would exceed the 2D distance to
-    the nearest site), one row per key of ``Layout.channel_site()``; 0 for outdoor UEs. Called after every other
+    the nearest site; that distance is <= the d2D of every link, so the per-link depth never exceeds its link's d2D),
+    one row per key of ``Layout.channel_site()``; 0 for outdoor UEs. Called after every other
     draw of the deployment, so the positions and the per-UE attributes are unchanged.
 
     PT-BR: [n_keys, U] profundidade O2I d2D-in sorteada de forma independente por chave de sorteio do canal e UE
     (opcional ``o2i_draw: link``). Mesma distribuição e mesmo limite de d2D do sorteio por UE (eq. D-7, sorteada de
-    novo onde excederia a distância 2D ao sítio mais próximo), uma linha por chave de ``Layout.channel_site()``; 0
+    novo onde excederia a distância 2D ao sítio mais próximo; essa distância é <= o d2D de todo enlace, então a
+    profundidade por enlace nunca excede o d2D do seu enlace), uma linha por chave de ``Layout.channel_site()``; 0
     para UEs outdoor. É chamada depois de todos os outros sorteios da implantação, então as posições e os atributos
     por UE não mudam.
     """

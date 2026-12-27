@@ -34,7 +34,8 @@ release is in the release notes page of the documentation.
   (never-scheduled UEs). DenseA `cellscan` / `mimo_dft` campaigns re-run (8 drops, same seeds), with a step-by-step
   breakdown; the previous files are kept as `*_sfns3.csv`. The two ns-3 choices do not close the upper-tail gap
   (p95 3.6 / 4.7 dB below 5G-LENA); with the CQI-0 UEs in the sample the medians agree within 0.3–0.4 dB and the
-  lower tail falls to the level of the saturated-traffic 5G-LENA runs (docs/cross_sim_5glena.md §5.4, §6).
+  lower tail falls to about the level of the saturated-traffic 5G-LENA runs on the (a)–(c) tree; the traffic
+  explanation of the remaining lower-tail difference is untested (docs/cross_sim_5glena.md §5.2, §5.4, §6).
 - O-RAN-style RIC: opt-in E2 node per gNB and a conflict policy for xApps (docs/specs/oran.md §2.1, §5.1, §5.2).
   `oran.node_scope: per_gnb` makes every gNB (site) an E2 node: the xApp parameter `nodes` (or
   `KpmSubscription.node`) picks one node or several, reports are masked to the cells in scope and to the UEs served

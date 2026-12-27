@@ -289,6 +289,19 @@ def test_o2i_loss_per_link_depth():
             np.testing.assert_array_equal(both[c], o2i_loss_db(4.0, d[c], high, None, ind, None, model=model, z=z))
 
 
+def test_link_d2d_in_shape_is_checked():
+    """The engine rejects a Layout whose link_d2d_in_m is not [C,U].
+
+    PT-BR: O motor rejeita um Layout cujo link_d2d_in_m não é [C,U].
+    """
+    from vektorran.core.engine import _check_layout
+
+    lay = Hex38901(n_rings=0, ue_per_cell=2, wrap_around=False, o2i_draw="link").place(np.random.default_rng(1))
+    _check_layout(lay)
+    with pytest.raises(ValueError, match="link_d2d_in_m"):
+        _check_layout(dataclasses.replace(lay, link_d2d_in_m=lay.link_d2d_in_m[:, :-1]))
+
+
 def test_o2i_draw_link_and_plos_distance_engine_level():
     """Engine: explicit 'ue' / 'd2d_out' are bit-exact with the defaults. o2i_draw='link' changes only the O2I loss
     (pathloss of indoor UEs, by 0.5·(d2D-in per link − d2D-in per UE) for tr36873) and the LOS state through d2D-out;

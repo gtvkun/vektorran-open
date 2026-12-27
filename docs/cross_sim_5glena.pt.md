@@ -19,12 +19,13 @@ perda em todo enlace, mudança (d)) e 2,9 dB de três escolhas de modelagem do n
 (estado do canal sorteado por setor, σ_SF = 7 dB em todo enlace, perda O2I da Tab. 7.4.3-3 da TR 38.901); as duas
 escolhas adicionais do ns-3 emuladas aqui (probabilidade de LOS de UEs indoor calculada com a distância 2D total,
 profundidade O2I sorteada por enlace) não fecham o restante (−0,45 e +0,56 dB no p95, §5.4). A causa não era o
-tráfego, o ruído, a potência por RB, os ganhos de antena nem um limite superior da SINR; os ~3 dB restantes não
+tráfego, o ruído, a potência por RB, os ganhos de antena nem um limite superior da SINR; os 3,6–4,7 dB restantes não
 estão explicados. A cauda inferior do VektorRAN agora fica 3–5 dB abaixo (p5 −7,0 / −5,1 contra −2,1 dB): o
-VektorRAN deixava de fora os 7–8 % de UEs cujo CQI é sempre 0 (nunca escalonados), o que tornava a sua cauda
-inferior otimista; escalonados no MCS 0, como faz o 5G-LENA, eles preenchem a cauda inferior até o nível da campanha
-do 5G-LENA com tráfego saturado (p5 −7,6 dB), de modo que a diferença restante na cauda inferior muito provavelmente
-vem do tráfego do preset do 5G-LENA, que se esvazia (§5.2, §6). Sem modificações, o exemplo dá uma mediana 20 dB
+VektorRAN deixava de fora os UEs cujo CQI é sempre 0 (nunca escalonados; 6,7–8,2 % com `cellscan`, 2,7 % com
+`mimo_dft`), o que tornava a sua cauda inferior otimista; escalonados no MCS 0, como faz o 5G-LENA, eles preenchem a
+cauda inferior até cerca do nível da campanha do 5G-LENA com tráfego saturado (p5 −7,6 dB, executada na árvore
+(a)–(c), isto é, com a perda de percurso em 0,5 GHz). Que a diferença restante na cauda inferior venha do tráfego do
+preset do 5G-LENA, que se esvazia, é uma hipótese não testada (§5.2, §6). Sem modificações, o exemplo dá uma mediana 20 dB
 abaixo do VektorRAN, o que vem dos itens da §4. A abstração de feixe analógico pela direção LOS do VektorRAN
 (`analog_grid`) superestima a mediana em 11 dB neste cenário FR1 com multipercurso e não deve ser usada nele
 (§5.3).
@@ -248,8 +249,11 @@ contra −0,27 dB): com todas as células transmitindo, os UEs fracos veem mais 
 TBs, o que dá mais peso aos seus TBs de SINR baixa. As execuções do VektorRAN são de buffer cheio, isto é,
 saturadas: com os seus UEs de CQI 0 escalonados (`--cqi0 lowest_mcs`), a cauda inferior do VektorRAN (p5 −6,99 /
 −5,11 dB) fica próxima da do 5G-LENA saturado (−7,56 dB), e ambas ficam muito abaixo das execuções do 5G-LENA com a
-rajada do preset (−2,09 dB). A diferença na cauda inferior em relação à referência é, portanto, muito provavelmente
-uma consequência do tráfego do preset do 5G-LENA, que se esvazia, e não do canal.
+rajada do preset (−2,09 dB). Isso sugere que a diferença na cauda inferior em relação à referência vem do tráfego do
+preset do 5G-LENA, que se esvazia, e não do canal, mas é uma hipótese não testada: a campanha saturada do 5G-LENA
+foi executada na árvore (a)–(c) (perda de percurso em 0,5 GHz), não na árvore de referência (a)–(d). Uma campanha
+saturada do 5G-LENA em (a)–(d), ou uma execução do VektorRAN com o mesmo tráfego em rajada de 20 ms, resolveria a
+questão.
 
 Testes de sensibilidade no `cellscan` com a larga escala da TR 38.901 (2 realizações, sementes 1–2; referência
 p5/p50/p95 = 4,45 / 21,27 / 38,03 dB): modelar as 21 células pelo canal por clusters em vez das 8 mais fortes dá
@@ -299,7 +303,9 @@ fração de LOS (enlaces servidores O2I: 54 % contra 62 % nas 8 realizações, n
 diagnóstico não publicado) e, com ela, a cauda superior; sortear o d2D-in por setor descorrelaciona a perda O2I dos
 setores co-localizados, o que, como o estado do canal por setor, remove parte da interferência co-localizada dos
 melhores UEs indoor e eleva a cauda superior em quase o mesmo tanto; escalonar os UEs com CQI 0 acrescenta 137
-valores baixos à amostra, o que desloca todos os percentis para baixo (o p95 em 0,64 dB) sem mudar os outros UEs.
+valores baixos à amostra, o que desloca todos os percentis para baixo (p95 −0,64 dB, dos quais ≈ −0,15 dB vêm da
+interferência alterada vista pelos outros UEs: os 1543 UEs escalonados nas duas execuções se deslocam em −0,26 dB em
+média, e o p95 deles passa de 41,38 para 41,23 dB).
 No total, essas três etapas mudam a diferença no p95 em +0,5 dB para o `cellscan` (3,07 → 3,60 dB) e em +0,1 dB
 para o `mimo_dft` (4,55 → 4,66 dB); cerca de 3,6–4,7 dB da diferença na cauda superior continuam sem explicação. Nada no balanço de enlace do VektorRAN estava
 errado: o ruído térmico (−174 dBm/Hz + 7 dB sobre 180 kHz), a potência por RB (41 dBm sobre 52 PRB; o 5G-LENA a
@@ -342,16 +348,19 @@ isolamento entre setores co-localizados, que o estado do canal por setor reprodu
   com `cellscan` (6,7 %; 137 com a profundidade O2I por enlace, 99 com a larga escala da TR 38.901) relatam CQI 0
   em todo relatório e nunca são escalonados, então ficavam sem SINR e fora da CDF, enquanto todo UE do 5G-LENA
   recebeu pelo menos 28 TBs. Não se tratava de um erro da tabela de CQI: a SINR deles, uma vez escalonados, fica
-  abaixo do limiar do CQI 1 para a maioria (mediana −7,3 dB, percentil 95 de 4,4 dB, nas realizações 3–8 das
-  execuções `cellscan`; diagnóstico não publicado), mas a comparação os deixava de fora, o que tornava otimista a
+  abaixo do limiar do CQI 1 para a maioria (137 UEs nas 8 realizações: mediana −7,56 dB, percentil 95 de 3,21 dB,
+  máximo de 6,49 dB; obtidos dos arquivos publicados, as linhas vazias de `vektorran_densea_cellscan_o2ilink.csv`
+  cruzadas com `vektorran_densea_cellscan.csv`), mas a comparação os deixava de fora, o que tornava otimista a
   cauda inferior do VektorRAN (os UEs escalonados começavam em cerca de −8 dB). O 5G-LENA mapeia o CQI 0 no MCS 0
   (`NrAmc::GetMcsFromCqi`) e o seu round robin continua servindo esses UEs, então os TBs deles entram no seu trace
   de SINR. O script de comparação agora faz o mesmo por padrão (`--cqi0 lowest_mcs`, OLLA com
   `cqi0_policy: lowest_mcs`); `compare` também informa quantas linhas de cada arquivo não têm valor. Com todos os
-  UEs na amostra, o p5 do VektorRAN fica 3–5 dB abaixo das execuções do 5G-LENA com a rajada do preset, no nível da
-  campanha do 5G-LENA com tráfego saturado (§5.2): a diferença restante na cauda inferior muito provavelmente vem do
-  modelo de tráfego (as células do 5G-LENA esvaziam a sua rajada de 20 ms, então os UEs fracos veem menos
-  interferência mais adiante na execução).
+  UEs na amostra, o p5 do VektorRAN fica 3–5 dB abaixo das execuções do 5G-LENA com a rajada do preset, cerca do
+  nível da campanha do 5G-LENA com tráfego saturado (§5.2). Uma hipótese não testada é que a diferença restante na
+  cauda inferior venha do modelo de tráfego (as células do 5G-LENA esvaziam a sua rajada de 20 ms, então os UEs
+  fracos veem menos interferência mais adiante na execução); a campanha saturada está na árvore (a)–(c) (perda de
+  percurso em 0,5 GHz), e uma campanha saturada do 5G-LENA em (a)–(d) ou uma execução do VektorRAN com tráfego em
+  rajada a testaria.
 - **Janela curta.** As médias por UE do 5G-LENA com a rajada do preset vêm de 20 ms de tráfego (de 28 a algumas
   centenas de TBs por UE), as do VektorRAN de 1000 slots.
 

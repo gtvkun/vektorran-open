@@ -231,7 +231,7 @@ class Hex38901(Component):
         if p.o2i_draw == "link":  # opt-in: d2D-in per (channel key, UE), drawn last / PT: por (chave, UE), por último
             keys = cell_site if chan_site is None else chan_site  # = Layout.channel_site()
             _, key_idx = np.unique(keys, return_inverse=True)
-            per_key = draw_link_d2d_in(rng, int(key_idx.max()) + 1 if n_c else 0, att.indoor, p, d_near)
+            per_key = draw_link_d2d_in(rng, int(np.max(key_idx)) + 1 if n_c else 0, att.indoor, p, d_near)
             link_d_in = per_key[key_idx.ravel()]
         return Layout(
             cell_pos_m=np.column_stack([cell_xy, np.full(n_c, p.h_bs_m)]),

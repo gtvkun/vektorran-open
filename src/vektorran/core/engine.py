@@ -1207,6 +1207,8 @@ def _check_layout(layout: Layout) -> None:
         raise ValueError("deployment: cell_azimuth_deg/cell_site must be [C]")
     if layout.ue_indoor.shape != (u,):
         raise ValueError("deployment: ue_indoor must be [U]")
+    if layout.link_d2d_in_m is not None and np.shape(layout.link_d2d_in_m) != (c, u):
+        raise ValueError("deployment: link_d2d_in_m must be [C,U]")
     if c == 0:
         raise ValueError("deployment produced no cells")
 

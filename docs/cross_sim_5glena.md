@@ -18,11 +18,12 @@ too little loss on every link, change (d)) and 2.9 dB from three ns-3 modelling 
 reproduces (channel state drawn per sector, σ_SF = 7 dB on every link, the TR 38.901 Tab. 7.4.3-3 O2I loss); the
 two further ns-3 choices emulated here (LOS probability of indoor UEs from the full 2D distance, O2I depth drawn
 per link) do not close the rest (−0.45 and +0.56 dB at the p95, §5.4). It was not the traffic, the noise, the power
-per RB, the antenna gains or a SINR cap; the remaining ~3 dB are not explained. The VektorRAN lower tail is now
-3–5 dB lower (p5 −7.0 / −5.1 vs −2.1 dB): VektorRAN used to leave out the 7–8 % of UEs whose CQI is always 0
-(never scheduled), which made its lower tail optimistic; scheduled at MCS 0, as 5G-LENA does, they fill the lower
-tail to the level of the saturated-traffic 5G-LENA campaign (p5 −7.6 dB), so the remaining lower-tail difference
-most likely comes from the draining preset traffic of 5G-LENA (§5.2, §6). Taken unchanged, the example gives a median 20 dB
+per RB, the antenna gains or a SINR cap; the remaining 3.6–4.7 dB are not explained. The VektorRAN lower tail is now
+3–5 dB lower (p5 −7.0 / −5.1 vs −2.1 dB): VektorRAN used to leave out the UEs whose CQI is always 0 (never
+scheduled; 6.7–8.2 % with `cellscan`, 2.7 % with `mimo_dft`), which made its lower tail optimistic; scheduled at
+MCS 0, as 5G-LENA does, they fill the lower tail to about the level of the saturated-traffic 5G-LENA campaign
+(p5 −7.6 dB, run on the (a)–(c) tree, i.e. with the pathloss at 0.5 GHz). That the remaining lower-tail difference
+comes from the draining preset traffic of 5G-LENA is an untested hypothesis (§5.2, §6). Taken unchanged, the example gives a median 20 dB
 below VektorRAN, which comes from the items of §4. VektorRAN's LOS-direction analog-beam abstraction
 (`analog_grid`) overestimates the median by 11 dB in this FR1 multipath scenario and should not be used there
 (§5.3).
@@ -237,8 +238,11 @@ the upper tail; saturating the load makes the 5G-LENA lower tail worse instead (
 every cell transmitting, the weak UEs see more interference and receive many more TBs, which weighs their
 low-SINR TBs more. The VektorRAN runs are full buffer, i.e. saturated: once its CQI-0 UEs are scheduled
 (`--cqi0 lowest_mcs`), the VektorRAN lower tail (p5 −6.99 / −5.11 dB) is close to the saturated 5G-LENA one
-(−7.56 dB), and both are far below the preset-burst 5G-LENA runs (−2.09 dB). The lower-tail difference against the
-reference is therefore most likely a consequence of the draining preset traffic of 5G-LENA, not of the channel.
+(−7.56 dB), and both are far below the preset-burst 5G-LENA runs (−2.09 dB). This suggests that the lower-tail
+difference against the reference comes from the draining preset traffic of 5G-LENA rather than from the channel,
+but it is an untested hypothesis: the saturated 5G-LENA campaign was run on the (a)–(c) tree (pathloss at 0.5 GHz),
+not on the (a)–(d) reference tree. A saturated 5G-LENA campaign on (a)–(d), or a VektorRAN run with the same
+20 ms burst traffic, would settle it.
 
 Sensitivity checks on `cellscan` with the TR 38.901 large scale (2 drops, seeds 1–2; reference p5/p50/p95 =
 4.45 / 21.27 / 38.03 dB): modelling all 21 cells through the cluster channel instead of the 8 strongest gives
@@ -286,8 +290,9 @@ gap: computing the LOS probability of indoor UEs from the full d2D lowers their 
 against 62 % over the 8 drops, from the initial large-scale state; unpublished diagnostic) and the upper tail with it; drawing d2D-in per
 sector decorrelates the O2I loss of the co-sited sectors, which, like the channel state per sector, removes part of
 the co-site interference of the best indoor UEs and raises the upper tail by about as much; scheduling the CQI-0
-UEs adds 137 low values to the sample, which moves every percentile down (the p95 by 0.64 dB) without changing the
-other UEs. Net, these three steps change the p95 gap by +0.5 dB for `cellscan` (3.07 → 3.60 dB) and by +0.1 dB
+UEs adds 137 low values to the sample, which moves every percentile down (p95 −0.64 dB, of which ≈ −0.15 dB comes
+from the changed interference seen by the other UEs: the 1543 UEs scheduled in both runs shift by −0.26 dB on
+average, and their own p95 goes from 41.38 to 41.23 dB). Net, these three steps change the p95 gap by +0.5 dB for `cellscan` (3.07 → 3.60 dB) and by +0.1 dB
 for `mimo_dft` (4.55 → 4.66 dB); about 3.6–4.7 dB of the upper-tail gap remain unexplained. Nothing in the VektorRAN link budget was wrong: the thermal
 noise (−174 dBm/Hz + 7 dB over 180 kHz), the power per RB (41 dBm over 52 PRB; 5G-LENA spreads it over 53),
 the 3GPP element and the beam gain agree, and the VektorRAN SINR has no upper clamp. The channel state per sector
@@ -329,14 +334,17 @@ the per-sector channel state reproduces (p95 53.6 against 52.1 dB).
   `cellscan` (6.7 %; 137 with the per-link O2I depth, 99 with the TR 38.901 large scale) report CQI 0 at every
   report and are never scheduled, so they had no SINR and were left out of the CDF, while every 5G-LENA UE
   received at least 28 TBs. This was not an error of the CQI table: their SINR, once scheduled, is below the CQI-1
-  threshold for most of them (median −7.3 dB, 95th percentile 4.4 dB, over the drops 3–8 of the `cellscan` runs;
-  unpublished diagnostic), but the comparison left them out, which made the VektorRAN lower tail optimistic
+  threshold for most of them (137 UEs over the 8 drops: median −7.56 dB, 95th percentile 3.21 dB, maximum 6.49 dB;
+  derived from the published files, the empty rows of `vektorran_densea_cellscan_o2ilink.csv` joined with
+  `vektorran_densea_cellscan.csv`), but the comparison left them out, which made the VektorRAN lower tail optimistic
   (the scheduled UEs started at about −8 dB). 5G-LENA maps CQI 0 to MCS 0 (`NrAmc::GetMcsFromCqi`) and its round robin
   still serves such UEs, so their TBs enter its SINR trace. The cross-simulator script now does the same by
   default (`--cqi0 lowest_mcs`, OLLA `cqi0_policy: lowest_mcs`); `compare` also reports how many rows of each file
   have no value. With every UE in the sample, the VektorRAN p5 is 3–5 dB below the preset-burst 5G-LENA runs, at
-  the level of the saturated-traffic 5G-LENA campaign (§5.2): the residual lower-tail difference most likely comes
-  from the traffic model (5G-LENA cells drain their 20 ms burst, so weak UEs see less interference later in the run).
+  about the level of the saturated-traffic 5G-LENA campaign (§5.2). An untested hypothesis is that the residual
+  lower-tail difference comes from the traffic model (5G-LENA cells drain their 20 ms burst, so weak UEs see less
+  interference later in the run); the saturated campaign is on the (a)–(c) tree (pathloss at 0.5 GHz), and a
+  saturated 5G-LENA campaign on (a)–(d) or a VektorRAN burst-traffic run would test it.
 - **Short window.** The preset-burst 5G-LENA per-UE means come from 20 ms of traffic (28 to several hundred TBs
   per UE), the VektorRAN ones from 1000 slots.
 
