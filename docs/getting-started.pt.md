@@ -30,6 +30,19 @@ Os nomes de componentes aceitam os apelidos listados nas suas fichas (`pf`, `rr`
 `vektor run` grava `summary.json`, `provenance.json` e `results.nc` (acrescente
 `--format netcdf,parquet` para tabelas Parquet).
 
+### Idioma da GUI
+
+A interface no navegador (`vektor gui`) está disponível em inglês (padrão) e em português do Brasil:
+
+- `vektor gui --lang pt` (ou `--lang en`; `pt-BR` e `pt_BR` também são aceitos);
+- a variável de ambiente `VEKTOR_LANG=pt`;
+- a query de URL `?lang=pt`, por exemplo `http://localhost:5006/?lang=pt`, que tem prioridade sobre as duas opções
+  anteriores;
+- o seletor `EN | PT-BR` no cabeçalho, que recarrega a página com `?lang=`.
+
+Apenas o texto da interface é traduzido: os nomes de componentes, as chaves de configuração e os arquivos YAML
+gravados pelo editor são os mesmos nos dois idiomas.
+
 ## Python
 
 ```python

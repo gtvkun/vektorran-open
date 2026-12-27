@@ -22,22 +22,23 @@ Sections
 
 PT-BR: Backend da GUI: tudo o que a interface gráfica faz, sem nenhum toolkit gráfico.
 
-A aplicação Panel (:mod:`vektorran.gui.app`) é uma camada fina sobre estas funções, então elas são testadas
-diretamente e também podem ser usadas a partir de notebooks ou outros front-ends.
+A aplicação Panel (:mod:`vektorran.gui.app`) é uma camada fina sobre estas funções; por isso, elas são testadas
+diretamente e também podem ser usadas em notebooks ou em outras interfaces (front-ends).
 
 Seções:
 
 * **Catálogo** — :func:`list_components`, :func:`component_detail`, :func:`list_scenarios`,
   :func:`scenario_tree`.
-* **Especificações de widgets** — :func:`widget_specs` transforma um modelo pydantic ``Params`` (ou de seção da
-  config) numa lista de :class:`WidgetSpec` (tipo, default, limites, unidade, opções).
+* **Especificações de widgets** — :func:`widget_specs` transforma um modelo pydantic ``Params`` (ou de uma seção
+  da configuração) em uma lista de :class:`WidgetSpec` (tipo, valor padrão, limites, unidade, opções).
 * **Rascunhos de cenário** — :func:`editor_state` (valores de um cenário base), :func:`make_child` (filho
   ``extends`` mínimo a partir dos valores editados), :func:`validate_child`, :func:`child_yaml`,
   :func:`save_scenario`.
-* **Novo componente** — :func:`create_component` (envolve o scaffold do ``vektor new``), :func:`test_component`
-  (testes de contrato + execução de fumaça), :func:`run_pytest`.
-* **Execuções** — :class:`RunJob` (thread em segundo plano, progresso, cancelamento, snapshot ao vivo, layout).
-* **Comparação** — :func:`compare_schedulers` (mesmo cenário e semente = números aleatórios comuns),
+* **Novo componente** — :func:`create_component` (encapsula o gerador de esqueleto do ``vektor new``),
+  :func:`test_component` (testes de contrato + execução rápida de verificação, smoke), :func:`run_pytest`.
+* **Execuções** — :class:`RunJob` (thread em segundo plano, progresso, cancelamento, estado ao vivo,
+  posicionamento).
+* **Comparação** — :func:`compare_schedulers` (mesmo cenário e mesma semente = números aleatórios comuns),
   :func:`compare_to_csv`.
 * **Resultados** — :func:`load_results`, :func:`results_curves`, :func:`list_saved_results`.
 * :class:`Task` — tarefa genérica cancelável em segundo plano com progresso.

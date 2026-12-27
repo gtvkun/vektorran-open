@@ -1,7 +1,7 @@
 """Results: load a saved run, its curves, the list of saved runs and a provenance overview.
 
 PT-BR: Resultados: carregar uma execução salva, as suas curvas, a lista de execuções salvas e um resumo da
-procedência.
+proveniência.
 """
 
 from __future__ import annotations
@@ -15,17 +15,18 @@ import numpy as np
 
 from vektorran.gui.backend.common import get_path
 from vektorran.gui.backend.tasks import layout_dict
+from vektorran.gui.i18n import t as _t
 
 
 # ============================================================================ results / resultados
-def load_results(path: str | Path) -> dict[str, Any]:
+def load_results(path: str | Path, lang: str | None = None) -> dict[str, Any]:
     """Load saved results: a folder written by ``Results.save`` / ``vektor run --out`` or a
     ``results.nc`` file. Returns ``{"path", "summary", "provenance", "dataset"}`` (dataset
-    loaded into memory, file closed; ``None`` if absent).
+    loaded into memory, file closed; ``None`` if absent). ``lang`` is the language of the error messages.
 
     PT-BR: Carrega resultados salvos: uma pasta escrita por ``Results.save`` / ``vektor run --out`` ou um arquivo
     ``results.nc``. Devolve ``{"path", "summary", "provenance", "dataset"}`` (dataset carregado em memória, arquivo
-    fechado; ``None`` se ausente).
+    fechado; ``None`` se ausente). ``lang`` define o idioma das mensagens de erro.
     """
     p = Path(path)
     if p.is_dir():
@@ -34,7 +35,7 @@ def load_results(path: str | Path) -> dict[str, Any]:
     elif p.is_file():
         nc, folder = p, p.parent
     else:
-        raise FileNotFoundError(f"{p} does not exist")
+        raise FileNotFoundError(_t("be.not_exist", lang, path=p))
     summary: dict[str, Any] = {}
     prov: dict[str, Any] = {}
     ds = None
@@ -61,7 +62,7 @@ def load_results(path: str | Path) -> dict[str, Any]:
     if (folder / "provenance.json").is_file() and (p.is_dir() or not prov):
         prov = json.loads((folder / "provenance.json").read_text(encoding="utf-8"))
     if ds is None and not summary and not prov:
-        raise FileNotFoundError(f"no results (results.nc / summary.json / provenance.json) in {p}")
+        raise FileNotFoundError(_t("be.no_results", lang, path=p))
     return {"path": str(p.resolve()), "summary": summary, "provenance": prov, "dataset": ds}
 
 
@@ -69,8 +70,8 @@ def results_curves(loaded: Mapping[str, Any]) -> dict[str, Any]:
     """Arrays for plotting saved results: per-UE throughput (Mb/s), per-slot mean cell
     throughput, wideband/effective SINR per UE and the layout (if recorded).
 
-    PT-BR: Arrays para plotar resultados salvos: vazão por UE (Mb/s), vazão de célula média por slot, SINR
-    wideband/efetiva por UE e o layout (se gravado).
+    PT-BR: Vetores para traçar os resultados salvos: vazão por UE (Mb/s), vazão média por célula em cada slot, SINR de
+    banda larga/efetiva por UE e o posicionamento (se registrado).
     """
     ds = loaded.get("dataset")
     prov = loaded.get("provenance") or {}
@@ -107,7 +108,7 @@ def results_curves(loaded: Mapping[str, Any]) -> dict[str, Any]:
         if "cell_azimuth_deg" in ds.coords:
             az = np.asarray(ds["cell_azimuth_deg"].values, dtype=float)
         else:  # results saved before 0.1.0 (no boresight stored)
-            # PT: resultados salvos antes da 0.1.0 (apontamento não guardado)
+            # PT: resultados salvos antes da 0.1.0 (direção de apontamento não registrada)
             az = get_path(prov, "layout.cell_azimuth_deg")
             az = np.asarray(az, dtype=float) if az is not None else np.full(ds.sizes["cell"], np.nan)
         out["layout"] = layout_dict(cells, az, ues, serving)
@@ -129,7 +130,8 @@ class _warnings_off:
 def list_saved_results(root: str | Path) -> list[dict[str, Any]]:
     """Result folders under ``root`` (those with ``summary.json`` or ``results.nc``), newest first.
 
-    PT-BR: Pastas de resultados sob ``root`` (as que têm ``summary.json`` ou ``results.nc``), as mais novas primeiro.
+    PT-BR: Pastas de resultados sob ``root`` (as que têm ``summary.json`` ou ``results.nc``), das mais recentes
+    às mais antigas.
     """
     root = Path(root)
     if not root.is_dir():

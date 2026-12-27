@@ -1,6 +1,6 @@
 """The "New component" tab of the Panel app.
 
-PT-BR: Aba "New component" (Novo componente) da aplicação Panel.
+PT-BR: Aba "Novo componente" (New component) da aplicação Panel.
 """
 
 from __future__ import annotations
@@ -23,25 +23,26 @@ from vektorran.gui.app.common import (
 class NewComponentTab(_TabBase):
     """The "New component" tab of :class:`~vektorran.gui.app.VektorApp` (a mixin).
 
-    PT-BR: A aba "New component" (Novo componente) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
+    PT-BR: A aba "Novo componente" (New component) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
     """
 
     # ------------------------------------------------------------------ new component / novo componente
     def _new_tab(self) -> Any:
         kinds = [k for k in KINDS if be.catalog_counts()[k]]
         self.new_kind = _w(
-            pn.widgets.Select, "Kind", options=kinds, value="scheduler" if "scheduler" in kinds else kinds[0]
+            pn.widgets.Select,
+            self.tr("cat.kind"),
+            options=kinds,
+            value="scheduler" if "scheduler" in kinds else kinds[0],
         )
-        self.new_base = _w(
-            pn.widgets.Select, "Base component (--from)", options=be.component_names(self.new_kind.value)
-        )
-        self.new_name = _w(pn.widgets.TextInput, "New name (lower_snake_case)", value="my_component")
-        self.new_dir = _w(pn.widgets.TextInput, "Folder", value=str(self.ws / "components"))
+        self.new_base = _w(pn.widgets.Select, self.tr("new.base"), options=be.component_names(self.new_kind.value))
+        self.new_name = _w(pn.widgets.TextInput, self.tr("new.name"), value="my_component")
+        self.new_dir = _w(pn.widgets.TextInput, self.tr("new.folder"), value=str(self.ws / "components"))
         self.new_kind.param.watch(lambda e: setattr(self.new_base, "options", be.component_names(e.new)), "value")
-        b_create = _w(pn.widgets.Button, "Create (vektor new)", button_type="primary")
-        b_save = _w(pn.widgets.Button, "Save edits")
-        b_test = _w(pn.widgets.Button, "Run contract tests + smoke run", button_type="success")
-        b_pytest = _w(pn.widgets.Button, "Run generated pytest")
+        b_create = _w(pn.widgets.Button, self.tr("new.create"), button_type="primary")
+        b_save = _w(pn.widgets.Button, self.tr("new.save"))
+        b_test = _w(pn.widgets.Button, self.tr("new.test"), button_type="success")
+        b_pytest = _w(pn.widgets.Button, self.tr("new.pytest"))
         b_create.on_click(lambda e: self._new_create())
         b_save.on_click(lambda e: self._new_save())
         b_test.on_click(lambda e: self._new_test())
@@ -51,11 +52,7 @@ class NewComponentTab(_TabBase):
         self.new_editors: dict[str, Any] = {}
         self.new_results = pn.Column(sizing_mode="stretch_width")
         return pn.Column(
-            pn.pane.Markdown(
-                "Derive a new component from an existing one: the scaffold of `vektor new` writes the module "
-                "(class deriving from the base + card), a contract test and an example scenario. Edit the code here "
-                "or in your editor, then run the contract tests."
-            ),
+            pn.pane.Markdown(self.tr("new.help")),
             pn.Row(self.new_kind, self.new_base, self.new_name, self.new_dir, sizing_mode="stretch_width"),
             pn.Row(b_create, b_save, b_test, b_pytest),
             self.new_msgs,
@@ -85,7 +82,7 @@ class NewComponentTab(_TabBase):
         self.new_files.objects = []
         for title, obj in tabs:
             self.new_files.append((title, obj))
-        self.new_msgs.objects = [_alert(f"Created `{Path(files['module']['path']).parent}`", "success")]
+        self.new_msgs.objects = [_alert(self.tr("new.created", path=Path(files["module"]["path"]).parent), "success")]
         self.new_results.objects = []
 
     def _new_save(self) -> None:
@@ -93,15 +90,17 @@ class NewComponentTab(_TabBase):
             return
         for role, ed in self.new_editors.items():
             Path(self.created["files"][role]["path"]).write_text(ed.value, encoding="utf-8")
-        self.new_msgs.objects = [_alert("Saved.", "success")]
+        self.new_msgs.objects = [_alert(self.tr("common.saved"), "success")]
 
     def _new_test(self) -> None:
         if not self.created:
-            self.new_msgs.objects = [_alert("Create a component first.", "warning")]
+            self.new_msgs.objects = [_alert(self.tr("new.create_first"), "warning")]
             return
         self._new_save()
         c = self.created
-        res = be.test_component(c["kind"], c["name"], c["files"]["module"]["path"], c["files"]["example"]["path"])
+        res = be.test_component(
+            c["kind"], c["name"], c["files"]["module"]["path"], c["files"]["example"]["path"], lang=self.lang
+        )
         objs: list[Any] = []
         if res.get("error"):
             objs.append(_alert(res["error"], "danger"))
@@ -109,21 +108,29 @@ class NewComponentTab(_TabBase):
                 objs.append(pn.pane.Markdown(f"```\n{res['traceback']}\n```"))
         else:
             kind = "success" if res["ok"] else "danger"
-            objs.append(_alert(f"{res['passed']} passed, {res['failed']} failed, {res['warnings']} warnings", kind))
+            objs.append(
+                _alert(
+                    self.tr("new.counts", passed=res["passed"], failed=res["failed"], warnings=res["warnings"]), kind
+                )
+            )
             if res["smoke"]:
                 objs.append(
-                    _alert(f"Smoke run: {res['smoke']['message']}", "success" if res["smoke"]["ok"] else "danger")
-                )
-            objs.append(
-                pn.widgets.Tabulator(_df(res["results"]), disabled=True, sizing_mode="stretch_width", show_index=False)
-            )
-            if res["ok"]:
-                objs.append(
-                    pn.pane.Markdown(
-                        f"The component is registered in this session: it appears in the catalog and the editor. "
-                        f"Compare it with its base in the Compare tab (scenario `{c['files']['example']['path']}`)."
+                    _alert(
+                        self.tr("new.smoke", message=res["smoke"]["message"]),
+                        "success" if res["smoke"]["ok"] else "danger",
                     )
                 )
+            objs.append(
+                pn.widgets.Tabulator(
+                    _df(res["results"]),
+                    disabled=True,
+                    sizing_mode="stretch_width",
+                    show_index=False,
+                    titles=self.titles("check", "status", "severity", "message", "params"),
+                )
+            )
+            if res["ok"]:
+                objs.append(pn.pane.Markdown(self.tr("new.registered", path=c["files"]["example"]["path"])))
         self.new_results.objects = objs
         self._render_catalog()
         self.refresh_components()
@@ -133,8 +140,10 @@ class NewComponentTab(_TabBase):
         if not self.created:
             return
         self._new_save()
-        res = be.run_pytest(Path(self.created["files"]["module"]["path"]).parent)
+        res = be.run_pytest(Path(self.created["files"]["module"]["path"]).parent, lang=self.lang)
         self.new_results.objects = [
-            _alert("pytest passed" if res["ok"] else "pytest failed", "success" if res["ok"] else "danger"),
+            _alert(
+                self.tr("new.pytest_passed" if res["ok"] else "new.pytest_failed"), "success" if res["ok"] else "danger"
+            ),
             pn.pane.Markdown(f"```\n{res['output'][-4000:]}\n```", sizing_mode="stretch_width"),
         ]

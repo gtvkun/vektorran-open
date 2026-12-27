@@ -1,7 +1,7 @@
 """Scheduler comparison on the same scenario and seed (common random numbers) and its CSV export.
 
-PT-BR: Comparação de escalonadores no mesmo cenário e semente (números aleatórios comuns) e a sua exportação
-em CSV.
+PT-BR: Comparação de escalonadores no mesmo cenário e com a mesma semente (números aleatórios comuns) e a sua
+exportação em CSV.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from vektorran.core.config import (
     load_scenario,
 )
 from vektorran.gui.backend.tasks import Cancelled
+from vektorran.gui.i18n import t as _t
 
 
 # ============================================================================ compare / comparação
@@ -50,13 +51,16 @@ def compare_schedulers(
     scheduler_params: Mapping[str, Mapping[str, Any]] | None = None,
     progress: Callable[[float, str], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
+    lang: str | None = None,
 ) -> CompareResult:
     """Run the same scenario and seed with each scheduler (common random numbers: the
     deployment, channel and traffic streams are identical across runs). A scheduler that
-    fails is reported in ``errors`` and skipped.
+    fails is reported in ``errors`` and skipped. ``lang`` is the language of the progress messages.
 
-    PT-BR: Roda o mesmo cenário e semente com cada escalonador (números aleatórios comuns: os streams de implantação,
-    canal e tráfego são idênticos entre as execuções). Um escalonador que falha é reportado em ``errors`` e pulado.
+    PT-BR: Executa o mesmo cenário, com a mesma semente, para cada escalonador (números aleatórios comuns: as sequências
+    aleatórias de implantação, canal e tráfego são idênticas em todas as execuções). Um escalonador que falha é
+    registrado em ``errors`` e ignorado.
+    ``lang`` define o idioma das mensagens de progresso.
     """
     from vektorran.core.engine import Simulator
 
@@ -92,7 +96,7 @@ def compare_schedulers(
                 en[ok] += 1
                 done += 1
                 if progress is not None and (i % 10 == 0 or i == n - 1):
-                    progress(done / total, f"{name}: slot {i + 1}/{n}")
+                    progress(done / total, _t("be.cmp_progress", lang, name=name, slot=i + 1, n_slots=n))
         except Cancelled:
             raise
         except Exception as exc:
@@ -105,7 +109,7 @@ def compare_schedulers(
         with np.errstate(invalid="ignore", divide="ignore"):
             eff[name] = np.where(en > 0, es / np.maximum(en, 1), np.nan)
     if progress is not None:
-        progress(1.0, "done")
+        progress(1.0, _t("be.cmp_done", lang))
     return CompareResult(
         scenario=base.name, seed=s_used, n_slots=n, rows=rows, ue_tput_mbps=tput, eff_sinr_db=eff, errors=errors
     )
@@ -114,7 +118,7 @@ def compare_schedulers(
 def compare_to_csv(result: CompareResult | list[dict[str, Any]], path: str | Path | None = None) -> str:
     """CSV text of the comparison table (also written to ``path`` when given).
 
-    PT-BR: Texto CSV da tabela de comparação (também escrito em ``path`` quando dado).
+    PT-BR: Texto CSV da tabela de comparação (também gravado em ``path``, se informado).
     """
     rows = result.rows if isinstance(result, CompareResult) else result
     keys: list[str] = []

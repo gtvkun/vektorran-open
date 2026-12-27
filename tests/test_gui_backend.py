@@ -249,3 +249,52 @@ def test_ecdf():
     x, y = be.ecdf([3.0, np.nan, 1.0, 2.0])
     np.testing.assert_array_equal(x, [1, 2, 3])
     np.testing.assert_allclose(y, [1 / 3, 2 / 3, 1])
+
+
+# ---------------------------------------------------------------------------- i18n (EN / PT-BR)
+def test_i18n_key_parity():
+    from vektorran.gui import i18n
+
+    assert set(i18n.EN) - set(i18n.PT) == set(), "EN keys missing in PT"
+    assert set(i18n.PT) - set(i18n.EN) == set(), "PT keys missing in EN"
+
+
+def test_i18n_placeholders_match():
+    from vektorran.gui import i18n
+
+    bad = {k: (i18n.placeholders(v), i18n.placeholders(i18n.PT[k])) for k, v in i18n.EN.items()}
+    bad = {k: v for k, v in bad.items() if v[0] != v[1]}
+    assert bad == {}
+
+
+def test_i18n_default_english_aliases_and_fallback(monkeypatch):
+    from vektorran.gui import i18n
+
+    monkeypatch.delenv("VEKTOR_LANG", raising=False)
+    assert i18n.default_lang() == "en"
+    assert i18n.t("tab.catalog") == "Catalog"
+    assert i18n.t("tab.catalog", "pt") == "Catálogo"
+    for alias in ("pt", "pt-BR", "pt_BR", "PT_br", b"pt"):
+        assert i18n.normalize_lang(alias) == "pt"
+    assert i18n.normalize_lang("xx") is None and i18n.normalize_lang("") is None
+    assert i18n.resolve_lang(None, "xx") == "en"
+    assert i18n.resolve_lang("en", "pt") == "en" and i18n.resolve_lang(None, "pt") == "pt"
+    monkeypatch.setenv("VEKTOR_LANG", "pt_BR")
+    assert i18n.default_lang() == "pt" and i18n.t("tab.catalog") == "Catálogo"
+    assert i18n.resolve_lang("en") == "en"
+    # missing PT key -> EN text; unknown key -> the key itself
+    monkeypatch.delitem(i18n.PT, "tab.run")
+    assert i18n.t("tab.run", "pt") == "Run"
+    assert i18n.t("no.such.key", "pt") == "no.such.key"
+    assert i18n.t("cat.count", "pt", n=3) == "**3** componente(s)"
+
+
+def test_backend_messages_follow_lang(monkeypatch, tmp_path):
+    monkeypatch.delenv("VEKTOR_LANG", raising=False)
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        be.load_results(tmp_path / "nope")
+    with pytest.raises(FileNotFoundError, match="não existe"):
+        be.load_results(tmp_path / "nope", lang="pt")
+    msgs = []
+    be.compare_schedulers("minimal", ["round_robin"], n_slots=2, progress=lambda f, m: msgs.append(m), lang="pt")
+    assert msgs[-1] == "concluído"

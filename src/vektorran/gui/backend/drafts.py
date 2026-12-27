@@ -34,6 +34,7 @@ from vektorran.gui.backend.common import (
     get_path,
 )
 from vektorran.gui.backend.widgets import _fmt_err, component_widget_specs, section_widget_specs
+from vektorran.gui.i18n import t as _t
 
 
 # ============================================================================ scenario drafts / rascunhos de cenário
@@ -48,7 +49,7 @@ def resolve_ref(ref: str | Path) -> str:
 def base_config(base: str | Path | None) -> ScenarioConfig:
     """Validated config of the base scenario (``None`` = the built-in defaults).
 
-    PT-BR: Config validada do cenário base (``None`` = os defaults embutidos).
+    PT-BR: Configuração validada do cenário base (``None`` = valores padrão embutidos).
     """
     if base in (None, ""):
         return ScenarioConfig()
@@ -96,6 +97,7 @@ def make_child(
     scalars: Mapping[str, Any] | None = None,
     metrics: list[str] | None = None,
     plugins: Iterable[str] = (),
+    lang: str | None = None,
 ) -> dict[str, Any]:
     """Minimal child scenario (dict) that ``extends`` ``base`` and overrides only what differs.
 
@@ -103,15 +105,15 @@ def make_child(
     optional component); ``scalars``: ``{"section.field": value}``; ``metrics``: list of
     metric names. Values equal to the base's resolved values are dropped. A component whose
     name changes keeps only the parameters that differ from the new component's defaults.
-    Plugins needed by file-loaded components are added automatically.
+    Plugins needed by file-loaded components are added automatically. ``lang`` is the language of the error messages.
 
     PT-BR: Cenário filho mínimo (dict) que faz ``extends`` de ``base`` e substitui só o que difere.
 
     ``components``: ``{path: {"name": ..., "params": {...}} | None}`` (``None`` remove um componente opcional);
     ``scalars``: ``{"section.field": value}``; ``metrics``: lista de nomes de métricas. Valores iguais aos valores
     resolvidos da base são descartados. Um componente cujo nome muda mantém só os parâmetros que diferem dos
-    defaults do novo componente. Plugins necessários a componentes carregados de arquivo são adicionados
-    automaticamente.
+    valores padrão do novo componente. Plugins necessários a componentes carregados de arquivo são adicionados
+    automaticamente. ``lang`` define o idioma das mensagens de erro.
     """
     state = editor_state(base)
     overrides: dict[str, Any] = {}
@@ -121,7 +123,7 @@ def make_child(
         if new is None or not new.get("name"):
             if old["name"] is not None:
                 if path not in OPTIONAL_COMPONENTS:
-                    raise ValueError(f"{path} is required")
+                    raise ValueError(_t("be.required", lang, path=path))
                 overrides[path] = None
             continue
         kind = dict(COMPONENT_FIELDS)[path]
@@ -189,7 +191,7 @@ def save_scenario(child: Mapping[str, Any], path: str | Path, header: str | None
     """Write the child scenario YAML. ``extends``/``plugins`` that are absolute paths are made
     relative to the target folder when possible, so the files can be moved together.
 
-    PT-BR: Escreve o YAML do cenário filho. ``extends``/``plugins`` que são caminhos absolutos são tornados relativos à
+    PT-BR: Escreve o YAML do cenário filho. ``extends``/``plugins`` que são caminhos absolutos passam a ser relativos à
     pasta de destino quando possível, para que os arquivos possam ser movidos juntos.
     """
     path = Path(path)
