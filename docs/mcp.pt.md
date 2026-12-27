@@ -53,7 +53,7 @@ do aplicativo, use o interpretador explicitamente:
 | `scaffold_component` / `write_component` / `test_component` | componente novo na área de trabalho, verificação estática, testes de contrato em subprocesso isolado |
 | `list_xapps` | xApps no estilo O-RAN (kind `xapp`) com os seus parâmetros e os valores de `node_scope` / `conflict` / `on_invalid` |
 | `describe_e2_nodes` | nós E2 de um cenário para `node_scope` `ran` ou `per_gnb`: células e controles aceitos de cada nó (sem executar slots) |
-| `run_oran` | uma semente, de forma síncrona, com o RIC near-RT: `xapps`, `node_scope`, `conflict`, `control_delay_slots`, `on_invalid` (padrão `drop`); devolve as métricas de resumo, os nós E2 e o log do RIC (contagens, controles aplicados / rejeitados / conflitantes). Spec [oran §12](specs/oran.pt.md#12-ferramentas-mcp-e-gui) |
+| `run_oran` | uma semente com o RIC near-RT: `xapps`, `node_scope`, `conflict`, `control_delay_slots`, `on_invalid` (padrão `drop`), `max_rows` (≤ 200); devolve as métricas de resumo, os nós E2 e o log do RIC (contagens, controles aplicados / rejeitados / conflitantes). Componentes embutidos: um job do pool (conta para `max_concurrent_jobs`, `job.json` / `summary.json` na sua pasta de execução, aguardado até `max_wait_s`; depois, consultar `job_status`). Plugins do workspace: o sandbox, com o tempo medido pelo servidor e a saída reverificada e marcada como `untrusted`. Spec [oran §12](specs/oran.pt.md#12-ferramentas-mcp-e-gui) |
 | `get_limits` | limites e recursos de computação consumidos |
 
 Recursos: `vektorran://catalog`, `vektorran://scenario/{name}`, `vektorran://run/{run_id}/summary`,

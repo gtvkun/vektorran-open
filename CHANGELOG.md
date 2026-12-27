@@ -16,10 +16,15 @@ release is in the release notes page of the documentation.
   there (UEs move with handover, `KpmReport.ue_mask`), and controls aimed at another node's cells or UEs, or
   RAN-wide controls from a partial scope, are rejected. `oran.conflict: last_wins | reject | priority` (with the
   xApp parameter `priority`) resolves controls of different xApps on the same target; every conflict is logged in
-  `NearRtRic.conflicts`. `NearRtRic.log()` / `nodes()` give the RIC log as plain data. The defaults (`ran`,
-  `last_wins`) are bit-exact with the previous behaviour. Interfaces v1.11 (additive).
-- MCP tools `list_xapps`, `describe_e2_nodes` and `run_oran` (one synchronous seed with the RIC, returns the summary
-  and the RIC log; workspace plugins run only in the sandbox) (docs/mcp.md).
+  `NearRtRic.conflicts`. A claim lapses after `oran.claim_ttl_slots` (default: the holder's report period); per-UE
+  controls are re-checked when applied, and a UE that leaves an xApp's scope is released (weight back to 1,
+  `NearRtRic.released`). The conflict log is bounded (`oran.max_log`, 16 target labels per record, long vectors
+  summarized). `NearRtRic.log()` / `nodes()` give the RIC log as plain data. The defaults (`ran`, `last_wins`) are
+  bit-exact with the previous behaviour. Interfaces v1.11 (additive). Note: every xApp's resolved parameters now
+  include `nodes: null` and `priority: 0`, so dumps of resolved scenarios change.
+- MCP tools `list_xapps`, `describe_e2_nodes` and `run_oran` (one seed with the RIC, returns the summary and the RIC
+  log; built-in components run as a job of the pool with provenance, workspace plugins only in the sandbox, with the
+  time measured by the server and the output re-checked and marked `untrusted`) (docs/mcp.md).
 - GUI: an O-RAN card in the Run tab (xApps with their parameters, node scope, conflict policy, control delay) and
   the RIC log after a run (counts and a table of applied, rejected and conflicting controls), in English and
   Brazilian Portuguese.

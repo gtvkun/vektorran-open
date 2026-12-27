@@ -213,11 +213,13 @@ vezes na reivindicação do primeiro e, com `reject`, esses 32 controles são de
 >>> sim.ric.conflicts[0]
 ConflictRecord(report_slot=39, apply_slot=42, xapp='1:slice_delay_balancer', holders=('0:slice_delay_balancer',),
                targets=('slice_quota/cell7',), control=SliceQuotaControl(shares=(0.45, 0.55), cell=7),
-               resolution='rejected', policy='reject')
+               resolution='rejected', policy='reject', n_targets=1)
 ```
 
-Com `last_wins`, a mesma sobreposição gera 61 conflitos, todos aplicados (o segundo balanceador sempre sobrepõe o
-primeiro). Com `priority`, vence o xApp com o maior parâmetro `priority`. `sim.ric.log()` devolve as contagens e as
+Com `last_wins`, a mesma sobreposição gera 51 conflitos, todos aplicados (o segundo balanceador sempre sobrepõe o
+primeiro). Com `priority`, vence o xApp com o maior parâmetro `priority` (com a `priority: 0` padrão em
+todos, equivale a `reject`). Uma reivindicação caduca quando o seu xApp não reenvia esse controle dentro do seu
+período de relatório (`oran.claim_ttl_slots` altera isso). `sim.ric.log()` devolve as contagens e as
 linhas em dados simples. As ferramentas MCP `list_xapps`, `describe_e2_nodes` e `run_oran` fazem o mesmo a partir de
 um cliente LLM. Na GUI, a aba Execução tem um cartão "RIC near-RT O-RAN (xApps)" que executa xApps e exibe o log do
 RIC ao fim da execução ([especificação §12](../specs/oran.pt.md#12-ferramentas-mcp-e-gui)).

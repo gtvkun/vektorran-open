@@ -357,8 +357,8 @@ defaults `node_scope: ran` and `conflict: last_wins` every run is bit-exact with
 
 | Area | Addition |
 |---|---|
-| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`. |
-| xApps | Parameters `nodes` (`None`, an id or a list of ids) and `priority` (int, default 0) in `XApp.Params`; `XApp.start` stores the scoped view in `self.node`. |
+| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`, `OranConfig.claim_ttl_slots` (claim lifetime, default the xApp's report period), `OranConfig.max_log` (conflict and release records kept, default 10 000). |
+| xApps | Parameters `nodes` (`None`, an id or a list of ids) and `priority` (int, default 0) in `XApp.Params`; `XApp.start` stores the scoped view in `self.node`. `nodes` is strict (`True`, `1.0` and `"1"` are rejected). The built-in `pf_fairness_tuner` refuses a partial scope (it changes a RAN-wide parameter). |
 | Data model | `KpmSubscription.node`; `E2NodeInfo.node_scope`, `node`, `cells`, `node_ids`, `node_cells()`, `select()`, `scope_cells`, `full_scope`, `in_scope()`; `KpmReport.node`, `cells`, `ue_mask`; `RcControl.claims()`; constants `NODE_SCOPES`, `RAN_WIDE_CONTROLS`. |
-| RIC | `NearRtRic(node_scope=, conflict=)`, `NearRtRic.conflicts` (`ConflictRecord`), `scopes`, `priorities`, `view()`, `log()`, `nodes()`; `CONFLICT_POLICIES`; `vektorran.oran.service`. |
+| RIC | `NearRtRic(node_scope=, conflict=, claim_ttl_slots=, max_log=)`, `NearRtRic.conflicts` (`ConflictRecord`, with `n_targets`), `released`, `n_conflicts`, `n_released`, `scopes`, `priorities`, `view()`, `log(max_rows, tail=)`, `nodes()`; `ControlRecord.to_dict()`, `ConflictRecord.to_dict()`; `CONFLICT_POLICIES`, `MAX_TARGET_LABELS`, `DEFAULT_MAX_LOG`; `vektorran.oran.e2node.node_table()`; `vektorran.oran.service` (incl. `run_oran_job`). |
 | MCP / GUI | Tools `list_xapps`, `describe_e2_nodes`, `run_oran`; O-RAN card and RIC log in the Run tab. |

@@ -76,7 +76,10 @@ das células desses nós; `XApp.start` guarda a visão `E2NodeInfo.select(nodes)
 - Um relatório de escopo parcial (`report.node`, `report.cells`) é mascarado: as linhas das células de outros nós
   valem NaN (peso 0), assim como os UEs cuja célula servidora ao fim de um período de granularidade está fora do
   escopo. `report.ue_mask [G,U]` marca os UEs no escopo. Assim, após um handover, o UE passa para o nó da sua nova
-  célula servidora a partir do período de granularidade seguinte.
+  célula servidora, e o período de granularidade que contém o handover já pertence ao novo nó. Isso introduz um
+  viés nas medidas aditivas por UE desses períodos (os bits servidos antes do handover contam para o novo nó); as
+  medidas por célula e por fatia são exatas, pois são indexadas por célula. Em estudos de mobilidade, recomenda-se
+  um `granularity_slots` pequeno.
 - Os controles são validados contra o escopo (§5.1).
 - Com `node_scope: ran`, o único nó é o `0`; `nodes: 0` corresponde à RAN inteira. Um xApp que assina todos os nós
   se comporta exatamente como com `ran`.
@@ -195,7 +198,15 @@ de uma RAN `per_gnb`), ele é inválido, e tratado conforme `on_invalid` como qu
   atendem todas as células; eles são retirados dos `controls` de uma visão parcial);
 - cita um UE (mapeamento de `UeWeightControl`) que não é servido por uma célula do escopo no momento da submissão.
 
-Controles submetidos de fora dos xApps (`NearRtRic.submit(..., xapp=None)`) não passam pela verificação de escopo.
+Um controle por UE é verificado novamente quando é aplicado: se, nesse intervalo, algum dos seus UEs passou para
+uma célula fora do escopo, o controle é descartado e registrado em `NearRtRic.rejected` (com um aviso de `logging`).
+Quando um UE cujo peso foi definido por um xApp de escopo parcial sai desse escopo (handover), o RIC libera a
+reivindicação desse xApp sobre o UE e restabelece o seu peso em 1: o xApp não pode mais ver nem controlar o UE, e o
+xApp do novo nó pode assumi-lo sem conflito. Cada liberação é registrada em `NearRtRic.released` (slot, xApp, UE,
+nova célula).
+
+Controles submetidos de fora dos xApps (`NearRtRic.submit(..., xapp=None)`) não passam pela verificação de escopo
+e também não reivindicam alvos (§5.2).
 
 ### 5.2 Conflitos entre xApps
 
@@ -210,13 +221,24 @@ entre cujos alvos há algum reivindicado por último por outro xApp configura um
 | `reject` | é rejeitado | permanece com o xApp anterior |
 | `priority` | é aplicado apenas se a `priority` do seu xApp for maior que a de todo detentor; empates são rejeitados | muda apenas quando ele é aplicado |
 
+Como empates são rejeitados, com todos os xApps na `priority: 0` padrão a política `priority` equivale a `reject`.
+
 Todo conflito é registrado em `NearRtRic.conflicts` (`ConflictRecord`: slots do relatório e de aplicação, xApp,
 detentores, alvos, controle, resolução, política) e numa mensagem INFO de `logging`. Um conflito rejeitado também
 é registrado em `NearRtRic.rejected`, com um motivo que começa com `conflict with`; ele nunca levanta exceção. As
-reivindicações são verificadas na submissão, na ordem dos xApps dentro de um slot, e valem pela execução inteira
-(até o `reset`). Controles vindos de fora dos xApps não reivindicam alvos nem geram conflitos.
-`NearRtRic.log(max_rows)` devolve as contagens e as linhas das três listas em dados simples; `NearRtRic.nodes()`
-lista os nós E2 e os xApps assinantes de cada um.
+reivindicações são verificadas na submissão, na ordem dos xApps dentro de um slot. Uma reivindicação caduca quando
+o seu detentor não a reafirma por mais de `oran.claim_ttl_slots` slots (padrão: o menor período de relatório do
+detentor); assim, um xApp que deixou de enviar um controle não bloqueia os demais pelo resto da execução. Um xApp
+que só envia um controle quando o valor muda precisa de um TTL maior para manter a sua reivindicação. O `reset`
+apaga as reivindicações. Com um único xApp não há o que verificar, e nenhuma reivindicação é registrada. Controles
+vindos de fora dos xApps não reivindicam alvos nem geram conflitos.
+
+O log é limitado: um `ConflictRecord` guarda no máximo 16 rótulos de alvo (`n_targets` dá o total); são mantidos no
+máximo `oran.max_log` registros de conflito e de liberação (padrão 10 000; `n_conflicts` e `n_released` continuam
+exatos); e a forma em dados simples de um controle (`ControlRecord.to_dict`) resume um vetor ou mapeamento com mais
+de 16 entradas como `{"head": primeiras 16, "len": n}`. `NearRtRic.log(max_rows, tail=False)` devolve as contagens
+e as linhas das listas em dados simples (as primeiras linhas ou, com `tail=True`, a primeira e a última metades);
+`NearRtRic.nodes()` lista os nós E2 e os xApps assinantes de cada um.
 
 ## 6. Controles no estilo RC
 
@@ -294,6 +316,8 @@ oran:
   on_invalid: raise          # ou drop (registrado em ric.rejected)
   node_scope: ran            # ou per_gnb: um nó E2 por gNB (§2.1)
   conflict: last_wins        # ou reject | priority (§5.2)
+  claim_ttl_slots: null      # tempo de vida das reivindicações em slots (null: o menor período de cada xApp; §5.2)
+  max_log: 10000             # registros de conflito e de liberação de UE mantidos (as contagens continuam exatas)
   xapps:
     - name: slice_delay_balancer
       params: {period_ms: 20, step: 0.05, target: 0.8}
@@ -326,7 +350,7 @@ parâmetros inválidos).
 - Um nó E2 por gNB compartilha com os demais nós o único escalonador e a única tabela de pesos de fatia do
   simulador; por isso, os controles de alcance global exigem um xApp assinante de todos os nós. Os relatórios
   mantêm as formas globais dos arrays (as entradas fora do escopo valem NaN), e a associação de UEs a nós usa a
-  célula servidora ao fim de cada período de granularidade.
+  célula servidora ao fim de cada período de granularidade (§2.1: o período de um handover conta para o novo nó).
 - Não há codificação, transporte, perda ou variação de atraso (*jitter*) na E2: o atraso de controle é um número
   fixo de slots e o atraso de medida é nulo (um relatório fica disponível ao fim da sua janela).
 - O tratamento de conflitos é feito por alvo e em primeira ordem: considera reivindicações, não intenções nem
@@ -354,8 +378,10 @@ e após `reset`, e o wrapper do Gymnasium. Escopo de nós e conflitos: `node_sco
 explícitos e `per_gnb` com xApps assinantes de todos os nós são idênticos bit a bit ao padrão; dois balanceadores
 em conjuntos complementares de gNBs reproduzem um único balanceador na RAN; os relatórios por nó são iguais ao
 relatório completo nas células e nos UEs do escopo e valem NaN nas demais posições; os UEs mudam de nó no handover;
-controles fora do escopo e de alcance global são rejeitados; cada política de conflito (`last_wins`, `reject`,
-`priority`, empates) e as prioridades vindas do YAML; determinismo de execuções `per_gnb` com conflitos, também
+controles fora do escopo e de alcance global são rejeitados; controles por UE são verificados novamente na
+aplicação, e a reivindicação e o peso de um UE que sai do escopo são liberados; cada política de conflito
+(`last_wins`, `reject`, `priority`, empates), o TTL das reivindicações, o log de conflitos limitado e as
+prioridades vindas do YAML; determinismo de execuções `per_gnb` com conflitos, também
 após `reset`. Ferramentas MCP: `tests/test_mcp.py`; GUI: `tests/test_gui_backend.py`, `tests/test_gui_app.py`. Os
 contratos do kind `xapp` são executados para todo xApp registrado
 (`tests/test_contracts.py`). Exemplos: `examples/17_oran/rule_xapp.py` e `examples/17_oran/drl_xapp.py`
@@ -371,16 +397,22 @@ Servidor MCP ([mcp](../mcp.pt.md)), construído sobre as funções auxiliares em
 - `describe_e2_nodes(scenario | yaml, node_scope)` — os nós E2 de um cenário: células e controles aceitos de cada
   nó, além dos controles de alcance global; constrói o simulador, mas não executa nenhum slot;
 - `run_oran(scenario | yaml, xapps, node_scope, conflict, control_delay_slots, on_invalid, slots, seed,
-  overrides, max_rows)` — uma semente, de forma síncrona: métricas de resumo, nós E2 com os seus xApps e o log do RIC
-  (`NearRtRic.log`). Os argumentos omitidos mantêm a seção `oran:` do cenário; aqui, `on_invalid` vale `drop` por
-  padrão, para que um controle rejeitado apareça no log em vez de encerrar a execução.
+  overrides, max_rows)` — uma semente: métricas de resumo, nós E2 com os seus xApps e o log do RIC
+  (`NearRtRic.log`, no máximo `max_rows ≤ 200` linhas por lista). Os argumentos omitidos mantêm a seção `oran:` do
+  cenário; aqui, `on_invalid` vale `drop` por padrão, para que um controle rejeitado apareça no log em vez de
+  encerrar a execução. Com componentes embutidos, a execução é um job do pool de jobs do servidor (conta para
+  `max_concurrent_jobs`, grava `job.json` e `summary.json` em `runs/<run_id>/` e é aguardada até `max_wait_s`;
+  passado esse prazo, a ferramenta devolve o estado do job, a ser consultado com `job_status`).
 
 Elas seguem as regras das demais ferramentas: nomes de cenário, nunca caminhos; os limites de orçamento; xApps
 apenas pelo nome registrado, com os parâmetros validados pelo respectivo modelo; um cenário que cita plugins do
-workspace é executado somente no subprocesso isolado (operação `oran` do sandbox).
+workspace é executado somente no subprocesso isolado (operação `oran` do sandbox). Nesse caso, o servidor mede ele
+próprio o tempo do processo filho (nunca confia num tempo informado por código de plugin), verifica a forma e os
+tipos da saída e marca o resultado com `"untrusted": true`.
 
 GUI (`vektor gui`), aba Execução, cartão "RIC near-RT O-RAN (xApps)": habilitar o RIC, adicionar xApps e editar os
 seus parâmetros (inclusive `nodes` e `priority`), escolher o escopo de nós, a política de conflito, o atraso de
 controle e a política para controles inválidos, e exibir os nós E2 do cenário selecionado. Ao fim da execução, a
-aba exibe as contagens e uma tabela dos controles aplicados, rejeitados e conflitantes. A lógica fica em
+aba exibe as contagens e uma tabela dos controles aplicados, rejeitados e conflitantes (as primeiras e as últimas
+linhas de cada lista). A lógica fica em
 `vektorran.gui.backend.oran` (`oran_overrides`, `e2_nodes`, `ric_log`, `ric_rows`).

@@ -363,8 +363,8 @@ os padrões `node_scope: ran` e `conflict: last_wins`, toda execução é idênt
 
 | Área | Adição |
 |---|---|
-| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`. |
-| xApps | Parâmetros `nodes` (`None`, um id ou uma lista de ids) e `priority` (inteiro, padrão 0) em `XApp.Params`; `XApp.start` guarda a visão restrita ao escopo em `self.node`. |
+| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`, `OranConfig.claim_ttl_slots` (tempo de vida das reivindicações; padrão: o período de relatório do xApp), `OranConfig.max_log` (registros de conflito e de liberação mantidos; padrão 10 000). |
+| xApps | Parâmetros `nodes` (`None`, um id ou uma lista de ids) e `priority` (inteiro, padrão 0) em `XApp.Params`; `XApp.start` guarda a visão restrita ao escopo em `self.node`. `nodes` é estrito (`True`, `1.0` e `"1"` são rejeitados). O `pf_fairness_tuner` embutido recusa um escopo parcial (ele altera um parâmetro de alcance global). |
 | Modelo de dados | `KpmSubscription.node`; `E2NodeInfo.node_scope`, `node`, `cells`, `node_ids`, `node_cells()`, `select()`, `scope_cells`, `full_scope`, `in_scope()`; `KpmReport.node`, `cells`, `ue_mask`; `RcControl.claims()`; constantes `NODE_SCOPES`, `RAN_WIDE_CONTROLS`. |
-| RIC | `NearRtRic(node_scope=, conflict=)`, `NearRtRic.conflicts` (`ConflictRecord`), `scopes`, `priorities`, `view()`, `log()`, `nodes()`; `CONFLICT_POLICIES`; `vektorran.oran.service`. |
+| RIC | `NearRtRic(node_scope=, conflict=, claim_ttl_slots=, max_log=)`, `NearRtRic.conflicts` (`ConflictRecord`, com `n_targets`), `released`, `n_conflicts`, `n_released`, `scopes`, `priorities`, `view()`, `log(max_rows, tail=)`, `nodes()`; `ControlRecord.to_dict()`, `ConflictRecord.to_dict()`; `CONFLICT_POLICIES`, `MAX_TARGET_LABELS`, `DEFAULT_MAX_LOG`; `vektorran.oran.e2node.node_table()`; `vektorran.oran.service` (inclusive `run_oran_job`). |
 | MCP / GUI | Ferramentas `list_xapps`, `describe_e2_nodes`, `run_oran`; cartão O-RAN e log do RIC na aba Execução. |
