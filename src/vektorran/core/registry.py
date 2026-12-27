@@ -48,7 +48,7 @@ Regras:
   do módulo) substitui a entrada; uma classe diferente gera erro. Os nomes e aliases dos componentes embutidos
   ficam reservados mesmo antes de o módulo deles ser importado.
 * Herança de fichas: se a classe herda de outra classe registrada, todo campo da ficha não dado explicitamente
-  é copiado da ficha do pai, *exceto* ``status`` (default ``experimental``), ``version`` (``0.1.0``),
+  é copiado da ficha do pai, *exceto* ``status`` (padrão ``experimental``), ``version`` (``0.1.0``),
   ``examples``, ``aliases`` e ``capabilities``. A ficha registra ``parent = "kind/name"``.
 * A classe deve implementar os métodos do Protocol do seu kind (:data:`vektorran.core.interfaces.KIND_PROTOCOLS`).
 * Uma ficha pode declarar ``interface_version`` (a versão mínima de interface de que precisa: outra major gera
@@ -59,8 +59,8 @@ Regras:
 
 Fonte única de verdade e carregamento preguiçoso: os decoradores ``@register`` são a única declaração de um
 componente embutido. O índice gerado :mod:`vektorran.core._builtin_index` (``python scripts/gen_cards.py``) mapeia
-todo ``kind/name`` embutido (e alias) para o seu ``module:Class``, então :func:`get` / :func:`create` importam só o
-módulo do componente pedido. Os entry points são lidos dos metadados dos pacotes e importados só quando um nome não
+todo ``kind/name`` embutido (e alias) para o seu ``module:Class``, então :func:`get` / :func:`create` importam apenas o
+módulo do componente pedido. Os entry points são lidos dos metadados dos pacotes e importados apenas quando um nome não
 é embutido, ou por :func:`catalog` / :func:`load_plugins`, que carregam tudo. :class:`Registry` guarda o estado; as
 funções do módulo usam uma instância padrão, e os testes podem criar um ``Registry()`` isolado.
 """
@@ -224,7 +224,7 @@ class ComponentCard(BaseModel):
     def params_table(self) -> list[dict[str, Any]]:
         """One row per parameter: name, type, default, unit, range, description.
 
-        PT-BR: Uma linha por parâmetro: nome, tipo, default, unidade, faixa, descrição.
+        PT-BR: Uma linha por parâmetro: nome, tipo, padrão, unidade, faixa, descrição.
         """
         schema = self.params.model_json_schema()
         rows = []
@@ -359,7 +359,8 @@ class Registry:
         # PT: ``{kind: {alias (minúsculo): nome canônico}}`` das classes registradas.
         self._aliases: dict[str, dict[str, str]] = {k: {} for k in KINDS}
         #: Guards the tables only; imports never run under it (no deadlock with the import locks).
-        # PT: Protege só as tabelas; importações nunca rodam sob ele (sem deadlock com os locks de importação).
+        # PT: Protege apenas as tabelas; importações nunca são executadas sob ele (sem deadlock com os locks de
+        # PT: importação).
         self._lock = threading.RLock()
         self._loaded = False
         self._loading = False
@@ -497,7 +498,7 @@ class Registry:
     def _resolve_builtin(self, kind: str, name: str) -> type[Component] | None:
         """Import the module of built-in ``kind/name`` and return its class (``None`` if not built in).
 
-        PT-BR: Importa o módulo do embutido ``kind/name`` e devolve a sua classe (``None`` se não for embutido).
+        PT-BR: Importa o módulo do embutido ``kind/name`` e retorna a sua classe (``None`` se não for embutido).
         """
         path = self._builtin[kind].get(name)
         if path is None:
@@ -517,7 +518,7 @@ class Registry:
         """Installed ``vektorran.<kind>`` entry points (metadata only, nothing imported), without the
         stale built-in ones of an old ``vektorran`` install.
 
-        PT-BR: Entry points ``vektorran.<kind>`` instalados (só metadados, nada é importado), sem os embutidos
+        PT-BR: Entry points ``vektorran.<kind>`` instalados (apenas metadados, nada é importado), sem os embutidos
         obsoletos de uma instalação antiga do ``vektorran``.
         """
         if self._eps is None:
@@ -622,7 +623,7 @@ class Registry:
         unchanged if neither matches (``get`` then raises).
 
         PT-BR: Nome registrado para ``name`` (nome exato, ou um alias, sem diferenciar maiúsculas); ``name``
-        inalterado se nenhum casar (``get`` então gera erro).
+        inalterado se nenhum corresponder (``get`` então gera erro).
         """
         if kind not in self._components:
             return name
@@ -636,7 +637,7 @@ class Registry:
     def get(self, kind: str, name: str) -> type[Component]:
         """Return the registered class for ``(kind, name)`` (aliases accepted).
 
-        PT-BR: Devolve a classe registrada para ``(kind, name)`` (aliases aceitos).
+        PT-BR: Retorna a classe registrada para ``(kind, name)`` (aliases aceitos).
         """
         cls = self._find(kind, name)
         if cls is None:
@@ -759,7 +760,7 @@ def import_path(path: str | Path) -> Any:
     PT-BR: Importa um módulo a partir de um caminho de arquivo ou nome pontuado (registrando os seus componentes).
 
     Módulos de arquivo recebem um nome estável derivado do caminho absoluto, então importar o mesmo arquivo duas
-    vezes devolve o módulo em cache.
+    vezes retorna o módulo em cache.
     """
     p = Path(path)
     if p.suffix == ".py" or p.exists():
@@ -795,7 +796,7 @@ def canonical_name(kind: str, name: str) -> str:
     unchanged if neither matches (``get`` then raises).
 
     PT-BR: Nome registrado para ``name`` (nome exato, ou um alias, sem diferenciar maiúsculas); ``name`` inalterado se
-    nenhum casar (``get`` então gera erro).
+    nenhum corresponder (``get`` então gera erro).
     """
     return _DEFAULT.canonical_name(kind, name)
 
@@ -803,7 +804,7 @@ def canonical_name(kind: str, name: str) -> str:
 def get(kind: str, name: str) -> type[Component]:
     """Return the registered class for ``(kind, name)`` (aliases accepted).
 
-    PT-BR: Devolve a classe registrada para ``(kind, name)`` (aliases aceitos).
+    PT-BR: Retorna a classe registrada para ``(kind, name)`` (aliases aceitos).
     """
     return _DEFAULT.get(kind, name)
 
@@ -854,7 +855,7 @@ def build_builtin_index() -> tuple[dict[str, dict[str, str]], dict[str, dict[str
     ``@register`` (the content of :mod:`vektorran.core._builtin_index`). Development tool: imports
     every module that calls ``register`` and fails loudly if one cannot be imported.
 
-    PT-BR: Varre o pacote ``vektorran`` e devolve ``(components, aliases)`` de todo ``@register`` embutido (o
+    PT-BR: Varre o pacote ``vektorran`` e retorna ``(components, aliases)`` de todo ``@register`` embutido (o
     conteúdo de :mod:`vektorran.core._builtin_index`). Ferramenta de desenvolvimento: importa todo módulo que chama
     ``register`` e falha de forma explícita se algum não puder ser importado.
     """

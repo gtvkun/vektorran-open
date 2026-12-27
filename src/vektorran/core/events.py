@@ -54,7 +54,7 @@ class EventQueue:
     def pop_due(self, slot: int) -> list[Event]:
         """Remove and return every event with ``event.slot <= slot`` (in order).
 
-        PT-BR: Remove e devolve todo evento com ``event.slot <= slot`` (em ordem).
+        PT-BR: Remove e retorna todo evento com ``event.slot <= slot`` (em ordem).
         """
         out: list[Event] = []
         while self._heap and self._heap[0].slot <= slot:

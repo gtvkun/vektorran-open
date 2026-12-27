@@ -1,6 +1,6 @@
 """Channel / PHY data of a slot: fading, SINR, CSI, link adaptation, HARQ, QoS, handover events.
 
-PT-BR: Dados de canal / PHY de um slot: fading, SINR, CSI, adaptação de enlace, HARQ, QoS, eventos de
+PT-BR: Dados de canal / PHY de um slot: desvanecimento, SINR, CSI, adaptação de enlace, HARQ, QoS, eventos de
 handover.
 """
 
@@ -29,7 +29,7 @@ class FadingOutput:
     média 1) ou ``H`` (complexo [C,U,R,T,B], E‖H‖²_F = R·T) é definido.
 
     Forma esparsa (v1.1): com ``cells`` e ``ues`` ([K] int) definidos, ``gain`` é [K,B] (ou [K,1]) para os enlaces
-    ``(cells[k], ues[k])`` e todo outro enlace tem ganho ``background`` (default 1 = potência média). Os pares devem
+    ``(cells[k], ues[k])`` e todo outro enlace tem ganho ``background`` (padrão 1 = potência média). Os pares devem
     ser únicos. O motor a consome sem montar um array denso [C,U,B]; :meth:`dense` a converte (testes, plugins).
 
     v1.5: ``selection_version`` (optional int) identifies the set of detailed links ``(cells, ues)``;
@@ -95,7 +95,7 @@ class ChannelMatrix:
     canal de pequena escala das T = ``info.n_tx`` portas da BS (ordem de :class:`PortLayout`) para as R =
     ``info.n_rx`` antenas do UE, normalizado ``E‖H_b‖²_F = R·T``; a grande escala (perda de percurso, sombreamento,
     ganho de antena por porta ``links.antenna_gain_db``) **não** está incluída, a menos que
-    ``includes_antenna_gain`` (então só perda de percurso/sombreamento são aplicados pelo motor — não suportado na
+    ``includes_antenna_gain`` (então apenas perda de percurso/sombreamento são aplicados pelo motor — não suportado na
     v1.2, deve ser False). Todo outro enlace é espacialmente branco com ganho de potência médio ``background`` por
     par de antenas. ``gain`` [K,B'] opcional = ``‖H_b‖²_F/(R·T)`` (potência SISO equivalente; o motor a calcula
     quando ``None``). Os arrays podem ser somente leitura; não escreva.
@@ -145,7 +145,7 @@ class SinrMeasurement:
     slot (todos, a menos que o modelo de CSI filtre).
 
     v1.2 (caminho MIMO): ``h_white`` [U,B,R,T] complexo = canal servidor *branqueado* pelo ruído mais interferência
-    da medição (espacialmente branco, por RB): um precoder ``W`` [T,ν] com colunas de norma unitária e potência
+    da medição (espacialmente branco, por RB): um pré-codificador ``W`` [T,ν] com colunas de norma unitária e potência
     igual por camada dá a SINR MMSE por camada ``γ_l = 1/[(I + A^H A)^{-1}]_ll − 1`` com ``A = h_white·W/√ν``.
     ``sinr_rb_lin`` é então a SINR SISO equivalente de porta única ``‖h_white‖²_F / T`` (MRC sobre as R antenas,
     sem ganho de precodificação), de modo que modelos de CSI de rank 1 continuam funcionando sem alteração.
@@ -258,7 +258,7 @@ class HarqEvents:
     ``requeue_*``: TBs whose data must return to the head of the queue.
     ``fb_ue``, ``fb_ack``, ``fb_first_tx``: feedback delivered this slot (for OLLA).
 
-    PT-BR: Resultado de ``harq.feedback`` num slot (todos arrays [K]; os bits são bits de *payload*).
+    PT-BR: Resultado de ``harq.feedback`` num slot (todos arrays [K]; os bits são bits de *carga útil*).
 
     ``acked_*``: TBs cujo ACK chegou ao gNB → entregues à fila de tráfego. ``failed_*``: TBs descartados após
     ``max_tx`` → perdidos (motivo ``"harq"``). ``requeue_*``: TBs cujos dados devem voltar ao início da fila.

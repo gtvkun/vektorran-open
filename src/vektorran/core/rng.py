@@ -18,7 +18,7 @@ Consequências:
 
 * os streams são estatisticamente independentes entre si;
 * adicionar uma nova finalidade (ou sortear mais números num stream) nunca muda os números dos outros streams —
-  então duas execuções que diferem só no escalonador veem exatamente as mesmas realizações de implantação, canal
+  então duas execuções que diferem apenas no escalonador veem exatamente as mesmas realizações de implantação, canal
   e tráfego;
 * o mapeamento é estável entre sessões/plataformas Python (sem uso de ``hash()``).
 """

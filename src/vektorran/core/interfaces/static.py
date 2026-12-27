@@ -1,6 +1,6 @@
 """Static information of a run: port layout, system info and the deployment layout.
 
-PT-BR: Informação estática de uma execução: layout de portas, informação do sistema e layout do deployment.
+PT-BR: Informação estática de uma execução: layout de portas, informação do sistema e layout da implantação.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ class PortLayout:
     polarizações (2 = polarização cruzada ±45°).
 
     **Ordem das portas** (obrigatória para o ``H[...,R,T,...]`` de todo componente de desvanecimento e para todo
-    precoder): ``t = pol·(n1·n2) + i1·n2 + i2`` (polarização varia mais devagar, índice vertical mais rápido), isto
-    é, a primeira metade das portas é a polarização inclinada de +45°. ``n_ports = n_pol·n1·n2 = SystemInfo.n_tx``.
+    pré-codificador): ``t = pol·(n1·n2) + i1·n2 + i2`` (polarização varia mais devagar, índice vertical mais rápido),
+    isto é, a primeira metade das portas é a polarização inclinada de +45°. ``n_ports = n_pol·n1·n2 = SystemInfo.n_tx``.
     O codebook de 2 portas (Tab. 5.2.2.2.1-1) é ``PortLayout(1, 1, 1, 1, 2)``.
     """
 
@@ -69,7 +69,7 @@ class SystemInfo:
     symbols_per_slot: int = 14
     subcarriers_per_rb: int = 12
     #: N'_RE per PRB available to PDSCH (TS 38.214 §5.1.3.2; default 12·12 − 12 DMRS = 132).
-    # PT: N'_RE por PRB disponível ao PDSCH (TS 38.214 §5.1.3.2; default 12·12 − 12 DMRS = 132).
+    # PT: N'_RE por PRB disponível ao PDSCH (TS 38.214 §5.1.3.2; padrão 12·12 − 12 DMRS = 132).
     n_re_per_rb: int = 132
     #: Propagation scenario of TR 38.901 (``"uma"``, ``"umi"``, ``"rma"``, ``"inh_office"``, ...)
     #: or ``None``. Channel components use it when their own ``scenario`` parameter is unset (v1.1).
@@ -83,7 +83,7 @@ class SystemInfo:
     # PT: v1.2: receptor MIMO do UE suposto pelo motor e pelos modelos de CSI: ``"mmse"``, ``"zf"`` ou ``"mrc"``.
     receiver: str = "mmse"
     #: v1.2: True when the engine runs the MIMO path (``phy.mimo.mode``; ``max_layers>1`` or ``n_tx/n_rx>1``).
-    # PT: v1.2: True quando o motor roda o caminho MIMO (``phy.mimo.mode``; ``max_layers>1`` ou ``n_tx/n_rx>1``).
+    # PT: v1.2: True quando o motor executa o caminho MIMO (``phy.mimo.mode``; ``max_layers>1`` ou ``n_tx/n_rx>1``).
     mimo: bool = False
 
     @property

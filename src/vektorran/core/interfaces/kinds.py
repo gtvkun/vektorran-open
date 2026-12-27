@@ -61,7 +61,7 @@ KIND_PROTOCOLS: dict[str, type] = {
     "action": Action,
     "reward": Reward,
     # v1.4 uplink (docs/specs/uplink.md)
-    # PT: v1.4 uplink (docs/specs/uplink.md)
+    # PT: v1.4 enlace de subida (UL, docs/specs/uplink.md)
     "ul_power_control": UlPowerControl,
     "duplex": Duplex,
     "bsr": Bsr,

@@ -17,7 +17,7 @@ git commit (+ dirty flag) when the code runs from a git checkout.
 
 PT-BR: Resultados: gravação por slot num ``xarray.Dataset`` mais proveniência.
 
-Layout do dataset:
+Layout do conjunto de dados:
 
 * dims ``slot``, ``ue``, ``cell``; coords ``slot`` (índice), ``t_s`` (ao longo de slot), índices ``ue``/``cell``,
   estáticos ``ue_x_m``/``ue_y_m``/``cell_x_m``/``cell_y_m``/``cell_azimuth_deg`` (apontamento do setor, graus).
@@ -29,7 +29,7 @@ Layout do dataset:
 
 Proveniência = config resolvida + cadeia de herança, todo componente com a sua classe, versão e status, as
 sementes/derivação dos streams, as versões do pacote/Python/NumPy e o commit git (+ flag de sujo) quando o código
-roda a partir de um checkout git.
+é executado a partir de um checkout git.
 """
 
 from __future__ import annotations
@@ -169,7 +169,7 @@ def _dims(axis: str, a: np.ndarray) -> tuple[str, ...]:
     """Dataset dims of a recorded field: ``(slot, axis)``, or ``(slot, axis, cc)`` for a per-CC ``[U,K]`` /
     ``[C,K]`` field (carrier aggregation, ``docs/specs/carrier_aggregation.md`` §6).
 
-    PT-BR: Dims do dataset de um campo gravado: ``(slot, axis)``, ou ``(slot, axis, cc)`` para um campo por CC
+    PT-BR: Dims do conjunto de dados de um campo gravado: ``(slot, axis)``, ou ``(slot, axis, cc)`` para um campo por CC
     ``[U,K]`` / ``[C,K]`` (agregação de portadoras, ``docs/specs/carrier_aggregation.md`` §6).
     """
     return ("slot", axis, "cc") if a.ndim == 3 else ("slot", axis)
@@ -201,10 +201,10 @@ class Results:
         aggregation the per-CC variables (slot, ue|cell, cc) go to ``ue_cc.parquet``/``cell_cc.parquet`` (long
         format, one row per slot, ue|cell and cc).
 
-        PT-BR: Escreve ``summary.json``, ``provenance.json`` e o dataset (``netcdf`` → ``results.nc``; ``parquet`` →
-        ``ue.parquet``/``cell.parquet``, precisa de pandas+pyarrow). Com agregação de portadoras as variáveis por CC
-        (slot, ue|cell, cc) vão para ``ue_cc.parquet``/``cell_cc.parquet`` (formato longo, uma linha por slot,
-        ue|cell e cc).
+        PT-BR: Escreve ``summary.json``, ``provenance.json`` e o conjunto de dados (``netcdf`` → ``results.nc``;
+        ``parquet`` → ``ue.parquet``/``cell.parquet``, precisa de pandas+pyarrow). Com agregação de portadoras as
+        variáveis por CC (slot, ue|cell, cc) vão para ``ue_cc.parquet``/``cell_cc.parquet`` (formato longo, uma linha
+        por slot, ue|cell e cc).
         """
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)

@@ -100,7 +100,7 @@ class LinkState:
     scale *or the serving cell* of any UE changes.
 
     PT-BR: Colunas de enlace [C,U] (grande escala), atualizadas por coluna de UE quando o UE se moveu mais que
-    ``simulation.ls_update_distance_m`` (``LinkSet`` da spec de desvanecimento).
+    ``simulation.ls_update_distance_m`` (``LinkSet`` da especificação de desvanecimento).
 
     Geometria: ``d2d_m``, ``d3d_m`` (com wrap-around), ângulos GCS do UE visto da célula ``theta_deg`` (zênite) /
     ``phi_deg`` (azimute), mais ``az_rel_deg`` (relativo ao apontamento, [-180,180)) e ``el_deg`` (elevação). Grande
@@ -155,7 +155,7 @@ def link_geometry(
 
     PT-BR: Geometria célula→UE vetorizada.
 
-    Devolve ``d2d_m, d3d_m, az_rel_deg, el_deg``, cada um [C,U]. Com ``wrap_offsets_m`` [W,2] (wrap-around,
+    Retorna ``d2d_m, d3d_m, az_rel_deg, el_deg``, cada um [C,U]. Com ``wrap_offsets_m`` [W,2] (wrap-around,
     TR 38.901 §7.8 / ``deployment.md`` §4.2) toda célula é vista na imagem ``cell + offset_w`` mais próxima (em 2D)
     do UE. Use :func:`gcs_angles` para θ/φ.
     """
@@ -194,7 +194,7 @@ def group_by(index: Array, n_groups: int) -> tuple[Array, Array]:
     ``index[order]`` is sorted and group ``g`` occupies ``order[starts[g]:starts[g+1]]``
     (``starts`` has ``n_groups + 1`` entries).
 
-    PT-BR: Utilitário de agrupamento estável: devolve ``(order, starts)`` tais que ``index[order]`` está ordenado e o
+    PT-BR: Utilitário de agrupamento estável: retorna ``(order, starts)`` tais que ``index[order]`` está ordenado e o
     grupo ``g`` ocupa ``order[starts[g]:starts[g+1]]`` (``starts`` tem ``n_groups + 1`` entradas).
     """
     order = np.argsort(index, kind="stable")

@@ -40,7 +40,7 @@ class Deployment(Protocol):
     def place(self, rng: Generator) -> Layout:
         """Return the :class:`Layout`; deterministic given ``rng``.
 
-        PT-BR: Devolve o :class:`Layout`; determinístico dado ``rng``.
+        PT-BR: Retorna o :class:`Layout`; determinístico dado ``rng``.
         """
         ...
 
@@ -52,7 +52,7 @@ class Mobility(Protocol):
     it exceeds ``simulation.ls_update_distance_m``. ``self.layout`` (bound by the engine)
     gives the area/wrap offsets.
 
-    PT-BR: kind ``mobility`` (``mobility.md``). Só movimento horizontal (vel[:,2] = 0). O motor acumula a distância
+    PT-BR: kind ``mobility`` (``mobility.md``). Apenas movimento horizontal (vel[:,2] = 0). O motor acumula a distância
     percorrida por UE e atualiza a grande escala de um UE quando ela excede ``simulation.ls_update_distance_m``.
     ``self.layout`` (vinculado pelo motor) dá a área/deslocamentos de wrap.
     """
@@ -68,7 +68,7 @@ class Mobility(Protocol):
         """Advance ``dt_s``; return ``(ue_pos_m [U,3], ue_vel_mps [U,3])``. Return the input
         position array object itself when nothing moved (fast path).
 
-        PT-BR: Avança ``dt_s``; devolve ``(ue_pos_m [U,3], ue_vel_mps [U,3])``. Devolva o próprio objeto de array de
+        PT-BR: Avança ``dt_s``; retorna ``(ue_pos_m [U,3], ue_vel_mps [U,3])``. Retorne o próprio objeto de array de
         posição de entrada quando nada se moveu (caminho rápido).
         """
         ...
@@ -79,7 +79,7 @@ class Los(Protocol):
     """kind ``los`` (``pathloss_los.md`` §2.1). Optional ``sample(prob, rng, cell_site) -> bool[C,U]``;
     by default the engine draws one U(0,1) per (site, UE) so co-sited cells share LOS.
 
-    PT-BR: kind ``los`` (``pathloss_los.md`` §2.1). ``sample(prob, rng, cell_site) -> bool[C,U]`` opcional; por default
+    PT-BR: kind ``los`` (``pathloss_los.md`` §2.1). ``sample(prob, rng, cell_site) -> bool[C,U]`` opcional; por padrão
     o motor sorteia um U(0,1) por (sítio, UE), então células co-localizadas compartilham o LOS.
     """
 
@@ -125,7 +125,7 @@ class Pathloss(Protocol):
 
         v1.1: ``ue_idx`` [U] índices globais de UE das colunas e ``cell_site`` [C] permitem que um modelo mantenha
         partes aleatórias por UE / por (sítio, UE) (h_E, O2I) fixas entre atualizações parciais (RNG por hash sem estado
-        indexado por eles). O motor só passa as palavras-chave que um modelo aceita.
+        indexado por eles). O motor apenas passa as palavras-chave que um modelo aceita.
         """
         ...
 
@@ -189,8 +189,8 @@ class FadingMatrix(Protocol):
 
     ``matrix(links, t_s, rng) -> ChannelMatrix`` com ``H`` [K,R,T,B'] para os enlaces detalhados (esparso, como
     :class:`FadingOutput`), R = ``info.n_rx``, T = ``info.n_tx`` na ordem de portas de :class:`PortLayout`
-    (``info.ports``). Chamado uma vez por slot *em vez de* ``channel`` quando o motor roda o caminho MIMO; mesma
-    semântica de tempo/rng que ``channel`` (o stream ``"fading"``). Componentes sem ele recebem o fallback do motor
+    (``info.ports``). Chamado uma vez por slot *em vez de* ``channel`` quando o motor executa o caminho MIMO; mesma
+    semântica de tempo/rng que ``channel`` (o stream ``"fading"``). Componentes sem ele recebem a alternativa do motor
     (:class:`vektorran.phy.mimo_path.SpatialFallback`): ganhos por RB de ``channel`` × uma assinatura espacial com
     correlação de Kronecker.
     """
@@ -235,12 +235,12 @@ class Precoder(Protocol):
 
         PT-BR: H [...,R,T] complexo -> W [...,T,L] com ‖W‖²_F = L.
 
-        v1.2 (caminho MIMO do motor): precoders monousuário (``phy.precoder``) são chamados como
+        v1.2 (caminho MIMO do motor): pré-codificadores monousuário (``phy.precoder``) são chamados como
         ``weights(H, csi, ues=ues, layers=layers)`` (palavras-chave passadas quando aceitas) com ``H`` [K,B,R,T] o canal
-        servidor do slot dos UEs escalonados ``ues`` [K] e ``layers`` [K]; eles devolvem W [K,B',T,L_max] (B' = B ou 1)
-        com colunas de norma unitária para ``l < layers[k]`` e colunas zero além disso. Precoders MU
+        servidor do slot dos UEs escalonados ``ues`` [K] e ``layers`` [K]; eles retornam W [K,B',T,L_max] (B' = B ou 1)
+        com colunas de norma unitária para ``l < layers[k]`` e colunas zero além disso. Pré-codificadores MU
         (``phy.mimo.mu_precoder``) recebem ``H`` [G,N,T] = canais efetivos empilhados (uma linha por fluxo de um grupo
-        co-escalonado) e devolvem [G,T,N] com colunas de norma unitária.
+        co-escalonado) e retornam [G,T,N] com colunas de norma unitária.
         """
         ...
 
@@ -272,9 +272,9 @@ class CsiPredictor(Protocol):
     the link adaptation. ``x`` is a real (dB / CQI) or complex (channel coefficient) feature
     matrix [K,F]; the predictor keeps its own per-UE history.
 
-    PT-BR: kind ``csi_predictor`` (``csi_prediction.md`` §4): prevê a CSI no instante de uso a partir dos reports
+    PT-BR: kind ``csi_predictor`` (``csi_prediction.md`` §4): prevê a CSI no instante de uso a partir dos relatórios
     entregues até agora. Usado por ``csi/predictive`` entre ``csi.available`` e a adaptação de enlace. ``x`` é uma
-    matriz de features [K,F] real (dB / CQI) ou complexa (coeficientes de canal); o preditor mantém o seu próprio
+    matriz de atributos [K,F] real (dB / CQI) ou complexa (coeficientes de canal); o preditor mantém o seu próprio
     histórico por UE.
     """
 
@@ -375,7 +375,7 @@ class LinkAdaptation(Protocol):
     def update(self, ue: Array, ack: Array, first_tx: Array) -> None:
         """OLLA update with feedback [K] (only first transmissions move the offset).
 
-        PT-BR: Atualização do OLLA com feedback [K] (só as primeiras transmissões movem o offset).
+        PT-BR: Atualização do OLLA com feedback [K] (apenas as primeiras transmissões movem o offset).
         """
         ...
 
@@ -420,7 +420,7 @@ class Harq(Protocol):
         """Register the [K] transmissions of the slot (proc -1 = pick); return procs [K].
         v1.1: ``modcod`` [K] link-abstraction curve ids (keyword; passed when accepted).
 
-        PT-BR: Registra as [K] transmissões do slot (proc -1 = escolher); devolve os procs [K]. v1.1: ``modcod`` [K] ids
+        PT-BR: Registra as [K] transmissões do slot (proc -1 = escolher); retorna os procs [K]. v1.1: ``modcod`` [K] ids
         de curva da abstração de enlace (palavra-chave; passada quando aceita).
         """
         ...
@@ -435,7 +435,7 @@ class Harq(Protocol):
     def feedback(self, slot: int, ue: Array, proc: Array, ack: Array) -> HarqEvents:
         """Record decode results [K]; return the events that mature in this slot.
 
-        PT-BR: Registra os resultados de decodificação [K]; devolve os eventos que amadurecem neste slot.
+        PT-BR: Registra os resultados de decodificação [K]; retorna os eventos que amadurecem neste slot.
         """
         ...
 
@@ -446,8 +446,8 @@ class Scheduler(Protocol):
     the spec's ``on_slot_end``. Most schedulers subclass
     :class:`vektorran.mac.base.MetricScheduler` and implement only ``metric(ctx)``.
 
-    PT-BR: kind ``scheduler`` (``schedulers.md``). ``observe(report)`` (de ``Component``) é o ``on_slot_end`` da spec. A
-    maioria dos escalonadores herda de :class:`vektorran.mac.base.MetricScheduler` e implementa só
+    PT-BR: kind ``scheduler`` (``schedulers.md``). ``observe(report)`` (de ``Component``) é o ``on_slot_end`` da
+    especificação. A maioria dos escalonadores herda de :class:`vektorran.mac.base.MetricScheduler` e implementa apenas
     ``metric(ctx)``.
     """
 
@@ -487,7 +487,7 @@ class Traffic(Protocol):
         """Take up to ``bits`` [U] from the head of each queue into TB ``tb_id`` [U]; return the
         payload bits [U] actually taken (≤ bits, ≤ buffer).
 
-        PT-BR: Leva até ``bits`` [U] da cabeça de cada fila para o TB ``tb_id`` [U]; devolve os bits de payload [U]
+        PT-BR: Leva até ``bits`` [U] da cabeça de cada fila para o TB ``tb_id`` [U]; retorna os bits de carga útil [U]
         efetivamente levados (≤ bits, ≤ buffer).
         """
         ...
@@ -536,9 +536,9 @@ class Handover(Protocol):
     because ``reset(info)`` is the common component lifecycle). Attributes ``serving`` [U]
     and ``interrupted`` [U] bool are read by the engine after every ``step``.
 
-    PT-BR: kind ``handover`` (``rrm.md`` §2; o ``reset(serving, rsrp)`` da spec é ``start`` porque ``reset(info)`` é o
-    ciclo de vida comum dos componentes). Os atributos ``serving`` [U] e ``interrupted`` [U] bool são lidos pelo
-    motor após todo ``step``.
+    PT-BR: kind ``handover`` (``rrm.md`` §2; o ``reset(serving, rsrp)`` da especificação é ``start`` porque
+    ``reset(info)`` é o ciclo de vida comum dos componentes). Os atributos ``serving`` [U] e ``interrupted`` [U] bool
+    são lidos pelo motor após todo ``step``.
     """
 
     def start(self, serving: Array, rsrp_dbm: Array) -> None: ...
@@ -605,7 +605,7 @@ class UlPowerControl(Protocol):
     TS 38.213 §7.1.1. ``pl_db`` [U] is the downlink pathloss estimate of the UE (dB, > 0).
 
     PT-BR: kind ``ul_power_control`` (v1.4, ``uplink.md`` §3): controle de potência do PUSCH de todo UE, TS 38.213
-    §7.1.1. ``pl_db`` [U] é a estimativa de perda de percurso de downlink do UE (dB, > 0).
+    §7.1.1. ``pl_db`` [U] é a estimativa de perda de percurso de enlace de descida (DL) do UE (dB, > 0).
     """
 
     def psd_dbm(self, pl_db: Array) -> Array:
@@ -666,14 +666,14 @@ class Bsr(Protocol):
     def update(self, slot: int, buffer_bits: Array) -> None:
         """UE side: actual buffers [U] at the start of ``slot`` (triggers, SR, report delivery).
 
-        PT-BR: Lado do UE: buffers reais [U] no início do ``slot`` (gatilhos, SR, entrega dos reports).
+        PT-BR: Lado do UE: buffers reais [U] no início do ``slot`` (gatilhos, SR, entrega dos relatórios).
         """
         ...
 
     def known_bits(self, slot: int) -> Array:
         """[U] buffer the gNB believes each UE has (``inf`` = unbounded report).
 
-        PT-BR: [U] buffer que o gNB acredita que cada UE tem (``inf`` = report sem limite).
+        PT-BR: [U] buffer que o gNB acredita que cada UE tem (``inf`` = relatório sem limite).
         """
         ...
 
