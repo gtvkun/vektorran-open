@@ -3,7 +3,7 @@
 The public names below are imported lazily (PEP 562): ``import vektorran`` is cheap, and the
 engine (NumPy/SciPy and the slot pipeline) is loaded on first use of ``vektorran.Simulator``.
 
-PT-BR: VektorRAN — simulador sistêmico vetorizado e de código aberto para RANs 5G/6G.
+PT-BR: VektorRAN — simulador em nível de sistema, vetorizado e de código aberto, para RANs 5G/6G.
 
 Os nomes públicos abaixo são importados sob demanda (PEP 562): ``import vektorran`` é barato, e o motor
 (NumPy/SciPy e o pipeline do slot) é carregado no primeiro uso de ``vektorran.Simulator``.
