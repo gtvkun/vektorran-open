@@ -17,7 +17,7 @@ D mantêm um tap especular no atraso 0 (K = 10,224 dB e 11,707 dB) que pode ser 
 (TR 38.901 §7.7.6). Doppler: a velocidade do UE (como em ``fading/tdl``) mais, opcionalmente, uma fração
 ``sat_doppler_residual`` do Doppler induzido pelo satélite no enlace servidor
 (:func:`vektorran.ntn.geometry.doppler_hz`), que modela a parte do movimento do satélite que a pré-compensação do
-UE (TS 38.300 §16.14.1) deixa: ela acelera o envelhecimento do canal visto pela CSI atrasada. O default 0 supõe
+UE (TS 38.300 §16.14.1) deixa: ela acelera o envelhecimento do canal visto pela CSI atrasada. O valor padrão 0 supõe
 pré-compensação perfeita.
 """
 

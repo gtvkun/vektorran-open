@@ -20,7 +20,7 @@ A TR 38.821 distingue feixes fixos na Terra (as pegadas ficam no solo enquanto o
 apontados) de feixes móveis (as pegadas varrem o solo com o satélite, TR 38.821 §4.1/§7.3). O plano da simulação
 está preso ao nadir do satélite (:mod:`vektorran.ntn.geometry`), então com feixes móveis todo ponto do solo — e
 todo UE — deriva na velocidade do traço no solo ``v_g = v·R/(R+h)`` no sentido oposto ao do satélite (fórmula
-acima), onde ``inner`` é a mobilidade própria do UE (default estática). A velocidade devolvida é a própria do UE:
+acima), onde ``inner`` é a mobilidade própria do UE (padrão estática). A velocidade retornada é a própria do UE:
 o Doppler induzido pelo satélite é um desvio comum que o UE pré-compensa (TS 38.300 §16.14.1) e não um
 espalhamento Doppler de pequena escala. UEs que saem da área distribuída ao longo do traço reentram pelo lado
 oposto (``wrap``), de modo que a carga dos feixes fica estacionária. A rotação da Terra e a deriva da elevação do

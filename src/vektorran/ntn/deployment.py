@@ -28,7 +28,7 @@ grade hexagonal no plano UV da antena do satélite (espaçamento da Tabela 6.1.1
 elevação ``elevation_deg`` a partir do ponto de referência (centro do feixe central; 90° = nadir, o caso de
 calibração), UEs distribuídos uniformemente na pegada de cada feixe.
 
-* ``grid = "uv"`` (default): centros dos feixes numa grade hexagonal de espaçamento ``Δuv`` no plano (u, v) de
+* ``grid = "uv"`` (padrão): centros dos feixes numa grade hexagonal de espaçamento ``Δuv`` no plano (u, v) de
   cossenos diretores de um referencial de antena cujo apontamento mira o ponto de referência; a pegada de cada
   feixe é a imagem no solo da sua célula de Voronoi hexagonal nesse plano (as pegadas se alongam em baixa
   elevação, como num satélite real).
@@ -38,7 +38,7 @@ calibração), UEs distribuídos uniformemente na pegada de cada feixe.
 Cada feixe é uma célula na posição do satélite ``(0, 0, h_sat)``; ``cell_azimuth_deg`` e ``cell_downtilt_deg``
 codificam o apontamento do feixe (para o centro da pegada), todos os feixes compartilham ``cell_site = 0`` (um
 satélite: estado LOS e sombreamento compartilhados). A potência conduzida por feixe é
-``densidade de EIRP + 10 log10(banda) − G_max`` (``bandwidth_mhz`` tem de casar com ``carrier``). Os UEs são
+``densidade de EIRP + 10 log10(banda) − G_max`` (``bandwidth_mhz`` deve corresponder a ``carrier``). Os UEs são
 distribuídos uniformemente no solo dentro de cada pegada (amostragem por rejeição no plano da grade), nos
 feixes dos primeiros ``ue_tiers`` anéis (``None`` = todo feixe). Feixes fixos na Terra são este instantâneo;
 feixes que se movem com o satélite acrescentam ``mobility/ntn_earth_moving``.
