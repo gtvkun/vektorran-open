@@ -5,6 +5,7 @@ PT-BR: O ``typing.Protocol`` de todo kind de componente.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from vektorran.core.interfaces.base import Array
@@ -757,3 +758,42 @@ class SliceAllocator(Protocol):
 
 # ---------------------------------------------------------------- END SLICING
 # PT: ---------------------------------------------------------- FIM FATIAMENTO
+
+
+# ---------------------------------------------------------------- BEGIN O-RAN (docs/specs/oran.md)
+# PT: ---------------------------------------------------------- INÍCIO O-RAN (docs/specs/oran.md)
+@runtime_checkable
+class XAppProtocol(Protocol):
+    """kind ``xapp`` (``oran.md`` §4): a near-RT RIC application that observes KPM-style reports and returns
+    RC-style controls (base class: ``vektorran.oran.XApp``).
+
+    PT-BR: kind ``xapp`` (``oran.md`` §4): uma aplicação do RIC near-RT que observa relatórios no estilo KPM e
+    devolve controles no estilo RC (classe base: ``vektorran.oran.XApp``).
+    """
+
+    def start(self, node: Any) -> list[Any]:
+        """Called once per run with the ``vektorran.oran.E2NodeInfo`` of the simulated RAN; returns the
+        ``vektorran.oran.KpmSubscription`` list of the xApp.
+
+        PT-BR: Chamado uma vez por execução com o ``vektorran.oran.E2NodeInfo`` da RAN simulada; devolve a lista de
+        ``vektorran.oran.KpmSubscription`` do xApp.
+        """
+        ...
+
+    def on_indication(self, indication: Any) -> None:
+        """Receive an indication (a ``vektorran.oran.KpmReport``).
+
+        PT-BR: Recebe uma indicação (um ``vektorran.oran.KpmReport``).
+        """
+        ...
+
+    def control(self) -> Sequence[Any]:
+        """RC-style controls (``vektorran.oran.RcControl``) decided after the last indication; may be empty.
+
+        PT-BR: Controles no estilo RC (``vektorran.oran.RcControl``) decididos após a última indicação; pode ser vazio.
+        """
+        ...
+
+
+# ---------------------------------------------------------------- END O-RAN
+# PT: ---------------------------------------------------------- FIM O-RAN

@@ -62,6 +62,11 @@ from vektorran.testing.contracts.link import (
     scheduler_shapes,
     scheduler_work_conserving,
 )
+
+# BEGIN O-RAN / PT: INÍCIO O-RAN
+from vektorran.testing.contracts.oran import xapp_controls_valid, xapp_deterministic, xapp_period_near_rt
+
+# END O-RAN / PT: FIM O-RAN
 from vektorran.testing.contracts.radio import (
     antenna_shape_and_boresight,
     card_and_params,
@@ -174,4 +179,7 @@ __all__ = [
     "slice_budget_valid",
     "traffic_queue_invariants",
     "ul_power_capped_monotone",
+    "xapp_controls_valid",
+    "xapp_deterministic",
+    "xapp_period_near_rt",
 ]

@@ -122,6 +122,7 @@ from vektorran.core.interfaces.protocols import (
     SliceAllocator,
     Traffic,
     UlPowerControl,
+    XAppProtocol,
 )
 from vektorran.core.interfaces.static import DeploymentResult, Layout, PortLayout, SystemInfo
 
@@ -179,5 +180,6 @@ __all__ = [
     "Traffic",
     "UlInfo",
     "UlPowerControl",
+    "XAppProtocol",
     "required_methods",
 ]

@@ -35,6 +35,7 @@ from vektorran.core.interfaces.protocols import (
     SliceAllocator,
     Traffic,
     UlPowerControl,
+    XAppProtocol,
 )
 
 # kind -> Protocol
@@ -71,6 +72,8 @@ KIND_PROTOCOLS: dict[str, type] = {
     "beam_scheduler": BeamScheduler,
     # RAN slicing (docs/specs/slicing.md) / PT: fatiamento da RAN (docs/specs/slicing.md)
     "slice_allocator": SliceAllocator,
+    # O-RAN-style xApps (docs/specs/oran.md) / PT: xApps no estilo O-RAN (docs/specs/oran.md)
+    "xapp": XAppProtocol,
 }
 
 KINDS: tuple[str, ...] = tuple(KIND_PROTOCOLS)

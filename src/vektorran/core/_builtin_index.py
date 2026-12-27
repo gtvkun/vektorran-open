@@ -223,6 +223,10 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "sla_dynamic": "vektorran.slicing.allocators:SlaDynamicAllocator",
         "static": "vektorran.slicing.allocators:StaticAllocator",
     },
+    "xapp": {
+        "pf_fairness_tuner": "vektorran.oran.xapps:PfFairnessTuner",
+        "slice_delay_balancer": "vektorran.oran.xapps:SliceDelayBalancer",
+    },
 }
 ALIASES: dict[str, dict[str, str]] = {
     "scheduler": {
