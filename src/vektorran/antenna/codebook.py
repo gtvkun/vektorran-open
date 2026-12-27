@@ -46,7 +46,7 @@ Vetores DFT (TS 38.214 §5.2.2.2.1): u_m, v_{l,m}, φ_n e θ_p como nas fórmula
 
 v_{l,m} é periódico em l (período N1O1) e em m (período N2O2), então l' = l + k1 dispensa módulo explícito
 (TS 38.214 V17.5.0 §5.2.2.2.1; ``docs/standards_check.md`` item 2). A normalização da TS dá ‖W‖_F = 1;
-:meth:`TypeICodebook.matrices` devolve **colunas** de norma unitária (‖W‖²_F = ν, interfaces v1.2), a menos que
+:meth:`TypeICodebook.matrices` retorna **colunas** de norma unitária (‖W‖²_F = ν, interfaces v1.2), a menos que
 ``ts_norm=True``. Índice PMI plano: lexicográfico sobre ``(i11, i12, i13, i2)`` (i2 varia mais rápido);
 :meth:`TypeICodebook.indices` dá a tupla de cada PMI.
 """
@@ -70,7 +70,7 @@ __all__ = [
 ]
 
 #: TS 38.214 Tab. 5.2.2.2.1-2 — supported (N1, N2) per number of CSI-RS ports (first = default).
-# PT: TS 38.214 Tab. 5.2.2.2.1-2 — (N1, N2) suportados por número de portas CSI-RS (o primeiro é o default).
+# PT: TS 38.214 Tab. 5.2.2.2.1-2 — (N1, N2) suportados por número de portas CSI-RS (o primeiro é o valor padrão).
 SUPPORTED_LAYOUTS: dict[int, tuple[tuple[int, int], ...]] = {
     4: ((2, 1),),
     8: ((2, 2), (4, 1)),
