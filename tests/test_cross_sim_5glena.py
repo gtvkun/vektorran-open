@@ -141,6 +141,68 @@ def test_ground_floor_outdoor_links_o2i_to_height():
     assert np.all(b.ue_d2d_in_m[~b.ue_indoor] == 0.0) and not b.ue_o2i_high_loss[~b.ue_indoor].any()
 
 
+def test_channel_site_sector_gives_each_sector_its_own_site():
+    """channel_site='sector' only renumbers Layout.cell_site (one per cell); positions and UEs are unchanged.
+
+    PT-BR: channel_site='sector' apenas renumera Layout.cell_site (um por célula); posições e UEs não mudam.
+    """
+    kw = {"n_rings": 1, "ue_per_cell": 5, "wrap_around": False}
+    a = Hex38901(**kw).place(np.random.default_rng(3))
+    b = Hex38901(**kw, channel_site="sector").place(np.random.default_rng(3))
+    np.testing.assert_array_equal(a.cell_site, np.repeat(np.arange(7), 3))
+    np.testing.assert_array_equal(b.cell_site, np.arange(21))
+    np.testing.assert_array_equal(a.cell_pos_m, b.cell_pos_m)
+    np.testing.assert_array_equal(a.ue_pos_m, b.ue_pos_m)
+    np.testing.assert_array_equal(a.site_pos_m, b.site_pos_m)
+
+
+def test_o2i_loss_tr36873_option():
+    """--o2i-loss tr36873 (default): 20 dB + 0.5 d2D-in on the O2I links, nothing on the others.
+
+    PT-BR: --o2i-loss tr36873 (padrão): 20 dB + 0,5 d2D-in nos enlaces O2I, nada nos demais.
+    """
+    from vektorran.core.engine import Simulator
+
+    ov = cs.overrides(smoke=True)
+    assert ov["deployment"]["params"]["o2i_model"] == "tr36873"
+    assert ov["channel.pathloss"] == {"name": "tr38901", "params": {"o2i_model": "tr36873"}}
+    assert cs.overrides(o2i_loss="38901")["deployment"]["params"]["o2i_model"] == "38901"
+    sim = Simulator("3gpp_uma", seed=1, overrides=ov)
+    lay, links = sim.layout, sim.links
+    ind = np.asarray(lay.ue_indoor, dtype=bool)
+    d_in = np.asarray(lay.ue_d2d_in_m)
+    assert ind.any() and (~ind).any() and d_in[ind].max() <= 25.0
+    cells = sim.cells
+    h_ut = np.asarray(lay.ue_pos_m)[:, 2]
+    args = (np.asarray(links.d2d_m), np.asarray(links.d3d_m), cells.height_m, h_ut, sim.info.fc_ghz, links.los)
+    kw = {"ue_idx": np.arange(h_ut.size), "cell_site": cells.site}  # same random h_E keys / PT: mesmas chaves
+    pl_out = sim.pathloss.compute(*args, **kw)
+    pl_in = sim.pathloss.compute(*args, indoor=ind, d2d_in_m=d_in, o2i_high_loss=lay.ue_o2i_high_loss, **kw)
+    exp = np.broadcast_to(np.where(ind, 20.0 + 0.5 * d_in, 0.0), pl_out.shape)
+    np.testing.assert_allclose(pl_in - pl_out, exp, atol=1e-9)
+    with pytest.raises(ValueError, match="o2i loss"):
+        cs.overrides(o2i_loss="x")
+
+
+def test_lena_large_scale_options():
+    """channel_site / sf_sigma map to the deployment and shadowing parameters (defaults: the ns-3 choices).
+
+    PT-BR: channel_site / sf_sigma são mapeados nos parâmetros de implantação e de sombreamento (padrões: as
+    escolhas do ns-3).
+    """
+    ov = cs.overrides(beamforming="cellscan")
+    assert ov["deployment"]["params"]["channel_site"] == "sector"
+    assert ov["channel.shadowing"] == {"name": "lsp_coupled", "params": {"sigma_los_db": 7.0, "sigma_nlos_db": 7.0}}
+    assert cs.overrides()["channel.shadowing"]["name"] == "spatial"
+    ov = cs.overrides(beamforming="cellscan", channel_site="site", sf_sigma="38901")
+    assert ov["deployment"]["params"]["channel_site"] == "site" and ov["channel.shadowing"] == "lsp_coupled"
+    assert "channel.shadowing" not in cs.overrides(sf_sigma="38901")
+    with pytest.raises(ValueError, match="channel_site"):
+        cs.overrides(channel_site="node")
+    with pytest.raises(ValueError, match="sf_sigma"):
+        cs.overrides(sf_sigma="x")
+
+
 def test_dropped_cell_association_uses_the_hint():
     """dropped_cell returns the drop cell whatever the RSRP, and argmax(RSRP) without a hint.
 

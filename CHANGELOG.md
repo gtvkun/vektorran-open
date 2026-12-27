@@ -10,6 +10,12 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Added
+- Deployment option `channel_site: site | sector` of the `tr38901` hexagonal deployment (default `site`, unchanged):
+  with `sector`, every sector is its own channel site, so LOS state, shadowing, large-scale parameters and clusters
+  are drawn independently for co-sited sectors, as ns-3 / 5G-LENA do.
+- `scripts/cross_sim_5glena.py`: options `--o2i-loss {tr36873,38901}`, `--channel-site {sector,site}` and
+  `--sf-sigma {ns3,38901}` that reproduce the large-scale choices of the ns-3 propagation models (TR 38.901
+  Tab. 7.4.3-3 O2I loss, channel state per sector, σ_SF = 7 dB on every UMa link below 6 GHz).
 - O-RAN-style (E2-inspired) interface, package `vektorran.oran` (docs/specs/oran.md, tutorial 17): an
   `E2Node` view of the simulated cells and gNBs; KPM-style subscriptions and reports per cell, slice and UE (PRB
   usage, throughput, buffer, HOL delay, CQI, SINR, BLER, active UEs) with report and granularity periods in slots;
@@ -130,6 +136,13 @@ release is in the release notes page of the documentation.
   (`approx_error.py`), parallel-environment throughput (`parallel_envs.py`).
 - docs/performance.md (EN + pt-BR): speed options for DRL training and their measured error.
 ### Changed
+- Cross-simulator comparison with 5G-LENA (docs/cross_sim_5glena.md): the 5G-LENA example computes the pathloss at
+  0.5 GHz (default `Frequency` of the propagation-loss model, never set by the example; 18 dB too little loss on
+  every link). The reference 5G-LENA campaign is re-run with the frequency set (new local change (d), file
+  `lena_densea_like4like_plfreq.csv`), and the VektorRAN side now defaults to the ns-3 large-scale choices (new
+  `vektorran_densea_cellscan.csv` / `vektorran_densea_mimo_dft.csv`; the previous files are kept as `*_38901.csv`).
+  The upper-tail gap at the p95 falls from 7.5 dB to 3.1 dB (`cellscan`); the breakdown is in §5.4. The median gap
+  is 1.9 / 1.3 dB (`cellscan` / `mimo_dft`), KS D 0.076 / 0.069.
 - Faster default path (1.00–1.09× depending on the scenario) with bit-identical results (golden tests and the
   SHA-256 of every slot report unchanged): sparse `RxPower` builds `delta` in one buffer, converts the fading
   gains to float64 lazily, reuses `delta` while the read-only fading output is unchanged and skips the `[K,B]`

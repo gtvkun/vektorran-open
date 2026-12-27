@@ -135,6 +135,16 @@ class _HexParams(UeAttributeParams):
     )
     min_d2d_m: float = Field(35.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
     wrap_around: bool = Field(True, description="Expose wrap-around offsets (eq. D-3; needs n_rings >= 1).")
+    channel_site: Literal["site", "sector"] = Field(
+        "site",
+        description=(
+            "Channel identity of a cell (Layout.cell_site): 'site' (TR 38.901: co-sited sectors share the LOS "
+            "state, shadowing, large-scale parameters and clusters) or 'sector' (opt-in: every sector is its own "
+            "channel site, so these are drawn independently per sector, as in simulators that draw them per gNB "
+            "node, e.g. ns-3 / 5G-LENA; for cross-simulator comparisons). Positions and the site lattice are "
+            "unchanged."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_hex(self) -> _HexParams:
@@ -186,6 +196,8 @@ class Hex38901(Component):
         n_c = cell_xy.shape[0]
         cell_az = np.tile(az, n_s)
         cell_site = np.repeat(np.arange(n_s, dtype=np.int32), n_sec)
+        if p.channel_site == "sector":  # opt-in: independent channel draws per sector / PT: sorteios por setor
+            cell_site = np.arange(n_s * n_sec, dtype=np.int32)
         wrap = np.zeros((1, 2))
         if p.wrap_around and p.n_rings >= 1:
             wrap = _rotate(hex_wrap_offsets(p.n_rings, p.isd_m), rot)

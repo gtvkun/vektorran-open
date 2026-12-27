@@ -1,0 +1,11 @@
+# python scripts/cross_sim_5glena.py run --beamforming cellscan --drops 4 --seed {1,5} --slots 1050 --warmup 50 --o2i-loss tr36873 --channel-site sector --sf-sigma 38901
+  drop 1/4 seed 1: SINR p5/p50/p95 1.59 / 21.12 / 40.19 dB (816.0 s)
+  drop 2/4 seed 2: SINR p5/p50/p95 3.45 / 19.19 / 38.73 dB (687.6 s)
+  drop 3/4 seed 3: SINR p5/p50/p95 2.23 / 19.48 / 38.46 dB (720.9 s)
+  drop 4/4 seed 4: SINR p5/p50/p95 0.71 / 19.52 / 40.79 dB (650.5 s)
+cssec_s1.csv: 840 UEs (4 drops x 210), association dropped_cell, o2i height / tr36873, channel site sector, sigma_SF 38901, beamforming cellscan; mean DL SINR [dB] p5 1.79 / p10 4.78 / p50 20.00 / p90 36.85 / p95 40.01; 718.8 s/drop (build 2.8 s)
+  drop 1/4 seed 5: SINR p5/p50/p95 0.85 / 20.65 / 40.43 dB (754.5 s)
+  drop 2/4 seed 6: SINR p5/p50/p95 -0.59 / 18.95 / 40.72 dB (682.8 s)
+  drop 3/4 seed 7: SINR p5/p50/p95 1.94 / 20.58 / 36.46 dB (735.1 s)
+  drop 4/4 seed 8: SINR p5/p50/p95 1.22 / 19.54 / 39.79 dB (649.5 s)
+cssec_s5.csv: 840 UEs (4 drops x 210), association dropped_cell, o2i height / tr36873, channel site sector, sigma_SF 38901, beamforming cellscan; mean DL SINR [dB] p5 0.57 / p10 3.98 / p50 20.02 / p90 35.20 / p95 39.82; 705.5 s/drop (build 2.8 s)

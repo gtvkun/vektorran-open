@@ -54,19 +54,39 @@ BEAM_GRID = {"n_az": 9, "n_zen": 6, "az_min_deg": -60.0, "az_max_deg": 60.0, "ze
 
 BEAMFORMING = ("analog_grid", "mimo_dft", "cellscan")
 
+#: Building penetration loss models (``deployment.params.o2i_model`` and ``channel.pathloss.params.o2i_model``).
+# PT: Modelos de perda de penetração em prédio (``deployment.params.o2i_model`` e
+# PT: ``channel.pathloss.params.o2i_model``).
+O2I_LOSS = ("tr36873", "38901")
+
 #: Per-UE short-window mean: the first ``SHORT_WINDOW`` measured slots (20 ms at 15 kHz).
 # PT: Média por UE em janela curta: os primeiros ``SHORT_WINDOW`` slots medidos (20 ms em 15 kHz).
 SHORT_WINDOW = 20
 
 
 def overrides(
-    *, association: str = "dropped_cell", o2i: str = "height", beamforming: str = "analog_grid", smoke: bool = False
+    *,
+    association: str = "dropped_cell",
+    o2i: str = "height",
+    o2i_loss: str = "tr36873",
+    channel_site: str = "sector",
+    sf_sigma: str = "ns3",
+    beamforming: str = "analog_grid",
+    smoke: bool = False,
 ) -> dict:
     """Override dict (on top of the ``3gpp_uma`` catalog scenario) reproducing 5G-LENA DenseA.
 
     ``association``: ``dropped_cell`` (5G-LENA: UE attached to the sector it was dropped in) or ``max_rsrp``.
     ``o2i``: ``height`` (O2I only for UEs above the ground floor, the 5G-LENA convention) or ``indoor_flag``
     (every indoor-drawn UE is O2I, the TR 38.901 convention).
+    ``o2i_loss``: building penetration loss model. ``tr36873`` (default): the TR 38.901 Tab. 7.4.3-3 model
+    (20 dB + 0.5·d2D-in, d2D-in ~ U(0, 25 m), σ_SF = 7 dB for O2I links), which is what ns-3 applies below
+    6 GHz whatever the low/high-loss split; ``38901``: Tab. 7.4.3-2 low/high-loss mixture
+    (``o2i_high_loss_ratio`` 0.2).
+    ``channel_site``: ``sector`` (default: LOS state, shadowing, LSPs and clusters drawn independently per sector,
+    as ns-3 draws them per gNB node) or ``site`` (TR 38.901: shared by co-sited sectors).
+    ``sf_sigma``: ``ns3`` (default: σ_SF = 7 dB on every link, what ns-3 uses for UMa below 6 GHz) or ``38901``
+    (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; O2I links: 7 dB in both).
     ``beamforming``: ``analog_grid`` (beam management: 54 fixed beams, gains from the LOS direction of each link
     on top of SISO TDL fading) or ``mimo_dft`` (MIMO path: 32 single-polarized ports, TR 38.901 §7.5 cluster
     channel with the array response of every ray, best oversampled DFT beam per scheduled UE on its actual
@@ -77,6 +97,15 @@ def overrides(
     ``association``: ``dropped_cell`` (5G-LENA: UE ligado ao setor em que foi distribuído) ou ``max_rsrp``.
     ``o2i``: ``height`` (O2I apenas para UEs acima do térreo, a convenção do 5G-LENA) ou ``indoor_flag`` (todo UE
     sorteado indoor é O2I, a convenção da TR 38.901).
+    ``o2i_loss``: modelo de perda de penetração em prédio. ``tr36873`` (padrão): o modelo da Tab. 7.4.3-3 da
+    TR 38.901 (20 dB + 0,5·d2D-in, d2D-in ~ U(0, 25 m), σ_SF = 7 dB para enlaces O2I), que é o que o ns-3 aplica
+    abaixo de 6 GHz qualquer que seja a divisão baixa/alta perda; ``38901``: mistura baixa/alta perda da
+    Tab. 7.4.3-2 (``o2i_high_loss_ratio`` 0,2).
+    ``channel_site``: ``sector`` (padrão: estado LOS, sombreamento, LSPs e clusters sorteados de forma independente
+    por setor, como o ns-3 os sorteia por nó gNB) ou ``site`` (TR 38.901: compartilhados pelos setores
+    co-localizados).
+    ``sf_sigma``: ``ns3`` (padrão: σ_SF = 7 dB em todo enlace, o que o ns-3 usa no UMa abaixo de 6 GHz) ou
+    ``38901`` (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; enlaces O2I: 7 dB em ambos).
     ``beamforming``: ``analog_grid`` (gerenciamento de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace
     sobre desvanecimento TDL SISO) ou ``mimo_dft`` (caminho MIMO: 32 portas de polarização única, canal por
     clusters da TR 38.901 §7.5 com a resposta do arranjo em cada raio, melhor feixe DFT sobreamostrado por UE
@@ -90,6 +119,12 @@ def overrides(
         raise ValueError(f"unknown o2i rule {o2i!r}")
     if beamforming not in BEAMFORMING:
         raise ValueError(f"unknown beamforming {beamforming!r}")
+    if o2i_loss not in O2I_LOSS:
+        raise ValueError(f"unknown o2i loss model {o2i_loss!r}")
+    if channel_site not in ("site", "sector"):
+        raise ValueError(f"unknown channel_site {channel_site!r}")
+    if sf_sigma not in ("ns3", "38901"):
+        raise ValueError(f"unknown sf_sigma {sf_sigma!r}")
     out = {
         "results.record": False,
         "simulation.numerology": 0,  # 15 kHz: 52 PRB in 10 MHz / PT: 15 kHz: 52 PRB em 10 MHz
@@ -116,8 +151,11 @@ def overrides(
                 "o2i_high_loss_ratio": 0.2,
                 "ue_height_model": "tr36873_floors",
                 "ground_floor_outdoor": o2i == "height",
+                "o2i_model": o2i_loss,
+                "channel_site": channel_site,
             },
         },
+        "channel.pathloss": {"name": "tr38901", "params": {"o2i_model": o2i_loss}},
         "antenna": {
             "name": "tr38901_panel",
             "params": {"m": 4, "n": 8, "p": 1, "d_h": 0.5, "d_v": 0.8, "weighting": "element", "g_max_dbi": 8.0},
@@ -181,6 +219,9 @@ def overrides(
             "name": "beam_cqi",
             "params": {"period_slots": 5, "beams": "cellscan", "d_h": 0.5, "d_v": 0.8},
         }
+    if sf_sigma == "ns3":
+        name = out.get("channel.shadowing", "spatial")  # catalog 3gpp_uma: spatial / PT: catálogo: spatial
+        out["channel.shadowing"] = {"name": name, "params": {"sigma_los_db": 7.0, "sigma_nlos_db": 7.0}}
     return out
 
 
@@ -254,6 +295,9 @@ def run(
     seed: int = 1,
     association: str = "dropped_cell",
     o2i: str = "height",
+    o2i_loss: str = "tr36873",
+    channel_site: str = "sector",
+    sf_sigma: str = "ns3",
     beamforming: str = "analog_grid",
     smoke: bool = False,
     fading: dict | None = None,
@@ -272,7 +316,16 @@ def run(
         "3gpp_uma",
         seed=seed,
         overrides=_with_fading(
-            overrides(association=association, o2i=o2i, beamforming=beamforming, smoke=smoke), fading
+            overrides(
+                association=association,
+                o2i=o2i,
+                o2i_loss=o2i_loss,
+                channel_site=channel_site,
+                sf_sigma=sf_sigma,
+                beamforming=beamforming,
+                smoke=smoke,
+            ),
+            fading,
         ),
     )
     t_build = time.perf_counter() - t0
@@ -325,6 +378,9 @@ def run(
     summary = {
         "association": association,
         "o2i": o2i,
+        "o2i_loss": o2i_loss,
+        "channel_site": channel_site,
+        "sf_sigma": sf_sigma,
         "beamforming": beamforming,
         "drops": drops,
         "slots": slots,
@@ -505,6 +561,24 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--seed", type=int, default=1)
     r.add_argument("--association", choices=("dropped_cell", "max_rsrp"), default="dropped_cell")
     r.add_argument("--o2i", choices=("height", "indoor_flag"), default="height")
+    r.add_argument(
+        "--o2i-loss",
+        choices=O2I_LOSS,
+        default="tr36873",
+        help="building penetration loss: tr36873 (Tab. 7.4.3-3, what ns-3 uses below 6 GHz) or 38901 (low/high loss)",
+    )
+    r.add_argument(
+        "--channel-site",
+        choices=("sector", "site"),
+        default="sector",
+        help="LOS / shadowing / LSPs / clusters drawn per sector (sector, as ns-3) or per site (site)",
+    )
+    r.add_argument(
+        "--sf-sigma",
+        choices=("ns3", "38901"),
+        default="ns3",
+        help="shadowing sigma: 7 dB on every link (ns3, UMa below 6 GHz) or Tab. 7.4.1-1 (38901)",
+    )
     r.add_argument("--beamforming", choices=BEAMFORMING, default="analog_grid")
     r.add_argument(
         "--top-k-cells",
@@ -530,6 +604,9 @@ def main(argv: list[str] | None = None) -> int:
             seed=a.seed,
             association=a.association,
             o2i=a.o2i,
+            o2i_loss=a.o2i_loss,
+            channel_site=a.channel_site,
+            sf_sigma=a.sf_sigma,
             beamforming=a.beamforming,
             smoke=a.smoke,
             fading=_fading_args(a),
@@ -539,7 +616,8 @@ def main(argv: list[str] | None = None) -> int:
         pct = " / ".join(f"p{p} {v:.2f}" for p, v in s["sinr_pct"].items())
         print(
             f"{a.out}: {len(rows)} UEs ({s['drops']} drops x {s['n_ues']}), association {s['association']}, "
-            f"o2i {s['o2i']}, beamforming {s['beamforming']}; mean DL SINR [dB] {pct}; "
+            f"o2i {s['o2i']} / {s['o2i_loss']}, channel site {s['channel_site']}, sigma_SF {s['sf_sigma']}, "
+            f"beamforming {s['beamforming']}; mean DL SINR [dB] {pct}; "
             f"{s['s_per_drop']:.1f} s/drop (build {s['build_s']:.1f} s)"
         )
         return 0
