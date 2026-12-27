@@ -11,7 +11,7 @@ the table come from the scheduler only.
 PT-BR: Tutorial 1 — executar e comparar escalonadores no cenário 3GPP UMa.
 
 Todo escalonador vê as *mesmas* realizações de implantação, canal e tráfego (números aleatórios comuns: um stream
-aleatório por finalidade, ver docs/howto/reproducibility.md), então as diferenças na tabela vêm só do
+aleatório por finalidade, ver docs/howto/reproducibility.md), então as diferenças na tabela vêm apenas do
 escalonador. Comandos de exemplo acima (``--quick``: 7 sítios, 30 slots; ``--plot``: + CDF da vazão por UE).
 """
 

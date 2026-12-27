@@ -10,12 +10,13 @@ P_CMAX. Part 2 runs ``3gpp_uma_tdd`` (DDDSU, both links) and prints the DL and U
     python examples/11_uplink.py --quick         # 21 cells, 40 slots, 1 seed, 3 points
     python examples/11_uplink.py --workers 2     # parallel points (processes)
 
-PT-BR: Tutorial 11 — Uplink: varredura do controle de potência fracionário (P0, α) e uma execução TDD DL+UL.
+PT-BR: Tutorial 11 — Enlace de subida (UL): varredura do controle de potência fracionário (P0, α) e uma execução TDD
+DL+UL.
 
-A parte 1 roda o cenário do catálogo ``3gpp_uma_ul`` (UL FDD, full buffer, PF) para uma grade de parâmetros do
+A parte 1 executa o cenário do catálogo ``3gpp_uma_ul`` (UL FDD, buffer cheio, PF) para uma grade de parâmetros do
 controle de potência em malha aberta da TS 38.213 §7.1.1 e imprime, por (α, P0), a eficiência espectral média de
 UL por célula e a eficiência espectral do usuário no 5º percentil (ITU-R M.2412 §7.1), a SINR média do PUSCH, a
-interferência sobre o térmico e a fração de transmissões em P_CMAX. A parte 2 roda ``3gpp_uma_tdd`` (DDDSU, os
+interferência sobre o térmico e a fração de transmissões em P_CMAX. A parte 2 executa ``3gpp_uma_tdd`` (DDDSU, os
 dois enlaces) e imprime os resultados de DL e de UL. Comandos de exemplo acima.
 """
 

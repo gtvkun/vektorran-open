@@ -20,7 +20,7 @@ Variantes (mesma semente, portanto mesma implantação e mesmo canal de grande e
 * ``siso`` — 3gpp_uma do catálogo (1 porta);
 * ``su_mimo`` — 3gpp_uma_mimo do catálogo (4T2R, codebook Type I, rank <= 2, CSI RI/PMI/CQI, LMMSE);
 * ``mu_mimo`` — 3gpp_uma_mimo com o escalonador ``mu_sus`` (seleção de usuários semi-ortogonais);
-* ``su_mimo_rank1`` — 3gpp_uma_mimo limitado a uma camada (só ganho de beamforming).
+* ``su_mimo_rank1`` — 3gpp_uma_mimo limitado a uma camada (apenas ganho de conformação de feixe).
 
 O número médio de camadas por UE escalonado e o número de UEs co-escalonados por RB são coletados com um
 observador (um callable que recebe todo SlotReport). Comandos de exemplo acima.

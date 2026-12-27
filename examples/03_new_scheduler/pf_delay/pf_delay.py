@@ -11,7 +11,7 @@ PT-BR: scheduler/pf_delay — derivado de `scheduler/proportional_fair`.
 
 Gerado por `vektor new`. Edite os métodos abaixo e mantenha os testes de contrato passando (comandos acima).
 
-Regra de clean room: implemente só a partir de normas/artigos e cite-os em `references`.
+Regra de clean room: implemente apenas a partir de normas/artigos e cite-os em `references`.
 """
 
 from __future__ import annotations

@@ -10,7 +10,7 @@ the pass/fail table of the acceptance rule (eq. C-3 of docs/specs/calibration.md
 
 PT-BR: Tutorial 7 — reproduzir a calibração de grande escala da TR 38.901 §7.8.1 (3GPP R1-165974).
 
-Usa as funções de ``scripts/calibrate.py`` (a ferramenta de referência) para rodar uma campanha, imprime a tabela
+Usa as funções de ``scripts/calibrate.py`` (a ferramenta de referência) para executar uma campanha, imprime a tabela
 de aprovação/reprovação da regra de aceitação (eq. C-3 de docs/specs/calibration.md) e, com ``--plot``, desenha
 as nossas CDFs sobre a faixa de referência entre empresas (média ± desvio, mín..máx). Comandos de exemplo acima.
 """

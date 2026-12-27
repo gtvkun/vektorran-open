@@ -43,7 +43,7 @@ teste rápido: o ator deriva do PF para alocações cientes do canal (injustas),
 ganho sobre o RR não é significativo. Para resultados de pesquisa, treine por mais tempo (``--steps 50000``) e
 com várias sementes de treino.
 
-O ator treinado é exportado para ONNX (``<out>/actor.onnx``) e pode então rodar em qualquer cenário como
+O ator treinado é exportado para ONNX (``<out>/actor.onnx``) e pode então ser executado em qualquer cenário como
 ``mac: {scheduler: {name: onnx, params: {model_path: ..., cells: [0]}}}``.
 """
 
