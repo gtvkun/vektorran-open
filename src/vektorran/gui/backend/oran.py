@@ -7,7 +7,8 @@ E2 de um cenário e o log do RIC de uma execução concluída, em dados simples.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -107,15 +108,16 @@ def e2_nodes(scenario: str | Path | Mapping[str, Any], node_scope: str = "per_gn
 
 
 def ric_log(sim: Any, max_rows: int | None = RIC_MAX_ROWS) -> dict[str, Any] | None:
-    """The RIC log of ``sim`` (:meth:`~vektorran.oran.ric.NearRtRic.log`, plus ``nodes``), or ``None`` without a
-    RIC.
+    """The RIC log of ``sim`` (:meth:`~vektorran.oran.ric.NearRtRic.log` with the first and the last rows of each
+    list, plus ``nodes``), or ``None`` without a RIC.
 
-    PT-BR: O log do RIC de ``sim`` (:meth:`~vektorran.oran.ric.NearRtRic.log`, mais ``nodes``), ou ``None`` sem RIC.
+    PT-BR: O log do RIC de ``sim`` (:meth:`~vektorran.oran.ric.NearRtRic.log` com as primeiras e as últimas linhas
+    de cada lista, mais ``nodes``), ou ``None`` sem RIC.
     """
     ric = getattr(sim, "ric", None)
     if ric is None or ric.node is None:
         return None
-    out = ric.log(max_rows)
+    out = ric.log(max_rows, tail=True)
     out["nodes"] = ric.nodes()
     return out
 
@@ -127,6 +129,10 @@ def control_text(c: Mapping[str, Any]) -> str:
     """
 
     def fmt(v: Any) -> str:
+        if isinstance(v, dict) and set(v) == {"head", "len"}:  # summarized vector / PT: vetor resumido
+            h = v["head"]
+            inner = fmt(dict(list(h.items())[:6]) if isinstance(h, dict) else list(h[:6]))
+            return f"{inner[:-1]}, … ({v['len']}){inner[-1]}"
         if isinstance(v, float):
             return f"{v:.4g}"
         if isinstance(v, list):
@@ -144,28 +150,64 @@ def control_text(c: Mapping[str, Any]) -> str:
     return f"{kind} {rest}".strip()
 
 
-def ric_rows(log: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+_CONFLICT_REASON = re.compile(r"^conflict with (?P<holders>.+?) on (?P<targets>.+) \(policy (?P<policy>\w+)\)$")
+
+
+def ric_rows(log: Mapping[str, Any] | None, tr: Callable[..., str] | None = None) -> list[dict[str, Any]]:
     """One row per logged control (columns :data:`RIC_COLUMNS`): ``event`` is ``applied``, ``rejected`` or
     ``conflict``; ``detail`` is the rejection reason, or the holders, targets and resolution of a conflict. Rows
-    are sorted by report slot (stable: applied, rejected, conflict).
+    are sorted by report slot (stable: applied, rejected, conflict). With ``tr`` (``tr(key, **fields)``, e.g.
+    :meth:`I18n.t`) the events and the details are translated (keys ``oran.event.*``, ``oran.detail.*``); the text
+    of a validation error stays as the library wrote it.
 
     PT-BR: Uma linha por controle registrado (colunas :data:`RIC_COLUMNS`): ``event`` vale ``applied``,
     ``rejected`` ou ``conflict``; ``detail`` é o motivo da rejeição, ou os detentores, os alvos e a resolução de um
     conflito. As linhas são ordenadas pelo slot do relatório (de forma estável: aplicados, rejeitados, conflitos).
+    Com ``tr`` (``tr(chave, **campos)``, p.ex. :meth:`I18n.t`) os eventos e os detalhes são traduzidos (chaves
+    ``oran.event.*``, ``oran.detail.*``); o texto de um erro de validação permanece como a biblioteca o escreveu.
     """
     if not log:
         return []
+
+    def t(key: str, default: str, **kw: Any) -> str:
+        return tr(key, **kw) if tr is not None else default
+
     rows = []
     for ev in ("applied", "rejected", "conflicts"):
         for r in log.get(ev, []):
             if ev == "conflicts":
                 tg = ", ".join(r["targets"]) + (" …" if r["n_targets"] > len(r["targets"]) else "")
-                detail = f"{r['resolution']} ({r['policy']}) vs {', '.join(r['holders'])}: {tg}"
+                hold = ", ".join(r["holders"])
+                res = t(f"oran.event.{r['resolution']}", r["resolution"])
+                pol = t(f"oran.conflict.{r['policy']}", r["policy"])
+                detail = t(
+                    "oran.detail.conflict",
+                    f"{res} ({pol}) vs {hold}: {tg}",
+                    resolution=res,
+                    policy=pol,
+                    holders=hold,
+                    targets=tg,
+                )
             else:
-                detail = r.get("reason", "")
+                reason = str(r.get("reason", ""))
+                m = _CONFLICT_REASON.match(reason)
+                if not reason:
+                    detail = ""
+                elif m:
+                    pol = t(f"oran.conflict.{m['policy']}", m["policy"])
+                    detail = t(
+                        "oran.detail.conflict_rejected",
+                        reason,
+                        holders=m["holders"],
+                        targets=m["targets"],
+                        policy=pol,
+                    )
+                else:
+                    detail = t("oran.detail.invalid", reason, error=reason)
+            event = "conflict" if ev == "conflicts" else ev
             rows.append(
                 {
-                    "event": "conflict" if ev == "conflicts" else ev,
+                    "event": t(f"oran.event.{event}", event),
                     "report_slot": r["report_slot"],
                     "apply_slot": r["apply_slot"],
                     "xapp": r["xapp"],

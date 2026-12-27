@@ -17,6 +17,7 @@ from vektorran.gui.app.common import (
     _cdf_data,
     _cdf_figure,
     _df,
+    _esc,
     _layout_figure,
     _line_figure,
     _scenario_options,
@@ -199,7 +200,7 @@ class RunTab(_TabBase):
         try:
             d = be.e2_nodes(self.run_scn.value, self.oran_scope.value)
         except Exception as exc:  # shown inline / PT: exibido na própria página
-            self.oran_nodes.object = f"`{type(exc).__name__}: {exc}`"
+            self.oran_nodes.object = f"`{_esc(type(exc).__name__)}: {_esc(exc)}`"
             return
         rows = "; ".join(f"{r['id']}: {r['cells']}" for r in d["nodes"])
         self.oran_nodes.object = self.tr("oran.nodes_list", n=d["n_nodes"], rows=rows)
@@ -219,9 +220,7 @@ class RunTab(_TabBase):
         objs: list[Any] = [
             pn.pane.Markdown(f"### {self.tr('oran.log')}\n" + self.tr("oran.counts", scope=scope, policy=policy, **c))
         ]
-        rows = be.ric_rows(log)
-        for r in rows:
-            r["event"] = self.tr(f"oran.event.{r['event']}")
+        rows = be.ric_rows(log, self.tr)
         if rows:
             objs.append(
                 pn.widgets.Tabulator(
@@ -252,7 +251,7 @@ class RunTab(_TabBase):
         try:
             ov.update(self._oran_overrides())
         except ValueError as exc:
-            self.run_summary.objects = [_alert(self.tr("oran.invalid_setup", error=exc), "danger")]
+            self.run_summary.objects = [_alert(self.tr("oran.invalid_setup", error=_esc(exc)), "danger")]
             return
         self.job = be.RunJob(
             self.run_scn.value,

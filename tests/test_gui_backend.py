@@ -294,8 +294,19 @@ def test_oran_run_log_rows_and_nodes():
     conf = next(r for r in rows if r["event"] == "conflict")
     assert conf["detail"].startswith("rejected (reject) vs 0:slice_delay_balancer: slice_quota/cell")
     assert conf["control"].startswith("slice_quota shares=[") and "cell=" in conf["control"]
+    from vektorran.gui.i18n import t
+
+    pt = be.ric_rows(log, lambda key, **kw: t(key, "pt", **kw))
+    assert {r["event"] for r in pt} == {"aplicado", "rejeitado", "conflito"}
+    assert next(r for r in pt if r["event"] == "conflito")["detail"].startswith("rejeitado (rejeitar")
+    assert next(r for r in pt if r["event"] == "rejeitado")["detail"].startswith("conflito com 0:")
+    ric = job.sim.ric
+    head_tail = ric.log(4, tail=True)["applied"]
+    assert head_tail == [r.to_dict() for r in (ric.applied[:2] + ric.applied[-2:])]
     assert be.ric_log(be.RunJob("minimal", n_slots=2, record=False).run_sync().sim) is None
     assert be.ric_rows(None) == []
+    summarized = {"kind": "ue_weight", "weights": {"head": list(range(16)), "len": 40}}
+    assert be.control_text(summarized) == "ue_weight weights=[0, 1, 2, 3, 4, 5, … (40)]"
     assert be.control_text({"kind": "ue_weight", "weights": list(range(10))}) == (
         "ue_weight weights=[0, 1, 2, 3, 4, 5, … (10)]"
     )
