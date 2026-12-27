@@ -87,6 +87,10 @@ _L: dict[str, dict[str, str]] = {
         "`vektor run <nome> --show-config`.",
     },
     "card_head": {"en": "| kind | name | status | summary |", "pt": "| tipo | nome | status | resumo |"},
+    "index_note": {
+        "en": "",
+        "pt": "_As descrições dos componentes e cenários são extraídas do código e aparecem em inglês._",
+    },
     "shared_note": {
         "en": "",
         "pt": "_Resumos e tabelas de parâmetros são gerados do código-fonte e ficam em inglês; "
@@ -320,6 +324,10 @@ def main() -> None:
         index = [
             f"# {_t('catalog', lang)}",
             "",
+        ]
+        if _t("index_note", lang):
+            index += [_t("index_note", lang), ""]
+        index += [
             f"## {_t('scenarios', lang)}",
             "",
             _t("scen_head", lang),

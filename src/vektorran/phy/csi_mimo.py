@@ -26,7 +26,7 @@ interferência). Para todo rank ν ≤ ``ri_max`` e matriz de codebook W (coluna
 por camada) a SINR por RB e por camada do receptor do UE (``info.receiver``) é
 ``γ_b,l = SINR_l(h_white,b·W/√ν, I)``.
 
-1. Pré-seleção de PMI pela covariância wideband R̄ = mean_b HᴴH: ``log det(I + WᴴR̄W/ν)`` (limitante de
+1. Pré-seleção de PMI pela covariância de banda larga R̄ = mean_b HᴴH: ``log det(I + WᴴR̄W/ν)`` (limitante de
    Jensen da capacidade), mantendo os ``pmi_candidates`` melhores;
 2. capacidade exata por RB dos candidatos ``Σ_b,l min(log2(1+γ_b,l), S_max)`` (Shannon truncado na eficiência
    espectral máxima da tabela CQI) → PMI*(ν) (empates → menor índice);

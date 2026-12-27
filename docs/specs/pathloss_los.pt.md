@@ -3,7 +3,7 @@
 Status: especificação para implementação (clean-room). Fonte primária: 3GPP TR 38.901 v17.0.0 (ETSI TR 138 901
 V17.0.0, 2022-04), §7.4.1 (Tab. 7.4.1-1), §7.4.2 (Tab. 7.4.2-1), §7.4.3 (eq. 7.4-2 a 7.4-4, Tab. 7.4.3-1/2/3),
 §7.6.3.3. Todos os valores numéricos dos casos de teste foram calculados com as equações abaixo (script de referência
-independente; tolerância de comparação ±0.01 dB).
+independente; tolerância de comparação ±0,01 dB).
 
 ## 1. Propósito
 
@@ -136,7 +136,7 @@ $$PL_2 = PL_1(d_\text{BP}) + 40\log_{10}\!\left(\frac{d_\text{3D}}{d_\text{BP}}\
 $$PL_\text{RMa-LOS} = \begin{cases}PL_1(d_\text{3D}), & 10\,\text{m}\le d_\text{2D}\le d_\text{BP}, & \sigma_\text{SF}=4\\ PL_2, & d_\text{BP} < d_\text{2D}\le 10\,\text{km}, & \sigma_\text{SF}=6\end{cases}$$
 
 Decisão (conferida com a TR 38.901 V17.0.0 Tab. 7.4.1-1): em (P-15), a norma escreve PL1(d_BP) e d3D/d_BP; PL1 é avaliado diretamente com d = d_BP (leitura
-literal). A alternativa (PL1 em d3D correspondente a d2D = d_BP) difere < 0.01 dB nos casos de teste.
+literal). A alternativa (PL1 em d3D correspondente a d2D = d_BP) difere < 0,01 dB nos casos de teste.
 
 NLOS, 10 m ≤ d2D ≤ 5 km:
 $$\begin{aligned}PL'_\text{RMa-NLOS} =\ & 161.04 - 7.1\log_{10}(W) + 7.5\log_{10}(h) - \big(24.37 - 3.7(h/h_\text{BS})^2\big)\log_{10}(h_\text{BS})\\ & + \big(43.42 - 3.1\log_{10}(h_\text{BS})\big)\big(\log_{10}(d_\text{3D}) - 3\big) + 20\log_{10}(f_c) - \big(3.2(\log_{10}(11.75h_\text{UT}))^2 - 4.97\big)\end{aligned} \tag{P-16}$$
@@ -402,7 +402,7 @@ desvio 5.0 ± 0.04. `tr36873`: PL_tw + PL_in com d2D-in ~ U(0,25) → média 26.
 - PL_NLOS ≥ PL_LOS sempre (por construção do max).
 - PL_LOS contínuo em d'_BP para UMa/UMi (|PL1 − PL2| < 0.01 dB em d2D = d'_BP; ex.: UMa 3.5 GHz → 99.35 dB,
   UMi 3.5 GHz → 92.06 dB, UMa 28 GHz → 137.27 dB, UMi 28 GHz → 129.07 dB) e estritamente crescente em d2D.
-- RMa LOS é contínuo em d_BP (P-15) — diferença < 0.05 dB entre d_BP−ε e d_BP+ε.
+- RMa LOS é contínuo em d_BP (P-15) — diferença < 0,05 dB entre d_BP−ε e d_BP+ε.
 - Pr_LOS ∈ [0,1], não crescente em d2D para UMi/RMa/InH.
 
 ## 7. Referências

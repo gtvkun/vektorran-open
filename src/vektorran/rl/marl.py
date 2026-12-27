@@ -20,7 +20,8 @@ episode). ``env_method("action_masks")`` returns one mask per agent (``sb3_contr
     venv = ParallelVecEnv(VektorRanParallelEnv("bench_multicell", agent_cells=[0, 1, 2]), seeds=range(900))
     model = SAC("MlpPolicy", venv)          # one shared actor/critic for the three cells
 
-PT-BR: Treino multiagente com parâmetros compartilhados usando bibliotecas de agente único (``docs/specs/rl.md`` §3).
+PT-BR: Treinamento multiagente com parâmetros compartilhados usando bibliotecas de agente único (``docs/specs/rl.md``
+§3).
 
 :class:`ParallelVecEnv` expõe um ``ParallelEnv`` do PettingZoo cujos agentes têm todos os mesmos espaços (ex.:
 :class:`~vektorran.rl.parallel.VektorRanParallelEnv`) como um ``VecEnv`` do Stable-Baselines3 com um

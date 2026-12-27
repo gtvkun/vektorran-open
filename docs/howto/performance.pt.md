@@ -87,7 +87,7 @@ camadas ou coescalonamento (MU-MIMO), ou quando a eficiência espectral absoluta
 * **Largura de banda**: o custo é aproximadamente linear no número de PRBs (51 PRB em 20 MHz,
   273 em 100 MHz, cerca de 5–6× mais lento). Comparações de escalonadores raramente precisam de
   100 MHz.
-* **Leiaute**: `deployment.params.n_rings: 1` (7 sítios, 21 células) em vez de 2 (19 sítios,
+* **Layout**: `deployment.params.n_rings: 1` (7 sítios, 21 células) em vez de 2 (19 sítios,
   57 células) dá cerca de 3× menos células e UEs. O wrap-around mantém a estatística de
   interferência de uma rede infinita.
 * **UEs por célula**: linear em U.

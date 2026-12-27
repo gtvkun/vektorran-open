@@ -230,7 +230,7 @@ class SlotContext:
     Campos de primeira classe (``schedulers.md`` §1, unidades internas em bits): serving_cell [U]; eligible_base
     [U] (conectado, fora de interrupção de HO); csi (:class:`CsiReport`); sinr_est_db [U,B] (γ_adj da LA); mcs_rb
     [U,B] MCS provisório; bits_per_rb [U,B] bits/RB/slot; rate_rb_bps [U,B] = bits_per_rb / slot; avg_tput_bps [U]
-    EWMA mantida pelo framework; wideband_sinr_db [U]; buffer_bits [U] (``inf`` = buffer cheio); hol_delay_s [U];
+    EWMA mantida pelo arcabouço; wideband_sinr_db [U]; buffer_bits [U] (``inf`` = buffer cheio); hol_delay_s [U];
     deadline_remaining_s [U] (``inf`` = nenhum); qos (:class:`QosArrays`); harq_free [U]; retx (:class:`RetxList`);
     rng (stream do escalonador); link_adaptation / link_abstraction (componentes configurados). ``action`` (v1.1) é
     a posição de primeira classe para uma decisão externa (agente de RL / LLM): p.ex. pontuações [U] ou [U,B] para

@@ -65,7 +65,7 @@ Fluxo (determinístico na parte do simulador; o LLM é o **cliente**, não o ser
 3. Resposta: `{valid, yaml, resolved_config, diff_from_base, warnings[], estimated_cost_s}`.
    Inválido ⇒ lista de erros com `path` e mensagem — o LLM corrige e reenvia (máx. `max_repair_rounds`=3
    no modo servidor).
-Testes: T1 descrição "1 célula 20 MHz 30 kHz, 10 UEs full buffer, PF" com YAML correto → valid;
+Testes: T1 descrição "1 célula 20 MHz 30 kHz, 10 UEs full buffer, PF" com YAML correto → válido;
 T2 `mu: 0` com 100 MHz → erro em `phy.bandwidth_mhz` (N/A na Tab. 5.3.2-1); T3 frações 0.5+0.6 → erro.
 
 ## 3. Geração de componentes por LLM com testes de contrato

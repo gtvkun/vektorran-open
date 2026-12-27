@@ -167,8 +167,8 @@ def seeded_env(env_kwargs: Mapping[str, Any], seeds: Any = range(0, 1000)) -> An
     restored from a post-warm-up snapshot.
 
     PT-BR: ``Monitor(SeedCycle(VektorRanEnv(**env_kwargs)))`` cujos episódios sucessivos usam ``seeds`` (sementes de
-    treino disjuntas das sementes de avaliação 1000+), recomeçando quando acabam. Com um conjunto pequeno de sementes e
-    ``reset_cache=len(seeds)`` em ``env_kwargs`` todo reset após a primeira volta é restaurado de um snapshot
+    treinamento disjuntas das sementes de avaliação 1000+), recomeçando quando acabam. Com um conjunto pequeno de
+    sementes e ``reset_cache=len(seeds)`` em ``env_kwargs`` todo reset após a primeira volta é restaurado de um snapshot
     pós-aquecimento.
     """
     from stable_baselines3.common.monitor import Monitor
@@ -270,10 +270,10 @@ class NormalizedPolicy:
     also come from :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (same ``npz`` keys).
 
     PT-BR: Um modelo SB3 com normalização de observação fixa ``clip((obs − μ)/√(σ² + ε), ±c)`` (as estatísticas do
-    ``VecNormalize`` congeladas no fim do treino, guardadas em ``obs_norm.npz``). ``predict(obs, deterministic=True)``
-    aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o aceitam
-    (``MaskablePPO``). As estatísticas também podem vir de :meth:`vektorran.rl.wrappers.RunningObsNorm.save` (mesmas
-    chaves no ``npz``).
+    ``VecNormalize`` congeladas no fim do treinamento, guardadas em ``obs_norm.npz``). ``predict(obs,
+    deterministic=True)`` aceita uma observação (ou um lote) como o SB3; ``action_masks`` é repassado aos modelos que o
+    aceitam (``MaskablePPO``). As estatísticas também podem vir de :meth:`vektorran.rl.wrappers.RunningObsNorm.save`
+    (mesmas chaves no ``npz``).
     """
 
     def __init__(self, model: Any, mean: np.ndarray | None = None, var: np.ndarray | None = None,

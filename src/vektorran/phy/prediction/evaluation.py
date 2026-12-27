@@ -84,7 +84,7 @@ def offline_nmse(
     """NMSE / RMSE (and wideband-CQI accuracy) vs horizon h (slots after the measurement)
     for each predictor and run; rows are aggregated per (predictor, speed, h).
 
-    PT-BR: NMSE / RMSE (e acerto do CQI wideband) vs horizonte h (slots depois da medição) para cada preditor e
+    PT-BR: NMSE / RMSE (e acerto do CQI de banda larga) vs horizonte h (slots depois da medição) para cada preditor e
     execução; as linhas são agregadas por (preditor, velocidade, h).
     """
     hs = np.asarray(sorted(set(int(h) for h in horizons)), dtype=np.int64)

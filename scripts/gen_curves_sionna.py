@@ -17,7 +17,7 @@ The API names below cover Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) and 1.
 (``sionna.phy.*``, e.g. ``sionna.phy.nr.TBEncoder``), as in the Sionna docs; this script has not
 been run in CI (no GPU/TensorFlow there).
 
-PT-BR: Gera um curveset de BLER de nível de enlace com o Sionna (LDPC 5G, AWGN) — extra ``[bler]`` (comandos acima).
+PT-BR: Gera um curveset de BLER em nível de enlace com o Sionna (LDPC 5G, AWGN) — extra ``[bler]`` (comandos acima).
 
 Cadeia por (modcod, tamanho de referência) — ``docs/specs/link_abstraction.md`` §6.1: TBEncoder (CRC do TB,
 segmentação, CRC do CB, base graph LDPC conforme a TS 38.212 §7.2.2, rate matching RV0, scrambling) → mapeador

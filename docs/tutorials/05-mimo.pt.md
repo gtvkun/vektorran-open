@@ -1,7 +1,7 @@
 # Tutorial 5 — Estudo de MIMO: SISO, SU-MIMO e MU-MIMO
 
 **Objetivo:** quantificar os ganhos de conformação de feixe, de multiplexação espacial e de
-multiusuário no leiaute 3GPP UMa. Coletar estatísticas próprias (camadas por UE, UEs
+multiusuário no layout 3GPP UMa. Coletar estatísticas próprias (camadas por UE, UEs
 coescalonados por RB) com um observador.
 
 **Script:** `examples/05_mimo_study.py`

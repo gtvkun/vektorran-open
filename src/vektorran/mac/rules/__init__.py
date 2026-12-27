@@ -46,7 +46,7 @@ def rate_slot(ctx: SlotContext) -> np.ndarray:
 def avg_slot(ctx: SlotContext) -> np.ndarray:
     """R̄_u [U] in bits per slot (framework EWMA).
 
-    PT-BR: R̄_u [U] em bits por slot (EWMA do framework).
+    PT-BR: R̄_u [U] em bits por slot (EWMA do arcabouço).
     """
     return np.asarray(ctx.avg_tput_bps, dtype=float) * ctx.info.slot_duration_s
 

@@ -10,7 +10,7 @@ through the full :class:`MetricScheduler` pipeline (eligibility, HARQ, buffer, L
 * ``weighted`` with w = (1, −1, 0, …) → log M = log r − log(R̄+ε), the logarithm of PF
   (identical decisions).
 
-PT-BR: Escalonadores por decisão externa: os hooks para políticas DRL / LLM (``docs/specs/rl.md`` §4.1–4.2,
+PT-BR: Escalonadores por decisão externa: os ganchos para políticas DRL / LLM (``docs/specs/rl.md`` §4.1–4.2,
 ``docs/specs/schedulers.md`` §3 ``score`` / ``weighted``).
 
 Ambos leem a ação de ``ctx.extra`` (chave configurável) ou de um atributo definido pelo chamador

@@ -190,7 +190,7 @@ class RayFadingBase(Component):
         self._t: float | None = None
         self._stale = np.zeros(0, dtype=np.int64)
 
-    # ------------------------------------------------------------------ subclass hooks / hooks das subclasses
+    # ------------------------------------------------------------------ subclass hooks / ganchos das subclasses
     def _rays(self, geo: LinkGeometry, t: float) -> RaySet:  # pragma: no cover - abstract
         raise NotImplementedError
 

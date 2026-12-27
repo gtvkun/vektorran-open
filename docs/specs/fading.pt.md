@@ -446,11 +446,11 @@ Medianas medidas da razão realizado/LSP (Anexo A, eq. A-1, com C_φ/C_θ de Tab
 
 Os dois desvios em relação ao intervalo original [0.8, 1.2] são propriedades do próprio modelo do §7.5, e não erros
 de implementação:
-* **UMi NLOS, ZSA ≈ 1.36×:** o espalhamento intra-cluster c_ZSA = 7° (Tab. 7.5-6) é da mesma ordem de grandeza do
+* **UMi NLOS, ZSA ≈ 1,36×:** o espalhamento intra-cluster c_ZSA = 7° (Tab. 7.5-6) é da mesma ordem de grandeza do
   ZSA sorteado pelo LSP (mediana 10^µlgZSA ≈ 8° em UMi NLOS); os 20 raios de cada cluster com deslocamentos
   ±c_ZSA·α_m (Tab. 7.5-3) somam-se ao espalhamento entre clusters, e o ZSA realizado fica sistematicamente
   acima do alvo. Em UMa (c_ZSA = 7°, ZSA ≈ 18°) o efeito é pequeno (1.07).
-* **LOS, ASA ≈ 0.5× (UMa) / 0.65× (UMi):** com K ≈ 9 dB o raio LOS concentra ≈ 89 % da potência; o AS
+* **LOS, ASA ≈ 0,5× (UMa) / 0,65× (UMi):** com K ≈ 9 dB o raio LOS concentra ≈ 89 % da potência; o AS
   circular (eq. A-1) é dominado por ele, e um ASA-alvo de ~60° é inalcançável mesmo com o fator de escala
   C_φ(K) da eq. 7.5-10 (que corrige apenas a dispersão dos clusters NLOS). ASD/ZSA/ZSD têm alvos menores e
   ficam em [0.8, 1.2].

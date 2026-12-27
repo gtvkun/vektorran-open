@@ -7,7 +7,7 @@ metric multiplied by up to (1 + k). With k = 0 this is proportional fair exactly
 
 PT-BR: scheduler/pf_min_rate — proportional fair com reforço de taxa mínima.
 
-Fórmula acima. UEs cuja vazão média R̄ (a EWMA do framework) está abaixo de ``min_rate_bps`` têm a sua métrica PF
+Fórmula acima. UEs cuja vazão média R̄ (a EWMA do arcabouço) está abaixo de ``min_rate_bps`` têm a sua métrica PF
 multiplicada por até (1 + k). Com k = 0 é exatamente proportional fair.
 """
 

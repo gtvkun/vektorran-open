@@ -86,7 +86,7 @@ def snr_at_bler(
     (BLER(lo_db) > target > BLER(hi_db)), e.g. a block whose TBS cannot fit.
 
     PT-BR: SNR [dB] em que :func:`bler_normal_approx` vale ``target`` (bisseção até 1e-4 dB; a BLER é não
-    crescente em SNR). Usado para comparar com curvas de nível de enlace de referência. Levanta ``ValueError`` se
+    crescente em SNR). Usado para comparar com curvas de referência em nível de enlace. Levanta ``ValueError`` se
     ``[lo_db, hi_db]`` não cerca o alvo (BLER(lo_db) > target > BLER(hi_db)), p.ex. um bloco cujo TBS não cabe.
     """
     if not 0.0 < target < 1.0:

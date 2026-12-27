@@ -531,7 +531,7 @@ class SlicedScheduler(MetricScheduler):
                     allowed = pool & (np.cumsum(pool, axis=1) <= room[:, None])
                     self._place_retx_in(ctx, owner, alloc, retx_mask, member[s], allowed)
                     used[:, s] = self._used(owner, sl, n_c, n_s)[:, s]
-        # 4. link adaptation, hooks / PT: 4. adaptação de enlace, hooks
+        # 4. link adaptation, hooks / PT: 4. adaptação de enlace, ganchos
         alloc.rb_owner = owner
         self.complete(ctx, alloc, retx_mask)
         for inner in self.schedulers:

@@ -23,7 +23,7 @@ PT-BR: Adaptação de enlace MCS/TBS com Outer-Loop Link Adaptation (``docs/spec
 Estimativa de SINR a partir da CSI (§5.2), por RB:
 
 * SINR por RB se o relatório trouxer ``sinr_rb_lin`` (CSI ideal/perfeita);
-* senão a ``sinr_eff_db`` wideband não quantizada (modo ``ideal_sinr``);
+* senão a ``sinr_eff_db`` de banda larga não quantizada (modo ``ideal_sinr``);
 * senão γ_th(CQI): SNR na qual o modcod do CQI atinge o alvo de BLER do CQI no recurso de referência (CQI de
   sub-banda → por sub-banda, com o N_RE da sub-banda).
 
@@ -153,7 +153,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             raise ValueError("curveset has no EESM β")
         self._beta = None if beta is None else beta[self._mc]
         # per-RB provisional MCS: thresholds at the wideband reference size (ν = 1)
-        # PT: MCS provisório por RB: limiares no tamanho de referência wideband (ν = 1)
+        # PT: MCS provisório por RB: limiares no tamanho de referência de banda larga (ν = 1)
         th = self.curves.snr_at_bler(self._mc, self.nre * info.n_rb, p.bler_target, interp=p.bler_interp)
         order = np.argsort(th, kind="stable")
         self._th_sorted = th[order]
@@ -182,7 +182,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
     def _gamma_db(self, csi: CsiReport) -> tuple[np.ndarray, np.ndarray]:
         """(γ_est [U,B] dB, wideband-CQI-0 flag [U]).
 
-        PT-BR: (γ_est [U,B] dB, flag de CQI wideband 0 [U]).
+        PT-BR: (γ_est [U,B] dB, flag de CQI de banda larga 0 [U]).
         """
         g, cqi0 = self._gamma_at(csi, slice(None), slice(None))
         return np.ascontiguousarray(g), cqi0  # broadcast views → own copy / PT: views difundidas → cópia própria
@@ -195,9 +195,9 @@ class OllaLinkAdaptation(LinkAdaptationBase):
         as the full [U,B] estimate, so callers that only need the allocated RBs skip the rest of
         the grid.
 
-        PT-BR: (γ_est [N] dB nas entradas (``rows``, ``cols``) da grade [U,B], flag de CQI wideband 0 [U]); dois slices
-        completos dão a grade [U,B] inteira. Elemento a elemento o mesmo valor da estimativa [U,B] completa, de modo
-        que quem precisa apenas dos RBs alocados pula o resto da grade.
+        PT-BR: (γ_est [N] dB nas entradas (``rows``, ``cols``) da grade [U,B], flag de CQI de banda larga 0 [U]); dois
+        slices completos dão a grade [U,B] inteira. Elemento a elemento o mesmo valor da estimativa [U,B] completa, de
+        modo que quem precisa apenas dos RBs alocados pula o resto da grade.
         """
         assert self.info is not None, "reset(info) must be called first"
         n_u, n_b = self.info.n_ues, self.info.n_rb

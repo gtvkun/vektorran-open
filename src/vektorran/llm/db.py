@@ -235,7 +235,7 @@ class ProgramDB:
     def top(self, k: int, kind: str | None = None) -> list[ProgramRecord]:
         """Best ``k`` evaluated programs (status ``ok``), highest score first.
 
-        PT-BR: Os ``k`` melhores programas avaliados (estado ``ok``), maior nota primeiro.
+        PT-BR: Os ``k`` melhores programas avaliados (estado ``ok``), maior pontuação primeiro.
         """
         where, args = "status = 'ok' AND score IS NOT NULL", []
         if kind:

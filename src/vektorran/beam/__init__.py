@@ -6,7 +6,7 @@
   has a ``beam_management:`` section);
 * :mod:`vektorran.beam.rl_action` — RL action ``beam_select``.
 
-PT-BR: Conformação de feixe analógica e gestão de feixes para FR2 (``docs/specs/beam_management.md``).
+PT-BR: Conformação de feixe analógica e gerenciamento de feixes para FR2 (``docs/specs/beam_management.md``).
 
 * :mod:`vektorran.beam.codebook` — grades de feixes, ganhos de feixe de painéis TR 38.901, quantização do L1-RSRP,
   bloqueio;

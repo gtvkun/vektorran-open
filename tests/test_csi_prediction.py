@@ -2,7 +2,7 @@
 RL hook, CLI and a slow end-to-end dataset → training → evaluation run.
 
 PT-BR: Predição de CSI: contratos dos preditores, correção do AR / Kalman, padrão idêntico bit a bit, pipeline,
-hook de RL, CLI e um teste lento ponta a ponta conjunto de dados → treino → avaliação.
+gancho de RL, CLI e um teste lento ponta a ponta conjunto de dados → treinamento → avaliação.
 """
 
 from __future__ import annotations

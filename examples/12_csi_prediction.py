@@ -8,7 +8,7 @@ same steps as ``vektor csi dataset / train / evaluate``). Every step is resumabl
     python examples/12_csi_prediction.py --workers 2            # full study (~40 min)
     python examples/12_csi_prediction.py --workers 2 --train    # + train a GRU (needs torch)
 
-PT-BR: Tutorial 12 — predição de CSI: conjunto de dados, treino (opcional), NMSE e efeito em nível de sistema.
+PT-BR: Tutorial 12 — predição de CSI: conjunto de dados, treinamento (opcional), NMSE e efeito em nível de sistema.
 
 Executa o estudo inteiro de ``docs/tutorials/12-csi-prediction.pt.md`` com a API da biblioteca (os mesmos passos de
 ``vektor csi dataset / train / evaluate``). Todo passo é retomável: arquivos em ``--out`` são reaproveitados.
@@ -69,7 +69,7 @@ def main() -> None:
         preds["gru"] = "nn"
 
     # 3. NMSE vs horizon (wideband CQI)
-    # PT: 3. NMSE vs horizonte (CQI wideband)
+    # PT: 3. NMSE vs horizonte (CQI de banda larga)
     hz = [8, 12, 17] if a.quick else [0, 4, 8, 12, 17, 24]
     rows = offline_nmse(runs, preds, hz, "cqi_wb")
     print("\nwideband-CQI NMSE vs horizon (slots after the measurement)")

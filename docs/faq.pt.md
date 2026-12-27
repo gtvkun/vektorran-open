@@ -16,7 +16,7 @@ Pacotes pesados (torch, Panel, CVXPY/HiGHS, Sionna, MCP) são extras opcionais.
 **É rápido o suficiente?**
 Uma rede TR 38.901 UMa com 57 células e 570 UEs, desvanecimento TDL, CQI/OLLA/HARQ e PF é
 simulada a cerca de 16 slots/s em um núcleo de notebook. Cenários pequenos de RL atingem 70–500 slots/s.
-Veja as [medições de desempenho](benchmarks.pt.md) e as [dicas de desempenho](howto/performance.pt.md).
+Veja as [avaliações comparativas (benchmarks)](benchmarks.pt.md) e as [dicas de desempenho](howto/performance.pt.md).
 
 **Enlace de subida (UL)? Sidelink? NTN?**
 O enlace de subida (PUSCH com controle de potência, CSI por SRS, BSR/SR, HARQ de UL, FDD e TDD) é

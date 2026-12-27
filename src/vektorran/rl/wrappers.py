@@ -28,7 +28,7 @@ PT-BR: Wrappers do Gymnasium (``docs/specs/rl.md`` §6.1, §11).
   também pode ser chamado de um callback. As estatísticas do episódio (``info["episode_costs"]``,
   ``info["skipped_slots_total"]``) vêm com o último passo.
 * :class:`ScalarizeReward` — recompensa = w · ``info["reward_vec"]`` (multiobjetivo → escalar).
-* :class:`SeedCycle` — episódios sucessivos percorrem uma lista fixa de sementes (sementes de treino; com
+* :class:`SeedCycle` — episódios sucessivos percorrem uma lista fixa de sementes (sementes de treinamento; com
   ``reset_cache=len(seeds)`` todo reset após a primeira volta é uma restauração barata de snapshot).
 * :class:`RunningObsNorm` — normalização de observação ``clip((o − μ)/√(σ² + ε), ±c)`` com estatísticas
   correntes (:class:`RunningMeanStd`, Welford). As posições de UE de preenchimento (``info["ue_ids"] == -1``) não

@@ -57,7 +57,7 @@ Um escalonador evoluído é uma função `metric(v)`; `v` é uma `MetricView` co
 buffer cheio), `hol_delay_s`, `deadline_remaining_s`, `wideband_sinr_db`, `cqi_wb`, `serving_cell`,
 `eligible`, `gbr_bps`, `pdb_s`, `priority` (todos `[U]`) e `n_ues`, `n_rb`, `n_cells`, `slot_s`. O laço
 acrescenta um invólucro (wrapper) fixo que registra um `CandidateScheduler` (um `MetricScheduler`): retransmissões HARQ,
-elegibilidade, corte por buffer e adaptação de enlace ficam a cargo do framework. As pontuações podem ser `[U,B]`, `[U]`
+elegibilidade, corte por buffer e adaptação de enlace ficam a cargo do arcabouço. As pontuações podem ser `[U,B]`, `[U]`
 ou `[U,1]`; NaN é convertido em `-inf` (nunca escalonado).
 
 Um candidato de recompensa é uma subclasse de `CellRewardTerm` chamada `Reward` (`rl/extend.py`,

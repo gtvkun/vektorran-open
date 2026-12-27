@@ -620,8 +620,8 @@ class BeamManagementConfig(_Section):
     """Analog beamforming and beam management (FR2, ``docs/specs/beam_management.md``). ``None`` (default) =
     no beam management: the engine runs the unchanged (bit-exact) path.
 
-    PT-BR: Conformação de feixe analógica e gestão de feixes (FR2, ``docs/specs/beam_management.md``). ``None`` (padrão)
-    = sem gestão de feixes: o motor executa o caminho inalterado (idêntico bit a bit).
+    PT-BR: Conformação de feixe analógica e gerenciamento de feixes (FR2, ``docs/specs/beam_management.md``). ``None``
+    (padrão) = sem gerenciamento de feixes: o motor executa o caminho inalterado (idêntico bit a bit).
     """
 
     codebook: BeamCodebookConfig = Field(default_factory=BeamCodebookConfig)
@@ -987,7 +987,7 @@ COMPONENT_FIELDS: tuple[tuple[str, str], ...] = (
     # v1.8 RIS (only when ScenarioConfig.ris is set) / PT: v1.8 RIS (só quando ScenarioConfig.ris está definido)
     ("ris.control", "ris_control"),
     # beam management (only when ScenarioConfig.beam_management is set)
-    # PT: gestão de feixes (apenas quando ScenarioConfig.beam_management está definido)
+    # PT: gerenciamento de feixes (apenas quando ScenarioConfig.beam_management está definido)
     ("beam_management.scheduler", "beam_scheduler"),
     # RAN slicing (only when ScenarioConfig.slicing is set)
     # PT: fatiamento da RAN (apenas quando ScenarioConfig.slicing está definido)

@@ -5,7 +5,7 @@
 simular DL e UL juntos em um quadro TDD `DDDSU`. Por fim, colocar um agente de DRL no
 escalonador de UL.
 
-**Script:** `examples/11_uplink.py` · **Spec:** [uplink](../specs/uplink.pt.md)
+**Script:** `examples/11_uplink.py` · **Especificação:** [uplink](../specs/uplink.pt.md)
 
 ## 1. Como passar um cenário para o UL
 
@@ -97,7 +97,7 @@ for _ in range(10):
 
 Quando você mesmo conduz o motor, `begin_slot()` devolve o contexto de DL e `sim.ul_ctx` guarda o
 de UL. Chame `end_slot(alocacao_dl, alocacao_ul)`, ou `step(action=..., ul_action=...)` para os
-ganchos de scores/RL.
+ganchos de pontuação/RL.
 
 ## 5. Um agente de DRL no UL
 
@@ -113,7 +113,7 @@ obs, _ = env.reset(seed=0)
 print(env.core.observation.features)    # (..., 'phr', 'bsr')
 ```
 
-A ação neutra (todos os scores 0) reproduz o proportional fair no UL slot a slot
+A ação neutra (todas as pontuações iguais a 0) reproduz o proportional fair no UL slot a slot
 (`tests/test_rl_uplink.py`), então o agente parte do PF exatamente como no DL. Um UE limitado em
 potência (coluna PHR perto de 0) não ganha nada com PRBs extras. Um agente que aprende isso
 libera PRBs para os outros UEs.

@@ -28,7 +28,7 @@ polarização diag(1, −1)).
 Uso em nível de sistema: com ``angle_reference = "los"`` (padrão) os ângulos tabelados (opcionalmente escalonados) são
 transladados para que o ângulo médio ponderado pela potência de cada domínio (Anexo A, eq. A-2) aponte para a
 direção LOS do enlace (AOD/ZOD a partir da célula, AOA/ZOA no UE); ``"table"`` usa os ângulos tabelados como
-ângulos GCS (convenção de nível de enlace). Os valores aleatórios (acoplamento, fases) vêm de um gerador
+ângulos GCS (convenção em nível de enlace). Os valores aleatórios (acoplamento, fases) vêm de um gerador
 baseado em contador indexado pelo enlace, então um enlace sempre recebe a mesma realização.
 """
 

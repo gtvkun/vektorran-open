@@ -22,7 +22,7 @@ received power of link (c, u) on RB b is ``P_cu,b · G_bs(c, b_c(b), u)/G*_bs(c,
 B_cu``, with ``b_c(b)`` the beam cell ``c`` points on RB ``b``, ``w_u`` the UE receive beam and ``B_cu`` the
 blockage factor.
 
-PT-BR: Auxiliar do motor para a gestão de feixes (``docs/specs/beam_management.md`` §7): :class:`BeamPath`.
+PT-BR: Auxiliar do motor para o gerenciamento de feixes (``docs/specs/beam_management.md`` §7): :class:`BeamPath`.
 
 O simulador constrói um :class:`BeamPath` apenas quando o cenário tem uma seção ``beam_management:``; sem ela nenhum
 código deste pacote é executado e todo cenário é idêntico bit a bit. O caminho se liga a cinco pontos:
@@ -228,11 +228,11 @@ class BeamPath:
     the gNB uses), ``ue_beam`` [U] (UE receive beam), ``active`` [C,K] (beams of the slot), ``in_recovery`` [U],
     ``meas_dbm`` [U,NB] (last L1-RSRP measurement), ``report_beams`` / ``report_rsrp_dbm`` [U,N] (last report).
 
-    PT-BR: Estado e ganchos da gestão de feixes de um :class:`~vektorran.core.engine.Simulator` (docstring do módulo).
-    Atributos principais: ``theta_lcs`` / ``phi_lcs`` [NB] (codebook), ``gain_db`` [C,U,NB] ganhos dos feixes da BS
-    (dBi), ``best_db`` / ``best_beam`` [C,U], ``ue_gain_db`` [C,U,NB_ue] (feixes do UE, opcional), ``serving_beam``
-    [U] (feixe que o gNB usa), ``ue_beam`` [U] (feixe de recepção do UE), ``active`` [C,K] (feixes do slot),
-    ``in_recovery`` [U], ``meas_dbm`` [U,NB] (última medição de L1-RSRP), ``report_beams`` / ``report_rsrp_dbm``
+    PT-BR: Estado e ganchos do gerenciamento de feixes de um :class:`~vektorran.core.engine.Simulator` (docstring do
+    módulo). Atributos principais: ``theta_lcs`` / ``phi_lcs`` [NB] (codebook), ``gain_db`` [C,U,NB] ganhos dos feixes
+    da BS (dBi), ``best_db`` / ``best_beam`` [C,U], ``ue_gain_db`` [C,U,NB_ue] (feixes do UE, opcional),
+    ``serving_beam`` [U] (feixe que o gNB usa), ``ue_beam`` [U] (feixe de recepção do UE), ``active`` [C,K] (feixes do
+    slot), ``in_recovery`` [U], ``meas_dbm`` [U,NB] (última medição de L1-RSRP), ``report_beams`` / ``report_rsrp_dbm``
     [U,N] (último relatório).
     """
 
@@ -399,9 +399,9 @@ class BeamPath:
         (best beam pair) times the mean relative gain of the codebook beams of the cell (every beam used equally
         often) and, with UE beams and ``serv`` given, the gain of the UE beam pointed at the serving cell.
 
-        PT-BR: [C,U] potência interferente esperada por RB para a SINR de geometria (wideband) e a associação: ``rx``
-        (melhor par de feixes) vezes o ganho relativo médio dos feixes do codebook da célula (todo feixe usado com
-        a mesma frequência) e, com feixes no UE e ``serv`` dado, o ganho do feixe do UE apontado para a servidora.
+        PT-BR: [C,U] potência interferente esperada por RB para a SINR de geometria (de banda larga) e a associação:
+        ``rx`` (melhor par de feixes) vezes o ganho relativo médio dos feixes do codebook da célula (todo feixe usado
+        com a mesma frequência) e, com feixes no UE e ``serv`` dado, o ganho do feixe do UE apontado para a servidora.
         """
         out = rx * self.mean_rel
         if self.ue_panel is not None and serv is not None:
@@ -615,7 +615,7 @@ class BeamPath:
         """[U] wideband SINR (dB) of the serving beam pair with the interference of the active beams of the other
         cells (every chain loaded equally): the hypothetical-PDCCH quality of TS 38.213 §6.
 
-        PT-BR: [U] SINR wideband (dB) do par de feixes servidor com a interferência dos feixes ativos das outras
+        PT-BR: [U] SINR de banda larga (dB) do par de feixes servidor com a interferência dos feixes ativos das outras
         células (toda cadeia com carga igual): a qualidade do PDCCH hipotético da TS 38.213 §6.
         """
         sim = self.sim

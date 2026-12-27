@@ -105,7 +105,7 @@ Antena do UE (TR 38.821 Tabela 6.1.1.1-3): `handheld` 0 dBi, NF 7 dB (use `carri
 39,7 dBi, NF 1,2 dB. O VSAT aponta para o satélite; assim, o ganho é o mesmo em todos os feixes e é somado como
 constante. A temperatura de antena do VSAT (150 K) não é modelada: o ruído do motor é kT₀B·NF a 290 K.
 
-## 5. Grande escala (TR 38.811 §6.6)
+## 5. Larga escala (TR 38.811 §6.6)
 
     PL = FSPL(d, f_c) + CL(ε, f_c)·[NLOS] + A_zenith(f_c) / sin ε + PL_s + L_extra,     SF ~ N(0, σ_SF(ε)²)
 
@@ -162,7 +162,7 @@ K_offset = 17 slots (nadir, μ = 0).
 **Feedback de HARQ desabilitado** (TS 38.321 §5.3.2, TR 38.821 §6.2.1.1/§7.2.1.1): `feedback_disabled: all` ou uma
 lista de ids de processo. Esse processo tem uma única transmissão. O seu resultado é final no slot de decodificação, e o
 erro residual é tratado por `on_max_tx_failure`; assim, `requeue` atua como o ARQ do RLC. O processo não fornece ACK/NACK à adaptação de
-enlace, de modo que o OLLA não se altera, e fica livre no slot seguinte. `n_processes: 32` é a extensão NTN da Rel-17.
+enlace (portanto, o OLLA não se altera) e fica livre no slot seguinte. `n_processes: 32` é a extensão NTN da Rel-17.
 
 ## 7. Calibração reduzida (TR 38.821 §6.1.1)
 

@@ -39,10 +39,10 @@ melhor retorno de validação. Pasta da execução ``runs/<algo>_s<semente>[_qui
 ``--steps`` maior para continuar treinando (``--fresh`` recomeça). ``vektor gui`` → aba
 "Training monitor" mostra as curvas ao vivo. Resets são caros (~2 s): o ambiente de
 validação guarda o estado pós-aquecimento das suas sementes (``reset_cache``), e ``--seed-pool N``
-faz o mesmo no treino com N sementes em ciclo (~50 MB de memória por semente; só N realizações
+faz o mesmo no treinamento com N sementes em ciclo (~50 MB de memória por semente; só N realizações
 de canal: para iterações rápidas, confirme com todas as sementes). ``--n-envs N`` (algoritmos
 SB3) coleta experiência de N ambientes em subprocessos (:func:`vektorran.rl.vec.make_vec_env`):
-cada um percorre a sua parte disjunta das sementes de treino, ``--steps`` continua contando
+cada um percorre a sua parte disjunta das sementes de treinamento, ``--steps`` continua contando
 transições de todos os ambientes, algoritmos off-policy dão um passo de gradiente por transição
 coletada (``gradient_steps=-1``) e ``monitor.csv`` reúne os episódios de todos os ambientes. A
 vazão escala até cerca do número de núcleos físicos (``vektor rl bench``).

@@ -64,7 +64,7 @@ $$CL_{c,u}\,[\text{dB}] = PL_{c,u} + L_{\text{O2I},u} - SF_{c,u} - G_{\text{BS},
 (CL positiva = perda; G em dBi obtido por `antenna.gain_db` com pesos de tilt; G_UT = 0 dBi.)
 Célula servidora: $c^\*(u) = \arg\min_c CL_{c,u}$ (margem 0 dB) — métrica (1) = CDF de $CL_{c^\*,u}$.
 Potência recebida: $P_{c,u} = P_\text{tx,c} - CL_{c,u}$ [dBm], P_tx = potência total da célula (Tab. 7.8-1).
-Ruído: $N = -174 + 10\log_{10}B + NF$ [dBm] (20 MHz: −91.99 dBm; 100 MHz: −85.00 dBm).
+Ruído: $N = -174 + 10\log_{10}B + NF$ [dBm] (20 MHz: −91,99 dBm; 100 MHz: −85,00 dBm).
 Geometria (SINR de banda larga no DL, com todas as células transmitindo à potência plena):
 $$G_u = \frac{P_{c^\*,u}}{\sum_{c\ne c^\*}P_{c,u} + N}\ \text{(com ruído)},\qquad G_u^\text{SIR} = \frac{P_{c^\*,u}}{\sum_{c\ne c^\*}P_{c,u}}\ \text{(sem ruído)} \tag{C-2}$$
 (somas em escala linear, sobre todas as C células com as imagens de wrap-around mais próximas.)
@@ -167,8 +167,8 @@ Ambientes: `deployment.md` §3.3. Métricas em nível de sistema (M.2410 §4; pr
   corretamente recebidos por UE / tempo total).
 - Eficiência espectral do usuário no 5º percentil: percentil 5 da CDF de $R_u/W$ [bit/s/Hz].
 - Capacidade de tráfego por área: $SE_\text{avg}\cdot W\cdot \rho_\text{TRxP}$ [bit/s/m²].
-- Requisitos mínimos de M.2410 (full buffer), DL/UL: média InH 9 / 6.75, Dense Urban 7.8 / 5.4, Rural 3.3 / 1.6
-  bit/s/Hz/TRxP; 5º percentil InH 0.3 / 0.21, Dense Urban 0.225 / 0.15, Rural 0.12 / 0.045 bit/s/Hz — conferido
+- Requisitos mínimos de M.2410 (full buffer), DL/UL: média InH 9 / 6,75, Dense Urban 7,8 / 5,4, Rural 3,3 / 1,6
+  bit/s/Hz/TRxP; 5º percentil InH 0,3 / 0,21; Dense Urban 0,225 / 0,15; Rural 0,12 / 0,045 bit/s/Hz — conferido
   (M.2410-0 §4.4 Tab. 1 e §4.5 Tab. 2). O requisito Dense Urban aplica-se à camada macro. O 5º percentil Rural não se aplica à
   configuração LMLC. A média Rural deve ser atingida na config. C (ISD 6000 m) e em uma das configurações com ISD 1732 m
   (M.2412-0 §8.4).

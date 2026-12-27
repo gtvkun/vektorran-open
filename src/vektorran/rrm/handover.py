@@ -418,7 +418,7 @@ class A3Handover(Component):
         """Advance the state machine to ``slot`` with the current RSRP [C,U] (dBm per RE) and
         serving wideband SINR [U] (dB); returns the events of this slot.
 
-        PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR wideband da
+        PT-BR: Avança a máquina de estados até ``slot`` com o RSRP atual [C,U] (dBm por RE) e a SINR de banda larga da
         servidora [U] (dB); retorna os eventos deste slot.
         """
         rsrp = np.asarray(rsrp_dbm, dtype=float)

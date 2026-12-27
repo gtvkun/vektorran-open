@@ -126,7 +126,7 @@ def to_onnx(
         "action": core.conf["action"],
         "u_max": core.u_max,
         # UE-slot mode, so scheduler/onnx reproduces the training view ordering.
-        # PT: Modo de posições de UE, para o scheduler/onnx reproduzir a ordem da visão do treino.
+        # PT: Modo de posições de UE, para o scheduler/onnx reproduzir a ordem da visão do treinamento.
         "ue_slots": core.ue_slots,
         "obs_shape": list(obs_space.shape),
         "action_space": repr(act_space),

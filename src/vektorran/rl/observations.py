@@ -12,7 +12,7 @@ selects the agent cell; without it the cell ``params.cell`` is used.
 PT-BR: Construtores de observação (kind ``observation``, ``docs/specs/rl.md`` §5).
 
 Todas as observações são o que o gNB sabe no momento da decisão (CSI atrasada, estimativas da LA, filas, estado
-do HARQ, a EWMA do framework) — nunca o canal verdadeiro do slot. A normalização é **fixa e física** (mesmas
+do HARQ, a EWMA do arcabouço) — nunca o canal verdadeiro do slot. A normalização é **fixa e física** (mesmas
 constantes em todo cenário, para que uma política se transfira entre cenários e um modelo ONNX exportado não
 precise de estatísticas de normalização); todo valor está em [0, 1] e as posições de UE de preenchimento são
 todas zero.

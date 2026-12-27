@@ -7,7 +7,7 @@ R̄ = ``ctx.avg_tput_bps``, the EWMA kept by the framework
 PT-BR: Proportional fair (componente de referência/mínimo).
 
 metric[u,b] = r[u,b]^α / (R̄[u] + ε)^β com r = ``ctx.rate_rb_bps`` (estimativa de CSI/LA) e
-R̄ = ``ctx.avg_tput_bps``, a EWMA mantida pelo framework (Jalali, Padovani, Pankaj, IEEE VTC 2000; α=β=1 é o
+R̄ = ``ctx.avg_tput_bps``, a EWMA mantida pelo arcabouço (Jalali, Padovani, Pankaj, IEEE VTC 2000; α=β=1 é o
 PF clássico; ``schedulers.md`` §3 ``gpf``).
 """
 

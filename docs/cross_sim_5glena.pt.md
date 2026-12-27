@@ -39,7 +39,7 @@ de implementação diferente; **diferente** = modelo diferente.
 
 | 5G-LENA DenseA | configuração do VektorRAN | situação |
 |---|---|---|
-| leiaute hexagonal, 1 anel = 7 sítios x 3 setores (21 células), sem wrap-around, ISD 200 m, altura da BS 25 m | `deployment: hex_38901`, `n_rings: 1`, `wrap_around: false`, `isd_m: 200`, `h_bs_m: 25`, apontamentos 30/150/270° | igual |
+| layout hexagonal, 1 anel = 7 sítios x 3 setores (21 células), sem wrap-around, ISD 200 m, altura da BS 25 m | `deployment: hex_38901`, `n_rings: 1`, `wrap_around: false`, `isd_m: 200`, `h_bs_m: 25`, apontamentos 30/150/270° | igual |
 | sítios do anel 1 nos rumos 30/90/…/330° (rede "cloverleaf": os hexágonos dos setores de todos os sítios ladrilham o plano) | `site_rotation_deg: 30` (a rede padrão do `hex_38901` tem os sítios do anel 1 em 0/60/…/300°, onde os hexágonos dos setores de sítios vizinhos se sobrepõem e deixam lacunas) | igual |
 | 10 UEs por setor, uniformes no hexágono do setor, distância 2D mínima 10 m | `ue_drop: sector_hexagon` (hexágono de raio ISD/3 centrado a ISD/3 no apontamento), `min_d2d_m: 10` | igual |
 | UE ligado ao setor em que foi distribuído | `rrm.association: dropped_cell` | igual |
@@ -64,7 +64,7 @@ de implementação diferente; **diferente** = modelo diferente.
 
 Opções do VektorRAN acrescentadas para esta comparação (todas opcionais, padrões inalterados):
 `ue_drop: sector_hexagon`, `site_rotation_deg` e `ground_floor_outdoor` (implantação), `rrm.association: dropped_cell`,
-`phy.mimo.n_pol: 1` (leiaute de portas de polarização única), `phy.precoder: dft_grid` e `cellscan_grid`,
+`phy.mimo.n_pol: 1` (layout de portas de polarização única), `phy.precoder: dft_grid` e `cellscan_grid`,
 `phy.csi: beam_cqi` e `beam_management.enforce_ssb_l_max` (permite mais feixes que o número de SSBs da FR1 na
 variante `analog_grid`).
 

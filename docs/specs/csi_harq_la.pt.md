@@ -10,7 +10,7 @@
   periodicidade, deslocamento (offset) e atraso de entrega; manter a "última CSI disponível no gNB".
 - `harq`: gerenciar os processos HARQ por UE (novo TB / retransmissão), RV, combinação (Chase ou IR),
   atraso de ACK/NACK, número máximo de transmissões, descarte.
-- `link_adaptation`: escolher o MCS (e confirmar ν) a partir da CSI disponível, com a correção da OLLA.
+- `link_adaptation`: escolher o MCS (e confirmar ν) a partir da CSI disponível, com a correção do OLLA.
 
 ## 2. Ordem no slot (de ARCHITECTURE.md)
 Passo 5 (CSI disponível) → 6 (escalonador usa `ctx.csi` e `ctx.harq`; LA escolhe MCS) →
@@ -255,9 +255,9 @@ Referências: Nakamura, Awad & Vadgama (WPMC 2002); Pedersen et al. (VTC 2007-Fa
 Justificativa: no equilíbrio E[ΔΔ] = 0 ⇒ (1−p)·s_up = p·s_down ⇒ p = BLER_T.
 Somente a realimentação da 1ª transmissão atualiza Δ (Pedersen 2007), o que evita viés causado por retransmissões.
 
-**Anti-windup** (`anti_windup`, padrão true): a LA armazena a última MCS escolhida por `decide` para
-cada UE (`last_mcs`). Se ela for a MCS máxima da tabela, um ACK **não** aumenta Δ (um Δ maior não
-resulta em MCS mais alta e apenas atrasa a reação ao próximo desvanecimento); se for a MCS 0, um NACK **não**
+**Anti-windup** (`anti_windup`, padrão true): a LA armazena o último MCS escolhido por `decide` para
+cada UE (`last_mcs`). Se ele for o MCS máximo da tabela, um ACK **não** aumenta Δ (um Δ maior não
+resulta em MCS mais alto e apenas atrasa a reação ao próximo desvanecimento); se for o MCS 0, um NACK **não**
 diminui Δ. Sem esse mecanismo, UEs com SINR alta (por exemplo, em `3gpp_rma`) levam Δ até +Δ_max (deriva medida na média
 de Δ: ≈ +0,28 dB entre os slots 150 e 300 em `3gpp_rma` com 1 anel; com anti-windup < 0,1 dB).
 
@@ -277,15 +277,15 @@ MCS(u) = max{ m válido : BLER(γ_adj(u), modcod(m), n_re(u)) ≤ BLER_T } (ou, 
 em que n_re(u) = N'_RE·|RBs alocados|; se nenhum for válido → MCS 0. Restrição TS 38.214 §5.1.3.1:
 se a taxa efetiva da 1ª transmissão for > 0,95, o UE pode não decodificar → recusar o MCS com
 `(TBS + CRC)/(N_RE·Qm·ν) > 0.95` (descer um MCS).
-Chamada após a escolha dos RBs pelo escalonador (o `MetricScheduler` usa uma MCS **provisória**
-por RB = MCS sobre γ_adj da sub-banda para a métrica, e a MCS final por UE depois da alocação).
+Chamada após a escolha dos RBs pelo escalonador (o `MetricScheduler` usa um MCS **provisório**
+por RB = MCS sobre γ_adj da sub-banda para a métrica, e o MCS final por UE depois da alocação).
 
 ### 5.5 Testes (LA/OLLA)
 - L1: s_down=0.5, BLER_T=0.1 → s_up = 0.055556 dB.
 - L2: Δ=0, sequência [NACK, ACK] → −0.5, −0.444444.
 - L3: 9 ACK + 1 NACK a partir de 0 → Δ = 0.0 (±1e−9).
-- L4: clamp: 200 ACK seguidos → Δ = 10 (Δ_max) (sem MCS registrada ou abaixo da máxima).
-- L4b (anti-windup): na MCS máxima, 50 ACK → Δ inalterado; na MCS 0, 50 NACK → Δ inalterado.
+- L4: clamp: 200 ACK seguidos → Δ = 10 (Δ_max) (sem MCS registrado ou abaixo do máximo).
+- L4b (anti-windup): no MCS máximo, 50 ACK → Δ inalterado; no MCS 0, 50 NACK → Δ inalterado.
 - L5 (convergência): canal AWGN, γ_est com viés de +3 dB (otimista), BLER por curva `threshold`
   suavizada; após 5000 slots a BLER média de 1ª transmissão nos últimos 2000 ∈ [0.08, 0.12] e Δ ≈ −3 dB (±0.5).
 - L6: retransmissões não alteram Δ.

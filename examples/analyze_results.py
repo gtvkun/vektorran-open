@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
     print("system throughput per 10-slot window [Mbit/s]:", np.round(ts.values[:5], 1), "...")
 
     # 6. Group-by: mean wideband SINR of the UEs of each serving cell (last slot's association).
-    # PT: 6. Group-by: SINR wideband média dos UEs de cada célula servidora (associação do último slot).
+    # PT: 6. Group-by: SINR de banda larga média dos UEs de cada célula servidora (associação do último slot).
     serving = ds["ue_serving_cell"].isel(slot=-1)
     sinr_by_cell = ds["ue_wideband_sinr_db"].mean("slot").groupby(serving.rename("serving")).mean()
     print("mean wideband SINR by serving cell [dB]:", np.round(sinr_by_cell.values[:6], 1), "...")

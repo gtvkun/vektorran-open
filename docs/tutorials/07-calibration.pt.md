@@ -9,7 +9,7 @@ sobre a faixa de referência.
 ## 1. O que é calibrado
 
 O TR 38.901 §7.8.1 (Tabela 7.8-1) define uma calibração de *larga escala*. Não há
-desvanecimento rápido, há uma coluna de antenas 10×1 por setor com inclinação elétrica (tilt), e leiautes
+desvanecimento rápido, há uma coluna de antenas 10×1 por setor com inclinação elétrica (tilt), e layouts
 UMa / UMi-Street Canyon / InH-Office em 6, 30 e 70 GHz. As métricas são:
 
 * **ganho de acoplamento** da célula servidora, CG = G_BS − PL + SF (= −perda de acoplamento);

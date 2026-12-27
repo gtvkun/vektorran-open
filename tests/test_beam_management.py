@@ -1,8 +1,8 @@
 """Beam management (``docs/specs/beam_management.md``): codebook gains, reporting, analog constraint, beam-aware
 SINR, beam failure detection/recovery, blockage, engine integration and bit-exactness.
 
-PT-BR: Gestão de feixes (``docs/specs/beam_management.md``): ganhos do codebook, relatório, restrição analógica, SINR
-com feixes, detecção/recuperação de falha de feixe, bloqueio, integração com o motor e exatidão bit a bit.
+PT-BR: Gerenciamento de feixes (``docs/specs/beam_management.md``): ganhos do codebook, relatório, restrição analógica,
+SINR com feixes, detecção/recuperação de falha de feixe, bloqueio, integração com o motor e exatidão bit a bit.
 """
 
 from __future__ import annotations
@@ -291,7 +291,7 @@ def test_sinr_uses_the_actual_beams():
 def test_one_beam_codebook_matches_a_fixed_beam_antenna():
     """A one-beam codebook = the fixed_beam panel without beam management (same physics, same KPIs).
 
-    PT-BR: Um codebook de um feixe = o painel fixed_beam sem gestão de feixes (mesma física, mesmos KPIs).
+    PT-BR: Um codebook de um feixe = o painel fixed_beam sem gerenciamento de feixes (mesma física, mesmos KPIs).
     """
     one = _bm(
         codebook={"n_az": 1, "n_zen": 1, "az_min_deg": 0, "az_max_deg": 0, "zen_min_deg": 100, "zen_max_deg": 100}

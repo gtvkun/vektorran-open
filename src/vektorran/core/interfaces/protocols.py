@@ -525,7 +525,7 @@ class Association(Protocol):
     def associate(self, rsrp_dbm: Array, sinr_wb_db: Array | None, cell_bias_db: Array, rng: Generator) -> Array:
         """RSRP [C,U] (per RE), full-load wideband SINR [C,U], CRE bias [C] -> serving [U].
 
-        PT-BR: RSRP [C,U] (por RE), SINR wideband a plena carga [C,U], bias CRE [C] -> servidora [U].
+        PT-BR: RSRP [C,U] (por RE), SINR de banda larga a plena carga [C,U], bias CRE [C] -> servidora [U].
         """
         ...
 

@@ -13,7 +13,7 @@
 Without an attached simulator (contract tests) only ``valid`` is filled and the sizes come from ``n_beams`` /
 ``n_reported``.
 
-PT-BR: Observação de RL ``beam_features``: o estado da gestão de feixes da célula agente
+PT-BR: Observação de RL ``beam_features``: o estado do gerenciamento de feixes da célula agente
 (``docs/specs/beam_management.md`` §8).
 
 ``Dict({"ue": Box(0, 1, (U_max, 5 + 2·N)), "beam": Box(0, 1, (NB, 3))})`` (ou um único ``Box`` plano com
@@ -69,7 +69,7 @@ BEAM_FEATURES: tuple[str, ...] = ("active", "ues", "ues_with_data")
 class BeamFeatures(RlComponent):
     """Beam-management observation of the agent cell (module docstring).
 
-    PT-BR: Observação da gestão de feixes da célula agente (docstring do módulo).
+    PT-BR: Observação do gerenciamento de feixes da célula agente (docstring do módulo).
     """
 
     class Params(RlComponent.Params):

@@ -132,7 +132,7 @@ class ComponentCarrier:
     frequency, previous-slot activity, EWMA throughput and the context/report of the current slot.
 
     PT-BR: Estado de uma SCell (CC ``index`` ≥ 1): o seu :class:`SystemInfo`, instâncias de componentes, estado de
-    enlace na sua frequência, atividade do slot anterior, vazão EWMA e o contexto/report do slot atual.
+    enlace na sua frequência, atividade do slot anterior, vazão EWMA e o contexto/relatório do slot atual.
     """
 
     def __init__(

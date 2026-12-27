@@ -25,11 +25,11 @@ Para a iteração ``i = 1..iterations``: 1. O LLM recebe o objetivo em linguagem
 ``CellSlot`` / do ambiente e (a partir de ``i = 2``) a melhor recompensa até agora com a sua *reflexão*; ele
 amostra ``samples`` classes candidatas de :class:`~vektorran.rl.extend.CellRewardTerm`. 2. Cada candidato passa
 pela verificação estática e pelos testes de contrato de recompensa no sandbox, e então é usado como a **única**
-recompensa de treino de uma execução curta do agente do scaffold (TorchDDPG ``custom`` por padrão, ou SB3) —
-treino e avaliação são executados dentro do sandbox em subprocesso (operação ``llm_reward``). 3. A aptidão é **fixada
-pelo humano**, não pelo candidato: o ganho relativo pareado ponderado da política treinada sobre o proportional fair
-nos KPIs alvo (sementes de avaliação disjuntas das de treino; o PF é avaliado neste processo). 4. A reflexão —
-aptidão, KPIs vs PF, estatísticas da recompensa no treino (por quarto) e a correlação entre a recompensa do
+recompensa de treinamento de uma execução curta do agente do scaffold (TorchDDPG ``custom`` por padrão, ou SB3) —
+treinamento e avaliação são executados dentro do sandbox em subprocesso (operação ``llm_reward``). 3. A aptidão é
+**fixada pelo humano**, não pelo candidato: o ganho relativo pareado ponderado da política treinada sobre o proportional
+fair nos KPIs alvo (sementes de avaliação disjuntas das de treinamento; o PF é avaliado neste processo). 4. A reflexão —
+aptidão, KPIs vs PF, estatísticas da recompensa no treinamento (por quarto) e a correlação entre a recompensa do
 episódio e cada KPI — é guardada e retornada ao LLM.
 """
 
@@ -58,7 +58,7 @@ ALGOS = ("custom", "ddpg", "td3", "sac", "ppo")
 class RewardEvalConfig:
     """Short training + evaluation on which reward candidates are scored.
 
-    PT-BR: Treino + avaliação curtos em que as recompensas candidatas são pontuadas.
+    PT-BR: Treinamento + avaliação curtos em que as recompensas candidatas são pontuadas.
     """
 
     scenario: str = "drl_fullbuffer"
@@ -178,7 +178,7 @@ def reflection_text(score: float | None, metrics: Mapping[str, Any], train: Mapp
 class RewardEvaluator:
     """Validate a ``Reward`` candidate and score it by a short sandboxed training (see module docstring).
 
-    PT-BR: Valida um candidato ``Reward`` e o pontua por um treino curto no sandbox (ver a docstring do módulo).
+    PT-BR: Valida um candidato ``Reward`` e o pontua por um treinamento curto no sandbox (ver a docstring do módulo).
     """
 
     def __init__(self, cfg: RewardEvalConfig, workdir: str | Path, db: ProgramDB | None = None):

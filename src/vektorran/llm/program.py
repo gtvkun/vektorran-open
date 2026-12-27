@@ -23,7 +23,7 @@ Um programa evoluído é uma função simples ``metric(v: MetricView) -> scores`
 acima). Este é o único módulo de :mod:`vektorran.llm` que código gerado pode importar (a verificação estática de
 ``vektorran.mcp.sandbox`` nega os outros). :class:`CandidateScheduler` é um
 :class:`~vektorran.mac.base.MetricScheduler`: retransmissões HARQ, elegibilidade, corte por buffer e adaptação de
-enlace ficam no framework, então um programa decide apenas *quem recebe qual RB*.
+enlace ficam no arcabouço, então um programa decide apenas *quem recebe qual RB*.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class MetricView:
     n_cells: int
     slot_s: float  # slot duration [s] / PT: duração do slot [s]
     rate_rb_bps: np.ndarray  # [U,B] estimated rate per RB (CSI/LA) / PT: taxa estimada por RB
-    avg_tput_bps: np.ndarray  # [U] EWMA throughput kept by the framework / PT: vazão EWMA do framework
+    avg_tput_bps: np.ndarray  # [U] EWMA throughput kept by the framework / PT: vazão EWMA do arcabouço
     buffer_bits: np.ndarray  # [U] queued bits (inf = full buffer) / PT: bits na fila (inf = buffer cheio)
     hol_delay_s: np.ndarray  # [U] head-of-line delay [s] / PT: atraso de cabeça de fila [s]
     deadline_remaining_s: np.ndarray  # [U] time to the deadline (inf = none) / PT: tempo até o prazo (inf = nenhum)

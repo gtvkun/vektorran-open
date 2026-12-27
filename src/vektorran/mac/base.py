@@ -23,7 +23,7 @@ serving cell); only the (few) retransmissions are placed in a Python loop.
 Subclasses implement ``metric`` and optionally ``eligible``, ``post_allocate(ctx, alloc)``
 and ``observe(report)``. The framework (engine) keeps ``ctx.avg_tput_bps``.
 
-PT-BR: Framework de escalonamento: :class:`MetricScheduler` (``docs/specs/schedulers.md`` §2).
+PT-BR: Arcabouço de escalonamento: :class:`MetricScheduler` (``docs/specs/schedulers.md`` §2).
 
 Um escalonador por métrica calcula uma prioridade ``metric(ctx) -> [U, B]`` (a maior vence, ``-inf`` =
 proibido). Por slot e célula a classe base faz:
@@ -45,7 +45,7 @@ Tudo é vetorizado sobre UEs, RBs e células (``numpy.minimum.reduceat`` agrupan
 (poucas) retransmissões são posicionadas num laço Python.
 
 As subclasses implementam ``metric`` e opcionalmente ``eligible``, ``post_allocate(ctx, alloc)`` e
-``observe(report)``. O framework (motor) mantém ``ctx.avg_tput_bps``.
+``observe(report)``. O arcabouço (motor) mantém ``ctx.avg_tput_bps``.
 """
 
 from __future__ import annotations
@@ -185,7 +185,7 @@ class MetricScheduler(Component):
     def post_allocate(self, ctx: SlotContext, alloc: Allocation) -> None:
         """Hook called after the allocation is built.
 
-        PT-BR: Hook chamado depois que a alocação é montada.
+        PT-BR: Gancho chamado depois que a alocação é montada.
         """
 
     # ------------------------------------------------------------------ main / principal

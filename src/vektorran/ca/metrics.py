@@ -52,7 +52,7 @@ class CarrierAggregationMetric(Component):
         """
         super().reset(info)
         self.n_slots = 0
-        self.bits: np.ndarray | None = None  # [K,U], sized at the first report / PT: dimensionado no primeiro report
+        self.bits: np.ndarray | None = None  # [K,U], sized at the first report / PT: dimensionado no primeiro relatório
         self.rb_used = np.zeros(0)
         self.rb_cap = np.zeros(0)
         self.n_new = np.zeros(0)

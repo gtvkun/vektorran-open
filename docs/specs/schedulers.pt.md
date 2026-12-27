@@ -23,9 +23,9 @@ class SlotContext:                       # somente leitura; arrays NumPy
     eligible_base: Bool[U]               # anexado, não em interrupção de HO
     csi: CsiReport                       # do passo 5 (cqi_wb[U], cqi_sb[U,S], ri[U], pmi, age)
     sinr_est_db: Float[U,B]              # γ_adj por RB (sub-banda expandida + OLLA), do LA
-    mcs_rb: Int[U,B]                     # MCS provisória por RB (max MCS c/ γ_th ≤ γ_adj)
+    mcs_rb: Int[U,B]                     # MCS provisório por RB (max MCS c/ γ_th ≤ γ_adj)
     rate_rb: Float[U,B]                  # bits/RB/slot = bits_per_rb_table[mcs_rb, ri−1]
-    avg_tput: Float[U]                   # R̄_u [bit/slot] (mantido pelo framework, §2.6)
+    avg_tput: Float[U]                   # R̄_u [bit/slot] (mantido pelo arcabouço, §2.6)
     buffer_bytes: Int[U]                 # bytes na fila (inf para full buffer)
     hol_delay_s: Float[U]                # atraso do pacote na cabeça (0 se vazio)
     qos: QosArrays                       # 5qi[U], priority[U], pdb_s[U], per[U], gbr_bps[U], is_gbr[U], is_rt[U]
@@ -111,7 +111,7 @@ de menor `rate_rb` são liberados enquanto TBS(S_u \ {b}) ≥ 8·buffer (passo "
   (`average_on="scheduled"`: TBS transmitido, padrão; `"delivered"`: TBS com ACK, contabilizado no slot do ACK).
   Atualizado para **todos** os UEs da célula, inclusive os não servidos (r=0).
   `t_c` em slots: `tc_slots` (padrão 100) ou `tc_ms` convertido pela numerologia.
-  `R̄_u(0) = avg_init` (padrão 1.0 bit/slot; igual para todos — não altera a ordem relativa inicial
+  `R̄_u(0) = avg_init` (padrão 1,0 bit/slot; igual para todos — não altera a ordem relativa inicial
   além do primeiro r).
 - Janela retangular alternativa (`average="window"`, comprimento `tc_slots`).
 - `t_last_served[U]`, `served_bits_total[U]`, `gbr_credit[U]` (para regras GBR).
@@ -328,14 +328,14 @@ HiGHS (MILP/LP, MIT), SCIP (MILP/MINLP, Apache-2.0 desde a v8.0.3, 04/11/2022 �
 
 ### 7.1 OPT-1: MILP por slot com MCS única por UE (`optim_milp_slot`)
 Conjuntos: U_c (UEs elegíveis), B_c (RBs livres após retx), M (MCS válidas).
-Dados: β_m = bits/RB da MCS m (`bits_per_rb_table`); factibilidade f_{u,b,m} = 1[γ_adj,u,b ≥ γ_th(m)]
-(regra conservadora: a MCS do UE deve ser suportada em **todos** os seus RBs — aproximação "min-ESM");
+Dados: β_m = bits/RB do MCS m (`bits_per_rb_table`); factibilidade f_{u,b,m} = 1[γ_adj,u,b ≥ γ_th(m)]
+(regra conservadora: o MCS do UE deve ser suportado em **todos** os seus RBs — aproximação "min-ESM");
 peso w_u (PF: 1/R̄_u; taxa soma: 1); buffer D_u = 8·Q_u bits.
 Variáveis: x_{u,b}, y_{u,m}, z_{u,b,m} ∈ {0,1}.
 
     max   Σ_u w_u Σ_b Σ_m β_m · z_{u,b,m}
     s.a.  Σ_u x_{u,b} ≤ 1                         ∀b           (ortogonalidade)
-          Σ_m y_{u,m} ≤ 1                          ∀u           (uma MCS por UE)
+          Σ_m y_{u,m} ≤ 1                          ∀u           (um MCS por UE)
           z_{u,b,m} ≤ x_{u,b},  z_{u,b,m} ≤ y_{u,m}, z_{u,b,m} ≥ x_{u,b} + y_{u,m} − 1
           z_{u,b,m} ≤ f_{u,b,m}
           x_{u,b} ≤ Σ_m z_{u,b,m}                 (RB atribuído precisa de MCS feasível)

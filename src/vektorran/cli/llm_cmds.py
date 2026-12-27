@@ -200,7 +200,8 @@ def reward_cmd(
 ) -> None:
     """Design a DRL reward term with an LLM (Eureka-style): short sandboxed trainings, reflection.
 
-    PT-BR: Projeta um termo de recompensa DRL com um LLM (estilo Eureka): treinos curtos no sandbox, reflexão.
+    PT-BR: Projeta um termo de recompensa DRL com um LLM (estilo Eureka): execuções curtas de treinamento no sandbox,
+    reflexão.
     """
     from vektorran.core import registry
 

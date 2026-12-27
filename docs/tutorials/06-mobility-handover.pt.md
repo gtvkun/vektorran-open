@@ -56,8 +56,8 @@ taxas de handover crescem com a velocidade.
 !!! warning "Estatística"
     2 s com 105 UEs dão só cerca de 30 handovers no total. É suficiente para um tutorial, mas não para
     um artigo. Para estudos de MRO, use `--slots 20000` ou mais, várias sementes
-    (`vektor sweep --seeds`) e o leiaute completo de 19 sítios. O cenário de mobilidade é simulado a cerca
-    de 16 slots/s no leiaute de 57 células ([medições de desempenho](../benchmarks.pt.md)).
+    (`vektor sweep --seeds`) e o layout completo de 19 sítios. O cenário de mobilidade é simulado a cerca
+    de 16 slots/s no layout de 57 células ([medições de desempenho](../benchmarks.pt.md)).
 
 ## 3. Suas próprias trajetórias
 

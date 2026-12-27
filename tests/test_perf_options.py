@@ -228,7 +228,7 @@ def test_hold_keeps_serving_link_detailed_across_handover(fading: str, mimo: boo
 def test_hold_with_carrier_aggregation_keeps_large_scale():
     """Hold on a CA scenario: the run works and the wideband SINR (large scale) is unchanged.
 
-    PT-BR: Retenção num cenário com CA: a execução funciona e a SINR wideband (larga escala) não muda.
+    PT-BR: Retenção num cenário com CA: a execução funciona e a SINR de banda larga (larga escala) não muda.
     """
     ref = _kpis("3gpp_uma_ca", 8)
     var = _kpis("3gpp_uma_ca", 8, {HOLD: 4})

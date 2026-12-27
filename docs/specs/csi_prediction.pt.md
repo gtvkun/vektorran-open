@@ -133,7 +133,7 @@ da janela de histórico (atributos reais). Coeficientes complexos não têm a m�
 
 Modelos de sequência univariados aplicados a cada par (UE, coluna de atributo). A entrada são os últimos `window` (L = 8)
 relatórios, como L tokens de 4 valores: [(x_k − x_n)/s, (t_k − t_n)/T, h/T, (x̄ − x_n)/s]. Aqui s é o desvio-padrão dos
-alvos de treino (x_true − x_n), T = P, e x̄ é a média dos `history` (32) reports. A saída é (x̂ − x_n)/s, uma correção
+alvos de treinamento (x_true − x_n), T = P, e x̄ é a média dos `history` (32) relatórios. A saída é (x̂ − x_n)/s, uma correção
 sobre o último relatório. Assim, a rede não precisa conhecer o nível absoluto de SINR e tem acesso à mesma média de janela longa que os
 preditores AR/Wiener.
 

@@ -7,7 +7,7 @@
 
 PT-BR: PPO que escolhe, a cada 10 slots, qual regra clássica escalona a célula 0 de ``drl_small`` (ação
 ``rule_choice``: RR, PF, Max C/I, M-LWDF, regra EXP, regra LOG) — um agente de "seleção de regra" no estilo
-DQN/PPO (Comşa et al., IEEE TNSM 2018). Treino vetorizado com 4 ambientes (``DummyVecEnv`` parecido com
+DQN/PPO (Comşa et al., IEEE TNSM 2018). Treinamento vetorizado com 4 ambientes (``DummyVecEnv`` parecido com
 ``SyncVectorEnv``; use ``--async`` para subprocessos). Uso: ver o comando acima.
 """
 
@@ -48,7 +48,7 @@ def main() -> None:
         VektorRanEnv,
         n_envs=args.n_envs,
         seed=0,  # training seeds 0, 1, 2, ... (evaluation uses 1000+)
-        # PT: sementes de treino 0, 1, 2, ... (a avaliação usa 1000+)
+        # PT: sementes de treinamento 0, 1, 2, ... (a avaliação usa 1000+)
         env_kwargs=ENV_KWARGS,
         vec_env_cls=SubprocVecEnv if args.use_async else DummyVecEnv,
     )

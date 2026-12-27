@@ -87,7 +87,7 @@ TR 38.901 Tab. 7.2-1 (UMi-Street Canyon e UMa), Tab. 7.2-2 (InH), Tab. 7.2-3 (RM
 
 Observações:
 - A Tab. 7.2-2 indica h_UT = 1 m para InH; o modelo de perda de percurso foi derivado supondo a BS a 3 m (nota da Tab. 7.4.2-1).
-  A M.2412-0 Tab. 5a usa 1.5 m para InH (conferido) — expor como parâmetro.
+  A M.2412-0 Tab. 5a usa 1,5 m para InH (conferido) — expor como parâmetro.
 - O cenário RMa vale para fc ≤ 7 GHz (Tab. 7.2-3 e §7.5 passo 1a); a perda de percurso RMa, até 30 GHz (Tab. 7.4.1-1 nota 5).
 - Para RMa, apenas o modelo O2I *low-loss* é aplicável (§7.4.3.1) → `o2i_high_loss_ratio = 0`.
 - Distância interna: RMa `d2d_in_max = 10 m`; UMa/UMi 25 m.

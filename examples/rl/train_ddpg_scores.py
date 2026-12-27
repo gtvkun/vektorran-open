@@ -91,7 +91,7 @@ def main() -> None:
 
     env = Monitor(VektorRanEnv(**ENV_KWARGS))
     # training episodes use seeds 0..999 (disjoint from the evaluation seeds 1000..)
-    # PT: os episódios de treino usam as sementes 0..999 (disjuntas das sementes de avaliação 1000..)
+    # PT: os episódios de treinamento usam as sementes 0..999 (disjuntas das sementes de avaliação 1000..)
     seeds = iter(TRAIN_SEEDS)
     reset = env.reset
     env.reset = lambda **kw: reset(**{**kw, "seed": next(seeds)})  # type: ignore[method-assign]

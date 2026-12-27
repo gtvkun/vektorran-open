@@ -1,7 +1,7 @@
 """Parallel training environments (``vektorran.rl.vec``): seed shards, reproducibility, vector
 vs single env, subprocess workers (``spawn``), worker errors, ``close()``, SB3 backend, CLI.
 
-PT-BR: Ambientes de treino paralelos (``vektorran.rl.vec``): fatias de sementes, reprodutibilidade, vetorial vs
+PT-BR: Ambientes de treinamento paralelos (``vektorran.rl.vec``): fatias de sementes, reprodutibilidade, vetorial vs
 ambiente único, workers em subprocessos (``spawn``), erros de worker, ``close()``, backend SB3, CLI.
 """
 

@@ -100,7 +100,7 @@ def jain_index(x: np.ndarray) -> float:
 class SinrMetric(Component):
     """Mean/median of the wideband SINR and of the effective SINR of scheduled UEs.
 
-    PT-BR: Média/mediana da SINR wideband e da SINR efetiva dos UEs escalonados.
+    PT-BR: Média/mediana da SINR de banda larga e da SINR efetiva dos UEs escalonados.
     """
 
     def reset(self, info: SystemInfo) -> None:

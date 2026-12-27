@@ -2,7 +2,7 @@
 benchmark evaluation harness, training monitor, ``vektor new drl-scheduler`` scaffold.
 
 PT-BR: Kit de desenvolvimento de escalonadores DRL: classes base de extensão, verificações de
-contrato de RL, ferramentas de depuração, harness de avaliação, monitor de treino e o gerador
+contrato de RL, ferramentas de depuração, harness de avaliação, monitor de treinamento e o gerador
 ``vektor new drl-scheduler``.
 """
 
@@ -387,7 +387,7 @@ def test_scaffold_end_to_end(tmp_path):
     curve = (root / "runs" / "ddpg_s0_quick" / "val_curve.csv").read_text().splitlines()
     assert curve[0].startswith("step,") and len(curve) == 3
     assert "already trained" in run("train.py", "--quick")  # resume logic: nothing left to do
-    # parallel training envs (subprocesses, spawn on Windows) / PT: ambientes de treino paralelos
+    # parallel training envs (subprocesses, spawn on Windows) / PT: ambientes de treinamento paralelos
     vec = root / "runs" / "vec"
     assert "2 env(s)" in run("train.py", "--quick", "--n-envs", "2", "--out", str(vec))
     assert len((vec / "val_curve.csv").read_text().splitlines()) == 3

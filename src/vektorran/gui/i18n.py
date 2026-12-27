@@ -335,7 +335,7 @@ EN: dict[str, str] = {
 PT: dict[str, str] = {
     # header and tabs
     # PT: cabeçalho e abas
-    "app.subtitle": "simulador 5G/6G aberto em nível de sistema",
+    "app.subtitle": "simulador 5G/6G de código aberto em nível de sistema",
     "app.workspace": "Área de trabalho: `{path}` (cenários, componentes e resultados)",
     "app.language": "Idioma:",
     "tab.catalog": "Catálogo",
@@ -500,7 +500,7 @@ PT: dict[str, str] = {
     "rl.run": "Execução",
     "rl.live": "Atualização automática ({seconds:.0f} s)",
     "rl.scan": "Procurar",
-    "rl.val_title": "Retorno na validação (recompensa do benchmark)",
+    "rl.val_title": "Retorno na validação (recompensa da avaliação comparativa)",
     "rl.training_step": "passo de treinamento",
     "rl.episode_return": "retorno do episódio",
     "rl.policy": "política",
@@ -513,7 +513,7 @@ PT: dict[str, str] = {
     "rl.value": "valor",
     "rl.model": "Modelo",
     "rl.val_seeds": "Sementes de validação",
-    "rl.evaluate": "Avaliar frente ao PF",
+    "rl.evaluate": "Comparar com o PF",
     "rl.seed": "Semente",
     "rl.inspect": "Inspecionar decisões",
     "rl.slot": "Slot",
@@ -526,7 +526,7 @@ PT: dict[str, str] = {
     "rl.help": "Curvas de aprendizado das execuções de treinamento DRL (`train.py` de um projeto "
     "`vektor new drl-scheduler`). A validação usa a recompensa do benchmark nas sementes de validação; a curva do "
     "PF serve de referência.",
-    "rl.vs_pf_header": "### Política atual frente ao PF (sementes de validação)",
+    "rl.vs_pf_header": "### Política atual versus PF (sementes de validação)",
     "rl.inspection_header": "### Inspeção de decisões",
     "rl.no_runs": "nenhuma execução encontrada em `{root}` (pastas com val_curve.csv / progress.csv / monitor.csv)",
     "rl.last_val": "; última validação no passo {step}: retorno {ret:.3f}; melhor {best:.3f} no passo {best_step}",

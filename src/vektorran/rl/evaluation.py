@@ -15,7 +15,7 @@ PT-BR: Avaliação pareada de uma política contra escalonadores clássicos (``d
 Cada política (a aprendida e cada escalonador de referência) executa um episódio por semente de avaliação; com a
 mesma semente todas veem os mesmos canais e chegadas de tráfego (números aleatórios comuns), então as diferenças
 são comparadas **por semente** (pareadas), com intervalos de confiança bootstrap (10⁴ reamostragens por padrão).
-As sementes de avaliação (padrão 1000–1019) devem ser disjuntas das sementes de treino.
+As sementes de avaliação (padrão 1000–1019) devem ser disjuntas das sementes de treinamento.
 
 ``policy`` pode ser uma especificação de escalonador (``"proportional_fair"``, ``{"name": ..., "params": ...}``), um
 objeto com ``predict(obs, deterministic=True)`` (Stable-Baselines3; ``action_masks=`` é passado quando aceito,

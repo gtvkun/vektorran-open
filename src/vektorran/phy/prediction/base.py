@@ -243,7 +243,7 @@ class CsiPredictorBase(Component):
     def _forecast(self, ue: np.ndarray, t_target: np.ndarray) -> np.ndarray:
         """Subclass hook: forecast [K,F] for UEs with ≥ ``min_history`` reports.
 
-        PT-BR: Hook da subclasse: previsão [K,F] para UEs com ≥ ``min_history`` relatórios.
+        PT-BR: Gancho da subclasse: previsão [K,F] para UEs com ≥ ``min_history`` relatórios.
         """
         return self.last(ue)[0]
 

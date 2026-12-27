@@ -19,9 +19,9 @@ Phases (``--phase``, default ``all``):
 Processes run in parallel (``--jobs``) with ``subprocess`` (no fork: Windows-safe), one CPU
 thread each. Results go to ``benchmarks/drl/results/`` (``--quick``: ``results_quick/``).
 
-PT-BR: Reproduz o benchmark de DRL (``docs/benchmark_drl.md``): treino (com a pequena busca de taxa de aprendizado),
-avaliação nas sementes reservadas e o relatório (tabelas CSV + figuras PNG). Uso: ver os comandos acima (tudo:
-≈ 3–4 h numa CPU de notebook de 4 núcleos; ``--quick``: poucos minutos).
+PT-BR: Reproduz o benchmark de DRL (``docs/benchmark_drl.md``): treinamento (com a pequena busca de taxa de
+aprendizado), avaliação nas sementes reservadas e o relatório (tabelas CSV + figuras PNG). Uso: ver os comandos acima
+(tudo: ≈ 3–4 h numa CPU de notebook de 4 núcleos; ``--quick``: poucos minutos).
 
 Fases (``--phase``, padrão ``all``):
 
@@ -55,8 +55,8 @@ from common import ALGOS, HP_GRID  # noqa: E402
 SEARCH_BENCH = "bench_fullbuffer_7"
 #: (benchmark, algorithm, training steps) of the reference run; SEARCH_BENCH runs are repeated
 #: for every configuration of HP_GRID.
-#: PT-BR: (benchmark, algoritmo, passos de treino) da execução de referência; as execuções de SEARCH_BENCH são repetidas
-#: para cada configuração de HP_GRID.
+#: PT-BR: (benchmark, algoritmo, passos de treinamento) da execução de referência; as execuções de SEARCH_BENCH são
+#: repetidas para cada configuração de HP_GRID.
 RUNS: list[tuple[str, str, int]] = [
     *[(SEARCH_BENCH, a, 25_000) for a in ALGOS],
     *[("bench_qos_mixed", a, 25_000) for a in ALGOS],
@@ -95,7 +95,7 @@ def run_pool(cmds: list[tuple[list[str], Path]], jobs: int) -> None:
             argv, log = pending.pop(0)
             log.parent.mkdir(parents=True, exist_ok=True)
             fh = open(log, "a", encoding="utf-8")  # append: a resumed training continues its log
-            # PT: append: um treino retomado continua seu log
+            # PT: append: um treinamento retomado continua seu log
             proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=HERE)
             running.append((proc, log, time.time(), fh))
             print(f"started {' '.join(argv[2:])}", flush=True)
@@ -176,7 +176,7 @@ def main() -> None:
                 )
             for algo, rel in sel.get(bench, {}).items():
                 # best validation checkpoint (model selection) and last checkpoint (what training ended with)
-                # PT: melhor checkpoint de validação (seleção de modelo) e último checkpoint (com o que o treino
+                # PT: melhor checkpoint de validação (seleção de modelo) e último checkpoint (com o que o treinamento
                 # terminou)
                 for which, name in (("best", algo), ("final", f"{algo}-final")):
                     out = res / "eval" / bench / f"{name}.json"

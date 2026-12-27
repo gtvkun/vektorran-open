@@ -28,7 +28,7 @@ o canal servidor do slot dos UEs escalonados; retorna W [K,B',T,L_max] com colun
 * ``svd`` — conformação de feixe por autovetores: vetores singulares à direita do canal do slot por RB ou da covariância
   wideband (CSIT ideal, limite superior; Telatar 1999).
 * ``dft_grid`` — feixe de rank 1 do tipo analógico: o feixe DFT 2D sobreamostrado de um arranjo de polarização
-  única com a maior potência recebida wideband no canal do slot (busca ideal de feixe).
+  única com a maior potência recebida de banda larga no canal do slot (busca ideal de feixe).
 
 Multiusuário (``phy.mimo.mu_precoder``), ``weights(Heff [G,N,T]) -> [G,T,N]`` sobre canais efetivos empilhados
 (uma linha por fluxo co-escalonado):

@@ -288,7 +288,7 @@ class UplinkPath:
         restarts in the new cell.
 
         PT-BR: Efeitos colaterais do handover no UL (``link: both`` esvazia apenas o HARQ de UL separado; com
-        ``link: ul`` os próprios hooks do motor agem sobre as instâncias compartilhadas). A acumulação de TPC
+        ``link: ul`` os próprios ganchos do motor agem sobre as instâncias compartilhadas). A acumulação de TPC
         recomeça na nova célula.
         """
         reset_cl = getattr(self.pc, "reset_closed_loop", None)

@@ -77,7 +77,7 @@ def overrides(
     ``association``: ``dropped_cell`` (5G-LENA: UE ligado ao setor em que foi distribuído) ou ``max_rsrp``.
     ``o2i``: ``height`` (O2I apenas para UEs acima do térreo, a convenção do 5G-LENA) ou ``indoor_flag`` (todo UE
     sorteado indoor é O2I, a convenção da TR 38.901).
-    ``beamforming``: ``analog_grid`` (gestão de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace
+    ``beamforming``: ``analog_grid`` (gerenciamento de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace
     sobre desvanecimento TDL SISO) ou ``mimo_dft`` (caminho MIMO: 32 portas de polarização única, canal por
     clusters da TR 38.901 §7.5 com a resposta do arranjo em cada raio, melhor feixe DFT sobreamostrado por UE
     escalonado no seu canal real; os interferentes transmitem o feixe do seu próprio UE escalonado) ou ``cellscan``
@@ -345,7 +345,7 @@ def geometry_sinr_db(sim) -> np.ndarray:
     configuration): the single-element gain with ``mimo_dft``, the best-beam gain of every link with
     ``analog_grid``.
 
-    PT-BR: [U] SINR de geometria wideband na célula servidora, toda célula em potência plena, sem desvanecimento
+    PT-BR: [U] SINR de geometria de banda larga na célula servidora, toda célula em potência plena, sem desvanecimento
     rápido. Usa o acoplamento de larga escala da realização (perda de percurso, O2I, sombreamento e o ganho de antena
     da configuração): o ganho de um elemento com ``mimo_dft``, o ganho do melhor feixe de todo enlace com
     ``analog_grid``.

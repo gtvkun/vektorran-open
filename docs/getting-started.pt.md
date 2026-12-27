@@ -120,7 +120,7 @@ mac:
   scheduler:
     name: proportional_fair
     params: {alpha: 1.0, beta: 1.0}
-  tc_slots: 50  # janela EWMA de avg_tput_bps (framework)
+  tc_slots: 50  # janela EWMA de avg_tput_bps (arcabouço)
 ```
 
 Traços de mobilidade: `mobility: {name: trajectory, params: {path: my_trace.csv}}` (colunas

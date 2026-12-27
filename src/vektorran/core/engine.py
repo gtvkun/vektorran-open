@@ -57,7 +57,7 @@ Ordem de um slot (``Simulator.step``), como fixada por ``docs/ARCHITECTURE.md``:
 Os passos 1–5 são :meth:`Simulator.begin_slot`, os passos 7–10 :meth:`Simulator.end_slot`; um agente de RL pode
 decidir no meio (``ctx.action = ...``, ou ``step(action=...)`` / ``step(allocation=...)``). Enlace de descida (DL) por
 padrão; v1.4 ``link: ul | both`` executa o caminho de enlace de subida (UL, PUSCH) :mod:`vektorran.uplink.path` sobre
-o mesmo canal (``docs/specs/uplink.md``): com ``ul`` o contexto/report de todo slot são os de UL, com ``both`` o
+o mesmo canal (``docs/specs/uplink.md``): com ``ul`` o contexto/relatório de todo slot são os de UL, com ``both`` o
 contexto UL é ``Simulator.ul_ctx`` e o relatório UL ``report.extra["ul_report"]``. Um padrão TDD em ``uplink.duplex``
 apaga o enlace que não é dono de um slot. Os passos 8–9 dos dois enlaces são o
 :class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado (v1.6); cada enlace fornece apenas a sua SINR por RB.
@@ -73,7 +73,7 @@ portadoras componentes secundárias são executadas em :mod:`vektorran.ca.path` 
 desvanecimento, CSI, LA, entidade HARQ, escalonador e pipeline de TB próprios sobre o buffer de tráfego
 compartilhado) e o relatório do slot é o agregado.
 
-Hooks das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
+Ganchos das interfaces v1.1: palavras-chave opcionais (``pathloss.compute(ue_idx=, cell_site=)``,
 ``csi.measure(rng=)``, ``harq.register_tx(modcod=)``, ``traffic.delivered(tx_slot=)``) são passadas apenas a
 componentes cuja assinatura as aceita; ``link_adaptation.reset_offset(ue)`` é chamado para UEs que mudam de
 célula servidora; um :class:`FadingOutput` esparso é consumido sem um array denso [C,U,B] (:class:`RxPower`).
@@ -498,7 +498,7 @@ class Simulator:
                 self.scheduler, self.traffic, self.harq = self.ul.scheduler, self.ul.traffic, self.ul.harq
                 self.la, self.link, self.csi = self.ul.la, self.ul.link, self.ul.csi
         # optional mobility hook: initial positions (e.g. trajectories), after reset
-        # PT: hook opcional de mobilidade: posições iniciais (p.ex. trajetórias), após o reset
+        # PT: gancho opcional de mobilidade: posições iniciais (p.ex. trajetórias), após o reset
         init_pos = getattr(self.mobility, "init_position", None)
         if init_pos is not None:
             ue_pos = np.array(init_pos(ue_pos, self.rng["mobility"]), dtype=float)
@@ -636,7 +636,7 @@ class Simulator:
         """Recompute the [C,U] large-scale columns of ``ue_idx`` (``None`` = all UEs).
         Hook for partial/periodic refresh policies (see :class:`LargeScalePolicy`).
 
-        PT-BR: Recalcula as colunas [C,U] de larga escala de ``ue_idx`` (``None`` = todos os UEs). Hook para políticas
+        PT-BR: Recalcula as colunas [C,U] de larga escala de ``ue_idx`` (``None`` = todos os UEs). Gancho para políticas
         de atualização parcial/periódica (ver :class:`LargeScalePolicy`).
         """
         cells, ues, info, lay, L = self.cells, self.ues, self.info, self.layout, self.links
@@ -761,7 +761,7 @@ class Simulator:
     def sinr_wb_matrix_db(self) -> np.ndarray:
         """[C,U] full-load wideband SINR if each cell were serving.
 
-        PT-BR: [C,U] SINR wideband a plena carga se cada célula fosse a servidora.
+        PT-BR: [C,U] SINR de banda larga a plena carga se cada célula fosse a servidora.
         """
         rx = self.links.rx_rb_mw
         ri = rx if self.bm is None else self.bm.interference_rx(rx)  # BM: expected beams / PT: GF: feixes esperados
@@ -798,7 +798,7 @@ class Simulator:
 
         PT-BR: Efeitos colaterais do handover (rrm.md §7): HARQ da célula de origem esvaziado conforme
         ``rrm.harq_on_ho`` (carga útil reenfileirada — à la PDCP — ou perdido) e CSI inválida até o próximo relatório.
-        Hooks opcionais dos componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
+        Ganchos opcionais dos componentes ``harq.flush(ue)`` / ``csi.invalidate(ue)``.
         """
         flush_on_handover(self.harq, self.traffic, ue, self.config.rrm.harq_on_ho, self.slot)
         if self._csi_invalidate is not None:
@@ -885,7 +885,7 @@ class Simulator:
         # PT: 4. tráfego
         self.traffic.arrive(slot, self.t_s, T, self.rng["traffic"])
         elig = self.eligible_base
-        if self.bm is not None:  # beam management: beams of the slot / PT: gestão de feixes: feixes do slot
+        if self.bm is not None:  # beam management: beams of the slot / PT: gerenciamento de feixes: feixes do slot
             self._rxp = self.bm.begin_slot(slot, self._rxp, fo, elig)
             elig = self.bm.eligible(elig)
 
@@ -996,7 +996,7 @@ class Simulator:
         # PT: 7. SINR por RB com a interferência das alocações reais
         mask = alloc.ue_rb_mask(serv)  # [U,B]
         active = alloc.cell_active()
-        if self.bm is not None:  # beam management: RB -> beam / PT: gestão de feixes: RB -> feixe
+        if self.bm is not None:  # beam management: RB -> beam / PT: gerenciamento de feixes: RB -> feixe
             self.bm.on_allocation(alloc)
         if self._mimo is None:
             sinr_rb = self._sinr_rb(active)
@@ -1051,7 +1051,7 @@ class Simulator:
             report = self.ca.end(slot, ctx, report, cc_allocs, dl_on)
         if self.ul is not None:  # link: both
             report.extra["ul_report"] = self.ul.end(ul_allocation)
-        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+        if self.bm is not None:  # beam management KPIs / PT: KPIs do gerenciamento de feixes
             self.bm.end_slot(report)
         return self._finish(report)
 
@@ -1139,7 +1139,7 @@ class Simulator:
         out: dict[str, float] = {"n_slots": float(self.slot)}
         for m in self.metrics:
             out.update(m.summary())
-        if self.bm is not None:  # beam management KPIs / PT: KPIs da gestão de feixes
+        if self.bm is not None:  # beam management KPIs / PT: KPIs do gerenciamento de feixes
             out.update(self.bm.summary())
         return out
 

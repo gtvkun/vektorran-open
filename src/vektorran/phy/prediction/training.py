@@ -11,7 +11,7 @@
   exported to ``<out>.onnx`` + ``<out>.json`` (ONNX Runtime) and GRUs also to ``<out>.npz``
   (NumPy inference, used by ``csi_predictor/nn``).
 
-PT-BR: Treino de preditores de CSI a partir de conjuntos de dados ``vektorran-csi-v1`` (``csi_prediction.md`` §6).
+PT-BR: Treinamento de preditores de CSI a partir de conjuntos de dados ``vektorran-csi-v1`` (``csi_prediction.md`` §6).
 
 * :func:`build_pairs` — pares (histórico envelhecido → relatório fresco): os relatórios são reproduzidos na ordem de
   entrega por um buffer de histórico simples e, depois de cada entrega, a janela dos últimos ``window`` relatórios de

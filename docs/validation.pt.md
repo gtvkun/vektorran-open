@@ -51,7 +51,7 @@ Configuração comum: 2 GHz, 5 MHz (25 PRB, 15 kHz), BS 43 dBm (S1: 0 dBm), figu
 9 dB, CSI a cada slot com atraso de 1 slot, buffer cheio, constante de tempo do PF 100 slots,
 5 slots de aquecimento, sem perda de acoplamento mínima.
 
-| cenário | leiaute | canal | escalonadores | verificações |
+| cenário | layout | canal | escalonadores | verificações |
 |---|---|---|---|---|
 | S1 `s1_awgn_single_cell` | 1 BS omni, 24 UEs de 40 m a 6 km em linha | espaço livre, AWGN | RR | SNR por UE; eficiência espectral vs SNR (abstração de enlace + cadeia CQI/MCS/TBS) |
 | S2 `s2_hex21_geometry` | 7 sítios × 3 setores (ISD 500 m) em um toro de 1 km × 1 km, 210 UEs | espaço livre, AWGN, diagrama de 3 setores (15 dBi, 65°, 20 dB) | — | ganho de acoplamento por enlace, wrap-around, associação, SINR de banda larga |
@@ -129,7 +129,7 @@ transmissão 0,12 (alvo do OLLA 0,10) contra 0,07.
   de MCS do NR em SNR baixa; RR como TDMA contra divisão de RBs por slot.
 * **Diferenças atribuíveis à referência:** as caudas da SINR de geometria dela são mais largas
   (p95 17,9 vs 15,6 dB); compatível com um estado LOS sorteado por enlace de setor, e não uma
-  vez por par sítio–UE como prescrevem a TR 38.901 (e o VektorRAN). O leiaute dela produz empates
+  vez por par sítio–UE como prescrevem a TR 38.901 (e o VektorRAN). O layout dela produz empates
   exatos entre células igualmente fortes para alguns UEs (tratados como "equivalentes" acima).
 * **Diferença real de comportamento (não é bug):** sem OLLA, a BLER do VektorRAN é 2–6× maior a
   30 km/h com CQI de 1 slot de idade (PF 0,18, Max C/I 0,30). Diagnóstico (reexecução com a
@@ -142,7 +142,7 @@ transmissão 0,12 (alvo do OLLA 0,10) contra 0,07.
   27 % menor em S3 pelo mesmo motivo (UEs de borda atingidos pela BLER de CSI envelhecida).
 * **Bugs encontrados no VektorRAN:** nenhum no código de modelo. Uma funcionalidade foi
   acrescentada para viabilizar a comparação: `deployment/explicit` agora aceita `wrap_offsets_m`
-  (imagens de wrap-around para leiautes dados pelo usuário; testado em `tests/validation`).
+  (imagens de wrap-around para layouts dados pelo usuário; testado em `tests/validation`).
 
 ## 2. Calibração completa (TR 38.901 §7.8.2)
 
@@ -151,11 +151,11 @@ transmissão 0,12 (alvo do OLLA 0,10) contra 0,07.
 de LSPs correlacionados):
 
 * **UMa e UMi, todas as frequências:** passam o ganho de acoplamento, a SIR de banda larga, ASD,
-  ZSD e as três métricas de valores singulares (σ2 falha no KS por ≤ 0,010 a 6 GHz e em UMi 70 GHz,
+  ZSD e as três métricas de valores singulares (σ2 fica fora do limiar do teste KS por ≤ 0,010 a 6 GHz e em UMi 70 GHz,
   percentis dentro da tolerância); o DS falha no KS, ASA e ZSA falham. A causa está explicada
   (§2.1): a referência de 2016 usou os parâmetros O2I da TR 38.900 V14.0.0 e um SF do ganho de
   acoplamento independente de DS/AS. Com essa configuração (`--variant 2016_sf_indep`) DS, ASA e
-  ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz falha no KS por 0,002).
+  ZSA também passam, exceto a cauda inferior do ZSA em UMi (KS 0,053–0,062, enlaces LOS, §2.1 item 8; a SIR de UMa 70 GHz fica fora do limiar do teste KS por 0,002).
   As falhas do ZSA de UMi ficam em 0,91–1,15 desvio-padrão entre empresas (dentro da dispersão da
   referência a 6/70 GHz, marginais a 30/60 GHz, §2.1 item 11). A falha da SIR dá 3,73 desvios-padrão
   por essa medida, mas as empresas concordam tanto (KS de uma empresa 0,014) que a medida não tem
@@ -364,7 +364,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    −21,6 dB (β = 90°) contra −19,0 dB na referência; σ1/σ2 36,5 → 32,7 dB (referência 28,9), isto
    é, melhor com 90°. UMa/UMi configuração 2 a 6 GHz: mediana de σ2 a −0,2 dB da referência com
    β = 0 e +0,9 dB com β = 90° (σ1/σ2 +0,5 / −0,6 dB), isto é, σ2 melhor com 0 (os dois passam na
-   regra dos percentis; com β = 90° σ2 falha no KS por ≤ 0,010). O script usa a leitura literal
+   regra dos percentis; com β = 90° σ2 fica fora do limiar do teste KS por ≤ 0,010). O script usa a leitura literal
    (`--ue-beta`, padrão 90; `--ue-beta 0` reproduz as execuções anteriores); todas as campanhas
    foram refeitas. Só o script de calibração aplica isso: o `fading/stochastic_38901` do motor
    mantém a orientação do UE com β = γ = 0 (só azimute, `ray_base.py`), então as simulações
@@ -402,7 +402,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
    * distâncias de correlação de ZSA/ZSD 3 m (V17: 4 m). A V14.0.0 define a coluna InH para
      fc > 6 GHz; o piso fc < 6 GHz → 6 GHz é a convenção da V17, reusada. Iguais: perda de percurso e σ_SF
      (Tab. 7.4.1-1), probabilidade de LOS (Tab. 7.4.2-1), offset de ZOD 0, as tabelas C_φ/C_θ, o
-     leiaute da Tab. 7.2-2 e os ajustes InH das Tab. 7.8-1/7.8-2.
+     layout da Tab. 7.2-2 e os ajustes InH das Tab. 7.8-1/7.8-2.
 
    Implementado como parte de `table_version: "2016"` (só para calibração; padrão `"v17"` e
    goldens inalterados; testes em `tests/validation/test_table_versions.py`). **Resultado: a
@@ -458,7 +458,7 @@ V14.0.0 e V14.2.0 (`Specs/archive/38_series/38.900/`), TR 38.901 V16.0.0 e TR 25
       diferem em 3,3–4,3 dB na mediana (6 GHz mín–máx −24,0 … −10,3 dB). As duas leituras de
       Ω_UT,β (item 6) ficam dentro dessa faixa e cercam a média: σ2 mediano −14,7 dB (β = 90°) /
       −22,2 dB (β = 0°) a 6 GHz, referência −19,0 dB; −16,8 / −23,3 dB a 60 GHz, referência
-      −22,3 dB (`--ue-beta 0`, 10 realizações: a 60 GHz passam então σ1 e σ2 e σ1/σ2 falha no KS por 0,052;
+      −22,3 dB (`--ue-beta 0`, 10 realizações: a 60 GHz passam então σ1 e σ2 e σ1/σ2 fica fora do limiar do teste KS por 0,052;
       a 6 GHz KS de σ2 0,173 → 0,115, σ1/σ2 0,121 → 0,141). A média das empresas fica entre as duas
       leituras, como esperado se ambas foram usadas: **coerente com a dispersão da referência mais
       a ambiguidade de Ω_UT,β, não provado**; a leitura literal continua o padrão.
@@ -560,7 +560,7 @@ wrap-around.
 
 1. **§7.8.2** (§2.1): DS/ASA/ZSA de UMa/UMi explicados pelo conjunto de parâmetros de 2016 (O2I)
    e pelo acoplamento do SF; com `--variant 2016_sf_indep` só o ZSA em UMi (cauda inferior LOS)
-   falha no KS por ≤ 0,012, i.e. 0,91–1,15 desvio-padrão entre empresas (§2.1 item 11: dentro da
+   fica fora do limiar do teste KS por ≤ 0,012, i.e. 0,91–1,15 desvio-padrão entre empresas (§2.1 item 11: dentro da
    dispersão da referência a 6/70 GHz, marginal a 30/60 GHz). InH: DS/ASD/ASA/ZSD explicados pela
    coluna InH-Office da TR 38.900 V14.0.0 (§2.1 item 7); as falhas de KS do DS a 60 GHz, do ZSD a
    60/70 GHz (1,07–1,66) e de σ2, σ1/σ2 na configuração 2 (1,05–1,84; ambiguidade de Ω_UT,β) são

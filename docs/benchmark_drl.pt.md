@@ -13,7 +13,7 @@ intervalos de confiança pareados de 95 %. Tudo é reproduzido por um script:
 
 ```bash
 pip install "vektorran[rl]" matplotlib
-python benchmarks/drl/run_all.py            # treino + avaliação + relatório (só CPU, ver "Custo")
+python benchmarks/drl/run_all.py            # treinamento + avaliação + relatório (só CPU, ver "Custo")
 python benchmarks/drl/run_all.py --quick    # execução rápida usada pelos testes (minutos)
 python benchmarks/drl/run_all.py --phase report   # refaz tabelas e figuras a partir de results/
 ```
@@ -310,7 +310,7 @@ reproduzidos por `run_all.py`.
 python benchmarks/drl/sweep_weights.py --bench bench_fullbuffer_7_v2   # calibração do peso
 python benchmarks/drl/run_v2.py --phase baselines --jobs 3             # referências (retomável)
 python benchmarks/drl/run_v2.py --phase report                         # tabelas + figuras
-python benchmarks/drl/run_v2.py --phase demo                           # demo curta de treino
+python benchmarks/drl/run_v2.py --phase demo                           # demonstração curta de treinamento
 ```
 
 A fase `demo` treina o TD3 (ator compartilhado por UE) por 3000 passos e o avalia em 5

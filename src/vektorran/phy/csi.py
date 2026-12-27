@@ -73,8 +73,8 @@ class IdealCsi(Component):
         non-DL slot moves to the next DL slot), usable from the first UL slot ``≥ t + delay``.
         FDD, ``None`` and ``link = "ul"`` (SRS, measured by the gNB) keep the plain timing.
 
-        PT-BR: Hook de TDD (``csi_harq_la.md`` §4.3): medições de DL apenas em slots DL (uma ocasião num slot sem DL vai
-        para o próximo slot DL), usáveis a partir do primeiro slot UL ``≥ t + atraso``. FDD, ``None`` e
+        PT-BR: Gancho de TDD (``csi_harq_la.md`` §4.3): medições de DL apenas em slots DL (uma ocasião num slot sem DL
+        vai para o próximo slot DL), usáveis a partir do primeiro slot UL ``≥ t + atraso``. FDD, ``None`` e
         ``link = "ul"`` (SRS, medido pelo gNB) mantêm a temporização simples.
         """
         from vektorran.uplink.duplex import SlotTiming
@@ -99,7 +99,7 @@ class IdealCsi(Component):
         """Handover hook: reports of ``ue`` measured up to now are discarded (valid=False until a
         later measurement is usable).
 
-        PT-BR: Hook de handover: os relatórios de ``ue`` medidos até agora são descartados (valid=False até que uma
+        PT-BR: Gancho de handover: os relatórios de ``ue`` medidos até agora são descartados (valid=False até que uma
         medição posterior possa ser usada).
         """
         ue = np.asarray(ue, dtype=np.int64)

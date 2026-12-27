@@ -12,7 +12,7 @@ propagação, chaves por UE para as partes aleatórias de larga escala, célula 
 no `LinkState`, uma ação de RL de primeira classe, extras opcionais, palavras-chave de
 HARQ/tráfego, grupos de QoS e um `FadingOutput` esparso.
 A v1.2 (aditiva, veja [Mudanças na v1.2](#mudancas-na-v12)) acrescenta o caminho MIMO:
-`fading.matrix` (`ChannelMatrix` H[K,R,T,B]), o leiaute de portas da BS `SystemInfo.ports`,
+`fading.matrix` (`ChannelMatrix` H[K,R,T,B]), o layout de portas da BS `SystemInfo.ports`,
 canais branqueados para a CSI, convenções de pré-codificador/receptor e `rb_users` do MU-MIMO.
 A v1.3 (aditiva, veja [Mudanças na v1.3](#mudancas-na-v13)) define os tipos de RL
 `observation`, `action`, `reward` (pacote `vektorran.rl`), a seção `rl:` do cenário e o
@@ -35,7 +35,7 @@ A v1.8 (aditiva, veja [Mudanças na v1.8](#mudancas-na-v18)) acrescenta as super
 reconfiguráveis: o kind `ris_control` e a seção opcional de cenário `ris:` (spec [ris](specs/ris.pt.md)).
 A v1.9 (aditiva, veja [Mudanças na v1.9](#mudancas-na-v19)) acrescenta a agregação de portadoras
 (`SlotContext.ca`, seção `carriers:`), o fatiamento de rede (kind `slice_allocator`, seção `slicing:`,
-`MetricScheduler.rb_allowed`) e a gerenciamento de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
+`MetricScheduler.rb_allowed`) e o gerenciamento de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
 [carrier_aggregation](specs/carrier_aggregation.pt.md), [slicing](specs/slicing.pt.md),
 [beam_management](specs/beam_management.pt.md)).
 
@@ -212,7 +212,7 @@ mudou.
 
 | Área | Acréscimo |
 |---|---|
-| Configuração | `phy.mimo`: `mode` (`auto`/`siso`/`mimo`; auto = MIMO quando `phy.max_layers>1` ou `carrier.n_tx>1` ou `carrier.n_rx>1`), `receiver` (`mmse` padrão, `zf`, `mrc`), `n1, n2, o1, o2` (leiaute de portas; `None` = primeira linha da TS 38.214 Tab. 5.2.2.2.1-2 para `n_tx`), `mu_precoder` (`rzf`), parâmetros da aproximação (`top_k_cells`, `tx_corr`, `rx_corr`, `coherence_rb`, `update_slots`). `phy.precoder` tem padrão `type1` no caminho MIMO. |
+| Configuração | `phy.mimo`: `mode` (`auto`/`siso`/`mimo`; auto = MIMO quando `phy.max_layers>1` ou `carrier.n_tx>1` ou `carrier.n_rx>1`), `receiver` (`mmse` padrão, `zf`, `mrc`), `n1, n2, o1, o2` (layout de portas; `None` = primeira linha da TS 38.214 Tab. 5.2.2.2.1-2 para `n_tx`), `mu_precoder` (`rzf`), parâmetros da aproximação (`top_k_cells`, `tx_corr`, `rx_corr`, `coherence_rb`, `update_slots`). `phy.precoder` tem padrão `type1` no caminho MIMO. |
 | `SystemInfo` | `ports: PortLayout` (None para 1 porta), `receiver`, `mimo`. |
 | `fading.matrix` | `matrix(links, t_s, rng) -> ChannelMatrix(cells[K], ues[K], H[K,R,T,B'], gain=None, background=1)`. Mesma semântica de seleção/tempo/rng que `channel` (enlaces detalhados esparsos, incluindo todo enlace servidor; os demais espacialmente brancos com ganho de potência `background`). R = `info.n_rx`, T = `info.n_tx`, ordem de portas do `PortLayout`, `E‖H_b‖²_F = R·T`, sem perda de percurso/sombreamento/ganho de antena (o motor aplica `links.rx_rb_mw`, cujo `antenna_gain_db` é o ganho de **uma porta**). Chamado *em vez de* `channel` no caminho MIMO. Sem ele, o motor usa `SpatialFallback`: ganhos por RB de `channel` (potência equivalente SISO, mantida exatamente) × uma assinatura espacial com correlação de Kronecker (correlação exponencial `tx_corr`/`rx_corr`, fase DFT a partir dos ângulos do enlace, portas com polarização cruzada não correlacionadas, evolução temporal AR(1) de Jakes, interpolação linear sobre `coherence_rb`). |
 | Entrada da CSI | `SinrMeasurement.h_white [U,B,R,T]`: canal servidor branqueado pelo ruído + interferência medidos (espacialmente branco, slot anterior ou carga plena); `sinr_rb_lin = ‖h_white‖²_F / T`. |
@@ -333,5 +333,5 @@ entre si (rejeitado na validação).
 | Kinds | `beam_scheduler` (`BeamScheduler`: `select(slot, view, rng)`; contratos `beam_scheduler_shapes`, `_deterministic`, `_serves_demand`, recomendados `_idle_without_demand`, `_no_starvation`). `slice_allocator` (`SliceAllocator`: `budgets(slot, state, rng)`; contratos `slice_budget_valid`, `slice_budget_deterministic`). |
 | MAC | `MetricScheduler.rb_allowed` (`[C,B]` bool ou `None`) restringe `_assign_new` e o escalonador MILP a um conjunto de PRBs. Novo escalonador `sliced` (dois níveis). |
 | Motor | `Simulator.ca` (`CarrierAggregationPath`: `contexts()`, `set_allocation(k, alloc)`, `clear_allocation(k)`, `configured`, `infos()`); `Simulator.bm` (`BeamPath` ou `None`); `Simulator.reset` envolve o `mac.scheduler` em `scheduler/sliced` quando `slicing:` está definida. Novos streams de RNG `slicing` e `beam`. |
-| Report | Com CA: chaves por CC `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; os campos aditivos são agregados sobre as CCs; o conjunto de dados de resultados pode ter uma dimensão `cc`. Com fatiamento: `extra["slicing"]` (`SliceSlotStats`). Com gerenciamento de feixes: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` e KPIs de feixe em `Simulator.summary()`. |
+| Relatório | Com CA: chaves por CC `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; os campos aditivos são agregados sobre as CCs; o conjunto de dados de resultados pode ter uma dimensão `cc`. Com fatiamento: `extra["slicing"]` (`SliceSlotStats`). Com gerenciamento de feixes: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` e KPIs de feixe em `Simulator.summary()`. |
 | RL | Ações `slice_shares` e `beam_select`, observações `slice_features` e `beam_features`, recompensa `slice_sla`; o núcleo de RL rejeita uma ação de escalonamento sem `slice_aware = True` em um cenário com fatiamento. |

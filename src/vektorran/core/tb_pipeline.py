@@ -16,7 +16,7 @@ Um slot de qualquer enlace, depois que a SINR por RB (por camada) da alocação 
 → ``traffic.pull`` → ``harq.register_tx`` → ``link_abstraction.effective_sinr`` → ``harq.combine`` →
 ``link_abstraction.bler`` → ``decode`` (ACK/NACK) → ``harq.feedback`` → tráfego entregue/perdido/reenfileirado →
 ``link_adaptation.update`` (OLLA). A física específica do enlace (como a SINR é calculada, controle de potência de
-UL, concessões de BSR, TPC) fica nos caminhos e entra por dois hooks: ``on_new`` (antes de a carga útil ser puxada) e
+UL, concessões de BSR, TPC) fica nos caminhos e entra por dois ganchos: ``on_new`` (antes de a carga útil ser puxada) e
 ``on_effective`` (entre a SINR efetiva e a combinação HARQ). Os auxiliares abaixo (vazão EWMA, campos do relatório,
 retransmissões pendentes, esvaziamento no handover) são as outras peças que os dois enlaces compartilham.
 """
@@ -250,7 +250,7 @@ def flush_on_handover(harq: Any, traffic: Any, ue: np.ndarray, mode: str, slot: 
     the flushed payload (PDCP-like), otherwise it is lost. Uses the optional ``harq.flush(ue)`` hook.
 
     PT-BR: HARQ da célula de origem no handover (``rrm.harq_on_ho``): ``keep`` não faz nada, ``drop`` reenfileira
-    a carga útil esvaziada (à la PDCP), senão ele é perdido. Usa o hook opcional ``harq.flush(ue)``.
+    a carga útil esvaziada (à la PDCP), senão ele é perdido. Usa o gancho opcional ``harq.flush(ue)``.
     """
     flush = getattr(harq, "flush", None)
     if mode == "keep" or flush is None:

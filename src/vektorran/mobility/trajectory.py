@@ -36,7 +36,7 @@ ver o exemplo acima.
   recomeça (``"loop"``, período = último − primeiro instante).
 * O movimento é horizontal (TR 38.901 Tab. 7.2-1): ``z_m`` é ignorado a menos que ``use_z=true``.
 
-Posições iniciais: o motor posiciona os UEs com o componente ``deployment`` e depois chama o hook opcional de
+Posições iniciais: o motor posiciona os UEs com o componente ``deployment`` e depois chama o gancho opcional de
 mobilidade ``init_position`` (interfaces v1.2) antes do primeiro cálculo de larga escala. Com
 ``initial="trajectory"`` (padrão) ele move cada UE rastreado para a posição da trajetória em ``t = 0``
 (instante do traço ``time_offset_s``), de modo que a realização, a associação e a larga escala já começam no traço;

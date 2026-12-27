@@ -503,7 +503,7 @@ class NrHarq(Component):
         feedback or a retransmission). Returns ``(ue, tb_id, payload_bits)`` [K] of the discarded TBs
         (the engine requeues or loses them).
 
-        PT-BR: Hook de handover (rrm.md §7): descarta todo processo de ``ue`` que guarda um TB (esperando feedback ou
+        PT-BR: Gancho de handover (rrm.md §7): descarta todo processo de ``ue`` que guarda um TB (esperando feedback ou
         retransmissão). Retorna ``(ue, tb_id, payload_bits)`` [K] dos TBs descartados (o motor os reenfileira ou os
         perde).
         """

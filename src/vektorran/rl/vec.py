@@ -49,13 +49,13 @@ IPC: gymnasium's ``AsyncVectorEnv`` passes ``Box``/``Dict`` observations through
 environment are a few kB and a step costs milliseconds, so the transport is not the bottleneck
 (``docs/tutorials/10-drl-from-scratch.md``, scaling table).
 
-PT-BR: Ambientes de escalonamento paralelos (vetorizados) para treino de DRL (``docs/specs/rl.md`` §2). Exemplo:
+PT-BR: Ambientes de escalonamento paralelos (vetorizados) para treinamento de DRL (``docs/specs/rl.md`` §2). Exemplo:
 ver acima.
 
 Cada subambiente é um ``VektorRanEnv`` envolvido por :class:`EpisodeSeeds` e :class:`GuardEnv`, construído no seu
 worker por uma :class:`EnvFactory` serializável (sem lambdas: funciona com ``spawn``, ``forkserver`` e ``fork``).
 
-Sementes (reprodutíveis, distintas): o conjunto de sementes de treino (padrão ``0..999``, disjunto das sementes de
+Sementes (reprodutíveis, distintas): o conjunto de sementes de treinamento (padrão ``0..999``, disjunto das sementes de
 avaliação ``1000+``) é embaralhado por um gerador de ``SeedSequence(seed).spawn`` (filho 0) e distribuído em
 rodízio em ``n_envs`` fatias disjuntas; o ambiente ``i`` percorre a sua própria fatia (uma semente de simulador
 por episódio), de modo que dois ambientes nunca simulam a mesma realização de canal num ciclo. Seus espaços de
@@ -123,7 +123,7 @@ __all__ = [
     "seed_shards",
 ]
 
-#: default training seed pool (evaluation uses 1000+) / PT: conjunto padrão de sementes de treino
+#: default training seed pool (evaluation uses 1000+) / PT: conjunto padrão de sementes de treinamento
 TRAIN_SEEDS = range(0, 1000)
 #: first evaluation seed of the project's convention / PT: primeira semente de avaliação da convenção do projeto
 EVAL_SEED_START = 1000
@@ -471,7 +471,7 @@ def make_vec_env(
     plataforma; com spawn chame sob ``if __name__ == "__main__":``); ``overrides`` / ``**env_kwargs``: sobrescritas
     do cenário e argumentos do ``VektorRanEnv``; ``seeds``, ``shuffle``, ``seed_pool``, ``start`` (contador(es) de
     episódios, para retomar), ``honor_reset_seed``: sementes dos episódios; ``monitor``: SB3 — caminho
-    ``monitor.csv`` (``VecMonitor``, lido pelo monitor de treino da GUI; ``monitor_append`` preserva um arquivo
+    ``monitor.csv`` (``VecMonitor``, lido pelo monitor de treinamento da GUI; ``monitor_append`` preserva um arquivo
     existente) ou ``True`` (sem arquivo); gymnasium — ``True`` acrescenta ``RecordEpisodeStatistics``;
     ``wrappers``: chamáveis ``env -> env`` aplicados em cada worker (serializáveis com ``cloudpickle``);
     ``worker_threads``: threads de BLAS por worker (``None`` = não mexe); ``shared_memory``: transporte das

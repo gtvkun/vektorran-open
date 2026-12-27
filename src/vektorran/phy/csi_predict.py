@@ -193,7 +193,7 @@ class PredictiveCsi(Component):
     def set_duplex(self, duplex: Any, link: str = "dl") -> None:
         """TDD hook, forwarded to the base CSI model (``csi_harq_la.md`` §4.3).
 
-        PT-BR: Hook de TDD, repassado ao modelo de CSI base (``csi_harq_la.md`` §4.3).
+        PT-BR: Gancho de TDD, repassado ao modelo de CSI base (``csi_harq_la.md`` §4.3).
         """
         fn = getattr(self.base, "set_duplex", None)
         if callable(fn):
@@ -388,7 +388,7 @@ class PredictiveCsi(Component):
 
         PT-BR: Estatísticas de erro de predição (``track_truth``), relatório envelhecido (``*_rep``) vs previsão
         (``*_pred``): por campo ``nmse_*`` = Σ(x̂−x)² / Σ(x − x̄_u)² (x̄_u = média por UE do relatório fresco),
-        ``nmse_db_*``, ``rmse_*``, ``bias_*``; taxas de acerto exato e de superestimação do CQI wideband
+        ``nmse_db_*``, ``rmse_*``, ``bias_*``; taxas de acerto exato e de superestimação do CQI de banda larga
         ``cqi_acc_*`` / ``cqi_over_*``.
         """
         st = self._stats

@@ -10,7 +10,7 @@ episodes), ``agent.json`` (algorithm, benchmark, env.yaml) and the models.
 * :func:`inspect_decisions` — per-slot allocation of the agent cell (RB → UE), the agent's
   action per UE and the PF metric, for a loaded model on a chosen seed.
 
-PT-BR: Lê execuções de treino e inspeciona as decisões de uma política (lógica por trás da aba
+PT-BR: Lê execuções de treinamento e inspeciona as decisões de uma política (lógica por trás da aba
 "Training monitor" da GUI). Uma *pasta de execução* é o que o ``train.py`` de um projeto
 ``vektor new drl-scheduler`` (ou ``benchmarks/drl/train.py``) grava: ``val_curve.csv``,
 ``progress.csv``, ``monitor.csv``, ``agent.json`` e os modelos. :func:`find_runs` /
@@ -77,7 +77,7 @@ def read_run(run: str | Path) -> dict[str, Any]:
     (training episode return vs cumulative steps) and ``meta`` (agent.json / run.json).
 
     PT-BR: Curvas de uma execução: ``val`` (validação), ``progress`` (partes concatenadas),
-    ``episodes`` (retorno dos episódios de treino vs passos acumulados) e ``meta``.
+    ``episodes`` (retorno dos episódios de treinamento vs passos acumulados) e ``meta``.
     """
     run = Path(run)
     val = read_csv(run / "val_curve.csv")
