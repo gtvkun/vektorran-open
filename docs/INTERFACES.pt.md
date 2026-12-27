@@ -144,6 +144,7 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 | `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radianos; `None` = mantém | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
 | `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | índices de feixe, `K` = cadeias de RF, `-1` = sem uso | [beam_management](specs/beam_management.md) | `round_robin`, `max_weight`, `external` |
 | `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | PRBs inteiros `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
+| `xapp` | `start(node: E2NodeInfo) -> [KpmSubscription]`, `on_indication(report)`, `control() -> [RcControl]` | os controles passam em `RcControl.check` no nó; períodos de relatório entre 10 ms e 1 s | [oran](specs/oran.pt.md) | `slice_delay_balancer`, `pf_fairness_tuner` |
 
 ### `MetricScheduler` (base da maioria dos escalonadores)
 

@@ -141,6 +141,7 @@ and `LargeScalePolicy.due()` are the hooks.
 | `ris_control` | `configure(slot, view: RisView, rng) -> list[[N_p] \| [U,N_p]] \| None` (v1.8) | radians; `None` = keep | [ris](specs/ris.md) | `random`, `aligned`, `codebook`, `external` |
 | `beam_scheduler` | `select(slot, view: BeamView, rng) -> [C,K]` (v1.9) | beam indices, `K` = RF chains, `-1` = unused | [beam_management](specs/beam_management.md) | `round_robin`, `max_weight`, `external` |
 | `slice_allocator` | `budgets(slot, state: SliceState, rng) -> SliceBudget` (v1.9) | integer PRBs `quota`, `cap`, `dedicated` [C,S], `0 ≤ dedicated ≤ quota ≤ cap ≤ n_rb`, `Σ quota ≤ n_rb` | [slicing](specs/slicing.md) | `static`, `rrm_policy`, `sla_dynamic`, `external` |
+| `xapp` | `start(node: E2NodeInfo) -> [KpmSubscription]`, `on_indication(report)`, `control() -> [RcControl]` | controls pass `RcControl.check` on the node; report periods within 10 ms to 1 s | [oran](specs/oran.md) | `slice_delay_balancer`, `pf_fairness_tuner` |
 
 ### `MetricScheduler` (base of most schedulers)
 
