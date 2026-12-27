@@ -96,6 +96,42 @@ def test_run_compare_results_views(vapp):
     assert "round_robin" in vapp._cmp_csv().getvalue()
 
 
+def test_run_tab_oran_ric(vapp):
+    vapp.run_scn.value = vapp.run_scn.options["oran_slicing"]
+    vapp.oran_on.value = True
+    vapp._run_start()  # no xApp yet: an inline error, no run / PT: erro na página, sem execução
+    assert vapp.run_summary.objects[0].alert_type == "danger" and "xApp" in vapp.run_summary.objects[0].object
+    vapp._oran_add("slice_delay_balancer", {"period_ms": 10, "target": 0.3, "nodes": [0, 1]})
+    vapp._oran_add("pf_fairness_tuner")
+    assert len(vapp.oran_list.objects) == 2
+    vapp._oran_remove(vapp._oran_xapps[1])
+    assert [x["name"] for x in vapp._oran_xapps] == ["slice_delay_balancer"]
+    vapp.oran_scope.value = "per_gnb"
+    vapp._oran_show_nodes()
+    assert "7 E2 node(s)" in vapp.oran_nodes.object
+    ov = vapp._oran_overrides()
+    assert ov["oran"]["node_scope"] == "per_gnb" and ov["oran"]["xapps"][0]["params"]["nodes"] == [0, 1]
+    vapp.job = be.RunJob(vapp.run_scn.value, n_slots=40, overrides=ov, record=False).run_sync()
+    vapp._run_poll()
+    head, table = vapp.run_ric.objects[:2]
+    assert "RIC log" in head.object and "applied" in head.object and "one node per gNB" in head.object
+    assert set(table.value.columns) == set(be.RIC_COLUMNS) and set(table.value["event"]) <= {"applied", "rejected"}
+    # a run without RIC clears the log / PT: uma execução sem RIC limpa o log
+    vapp.oran_on.value = False
+    assert vapp._oran_overrides() == {}
+    vapp.job = be.RunJob("minimal", n_slots=3, record=False).run_sync()
+    vapp._run_poll()
+    assert vapp.run_ric.objects == []
+
+
+def test_card_styles_reach_the_panes(vapp):
+    # every pane that shows vk-* cards carries the stylesheet (Panel's shadow DOM blocks a page-level <style>)
+    # PT: todo painel que exibe fichas vk-* leva a folha de estilos (o shadow DOM do Panel bloqueia um <style> global)
+    for pane in (vapp.cat_cards, vapp.scn_html, vapp.scn_tree, vapp.lang_selector):
+        assert gui_app.CSS in pane.stylesheets
+    assert ".vk-card" in gui_app.CSS
+
+
 def _free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
