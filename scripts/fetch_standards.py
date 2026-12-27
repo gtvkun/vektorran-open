@@ -26,9 +26,9 @@ PT-BR: Baixa dos sites oficiais as normas usadas na calibração e na avaliaçã
 Os documentos são © dos seus donos (os Parceiros Organizacionais da 3GPP, a ITU) e **não** fazem parte deste
 repositório. Este script os baixa, para leitura e conferência próprias, do arquivo FTP oficial da 3GPP para uma
 pasta local ``standards_cache/`` (ignorada pelo git). Ele nunca extrai, abre ou executa o que baixa: os arquivos
-ficam como publicados (``.zip``). Só HTTPS, e só de ``www.3gpp.org`` (redirecionamentos para qualquer outro host
+ficam como publicados (``.zip``). Apenas HTTPS, e apenas de ``www.3gpp.org`` (redirecionamentos para qualquer outro host
 são recusados). Integridade: um SHA-256 conhecido é conferido quando o manifesto tem um; senão, o hash visto no
-primeiro download é gravado em ``standards_cache/manifest.lock.json`` e os downloads seguintes têm de bater com ele
+primeiro download é gravado em ``standards_cache/manifest.lock.json`` e os downloads seguintes devem corresponder a ele
 (confiança no primeiro uso; um aviso é impresso quando um hash é gravado). Documentos da ITU-R e documentos da
 3GPP cuja versão exata não é fixada pelo código não têm URL direta aqui: o script imprime a página oficial e o que
 baixar, sem raspá-la. Uso: ver os comandos acima. Ver ``docs/standards.pt.md`` para o uso de cada documento.
@@ -64,7 +64,7 @@ _RAN1 = "https://www.3gpp.org/ftp/tsg_ran/WG1_RL1"
 class Entry:
     """One manifest entry: a direct official download (``url``) or a manual one (``landing`` only).
 
-    PT-BR: Uma entrada do manifesto: um download oficial direto (``url``) ou um manual (só ``landing``).
+    PT-BR: Uma entrada do manifesto: um download oficial direto (``url``) ou um manual (apenas ``landing``).
     """
 
     id: str
@@ -206,7 +206,7 @@ def check_url(url: str) -> None:
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Follow a redirect only if the new URL passes :func:`check_url`.
 
-    PT-BR: Segue um redirecionamento só se a nova URL passar em :func:`check_url`.
+    PT-BR: Segue um redirecionamento apenas se a nova URL passar em :func:`check_url`.
     """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -279,8 +279,8 @@ def fetch(entry: Entry, dest: Path, *, timeout: float = TIMEOUT_S, log=print) ->
     The bytes go to ``<file>.part`` first and are renamed only after the size limit and the hash
     check pass. An existing file that verifies is kept (no download).
 
-    PT-BR: Baixa uma entrada direta para ``dest`` e a verifica; devolve o caminho gravado. Os bytes vão primeiro
-    para ``<arquivo>.part`` e só são renomeados depois de passar no limite de tamanho e na conferência do hash. Um
+    PT-BR: Baixa uma entrada direta para ``dest`` e a verifica; retorna o caminho gravado. Os bytes vão primeiro
+    para ``<arquivo>.part`` e são renomeados apenas depois de passar no limite de tamanho e na conferência do hash. Um
     arquivo existente que confere é mantido (sem download).
     """
     if entry.url is None or entry.filename is None:

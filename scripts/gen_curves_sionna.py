@@ -27,9 +27,9 @@ decodificados ≠ bits transmitidos. Monte Carlo por ponto de SNR até ``min_err
 BLER > 0.99, para cima até BLER < 1e−4 ou zero erros. O pós-processamento (isotônico/monótono, ajustes, β do
 EESM) e o formato de arquivo são os mesmos do curveset analítico (:mod:`vektorran.phy.abstraction.curveset`).
 
-O Sionna (Hoydis et al., arXiv:2203.11854, Apache-2.0) é usado só como dependência. Os nomes de API abaixo
+O Sionna (Hoydis et al., arXiv:2203.11854, Apache-2.0) é usado apenas como dependência. Os nomes de API abaixo
 cobrem o Sionna 0.18+ (``sionna.nr``/``sionna.mapping``) e 1.x (``sionna.phy.*``, p.ex.
-``sionna.phy.nr.TBEncoder``), como na documentação do Sionna; este script não roda na CI (sem GPU/TensorFlow
+``sionna.phy.nr.TBEncoder``), como na documentação do Sionna; este script não é executado na CI (sem GPU/TensorFlow
 lá).
 """
 

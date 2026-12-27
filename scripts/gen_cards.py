@@ -19,10 +19,10 @@ partir das fichas dos componentes e dos cenários embutidos, e a seção "Catalo
 marcadores ``# BEGIN catalog`` / ``# END catalog`` do mkdocs.yml). O índice é escrito primeiro: ele varre o pacote
 em busca dos decoradores ``@register`` (a fonte única de verdade dos componentes embutidos) e mapeia todo
 ``kind/name`` e alias para o seu ``module:Class``, que o registry usa para importar os componentes sob demanda.
-``--check`` só verifica se o índice está atualizado (código de saída 1 caso contrário) e não escreve nada.
+``--check`` verifica apenas se o índice está atualizado (código de saída 1 caso contrário) e não escreve nada.
 
 Cada página é escrita duas vezes: ``page.md`` (inglês, padrão) e ``page.pt.md`` (português do Brasil, para o
-mkdocs-static-i18n). Só títulos e rótulos são traduzidos; resumos, descrições e tabelas de parâmetros vêm do
+mkdocs-static-i18n). Apenas títulos e rótulos são traduzidos; resumos, descrições e tabelas de parâmetros vêm do
 código e são compartilhados.
 """
 

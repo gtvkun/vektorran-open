@@ -18,7 +18,7 @@ Usage::
 
 PT-BR: Calibração de grande escala da TR 38.901 §7.8.1 (``docs/specs/calibration.md`` §3).
 
-Roda as campanhas só de grande escala da Tabela 7.8-1 (sem desvanecimento rápido) pelo próprio pipeline de grande
+Executa as campanhas apenas de grande escala da Tabela 7.8-1 (sem desvanecimento rápido) pelo próprio pipeline de grande
 escala do motor (``Simulator.reset`` → implantação, LOS, perda de percurso incl. O2I, sombreamento, ganhos de
 antena com o tilt da coluna 10x1) e compara os percentis da CDF de
 
@@ -109,7 +109,7 @@ class Campaign:
 def drop_metrics(sim, camp: Campaign) -> dict[str, np.ndarray]:
     """Per-UE metrics of the current drop (eqs. C-1, C-2) from ``sim.links``.
 
-    PT-BR: Métricas por UE do drop atual (eqs. C-1, C-2) a partir de ``sim.links``.
+    PT-BR: Métricas por UE da realização atual (eqs. C-1, C-2) a partir de ``sim.links``.
     """
     cg = np.asarray(sim.links.coupling_db, dtype=float)  # [C,U] G − PL + SF (gain, dB)
     # PT: [C,U] G − PL + SF (ganho, dB)
@@ -130,7 +130,7 @@ def drop_metrics(sim, camp: Campaign) -> dict[str, np.ndarray]:
 def run_campaign(camp: Campaign, drops: int = 20, seed: int = 1) -> dict[str, np.ndarray]:
     """Samples of every metric over ``drops`` independent drops.
 
-    PT-BR: Amostras de toda métrica sobre ``drops`` drops independentes.
+    PT-BR: Amostras de toda métrica sobre ``drops`` realizações independentes.
     """
     from vektorran.core.engine import Simulator
 

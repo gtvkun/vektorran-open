@@ -10,13 +10,13 @@ Usage::
 
     python3 scripts/5glena/export_sinr.py out/r1/s.db out/r2/s.db ... -o lena_densea.csv
 
-PT-BR: Exporta para CSV a SINR média de downlink por UE de execuções de calibração do 5G-LENA (tabela SQLite
-``sinr``). O exemplo ``cttc-nr-3gpp-calibration-user`` do 5G-LENA grava uma linha por bloco de transporte de
-downlink recebido na tabela ``sinr`` da sua saída SQLite (``CellId, BwpId, Rnti, AvgSinr, Seed, Run``;
+PT-BR: Exporta para CSV a SINR média de enlace de descida (DL) por UE de execuções de calibração do 5G-LENA (tabela
+SQLite ``sinr``). O exemplo ``cttc-nr-3gpp-calibration-user`` do 5G-LENA grava uma linha por bloco de transporte de
+DL recebido na tabela ``sinr`` da sua saída SQLite (``CellId, BwpId, Rnti, AvgSinr, Seed, Run``;
 ``AvgSinr`` = SINR linear média sobre os RBs de dados do TB, trace ``DlDataSinr``). Para todo (run, célula, RNTI)
 da BWP 0 este script grava o número de TBs e a média linear de ``AvgSinr`` sobre eles, em dB: a grandeza comparada
-por ``scripts/cross_sim_5glena.py compare``. Só biblioteca padrão (``sqlite3``), para rodar junto do ns-3. Uso: ver
-o comando acima.
+por ``scripts/cross_sim_5glena.py compare``. Apenas biblioteca padrão (``sqlite3``), para executar junto do ns-3. Uso:
+ver o comando acima.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ QUERY = (
 def export(dbs: list[str], out: str, bwp: int = 0) -> int:
     """Write ``run, cell, rnti, n_tb, mean_dl_sinr_db`` for every UE of the databases; return the row count.
 
-    PT-BR: Grava ``run, cell, rnti, n_tb, mean_dl_sinr_db`` para todo UE dos bancos; devolve o número de linhas.
+    PT-BR: Grava ``run, cell, rnti, n_tb, mean_dl_sinr_db`` para todo UE dos bancos; retorna o número de linhas.
     """
     n = 0
     with open(out, "w", newline="", encoding="utf-8") as f:

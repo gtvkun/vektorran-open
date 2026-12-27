@@ -15,7 +15,7 @@ Método (``docs/specs/link_abstraction.md`` §6.4): aproximação normal de bloc
 informação BICM (Polyanskiy–Poor–Verdú 2010; Martinez et al. 2009) com um gap de implementação Δ, para todo
 modcod unificado (tabelas CQI/MCS 1–3 da TS 38.214) e alocação de referência
 n_PRB ∈ {1,2,4,8,16,32,64,128,273} com N'_RE = 132, ν = 1. O β do EESM por modcod é calibrado contra o MIESM num
-canal Rayleigh seletivo em frequência (spec §4.4 opção (b)). Nenhum dado de BLER de terceiros é usado; nenhuma
+canal Rayleigh seletivo em frequência (especificação §4.4 opção (b)). Nenhum dado de BLER de terceiros é usado; nenhuma
 dependência além de NumPy/SciPy.
 """
 

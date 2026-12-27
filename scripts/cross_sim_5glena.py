@@ -21,10 +21,10 @@ Usage::
 PT-BR: Comparação entre simuladores com o 5G-LENA (``nr`` do ns-3): a metade VektorRAN do caso de calibração
 "DenseA". ``run`` configura o VektorRAN o mais próximo que ele permite do cenário predefinido ``DenseA`` do exemplo
 ``cttc-nr-3gpp-calibration-user`` do 5G-LENA (UMa da TR 38.901 em 4 GHz, 7 sítios x 3 setores sem wrap-around,
-ISD de 200 m, 10 UEs por setor, downlink FDD de 10 MHz em 15 kHz, 41 dBm, painel 4x8 de polarização única com
-busca ideal de feixe por UE, round robin, buffer cheio) pela API pública (``Simulator`` + sobrescritas do cenário
-de catálogo ``3gpp_uma``), roda ``--drops`` drops independentes e grava uma linha de CSV por UE e drop com a SINR
-média de downlink do UE. A SINR de um UE em um slot é a média linear da SINR sobre os RBs do seu bloco de
+ISD de 200 m, 10 UEs por setor, enlace de descida (DL) FDD de 10 MHz em 15 kHz, 41 dBm, painel 4x8 de polarização única
+com busca ideal de feixe por UE, round robin, buffer cheio) pela API pública (``Simulator`` + sobrescritas do cenário
+de catálogo ``3gpp_uma``), executa ``--drops`` realizações independentes e grava uma linha de CSV por UE e realização
+com a SINR média de DL do UE. A SINR de um UE em um slot é a média linear da SINR sobre os RBs do seu bloco de
 transporte (a grandeza do trace ``DlDataSinr`` do 5G-LENA); o valor por UE é a média linear sobre seus blocos de
 transporte, em dB. ``compare`` lê um CSV por UE do 5G-LENA e o CSV do VektorRAN e imprime os percentis das duas
 CDFs, suas diferenças e a estatística de Kolmogorov-Smirnov de duas amostras (opcionalmente um gráfico das CDFs).
@@ -75,7 +75,7 @@ def overrides(
 
     PT-BR: Dicionário de sobrescritas (sobre o cenário de catálogo ``3gpp_uma``) que reproduz o DenseA do 5G-LENA.
     ``association``: ``dropped_cell`` (5G-LENA: UE ligado ao setor em que foi distribuído) ou ``max_rsrp``.
-    ``o2i``: ``height`` (O2I só para UEs acima do térreo, a convenção do 5G-LENA) ou ``indoor_flag`` (todo UE
+    ``o2i``: ``height`` (O2I apenas para UEs acima do térreo, a convenção do 5G-LENA) ou ``indoor_flag`` (todo UE
     sorteado indoor é O2I, a convenção da TR 38.901).
     ``beamforming``: ``analog_grid`` (gestão de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace
     sobre desvanecimento TDL SISO) ou ``mimo_dft`` (caminho MIMO: 32 portas de polarização única, canal por
@@ -229,7 +229,7 @@ class _SinrCollector:
         # per-RB SINR of the slot with the interference of the actual allocations and beams (the same quantity
         # the TB pipeline used; recomputed because the slot report carries only the effective SINR)
         # PT: SINR por RB do slot com a interferência das alocações e feixes reais (a mesma grandeza usada pelo
-        # PT: pipeline de TB; recalculada porque o report do slot traz só a SINR efetiva)
+        # PT: pipeline de TB; recalculada porque o relatório do slot traz apenas a SINR efetiva)
         if self._mimo_sinr is not None:  # MIMO path: layer-0 SINR of the scheduled UEs [K,B,L]
             # PT: caminho MIMO: SINR da camada 0 dos UEs escalonados [K,B,L]
             k_ue, s_kbl, m_kbl, _ = self._mimo_sinr
@@ -261,7 +261,7 @@ def run(
 ) -> tuple[list[dict], dict]:
     """Run the drops; return the per-UE rows and a run summary (runtime, percentiles).
 
-    PT-BR: Roda os drops; devolve as linhas por UE e um resumo da execução (tempo, percentis).
+    PT-BR: Executa as realizações; retorna as linhas por UE e um resumo da execução (tempo, percentis).
     """
     from vektorran.core.engine import Simulator
 
@@ -346,7 +346,7 @@ def geometry_sinr_db(sim) -> np.ndarray:
     ``analog_grid``.
 
     PT-BR: [U] SINR de geometria wideband na célula servidora, toda célula em potência plena, sem desvanecimento
-    rápido. Usa o acoplamento de grande escala do drop (perda de percurso, O2I, sombreamento e o ganho de antena
+    rápido. Usa o acoplamento de grande escala da realização (perda de percurso, O2I, sombreamento e o ganho de antena
     da configuração): o ganho de um elemento com ``mimo_dft``, o ganho do melhor feixe de todo enlace com
     ``analog_grid``.
     """
@@ -362,7 +362,7 @@ def geometry_sinr_db(sim) -> np.ndarray:
 def _with_fading(ov: dict, fading: dict | None) -> dict:
     """``ov`` with extra ``channel.fading.params`` (only for the MIMO variants, which set a fading section).
 
-    PT-BR: ``ov`` com ``channel.fading.params`` extras (só para as variantes MIMO, que definem uma seção de
+    PT-BR: ``ov`` com ``channel.fading.params`` extras (apenas para as variantes MIMO, que definem uma seção de
     desvanecimento).
     """
     if fading:

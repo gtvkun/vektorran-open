@@ -6,7 +6,7 @@ Usage: python scripts/bench.py [scenario] [--slots N] [--repeat R] [--record] [-
 and the process CPU time of that block: on a busy machine the best block and the CPU time are
 far more stable than a single wall-clock measurement.
 
-PT-BR: Benchmark: slots/s de um cenário (default: minimal_dense = 21 células, 210 UEs, 50 RBs).
+PT-BR: Avaliação de desempenho: slots/s de um cenário (padrão: minimal_dense = 21 células, 210 UEs, 50 RBs).
 
 Uso: python scripts/bench.py [scenario] [--slots N] [--repeat R] [--record] [--scheduler NOME]
 

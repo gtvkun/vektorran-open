@@ -24,9 +24,9 @@ Cada arquivo golden guarda os KPIs de resumo (vazão média / 5 % / 50 % por usu
 média, uso de RBs, ...) de uma execução curta, com semente fixa, de um cenário do catálogo, mais uma
 impressão digital da plataforma numérica que os produziu (SO, CPU, Python, NumPy, BLAS, nível
 SIMD). O teste compara uma execução nova com o arquivo: com tolerância apertada quando
-a impressão digital bate, com uma tolerância portável caso contrário (ver a docstring do teste).
+a impressão digital coincide, com uma tolerância portável caso contrário (ver a docstring do teste).
 
-Rode-o **só quando uma mudança da física/MAC for intencional**, revise o diff dos JSON e faça o
+Execute-o **apenas quando uma mudança da física/MAC for intencional**, revise o diff dos JSON e faça o
 commit deles junto com a mudança que os explica (comandos acima). ``--platform`` serve para um SO/CPU
 cujos resultados diferem da referência além da tolerância portável (p.ex. uma decisão discreta muda por
 causa de outra libm); uma regeneração simples descarta essas seções, pois pertencem à física anterior.
@@ -50,7 +50,7 @@ GOLDEN_DIR = Path(__file__).resolve().parents[1] / "tests" / "golden"
 #: Catalog scenarios under golden protection and the number of slots of each run. 30 slots cover the
 #: first CQI reports (period 10 + delay 8 slots at mu = 1), HARQ retransmissions and the TDD pattern.
 # PT: Cenários do catálogo sob proteção golden e o número de slots de cada execução. 30 slots cobrem os
-# primeiros reports de CQI (período 10 + atraso 8 slots em mu = 1), retransmissões HARQ e o padrão TDD.
+# primeiros relatórios de CQI (período 10 + atraso 8 slots em mu = 1), retransmissões HARQ e o padrão TDD.
 SCENARIOS: dict[str, int] = {
     "minimal": 30,
     "drl_small": 30,
@@ -62,7 +62,7 @@ SCENARIOS: dict[str, int] = {
 }
 
 #: Keys of ``Simulator.summary()`` kept in the golden files (only those the scenario produces).
-# PT: Chaves de ``Simulator.summary()`` guardadas nos arquivos golden (só as que o cenário produz).
+# PT: Chaves de ``Simulator.summary()`` guardadas nos arquivos golden (apenas as que o cenário produz).
 SUMMARY_KEYS: tuple[str, ...] = (
     "mean_ue_tput_mbps",
     "p5_ue_tput_mbps",
@@ -89,7 +89,7 @@ SUMMARY_KEYS: tuple[str, ...] = (
 def fingerprint() -> dict[str, str]:
     """Numerical platform of this process: results are bit-for-bit reproducible only within it.
 
-    PT-BR: Plataforma numérica deste processo: os resultados só são reprodutíveis bit a bit dentro dela.
+    PT-BR: Plataforma numérica deste processo: os resultados são reprodutíveis bit a bit apenas dentro dela.
     """
     try:
         blas = str(np.show_config(mode="dicts")["Build Dependencies"]["blas"].get("name", "?"))  # type: ignore[index]
@@ -120,7 +120,7 @@ def fingerprint() -> dict[str, str]:
 def _clean(x: Any) -> float | None:
     """Plain float for JSON; NaN/inf become ``None``.
 
-    PT-BR: Float simples para o JSON; NaN/inf viram ``None``.
+    PT-BR: Float simples para o JSON; NaN/inf se tornam ``None``.
     """
     v = float(x)
     return v if math.isfinite(v) else None
@@ -132,7 +132,7 @@ def compute_kpis(name: str, n_slots: int | None = None) -> dict[str, float | Non
     ``rb_use`` is the mean fraction of the RBs of all cells used per slot (the link of the scenario:
     the UL for ``link: ul``); with ``link: both`` the UL fraction is ``ul_rb_use``.
 
-    PT-BR: Executa ``name`` (semente do catálogo) por ``n_slots`` slots e devolve os seus KPIs golden.
+    PT-BR: Executa ``name`` (semente do catálogo) por ``n_slots`` slots e retorna os seus KPIs golden.
     ``rb_use`` é a fração média dos RBs de todas as células usada por slot (o enlace do cenário: o UL
     para ``link: ul``); com ``link: both`` a fração do UL é ``ul_rb_use``.
     """
@@ -171,7 +171,7 @@ def golden_path(name: str) -> Path:
 #: ~70x margin over that and is still four orders of magnitude below the effect of a single flipped
 #: ACK/MCS decision (~1e-4 relative on a 570-UE mean), so any real physics/MAC change is still caught.
 # PT: ``(rtol, atol)`` por nível de comparação. ``exact``: a impressão digital da execução é igual à guardada
-# com os valores esperados; o simulador é determinístico, então só os últimos bits de uma soma de floats podem
+# com os valores esperados; o simulador é determinístico, então apenas os últimos bits de uma soma de floats podem
 # mudar. ``portable``: outro SO / CPU / NumPy / build de BLAS. As funções transcendentais (libm vs SIMD do
 # NumPy, kernels AVX2 vs AVX-512) e os kernels de BLAS arredondam diferente; medido neste código desligando os
 # kernels AVX-512 do NumPy e forçando os kernels Haswell do OpenBLAS, os KPIs mudaram no máximo 1,4e-8
@@ -194,7 +194,7 @@ def expected_for(rec: dict[str, Any], fp: dict[str, str]) -> tuple[dict[str, Any
     (``--platform``) when there is one, else the reference; ``exact`` tier only on an identical fingerprint.
 
     PT-BR: ``(kpis, nível, origem)`` com que comparar uma execução na plataforma ``fp``: a seção desta
-    plataforma (``--platform``) quando existe, senão a referência; nível ``exact`` só com impressão digital
+    plataforma (``--platform``) quando existe, senão a referência; nível ``exact`` apenas com impressão digital
     idêntica.
     """
     sec = rec.get("platforms", {}).get(platform_key(fp))
@@ -209,7 +209,7 @@ def expected_for(rec: dict[str, Any], fp: dict[str, str]) -> tuple[dict[str, Any
 def compare(expected: dict[str, Any], actual: dict[str, Any], rtol: float, atol: float) -> list[str]:
     """Human-readable list of the KPIs of ``expected`` that ``actual`` misses or does not match.
 
-    PT-BR: Lista legível dos KPIs de ``expected`` que ``actual`` não tem ou com que não bate.
+    PT-BR: Lista legível dos KPIs de ``expected`` que ``actual`` não tem ou cujo valor não coincide.
     """
     bad: list[str] = []
     for k, v in expected.items():

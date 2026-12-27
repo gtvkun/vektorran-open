@@ -30,7 +30,7 @@ acoplamento), SINR de geometria com ruído branco (dB) e SIR de geometria (dB). 
 fc, métrica, percentil), a média entre empresas, o desvio-padrão (ddof=1), mín, máx e o número de empresas — a
 forma usada por ``scripts/calibrate.py`` e ``docs/specs/calibration.md`` (C-3).
 
-Uso: ver o comando acima (a planilha é entrada não confiável: rode com ``python -I``). Só a biblioteca padrão é
+Uso: ver o comando acima (a planilha é entrada não confiável: execute com ``python -I``). Apenas a biblioteca padrão é
 usada (leitor xlsx mínimo).
 """
 

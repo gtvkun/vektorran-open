@@ -34,7 +34,7 @@ abstração de enlace analítica (``docs/specs/link_abstraction.md`` §6.4, ``do
 
 Diferente do ``gen_curves_sionna.py`` (um curveset completo, caro demais em CPU), este script simula uma
 **grade reduzida e representativa**: 12 modcods das tabelas MCS 1–3 (QPSK, 16QAM, 64QAM, 256QAM, taxa
-baixa/média/alta) × n_PRB ∈ {1, 4} (+ n_PRB = 16 para quatro deles), só em volta do ponto BLER = 10 %. Cadeia
+baixa/média/alta) × n_PRB ∈ {1, 4} (+ n_PRB = 16 para quatro deles), apenas em volta do ponto BLER = 10 %. Cadeia
 por caso (Sionna ``sionna.phy``): TBEncoder (CRC do TB, segmentação, CRC do CB, base graph LDPC conforme a
 TS 38.212 §7.2.2, rate matching RV0, scrambling) → mapeador QAM Gray → AWGN (no = 1/γ) → demapeador APP exato
 → TBDecoder (BP, 20 iterações); erro de bloco = bits do TB decodificados ≠ transmitidos. Alocação de
@@ -47,7 +47,7 @@ Sionna 2.2.1 as rejeita (sem repetição), então as taxas 30…193/1024 da tabe
 Saídas (``validation/results/link_abstraction_sionna/``): ``bler_points.csv`` (uma linha por ponto de SNR
 simulado, com os segundos de relógio gastos), ``meta.json`` (versões, semente, parâmetros) e, com ``--bench``,
 ``timing.csv`` (custo por bloco e por bit codificado). O Sionna (Hoydis et
-al., arXiv:2203.11854, Apache-2.0) é usado só como ferramenta externa; nada dele é copiado para o pacote, e ele
+al., arXiv:2203.11854, Apache-2.0) é usado apenas como ferramenta externa; nada dele é copiado para o pacote, e ele
 não é dependência do pacote.
 """
 
@@ -208,7 +208,7 @@ def bench(out: Path, threads: int, mem_values: float, bp_iter: int, blocks: int 
     feeds the cost estimate of item 33. Run it on an otherwise idle machine.
 
     PT-BR: Custo de decodificação por bloco (cadeia inteira, relógio, ``threads`` threads) → ``timing.csv``;
-    alimenta a estimativa de custo do item 33. Rode numa máquina sem outra carga.
+    alimenta a estimativa de custo do item 33. Execute numa máquina sem outra carga.
     """
     import torch
 
