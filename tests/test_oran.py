@@ -6,6 +6,8 @@ wrapper do Gym.
 
 from __future__ import annotations
 
+import copy
+import logging
 import subprocess
 import sys
 
@@ -17,6 +19,7 @@ from vektorran.core.engine import Simulator
 from vektorran.oran import (
     ControlError,
     HandoverOffsetControl,
+    KpmCollector,
     KpmSubscription,
     NearRtRic,
     SchedulerParamsControl,
@@ -83,15 +86,46 @@ def test_default_config_untouched_and_oran_not_imported():
     assert out.strip() == "False"
 
 
-def test_disabled_section_and_passive_xapp_are_bit_exact():
-    base = Simulator("minimal")
-    base.run(30)
-    off = Simulator("minimal", overrides={"oran": {"enabled": False}})
-    off.run(30)
+def _per_slot(sim: Simulator, n: int) -> list[tuple]:
+    """Per-slot arrays of ``n`` slots (served bits, scheduled flags, serving cells, PRBs per cell).
+
+    PT-BR: Arrays por slot de ``n`` slots (bits servidos, UEs escalonados, células servidoras, PRBs por célula).
+    """
+    out = []
+    for _ in range(n):
+        r = sim.step()
+        out.append(
+            (
+                r.ue["served_bits"].copy(),
+                r.ue["scheduled"].copy(),
+                r.ue["serving_cell"].copy(),
+                np.asarray(r.cell["rb_used"]).copy(),
+                None if "slicing" not in r.extra else np.asarray(r.extra["slicing"].prb).copy(),
+            )
+        )
+    return out
+
+
+def _assert_same_slots(a: list[tuple], b: list[tuple]) -> None:
+    assert len(a) == len(b)
+    for sa, sb in zip(a, b, strict=True):
+        for x, y in zip(sa, sb, strict=True):
+            if x is None or y is None:
+                assert x is None and y is None
+            else:
+                np.testing.assert_array_equal(x, y)
+
+
+@pytest.mark.parametrize("overrides", [{}, SLICED], ids=["minimal", "sliced"])
+def test_disabled_section_and_passive_xapp_are_bit_exact(overrides):
+    base = Simulator("minimal", overrides=overrides)
+    ref = _per_slot(base, 30)
+    off = Simulator("minimal", overrides={**overrides, "oran": {"enabled": False}})
     assert off.ric is None
-    obs = Simulator("minimal")
+    obs = Simulator("minimal", overrides=overrides)
     NearRtRic.attach(obs, [Recorder({"period_slots": 10})])
-    obs.run(30)
+    _assert_same_slots(_per_slot(off, 30), ref)
+    _assert_same_slots(_per_slot(obs, 30), ref)
     assert len(obs.ric.xapps[0].reports) == 3
     for s in (off, obs):
         assert s.summary() == base.summary()
@@ -147,6 +181,36 @@ def test_report_delay_matches_slot_context():
     np.testing.assert_allclose(rep.ue["hol_delay_s"][0], exp)
     assert rep.slice["hol_delay_max_s"][0].max() == pytest.approx((h * a).max())
     assert not rep.cell  # level not subscribed / PT: nível não assinado
+
+
+def test_mean_pools_ratio_metrics():
+    # Two granularity periods: an idle one and one with 2 active UE-slots of 4 ms HOL; 1/1 then 0/9 TB errors.
+    # PT: Dois períodos de granularidade: um ocioso e um com 2 pares UE-slot ativos de HOL 4 ms; erros 1/1 e 0/9.
+    node = synthetic_node(n_cells=1, n_ues=2, slices=("a",))
+    col = KpmCollector(KpmSubscription(2, 1, ("slice",)), "t", 0, node)
+    z = np.zeros((1, 1))
+    for n_act, hol, tx, err in ((0, 0.0, 1, 1), (2, 0.008, 9, 0)):
+        col.add(
+            {
+                "slice": {
+                    "prb": z + 1,
+                    "quota": z + 24,
+                    "served": z,
+                    "n_active": z + n_act,
+                    "buffer": z,
+                    "hol_sum": z + hol,
+                    "hol_max": z + hol / 2,
+                    "tx": z + tx,
+                    "err": z + err,
+                }
+            }
+        )
+    rep = col.pop_report(1)
+    np.testing.assert_allclose(rep.slice["hol_delay_s"][:, 0, 0], (0.0, 0.004))
+    m = rep.mean("slice")
+    assert m["hol_delay_s"][0, 0] == pytest.approx(0.004)  # not 0.002 / PT: não 0,002
+    assert m["bler"][0, 0] == pytest.approx(0.1)  # 1/10, not mean(1, 0) / PT: 1/10, não média(1, 0)
+    assert m["prb_used"][0, 0] == pytest.approx(1.0)
 
 
 def test_subscription_validation():
@@ -206,14 +270,24 @@ def test_invalid_controls_rejected():
         UeWeightControl(np.ones(11)),
         UeWeightControl({12: 2.0}),
         UeWeightControl({0: 0.0}),
+        UeWeightControl({0: 2e6}),
+        UeWeightControl(np.full(12, 2e6)),
+        UeWeightControl({0: [1.0, 2.0]}),
         HandoverOffsetControl({0: 30.0}),
+        HandoverOffsetControl({0: [1.0]}),
         HandoverOffsetControl(np.zeros(2)),
+        SchedulerParamsControl({"beta": 2.0, "eps_bps": 1e-6, "alpha": 1.0, "buffer_aware": False}, slice="a"),
     ]
     for c in bad:
         with pytest.raises(ControlError):
             c.check(node)
     ok = SchedulerParamsControl({"beta": np.float64(2.0)}, slice="urllc").check(node)
     assert ok.params == {"beta": 2.0} and isinstance(ok.params["beta"], float)
+    with pytest.raises(TypeError):
+        node.schedulers["x"] = node.schedulers["embb"]  # read-only / PT: somente leitura
+    with pytest.raises(TypeError):
+        node.schedulers["embb"].params["beta"] = 3.0
+    assert copy.deepcopy(node) == node
     plain = Simulator("minimal").ric
     assert plain is None
     node2 = NearRtRic.attach(Simulator("minimal"), []).node.info
@@ -221,6 +295,40 @@ def test_invalid_controls_rejected():
     for c in (SliceQuotaControl((1.0,)), HandoverOffsetControl(np.zeros(21))):
         with pytest.raises(ControlError, match="not supported"):
             c.check(node2)
+
+
+def test_ue_weight_and_runtime_params_are_opt_in():
+    def info(sched, **params):
+        sim = Simulator("minimal", overrides={"mac": {"scheduler": {"name": sched, "params": params}}})
+        return NearRtRic.attach(sim, []).node.info
+
+    for name in ("proportional_fair", "max_ci", "alpha_fair", "mlwdf", "fls"):
+        assert info(name).supports("ue_weight"), name
+    for name in ("round_robin", "score", "weighted"):
+        i = info(name)
+        assert not i.supports("ue_weight"), name
+        with pytest.raises(ControlError, match="not supported"):
+            UeWeightControl(np.ones(i.n_ues)).check(i)
+    fls = info("fls")
+    assert "max_frames" in fls.schedulers[""].params and "max_frames" not in fls.schedulers[""].runtime_params
+    with pytest.raises(ControlError, match="only at reset"):
+        SchedulerParamsControl({"max_frames": 8}).check(fls)
+    assert SchedulerParamsControl({"beta": 2.0}).check(fls).params == {"beta": 2.0}
+
+
+def test_apply_time_failure_is_dropped_and_logged(caplog):
+    sim = _sliced()
+    ric = NearRtRic.attach(sim, [])  # on_invalid="raise" / PT: on_invalid="raise"
+    ric.submit([SliceWeightControl((1.0, 2.0))])
+
+    def broken(control):
+        raise ValueError("node changed")
+
+    ric.node.apply = broken
+    with caplog.at_level(logging.WARNING, logger="vektorran.oran.ric"):
+        sim.step()
+    assert not ric.applied and len(ric.rejected) == 1 and ric.rejected[0].reason == "node changed"
+    assert "dropped" in caplog.text
 
 
 def test_ric_invalid_policy_raise_and_drop():
@@ -284,6 +392,10 @@ def test_yaml_section_and_builtin_xapps():
         load_scenario("minimal", {"oran": {"xapps": ["no_such_xapp"]}})
     with pytest.raises(ValueError, match="invalid params"):
         load_scenario("minimal", {"oran": {"xapps": [{"name": "pf_fairness_tuner", "params": {"step": -1}}]}})
+    with pytest.raises(ValueError, match="beta_min"):
+        load_scenario(
+            "minimal", {"oran": {"xapps": [{"name": "pf_fairness_tuner", "params": {"beta_min": 3, "beta_max": 2}}]}}
+        )
     with pytest.raises(ValueError, match="slice_delay_balancer needs"):
         Simulator("minimal", overrides={"oran": {"xapps": ["slice_delay_balancer"]}})
     sim = Simulator(
@@ -336,6 +448,7 @@ def test_xapp_env():
         env = XAppEnv("drl_slicing", period_ms=10, episode_reports=3, overrides=SMALL, seed=1)
         obs, info = env.reset()
         assert env.observation_space.contains(obs) and info["slot"] == 39  # 1 warm-up report / PT: 1 de aquecimento
+        assert info["seed"] == XAppEnv.episode_seed(1, 0)
         out = [obs]
         done = False
         while not done:
@@ -348,3 +461,13 @@ def test_xapp_env():
         return np.array(out)
 
     np.testing.assert_array_equal(episode(), episode())
+
+
+def test_xapp_env_episode_seeds_do_not_overlap():
+    pytest.importorskip("gymnasium")
+    from vektorran.oran.env import XAppEnv
+
+    seeds = {XAppEnv.episode_seed(b, k) for b in range(20) for k in range(50)}
+    assert len(seeds) == 20 * 50  # (base, episode) pairs never share a seed / PT: pares nunca repetem semente
+    assert XAppEnv.episode_seed(0, 1) != XAppEnv.episode_seed(1, 0)
+    assert XAppEnv.episode_seed(7, 3) == XAppEnv.episode_seed(7, 3)
