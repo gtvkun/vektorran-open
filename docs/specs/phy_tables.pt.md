@@ -1,8 +1,8 @@
-# Spec: `phy/tables` — Numerologia, grade de recursos, CQI, MCS e TBS
+# Especificação: `phy/tables` — numerologia, grade de recursos, CQI, MCS e TBS
 
 > Status: especificação normativa para implementação. Fonte única para o implementador.
-> Clean-room: escrita a partir de 3GPP TS 38.211, TS 38.212, TS 38.214, TS 38.101-1/-2.
-> Os itens antes marcados CONFERIR foram conferidos contra TS 38.211 V17.4.0, TS 38.214 V17.5.0,
+> Clean-room: redigida a partir de 3GPP TS 38.211, TS 38.212, TS 38.214, TS 38.101-1/-2.
+> Os itens antes marcados como CONFERIR foram verificados com a TS 38.211 V17.4.0, TS 38.214 V17.5.0,
 > TS 38.101-1 V17.7.0 e TS 38.101-2 V17.7.0; ver `docs/standards_check.md`.
 
 ## 1. Propósito
@@ -12,13 +12,13 @@ restante do simulador precisa para converter "RBs + MCS + camadas" em bits:
 
 1. numerologia (μ, SCS, duração de slot/símbolo, slots por quadro);
 2. número de RBs por largura de banda de canal e SCS (máxima configuração de transmissão);
-3. tabelas CQI (3 tabelas) e MCS (3 tabelas PDSCH);
-4. cálculo do Transport Block Size (TBS) segundo TS 38.214 §5.1.3.2, incluindo N_RE,
-   overhead, DMRS, segmentação em code blocks e seleção de LDPC base graph (TS 38.212 §7.2.2);
-5. capacidade em bits por RB para uso dos escalonadores (tabela pré-computada `[n_mcs]`).
+3. tabelas de CQI (3 tabelas) e de MCS (3 tabelas de PDSCH);
+4. cálculo do tamanho do bloco de transporte (TBS) segundo a TS 38.214 §5.1.3.2, incluindo N_RE,
+   sobrecarga (overhead), DMRS, segmentação em blocos de código (code blocks) e seleção do base graph do LDPC (TS 38.212 §7.2.2);
+5. capacidade em bits por RB, para uso dos escalonadores (tabela pré-calculada `[n_mcs]`).
 
 Módulo: `src/vektorran/phy/tables.py` (+ `phy/numerology.py`). Não é um `kind` do registro;
-é biblioteca usada por `link_abstraction`, `link_adaptation`, `scheduler`, `csi`, `traffic`.
+trata-se de uma biblioteca usada por `link_abstraction`, `link_adaptation`, `scheduler`, `csi`, `traffic`.
 
 ## 2. Interface
 
@@ -54,18 +54,18 @@ def bits_per_rb_table(table, n_symb_sh, n_dmrs_prb, n_oh_prb, layers_max=8) -> n
 
 Requisitos de implementação:
 - `tbs` **vetorizado** sobre arrays de `n_prb`, `mcs`, `layers` com broadcasting (forma de
-  saída = forma do broadcast). Escalonadores chamam isto para `[U]` ou `[U, B]` por slot.
+  saída = forma do broadcast). Os escalonadores a chamam para `[U]` ou `[U, B]` por slot.
 - Para desempenho, `tbs` pode ser memoizado em uma tabela `[n_mcs, n_prb_max+1, layers_max]`
   construída no `reset()` (273 × 32 × 8 ≈ 70 k entradas — trivial).
-- Inteiros: usar `int64`; o TBS máximo (≈1,3 Mbit p/ 4 camadas, ≈2,5 Mbit p/ 8) cabe.
-- Arredondamento "round" da norma: implementar como `floor(x + 0.5)` (NÃO `round()` do
-  Python/NumPy, que faz arredondamento bancário).
+- Inteiros: usar `int64`; o TBS máximo (≈1,3 Mbit para 4 camadas, ≈2,5 Mbit para 8) é representável.
+- Arredondamento "round" da norma: implementar como `floor(x + 0.5)` (NÃO o `round()` do
+  Python/NumPy, que usa arredondamento bancário).
 
 ## 3. Numerologia (TS 38.211 §4.2, §4.3)
 
 Δf = 2^μ · 15 kHz (TS 38.211 Tab. 4.2-1).
 
-| μ | SCS [kHz] | CP | símbolos/slot | slots/subframe | slots/quadro | duração slot [ms] | Faixa |
+| μ | SCS [kHz] | CP | símbolos/slot | slots/subquadro | slots/quadro | duração do slot [ms] | Faixa |
 |---|---|---|---|---|---|---|---|
 | 0 | 15 | normal | 14 | 1 | 10 | 1 | FR1 |
 | 1 | 30 | normal | 14 | 2 | 20 | 0,5 | FR1 |
@@ -75,25 +75,25 @@ Requisitos de implementação:
 | 5 | 480 | normal | 14 | 32 | 320 | 0,03125 | FR2-2 (Rel-17) |
 | 6 | 960 | normal | 14 | 64 | 640 | 0,015625 | FR2-2 (Rel-17) |
 
-Fontes: TS 38.211 Tab. 4.2-1, 4.3.2-1, 4.3.2-2. μ = 5, 6 introduzidos na Rel-17 (conferido: presentes
-na Tab. 4.2-1 da TS 38.211 V17.4.0). O simulador aceita μ ∈ {0..6}; validação pydantic emite aviso se
-(μ, FR) não for combinação padronizada para dados.
+Fontes: TS 38.211 Tab. 4.2-1, 4.3.2-1, 4.3.2-2. μ = 5, 6 foram introduzidos na Rel-17 (conferido: presentes
+na Tab. 4.2-1 da TS 38.211 V17.4.0). O simulador aceita μ ∈ {0..6}; a validação pydantic emite um aviso se
+(μ, FR) não for uma combinação padronizada para dados.
 
 Duração de símbolo (com CP normal, média): T_symb ≈ slot_duration / 14. O simulador não modela
-o CP explicitamente no nível de sistema (overhead de CP já está implícito na taxa de símbolos).
+o CP explicitamente no nível de sistema (a sobrecarga do CP já está implícita na taxa de símbolos).
 
 Um RB = 12 subportadoras (TS 38.211 §4.4.4.1): largura = 12 · Δf (180 kHz em μ=0; 360 kHz em μ=1).
 
 ### 3.1 Conversão ms → slots
 `ms_to_slots(t_ms, mode)`: `n = t_ms * 2**mu` (pois 1 ms = 2^μ slots).
-- `mode="ceil"` (default para prazos/atrasos de processamento): `ceil(n - 1e-9)`;
+- `mode="ceil"` (padrão para prazos/atrasos de processamento): `ceil(n - 1e-9)`;
 - `mode="floor"` (para janelas de média): `floor(n + 1e-9)`;
 - `mode="round"`: `floor(n + 0.5)`.
 Testes: μ=1, 100 ms → 200; μ=3, 0,5 ms → 4; μ=0, 0,3 ms ceil → 1, floor → 0.
 
 ## 4. Número de RBs por largura de banda (TS 38.101-1 Tab. 5.3.2-1; TS 38.101-2 Tab. 5.3.2-1)
 
-N_RB = máxima configuração de transmissão (RBs utilizáveis, já descontada a banda de guarda).
+N_RB = configuração máxima de transmissão (RBs utilizáveis, já descontada a banda de guarda).
 
 ### 4.1 FR1 (TS 38.101-1 Tab. 5.3.2-1)
 
@@ -105,7 +105,7 @@ N_RB = máxima configuração de transmissão (RBs utilizáveis, já descontada 
 
 Conferido: a tabela inteira, inclusive as colunas de 35 e 45 MHz (242/92/119/44/58), é igual à TS 38.101-1
 V17.7.0 Tab. 5.3.2-1.
-Larguras < 5 MHz (Rel-18, ex. 3 MHz) fora do escopo.
+Larguras < 5 MHz (Rel-18, ex. 3 MHz) estão fora do escopo.
 
 ### 4.2 FR2 (TS 38.101-2 Tab. 5.3.2-1)
 
@@ -115,23 +115,23 @@ Larguras < 5 MHz (Rel-18, ex. 3 MHz) fora do escopo.
 | 120 kHz | 32 | 66 | 132 | 264 |
 
 Conferido com a TS 38.101-2 V17.7.0 Tab. 5.3.2-1. Fora do escopo: SCS 480 kHz (400/800/1600 MHz → 66/124/248)
-e 960 kHz (400/800/1600/2000 MHz → 33/62/124/148), opcionais nesta release.
+e 960 kHz (400/800/1600/2000 MHz → 33/62/124/148), opcionais nesta versão (release).
 
-`n_rb(bw, scs)` levanta `ValueError` para combinação N/A. Parâmetro de cenário alternativo
+`n_rb(bw, scs)` gera `ValueError` para uma combinação N/A. O parâmetro de cenário alternativo
 `n_rb_override: int` permite qualquer valor (ex. estudos com 6G "genérico").
 
 ### 4.3 Agrupamento em RBGs / sub-bandas
-O simulador escalona com granularidade configurável `rbg_size` (default 1 = por PRB).
+O simulador escalona com granularidade configurável `rbg_size` (padrão 1 = por PRB).
 Para referência, TS 38.214 Tab. 5.1.2.2.1-1 (tamanho P do RBG nominal pela largura do BWP:
 1–36 → 2/4; 37–72 → 4/8; 73–144 → 8/16; 145–275 → 16/16, configurações 1/2) — conferido (TS 38.214 V17.5.0).
 Sub-bandas de CSI: ver `csi_harq_la.md`. Se `B % rbg_size != 0`, o último RBG é menor.
-Toda a cadeia usa `B = ceil(N_RB / rbg_size)` "RBs lógicos"; `n_prb` de cada RB lógico é
-guardado em `rb_width[B]` (int) para o cálculo de TBS.
+Toda a cadeia usa `B = ceil(N_RB / rbg_size)` "RBs lógicos"; o `n_prb` de cada RB lógico é
+armazenado em `rb_width[B]` (int) para o cálculo de TBS.
 
-## 5. Tabelas CQI (TS 38.214 §5.2.2.1)
+## 5. Tabelas de CQI (TS 38.214 §5.2.2.1)
 
-Colunas: índice CQI, modulação (Qm), code rate × 1024, eficiência (bits/RE = Qm·R).
-CQI 0 = "out of range" (UE não deve ser escalonado com base nele).
+Colunas: índice de CQI, modulação (Qm), taxa de código × 1024, eficiência (bits/RE = Qm·R).
+CQI 0 = "out of range" (o UE não deve ser escalonado com base nele).
 
 ### 5.1 Tabela 1 — TS 38.214 Tab. 5.2.2.1-2 (até 64QAM)
 
@@ -198,12 +198,12 @@ CQI 0 = "out of range" (UE não deve ser escalonado com base nele).
 
 BLER-alvo associada (TS 38.214 §5.2.2.1): tabelas 1 e 2 → 0,1; tabela 3 → 10⁻⁵.
 Tabela 4 (Rel-17, 1024QAM, Tab. 5.2.2.1-5; existe na TS 38.214 V17.5.0, junto com a tabela MCS 5.1.3.1-4)
-**não incluída** (decisão de escopo).
+**não está incluída** (decisão de escopo).
 
-## 6. Tabelas MCS para PDSCH (TS 38.214 §5.1.3.1)
+## 6. Tabelas de MCS para PDSCH (TS 38.214 §5.1.3.1)
 
-Linhas "reserved" carregam só Qm (usadas em retransmissão para indicar modulação); R = NaN.
-O link adaptation NUNCA escolhe índice reservado.
+As linhas "reserved" contêm apenas Qm (usadas em retransmissões para indicar a modulação); R = NaN.
+A adaptação de enlace NUNCA escolhe um índice reservado.
 
 ### 6.1 Tabela MCS 1 — Tab. 5.1.3.1-1 (64QAM), índices válidos 0..28
 
@@ -247,7 +247,7 @@ O link adaptation NUNCA escolhe índice reservado.
 | 14 | 6 | 616 | 3.6094 | | 30 | 6 | reserved | |
 | 15 | 6 | 666 | 3.9023 | | 31 | 8 | reserved | |
 
-Note R×1024 não inteiro (682,5 e 916,5) — armazenar como float.
+Observe que R×1024 não é inteiro (682,5 e 916,5) — armazenar como float.
 
 ### 6.3 Tabela MCS 3 — Tab. 5.1.3.1-3 (baixa eficiência), índices válidos 0..28
 
@@ -270,15 +270,15 @@ Note R×1024 não inteiro (682,5 e 916,5) — armazenar como float.
 | 14 | 2 | 602 | 1.1758 | | 30 | 4 | reserved | |
 | 15 | 4 | 340 | 1.3281 | | 31 | 6 | reserved | |
 
-Pareamento CQI↔MCS default: CQI tabela k ↔ MCS tabela k (k=1,2,3). Validar no `config`.
-Tabelas de MCS para PUSCH com transform precoding (Tab. 6.1.4.1-1/2) e MCS Tab. 4 (1024QAM)
-fora do escopo v1.
+Pareamento CQI↔MCS padrão: tabela k de CQI ↔ tabela k de MCS (k=1,2,3). Validar no `config`.
+Tabelas de MCS para PUSCH com transform precoding (Tab. 6.1.4.1-1/2) e a Tab. 4 de MCS (1024QAM) estão
+fora do escopo da v1.
 
 ### 6.4 Testes das tabelas
 - Para toda linha válida: `abs(Qm*R/1024 - efic) < 5e-4`.
-- Eficiência estritamente não-decrescente em MCS válidos de cada tabela (há empate próximo
-  em Tab.1: MCS 9 = 1.3262 < MCS 10 = 1.3281; MCS 16 = 2.5703 > MCS 17 = 2.5664 — **a
-  eficiência NÃO é monotônica em Tab. 1 entre 16 e 17**; o teste verifica monotonicidade
+- Eficiência não decrescente nos MCS válidos de cada tabela (há quase empate
+  na Tab. 1: MCS 9 = 1.3262 < MCS 10 = 1.3281; MCS 16 = 2.5703 > MCS 17 = 2.5664 — **a
+  eficiência NÃO é monotônica na Tab. 1 entre 16 e 17**; o teste verifica monotonicidade
   apenas com tolerância −0,005 e documenta esta exceção).
 - CQI: eficiência estritamente crescente em 1..15 nas três tabelas.
 
@@ -293,17 +293,17 @@ Passo 1 (§5.1.3.2):
     N'_RE = N_sc^RB · N_symb^sh − N_DMRS^PRB − N_oh^PRB,   N_sc^RB = 12
     N_RE  = min(156, N'_RE) · n_PRB
 
-- N_DMRS^PRB: REs de DMRS por PRB na duração alocada, **incluindo** o overhead dos grupos CDM
-  sem dados (indicados por DCI).
+- N_DMRS^PRB: REs de DMRS por PRB na duração alocada, **incluindo** a sobrecarga dos grupos CDM
+  sem dados (indicados pela DCI).
 - N_oh^PRB: parâmetro `xOverhead` de `PDSCH-ServingCellConfig` ∈ {0, 6, 12, 18}; 0 se não
-  configurado (default).
+  configurado (padrão).
 
-### 7.2 Símbolos de dados e DMRS (defaults do simulador)
+### 7.2 Símbolos de dados e DMRS (valores padrão do simulador)
 
-O simulador NÃO modela PDCCH/SSB/CSI-RS RE a RE; o overhead é capturado por estes parâmetros
+O simulador NÃO modela PDCCH/SSB/CSI-RS RE a RE; a sobrecarga é representada por estes parâmetros
 de cenário (todos por slot):
 
-| Parâmetro | Default | Faixa | Unidade | Fonte/justificativa |
+| Parâmetro | Valor padrão | Faixa | Unidade | Fonte/justificativa |
 |---|---|---|---|---|
 | `pdcch_symbols` | 2 | 0..3 | símbolos | CORESET de 1–3 símbolos (TS 38.211 §7.3.2.2) |
 | `n_symb_sh` | 14 − `pdcch_symbols` = 12 | 1..14 | símbolos | PDSCH mapping type A (TS 38.214 §5.1.2.1) |
@@ -318,18 +318,18 @@ REs DMRS por PRB por símbolo DMRS (incluindo grupos CDM sem dados):
 
     N_DMRS^PRB = dmrs_symbols · (6 | 4) · dmrs_cdm_groups_no_data
 
-Defaults → N_DMRS^PRB = 1·6·2 = 12; N'_RE = 12·12 − 12 − 0 = 132.
+Valores padrão → N_DMRS^PRB = 1·6·2 = 12; N'_RE = 12·12 − 12 − 0 = 132.
 Configuração "máxima" alternativa usual (14 símbolos, sem PDCCH) → 168 − 12 = 156.
 
-Observação: o overhead de PDCCH entra via `n_symb_sh`; o de CSI-RS/TRS/SSB pode ser
-aproximado via `x_overhead`. Documentar no card que o overhead é médio, não RE-exato.
+Observação: a sobrecarga do PDCCH entra por meio de `n_symb_sh`; a de CSI-RS/TRS/SSB pode ser
+aproximada por `x_overhead`. Documentar no card que a sobrecarga é média, e não exata por RE.
 
 ### 7.3 N_info
 Passo 2:
 
     N_info = N_RE · R · Q_m · ν
 
-com R = (R×1024)/1024 da tabela MCS. Se N_info ≤ 3824 → passo 3, senão → passo 4.
+com R = (R×1024)/1024 da tabela MCS. Se N_info ≤ 3824 → passo 3; caso contrário → passo 4.
 
 ### 7.4 Passo 3 (N_info ≤ 3824)
 
@@ -346,7 +346,7 @@ Tab. 5.1.3.2-1 (93 entradas, índice 1..93):
     1864, 1928, 2024, 2088, 2152, 2216, 2280, 2408, 2472, 2536, 2600, 2664, 2728, 2792, 2856,
     2976, 3104, 3240, 3368, 3496, 3624, 3752, 3824
 
-(conferida contra reprodução pública da tabela).
+(conferida com uma reprodução pública da tabela).
 
 ### 7.5 Passo 4 (N_info > 3824)
 
@@ -361,20 +361,20 @@ Tab. 5.1.3.2-1 (93 entradas, índice 1..93):
     senão:
         TBS = 8·⌈(N'_info + 24) / 8⌉ − 24
 
-Caso N_RE·R·Qm·ν = 0 (n_PRB = 0): TBS = 0 (curto-circuito, não aplicar log2).
+Caso N_RE·R·Qm·ν = 0 (n_PRB = 0): TBS = 0 (retorno imediato, sem aplicar log2).
 
 ### 7.6 CRC, base graph e segmentação (TS 38.212)
 
-- CRC do TB (TS 38.212 §7.2.1): L = 24 bits (CRC24A) se A > 3824, senão L = 16 (CRC16), onde A = TBS.
-- Seleção de LDPC base graph (TS 38.212 §7.2.2), R = taxa da MCS:
+- CRC do TB (TS 38.212 §7.2.1): L = 24 bits (CRC24A) se A > 3824, caso contrário, L = 16 (CRC16), em que A = TBS.
+- Seleção do base graph do LDPC (TS 38.212 §7.2.2), R = taxa do MCS:
   - **BG2** se A ≤ 292, ou (A ≤ 3824 e R ≤ 0,67), ou R ≤ 0,25;
   - **BG1** caso contrário.
 - Segmentação (TS 38.212 §5.2.2), B = A + L:
   - K_cb = 8448 (BG1) ou 3840 (BG2).
-  - Se B ≤ K_cb: C = 1, B' = B; senão C = ⌈B / (K_cb − 24)⌉, B' = B + 24·C (CRC24B por CB).
-  - K' = B'/C. (O cálculo de K_b, Z_c e K com filler bits é necessário apenas para o gerador
-    de curvas BLER — ver `link_abstraction.md` §6; Sionna faz isso internamente.)
-- Por construção do passo 4, C obtido aqui coincide com o C do cálculo de TBS (teste).
+  - Se B ≤ K_cb: C = 1, B' = B; caso contrário, C = ⌈B / (K_cb − 24)⌉, B' = B + 24·C (CRC24B por CB).
+  - K' = B'/C. (O cálculo de K_b, Z_c e K com bits de preenchimento (filler bits) é necessário apenas para o gerador
+    de curvas de BLER — ver `link_abstraction.md` §6; o Sionna faz isso internamente.)
+- Por construção do passo 4, o C obtido aqui coincide com o C do cálculo de TBS (teste).
 - Número de bits codificados disponíveis (para taxa efetiva e IR-HARQ):
   `G = N_RE · Q_m · ν` e taxa efetiva `R_eff = (TBS + L + 24·(C>1)·C) / G`.
 
@@ -398,12 +398,12 @@ tbs_l = where(R<=0.25, 8*C_low*ceil((ni_l+24)/(8*C_low)) - 24,
                           8*ceil((ni_l+24)/8) - 24))
 tbs = where(n_info<=0, 0, where(small, tbs_s, tbs_l)).astype(int64)
 ```
-Cuidado com ponto flutuante: R×1024 é exato em binário quando inteiro; 682,5 e 916,5 também
-(exatos). Usar `float64`.
+Cuidado com o ponto flutuante: R×1024 é exato em binário quando inteiro; 682,5 e 916,5 também são
+exatos. Usar `float64`.
 
 ### 7.8 Casos de teste numéricos (calculados com o algoritmo acima)
 
-Todos com N_oh = 0, salvo indicação; R = (R×1024)/1024.
+Todos com N_oh = 0, salvo indicação em contrário; R = (R×1024)/1024.
 
 | # | N_symb^sh | N_DMRS^PRB | N_oh | n_PRB | Tabela/MCS | Qm | R×1024 | ν | N_RE | N_info | N'_info | TBS | C |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -422,7 +422,7 @@ T9 exercita N_oh e o ramo "R>1/4, N'_info ≤ 8424"; chamar `tbs` com R explíci
 `_tbs_from_rate`).
 
 Testes adicionais (propriedades):
-- P1: TBS monotônico não-decrescente em `n_prb` (MCS, ν fixos) e em ν.
+- P1: TBS monotônico não decrescente em `n_prb` (MCS e ν fixos) e em ν.
 - P2: TBS % 8 == 0 para todos os casos.
 - P3: para N_info > 3824 o TBS + 24 é divisível por 8·C.
 - P4: `ldpc_base_graph(292, 0.9) == 2`; `(293, 0.9) == 1`; `(3824, 0.67) == 2`; `(3825, 0.5) == 1`;
@@ -432,17 +432,17 @@ Testes adicionais (propriedades):
 ## 8. Bits por RB (atalho para escalonadores)
 
 `bits_per_rb_table(table, ...)[m, ν-1] = N'_RE·Qm(m)·R(m)·ν` (float, **sem** quantização de TBS).
-Uso: métricas `r_{u,b}` instantâneas dos escalonadores (taxa "achievable" por RB), estimativa
+Uso: métricas instantâneas `r_{u,b}` dos escalonadores (taxa "alcançável" por RB) e estimativa
 rápida em ações de RL. A vazão contabilizada nas métricas SEMPRE usa `tbs()` sobre o conjunto
-alocado (TBS é por UE, não por RB).
+alocado (o TBS é por UE, não por RB).
 
 Taxa por RB [bit/s] = `bits_per_rb / slot_duration_s`.
 
-Teste: defaults (N'_RE=132), Tab.1 MCS 28, ν=1 → 132·6·948/1024 = 733.21875 bits/RB/slot.
+Teste: valores padrão (N'_RE=132), Tab.1 MCS 28, ν=1 → 132·6·948/1024 = 733.21875 bits/RB/slot.
 
 ## 9. Parâmetros de cenário (pydantic, seção `phy:`)
 
-| Campo | Tipo | Default | Faixa | Unidade |
+| Campo | Tipo | Valor padrão | Faixa | Unidade |
 |---|---|---|---|---|
 | `mu` | int | 1 | 0..6 | – |
 | `bandwidth_mhz` | float | 20 | conforme Tab. §4 | MHz |
