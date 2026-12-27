@@ -20,7 +20,7 @@ PT-BR: Associação inicial de célula (``docs/specs/rrm.md`` §4).
   opcional ``max_ues_per_cell`` (UEs em ordem aleatória; um UE que encontra sua melhor célula cheia vai para a
   próxima melhor com vaga).
 * ``dropped_cell`` — associação geométrica: todo UE fica na célula em cuja área foi distribuído
-  (``Layout.ue_cell_hint``), quaisquer que sejam as potências recebidas (fallback ``max_rx_power`` para UEs sem
+  (``Layout.ue_cell_hint``), quaisquer que sejam as potências recebidas (alternativa ``max_rx_power`` para UEs sem
   dica).
 """
 
@@ -189,7 +189,7 @@ class MaxRsrp(Component):
 class DroppedCell(Component):
     """Geometric association to the cell of the drop (``Layout.ue_cell_hint``).
 
-    PT-BR: Associação geométrica à célula do drop (``Layout.ue_cell_hint``).
+    PT-BR: Associação geométrica à célula sorteada (``Layout.ue_cell_hint``).
     """
 
     def associate(
