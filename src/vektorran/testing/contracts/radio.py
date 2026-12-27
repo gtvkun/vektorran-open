@@ -1,8 +1,8 @@
 """Contracts of the generic card checks and of the radio kinds: deployment, mobility, LOS, pathloss,
 shadowing, fading, precoder, antenna and CSI.
 
-PT-BR: Contratos das verificações genéricas da ficha e dos kinds de rádio: deployment, mobilidade, LOS,
-pathloss, sombreamento, fading, precoder, antena e CSI.
+PT-BR: Contratos das verificações genéricas da ficha e dos kinds de rádio: implantação, mobilidade, LOS,
+perda de percurso, sombreamento, desvanecimento, pré-codificador, antena e CSI.
 """
 
 from __future__ import annotations
