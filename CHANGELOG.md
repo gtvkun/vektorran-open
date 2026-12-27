@@ -19,6 +19,22 @@ release is in the release notes page of the documentation.
 - `scripts/cross_sim_5glena.py`: options `--o2i-loss {tr36873,38901}`, `--channel-site {sector,site}` and
   `--sf-sigma {ns3,38901}` that reproduce the large-scale choices of the ns-3 propagation models (TR 38.901
   Tab. 7.4.3-3 O2I loss, channel state per sector, σ_SF = 7 dB on every UMa link below 6 GHz).
+- Deployment option `o2i_draw: ue | link` of the `tr38901` hexagonal deployment (default `ue`, unchanged, bit-exact)
+  and the optional `Layout.link_d2d_in_m` [C,U] / `Layout.d2d_in_m(cols)`: with `link` (deviates from TR 38.901
+  §7.4.3, for cross-simulator comparisons) the O2I depth d2D-in is drawn per key of `Layout.channel_site()` and UE
+  (per sector with `channel_site: sector`), as ns-3 / 5G-LENA draw it per gNB-UE link; the extra numbers are drawn
+  after every other draw of the drop, and the engine, the CA path and `o2i_loss_db` accept the [C,U] depth.
+- LOS parameter `indoor_plos_distance: d2d_out | d2d` of every TR 38.901 LOS component (default `d2d_out`, unchanged,
+  bit-exact): with `d2d` the engine evaluates the LOS probability of indoor UEs with the full 2D distance, as ns-3
+  `ThreeGppUmaChannelConditionModel::ComputePlos` does. Note: resolved scenario dumps now include the parameters
+  `indoor_plos_distance` (LOS) and `o2i_draw` (hexagonal deployments).
+- `scripts/cross_sim_5glena.py`: options `--plos-distance {d2d,d2d_out}`, `--o2i-draw {link,ue}` and
+  `--cqi0 {lowest_mcs,ineligible}` (defaults follow ns-3 / 5G-LENA: full-d2D LOS probability, d2D-in per link,
+  CQI-0 UEs scheduled at MCS 0 through the OLLA `cqi0_policy`); `compare` reports the rows without a value
+  (never-scheduled UEs). DenseA `cellscan` / `mimo_dft` campaigns re-run (8 drops, same seeds), with a step-by-step
+  breakdown; the previous files are kept as `*_sfns3.csv`. The two ns-3 choices do not close the upper-tail gap
+  (p95 3.6 / 4.7 dB below 5G-LENA); with the CQI-0 UEs in the sample the medians agree within 0.3–0.4 dB and the
+  lower tail falls to the level of the saturated-traffic 5G-LENA runs (docs/cross_sim_5glena.md §5.4, §6).
 - O-RAN-style RIC: opt-in E2 node per gNB and a conflict policy for xApps (docs/specs/oran.md §2.1, §5.1, §5.2).
   `oran.node_scope: per_gnb` makes every gNB (site) an E2 node: the xApp parameter `nodes` (or
   `KpmSubscription.node`) picks one node or several, reports are masked to the cells in scope and to the UEs served

@@ -42,6 +42,7 @@ the `last_result` attribute or through `place_full(cfg, rng)`, with the extra fi
 | `wrap_offsets` | `[W,2]` | float64, m | image offsets (W=7 for 19 sites with wrap; W=1 without wrap; row 0 = (0,0)) |
 | `area_polygon` | `[V,2]` | float64, m | outline of the drop area (for mobility and shadowing maps) |
 | `cell_channel_site` | `[C]` | int32, optional | key of the channel draws (LOS, shadowing / LSPs, pathloss h_E, clusters, TDL delay spread); default `cell_site`. The `tr38901` deployment sets it per sector with `channel_site: sector` (opt-in, deviates from §7.5 step 4); `cell_site` stays the physical site |
+| `link_d2d_in_m` | `[C,U]` | float, optional | O2I depth d2D-in per link; default `None` (`ue_d2d_in_m` per UE, TR 38.901 §7.4.3). The `tr38901` deployment sets it with `o2i_draw: link` (opt-in, deviates from §7.4.3): one draw per key of `channel_site()` and UE, same distribution and d2D bound as the per-UE draw, drawn after every other draw of the drop; `Layout.d2d_in_m(cols)` returns the one in use |
 
 Conventions: GCS of TR 38.901 §7.1 (z up; azimuth φ measured from +x, counter-clockwise; zenith θ from +z).
 Cell indices: `c = s·n_sectors + k` (site `s`, sector `k`).

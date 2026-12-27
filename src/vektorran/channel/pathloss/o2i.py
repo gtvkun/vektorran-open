@@ -103,13 +103,17 @@ def o2i_loss_db(
     allow_high_loss: bool = True,
     z: Array | None = None,
 ) -> Array:
-    """[U] O2I loss (dB) per UE: building loss for ``indoor``, car loss for ``in_car``, else 0.
+    """[U] O2I loss (dB) per UE: building loss for ``indoor``, car loss for ``in_car``, else 0. With a per-link
+    ``d2d_in_m`` [C,U] (deployment option ``o2i_draw: link``) the result is [C,U]; the building type and the
+    N(0,1) term stay per UE.
 
     With ``rng`` one N(0,1) is drawn for every UE (common random numbers); without ``rng`` the
     deterministic mean is returned; ``z`` [U] (N(0,1) per UE, e.g. from a hash RNG) takes
     precedence over ``rng``. ``allow_high_loss=False`` (RMa, §7.4.3.1) forces low loss.
 
-    PT-BR: [U] perda O2I (dB) por UE: perda de prédio para ``indoor``, perda de carro para ``in_car``, senão 0.
+    PT-BR: [U] perda O2I (dB) por UE: perda de prédio para ``indoor``, perda de carro para ``in_car``, senão 0. Com
+    um ``d2d_in_m`` por enlace [C,U] (opção de implantação ``o2i_draw: link``) o resultado é [C,U]; o tipo de prédio
+    e o termo N(0,1) continuam por UE.
 
     Com ``rng`` um N(0,1) é sorteado para cada UE (números aleatórios comuns); sem ``rng`` é retornada a média
     determinística; ``z`` [U] (N(0,1) por UE, p.ex. de um RNG por hash) tem precedência sobre ``rng``.
@@ -118,7 +122,7 @@ def o2i_loss_db(
     arrays = [a for a in (d2d_in_m, o2i_high_loss, in_car, indoor) if a is not None]
     if not arrays:
         return np.zeros(0)
-    n = int(np.shape(arrays[0])[0])
+    n = int(np.shape(arrays[0])[-1])  # d2d_in_m may be [C,U] (per link) / PT: d2d_in_m pode ser [C,U] (por enlace)
     ind = np.zeros(n, bool) if indoor is None else np.asarray(indoor, dtype=bool)
     car = np.zeros(n, bool) if in_car is None else np.asarray(in_car, dtype=bool) & ~ind
     d_in = np.zeros(n) if d2d_in_m is None else np.asarray(d2d_in_m, dtype=float)

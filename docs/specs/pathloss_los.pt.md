@@ -23,7 +23,10 @@ seguindo a mesma estrutura), absorção de oxigênio (§7.6.1), bloqueio (§7.6.
 p_los(d2d_out[C,U], h_ut[U], **kw) -> prob[C,U]          # float64 em [0,1]
 sample(prob[C,U], rng, site_of_cell[C]) -> los[C,U]      # bool
 ```
-- `d2d_out`: distância 2D externa (= d2D para UEs externos; d2D − d2D-in para internos), em m.
+- `d2d_out`: distância 2D externa (= d2D para UEs externos; d2D − d2D-in para internos), em m. A opção
+  `indoor_plos_distance: d2d` (parâmetro de todo componente LOS da TR 38.901, padrão `d2d_out`) faz o motor passar o
+  d2D inteiro também para UEs internos, como faz o ns-3 / 5G-LENA (afasta-se da Tab. 7.4.2-1; para comparações entre
+  simuladores). Com a opção de implantação `o2i_draw: link`, o d2D-in, e portanto o d2D-out, é por enlace [C,U].
 - Sorteio (TR 38.901 §7.5 passo 2): "propagation conditions for different BS-UT links are uncorrelated" →
   uma U(0,1) por (sítio, UE); **células colocalizadas (mesmo sítio) compartilham o estado** (mesmo raio físico; decisão
   coerente com "LSPs for links from co-sited sectors to a UT are the same", §7.5 passo 4). `los = U < prob`.

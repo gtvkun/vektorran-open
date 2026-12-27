@@ -313,7 +313,7 @@ class CarrierAggregationPath:
         if cols.size == 0:
             return
         pos = ues.pos_m[cols]
-        d2d_in = lay.ue_d2d_in_m[cols] if lay.ue_d2d_in_m is not None else None
+        d2d_in = lay.d2d_in_m(cols)  # [U'] or [C,U'] (o2i_draw: link) / PT: [U'] ou [C,U'] (o2i_draw: link)
         # The engine's pathloss instance is reused: the TR 38.901 models key their random parts (UMa h_E, O2I
         # N(0, σ_P²)) by a hash seed drawn on the PCell's first call, so every CC sees the same draws (only the
         # frequency-dependent means change); a model that draws from ``rng`` on every call draws per CC.

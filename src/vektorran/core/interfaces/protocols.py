@@ -120,13 +120,15 @@ class Pathloss(Protocol):
 
         v1.1: ``ue_idx`` [U] global UE indices of the columns and ``cell_site`` [C] let a model
         keep per-UE / per-(site, UE) random parts (h_E, O2I) fixed across partial updates
-        (stateless hash RNG keyed by them). The engine only passes keywords a model accepts.
+        (stateless hash RNG keyed by them). The engine only passes keywords a model accepts. ``d2d_in_m`` is [U],
+        or [C,U] when the deployment draws the O2I depth per link (opt-in ``o2i_draw: link``).
 
         PT-BR: Entradas [C,U] (h_bs [C], h_ut e flags de UE [U]) -> pl_db [C,U] (>0, inclui O2I).
 
         v1.1: ``ue_idx`` [U] índices globais de UE das colunas e ``cell_site`` [C] permitem que um modelo mantenha
         partes aleatórias por UE / por (sítio, UE) (h_E, O2I) fixas entre atualizações parciais (RNG por hash sem estado
-        indexado por eles). O motor apenas passa as palavras-chave que um modelo aceita.
+        indexado por eles). O motor apenas passa as palavras-chave que um modelo aceita. ``d2d_in_m`` é [U], ou [C,U]
+        quando a implantação sorteia a profundidade O2I por enlace (opcional ``o2i_draw: link``).
         """
         ...
 

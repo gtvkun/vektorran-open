@@ -239,6 +239,133 @@ def test_lena_large_scale_options():
         cs.overrides(sf_sigma="x")
 
 
+def test_o2i_draw_link_deployment():
+    """o2i_draw='link': one d2D-in per channel-draw key and UE (Layout.link_d2d_in_m [C,U]); everything else of the
+    drop (positions, per-UE attributes) unchanged; 'ue' (default) leaves link_d2d_in_m unset.
+
+    PT-BR: o2i_draw='link': um d2D-in por chave de sorteio do canal e UE (Layout.link_d2d_in_m [C,U]); todo o resto
+    da realização (posições, atributos por UE) não muda; 'ue' (padrão) deixa link_d2d_in_m vazio.
+    """
+    kw = {"n_rings": 1, "ue_per_cell": 6, "wrap_around": False, "o2i_model": "tr36873", "isd_m": 200.0}
+    ref = Hex38901(**kw).place(np.random.default_rng(4))
+    exp = Hex38901(**kw, o2i_draw="ue").place(np.random.default_rng(4))
+    site = Hex38901(**kw, o2i_draw="link").place(np.random.default_rng(4))
+    sec = Hex38901(**kw, o2i_draw="link", channel_site="sector").place(np.random.default_rng(4))
+    assert ref.link_d2d_in_m is None and exp.link_d2d_in_m is None
+    np.testing.assert_array_equal(ref.d2d_in_m(), ref.ue_d2d_in_m)
+    for lay in (site, sec):
+        for f in ("ue_pos_m", "ue_indoor", "ue_floor", "ue_d2d_in_m", "ue_o2i_high_loss", "cell_pos_m"):
+            np.testing.assert_array_equal(getattr(lay, f), getattr(ref, f))
+        d = lay.d2d_in_m()
+        ind = np.asarray(lay.ue_indoor, dtype=bool)
+        assert d.shape == (21, lay.n_ues)
+        assert np.all(d[:, ~ind] == 0.0) and np.all((d[:, ind] >= 0.0) & (d[:, ind] <= 25.0))
+        np.testing.assert_array_equal(lay.d2d_in_m(np.array([0, 2])), d[:, [0, 2]])
+    ind = np.asarray(ref.ue_indoor, dtype=bool)
+    # per site: co-sited cells share the draw, sites differ; per sector: co-sited cells differ
+    # PT: por sítio: células co-localizadas compartilham o sorteio, sítios diferem; por setor: co-localizadas diferem
+    np.testing.assert_array_equal(site.link_d2d_in_m[0], site.link_d2d_in_m[2])
+    assert not np.array_equal(site.link_d2d_in_m[0, ind], site.link_d2d_in_m[3, ind])
+    assert not np.array_equal(sec.link_d2d_in_m[0, ind], sec.link_d2d_in_m[1, ind])
+    assert not np.array_equal(sec.link_d2d_in_m[0, ind], ref.ue_d2d_in_m[ind])
+
+
+def test_o2i_loss_per_link_depth():
+    """o2i_loss_db with a [C,U] d2D-in gives [C,U]; each row equals the per-UE call with that row's depth.
+
+    PT-BR: o2i_loss_db com d2D-in [C,U] dá [C,U]; cada linha é igual à chamada por UE com a profundidade dessa linha.
+    """
+    from vektorran.channel.pathloss.o2i import o2i_loss_db
+
+    rng = np.random.default_rng(0)
+    ind = np.array([True, False, True, True])
+    high = np.array([False, False, True, False])
+    d = rng.random((3, 4)) * 25.0
+    z = rng.standard_normal(4)
+    for model in ("tr36873", "38901"):
+        both = o2i_loss_db(4.0, d, high, None, ind, None, model=model, z=z)
+        assert both.shape == (3, 4)
+        for c in range(3):
+            np.testing.assert_array_equal(both[c], o2i_loss_db(4.0, d[c], high, None, ind, None, model=model, z=z))
+
+
+def test_o2i_draw_link_and_plos_distance_engine_level():
+    """Engine: explicit 'ue' / 'd2d_out' are bit-exact with the defaults. o2i_draw='link' changes only the O2I loss
+    (pathloss of indoor UEs, by 0.5·(d2D-in per link − d2D-in per UE) for tr36873) and the LOS state through d2D-out;
+    indoor_plos_distance='d2d' changes only the LOS probability of indoor UEs.
+
+    PT-BR: Motor: 'ue' / 'd2d_out' explícitos são idênticos bit a bit aos padrões. o2i_draw='link' muda apenas a perda
+    O2I (perda de percurso de UEs indoor, em 0,5·(d2D-in por enlace − d2D-in por UE) para tr36873) e o estado LOS via
+    d2D-out; indoor_plos_distance='d2d' muda apenas a probabilidade de LOS de UEs indoor.
+    """
+    from vektorran.core.engine import Simulator
+
+    def sim(draw=None, dist=None, los_name="tr38901"):
+        dep = {"ue_per_cell": 4, "o2i_model": "tr36873", "channel_site": "sector"}
+        if draw is not None:
+            dep["o2i_draw"] = draw
+        los = {"name": los_name, "params": {} if dist is None else {"indoor_plos_distance": dist}}
+        ov = {
+            "results.record": False,
+            "deployment": {"params": dep},
+            "channel.pathloss": {"name": "tr38901", "params": {"o2i_model": "tr36873"}},
+            "channel.los": los,
+        }
+        return Simulator("3gpp_uma", seed=5, overrides=ov)
+
+    ref = sim()
+    for other in (sim("ue"), sim(dist="d2d_out")):
+        np.testing.assert_array_equal(ref.links.coupling_db, other.links.coupling_db)
+        np.testing.assert_array_equal(ref.links.los, other.links.los)
+    ind = np.asarray(ref.layout.ue_indoor, dtype=bool)
+    # P_LOS from the full d2D: outdoor UEs untouched, some indoor links change their state
+    # PT: P_LOS pelo d2D inteiro: UEs outdoor intactos, alguns enlaces indoor mudam de estado
+    full = sim(dist="d2d")
+    np.testing.assert_array_equal(full.links.los[:, ~ind], ref.links.los[:, ~ind])
+    np.testing.assert_array_equal(full.links.coupling_db[:, ~ind], ref.links.coupling_db[:, ~ind])
+    assert (full.links.los[:, ind] != ref.links.los[:, ind]).any()
+    assert full.links.los[:, ind].sum() < ref.links.los[:, ind].sum()  # d2D >= d2D-out / PT: d2D >= d2D-out
+    # same with the plain UMa LOS component (the option lives in the shared LosParams)
+    # PT: o mesmo com o componente LOS UMa simples (a opção está nos LosParams compartilhados)
+    np.testing.assert_array_equal(sim(dist="d2d", los_name="uma").links.los, full.links.los)
+    # d2D-in per link with the P_LOS on d2D: LOS identical (the depth does not enter), pathloss differs by
+    # 0.5 * (d_link - d_ue) on indoor links only
+    # PT: d2D-in por enlace com P_LOS no d2D: LOS idêntico (a profundidade não entra), a perda de percurso difere
+    # PT: em 0,5 * (d_link - d_ue) apenas nos enlaces indoor
+    link = sim("link", "d2d")
+    np.testing.assert_array_equal(link.links.los, full.links.los)
+    np.testing.assert_array_equal(link.links.shadowing_db, full.links.shadowing_db)
+    d_link = link.layout.d2d_in_m()
+    d_ue = np.asarray(full.layout.ue_d2d_in_m)
+    exp = 0.5 * (d_link - d_ue[None, :])
+    np.testing.assert_allclose(link.links.pathloss_db - full.links.pathloss_db, exp, atol=1e-9)
+    assert np.abs(exp[:, ind]).max() > 1.0 and np.all(exp[:, ~ind] == 0.0)
+
+
+def test_lena_plos_o2i_draw_cqi0_options():
+    """--plos-distance / --o2i-draw / --cqi0 map to the LOS, deployment and link-adaptation parameters (defaults:
+    the ns-3 / 5G-LENA choices); invalid values raise.
+
+    PT-BR: --plos-distance / --o2i-draw / --cqi0 são mapeados nos parâmetros de LOS, implantação e adaptação de
+    enlace (padrões: as escolhas do ns-3 / 5G-LENA); valores inválidos levantam erro.
+    """
+    ov = cs.overrides(beamforming="cellscan")
+    assert ov["channel.los"] == {"name": "tr38901", "params": {"indoor_plos_distance": "d2d"}}
+    assert ov["deployment"]["params"]["o2i_draw"] == "link"
+    assert ov["phy.link_adaptation"] == {"name": "olla", "params": {"bler_target": 0.1, "cqi0_policy": "lowest_mcs"}}
+    ov = cs.overrides(plos_distance="d2d_out", o2i_draw="ue", cqi0="ineligible")
+    assert ov["channel.los"]["params"]["indoor_plos_distance"] == "d2d_out"
+    assert ov["deployment"]["params"]["o2i_draw"] == "ue"
+    assert ov["phy.link_adaptation"]["params"]["cqi0_policy"] == "ineligible"
+    for kw, msg in (
+        ({"plos_distance": "x"}, "plos_distance"),
+        ({"o2i_draw": "x"}, "o2i_draw"),
+        ({"cqi0": "x"}, "cqi0"),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            cs.overrides(**kw)
+
+
 def test_dropped_cell_association_uses_the_hint():
     """dropped_cell returns the drop cell whatever the RSRP, and argmax(RSRP) without a hint.
 

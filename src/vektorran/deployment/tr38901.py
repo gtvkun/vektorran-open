@@ -44,7 +44,7 @@ from vektorran.deployment.geometry import (
     rectangle_polygon,
     union_outline,
 )
-from vektorran.deployment.ue_attributes import UeAttributeParams, draw_ue_attributes
+from vektorran.deployment.ue_attributes import UeAttributeParams, draw_link_d2d_in, draw_ue_attributes
 
 Array = np.ndarray
 
@@ -146,6 +146,16 @@ class _HexParams(UeAttributeParams):
             "positions and the site lattice are unchanged (cell_site stays the physical gNB)."
         ),
     )
+    o2i_draw: Literal["ue", "link"] = Field(
+        "ue",
+        description=(
+            "Granularity of the O2I depth d2D-in: 'ue' (TR 38.901 §7.4.3: one d2D-in per UE, default) or 'link' "
+            "(opt-in, deviates from TR 38.901: one d2D-in per channel-draw key of the cell (Layout.channel_site(), "
+            "so per sector with channel_site 'sector') and UE, as ns-3 / 5G-LENA draws it per gNB-UE link; for "
+            "cross-simulator comparisons). Sets Layout.link_d2d_in_m [C,U]; the O2I state, the building type and "
+            "the O2I σ_P stay per UE. The extra numbers are drawn after every other draw of the deployment."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_hex(self) -> _HexParams:
@@ -217,11 +227,18 @@ class Hex38901(Component):
 
         d_near, _ = nearest_site_distance(ue_xy, sites, wrap)
         att = draw_ue_attributes(rng, ue_xy.shape[0], p, d_near)
+        link_d_in = None
+        if p.o2i_draw == "link":  # opt-in: d2D-in per (channel key, UE), drawn last / PT: por (chave, UE), por último
+            keys = cell_site if chan_site is None else chan_site  # = Layout.channel_site()
+            _, key_idx = np.unique(keys, return_inverse=True)
+            per_key = draw_link_d2d_in(rng, int(key_idx.max()) + 1 if n_c else 0, att.indoor, p, d_near)
+            link_d_in = per_key[key_idx.ravel()]
         return Layout(
             cell_pos_m=np.column_stack([cell_xy, np.full(n_c, p.h_bs_m)]),
             cell_azimuth_deg=cell_az,
             cell_site=cell_site,
             cell_channel_site=chan_site,
+            link_d2d_in_m=link_d_in,
             ue_pos_m=np.column_stack([ue_xy, att.height_m]),
             ue_indoor=att.indoor,
             ue_cell_hint=hint,

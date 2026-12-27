@@ -664,8 +664,18 @@ class Simulator:
         d2d, d3d, az_rel, el = link_geometry(cells.pos_m, cells.azimuth_deg, pos, lay.wrap_offsets_m)
         theta, phi = gcs_angles(az_rel, el, cells.azimuth_deg)
         indoor = ues.indoor[cols]
-        d2d_in = lay.ue_d2d_in_m[cols] if lay.ue_d2d_in_m is not None else None
-        d2d_out = d2d - d2d_in[None, :] if d2d_in is not None else d2d
+        d2d_in = lay.d2d_in_m(cols)  # [U'] per UE (default) or [C,U'] per link (o2i_draw: link)
+        # PT: [U'] por UE (padrão) ou [C,U'] por enlace (o2i_draw: link)
+        if d2d_in is None:
+            d2d_out = d2d
+        else:
+            d2d_out = d2d - (d2d_in if d2d_in.ndim == 2 else d2d_in[None, :])
+        # LOS-probability distance of indoor UEs: d2D-out (TR 38.901 §7.4.2, default) or the full d2D (opt-in
+        # indoor_plos_distance: d2d, as ns-3 ThreeGppUmaChannelConditionModel::ComputePlos does)
+        # PT: distância da probabilidade de LOS de UEs indoor: d2D-out (TR 38.901 §7.4.2, padrão) ou o d2D inteiro
+        # PT: (opcional indoor_plos_distance: d2d, como faz o ComputePlos do ns-3)
+        if getattr(getattr(self.los_model, "params", None), "indoor_plos_distance", "d2d_out") == "d2d":
+            d2d_out = d2d
         p_los = np.asarray(self.los_model.p_los(d2d_out, cells.height_m, pos[:, 2], indoor), dtype=float)
         rng_ch = self.rng["channel"]
         pl_kw: dict[str, Any] = {}

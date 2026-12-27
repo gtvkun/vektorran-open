@@ -118,7 +118,9 @@ class Layout:
     [U] int (1 = ground), ``ue_d2d_in_m`` [U], ``ue_o2i_high_loss`` [U] bool,
     ``wrap_offsets_m`` [W,2] (row 0 = (0,0); W>1 enables wrap-around geometry),
     ``area_polygon_m`` [V,2], ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C],
-    ``cell_channel_site`` [C] int (key of the channel draws, see :meth:`channel_site`; ``None`` = ``cell_site``).
+    ``cell_channel_site`` [C] int (key of the channel draws, see :meth:`channel_site`; ``None`` = ``cell_site``),
+    ``link_d2d_in_m`` [C,U] (O2I depth per link, opt-in ``o2i_draw: link``; ``None`` = ``ue_d2d_in_m`` per UE, see
+    :meth:`d2d_in_m`).
 
     PT-BR: Saída de um componente ``deployment`` (``DeploymentResult`` em ``deployment.md``).
 
@@ -128,7 +130,8 @@ class Layout:
     [U] bool, ``ue_floor`` [U] int (1 = térreo), ``ue_d2d_in_m`` [U], ``ue_o2i_high_loss`` [U] bool,
     ``wrap_offsets_m`` [W,2] (linha 0 = (0,0); W>1 habilita a geometria com wrap-around), ``area_polygon_m`` [V,2],
     ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C], ``cell_channel_site`` [C] int (chave dos sorteios do canal, ver
-    :meth:`channel_site`; ``None`` = ``cell_site``).
+    :meth:`channel_site`; ``None`` = ``cell_site``), ``link_d2d_in_m`` [C,U] (profundidade O2I por enlace, opcional
+    ``o2i_draw: link``; ``None`` = ``ue_d2d_in_m`` por UE, ver :meth:`d2d_in_m`).
     """
 
     cell_pos_m: Array
@@ -147,6 +150,7 @@ class Layout:
     wrap_offsets_m: Array | None = None
     area_polygon_m: Array | None = None
     cell_channel_site: Array | None = None
+    link_d2d_in_m: Array | None = None
 
     @property
     def n_cells(self) -> int:
@@ -166,6 +170,22 @@ class Layout:
         o ``cell_site`` físico. O próprio ``cell_site`` continua sempre sendo o sítio físico (gNB).
         """
         return self.cell_site if self.cell_channel_site is None else self.cell_channel_site
+
+    def d2d_in_m(self, cols: Array | None = None) -> Array | None:
+        """O2I depth d2D-in of the UE columns ``cols`` (``None`` = all UEs): [C, len(cols)] when the deployment
+        draws it per link (``link_d2d_in_m``, opt-in), else the per-UE [len(cols)] ``ue_d2d_in_m`` (TR 38.901
+        §7.4.3, the default), or ``None`` when not modelled.
+
+        PT-BR: Profundidade O2I d2D-in das colunas de UE ``cols`` (``None`` = todos os UEs): [C, len(cols)] quando
+        a implantação a sorteia por enlace (``link_d2d_in_m``, opcional); senão o ``ue_d2d_in_m`` por UE
+        [len(cols)] (TR 38.901 §7.4.3, o padrão), ou ``None`` quando não é modelada.
+        """
+        if self.link_d2d_in_m is not None:
+            d = np.asarray(self.link_d2d_in_m, dtype=float)
+            return d if cols is None else d[:, cols]
+        if self.ue_d2d_in_m is None:
+            return None
+        return self.ue_d2d_in_m if cols is None else self.ue_d2d_in_m[cols]
 
     def cell_orientation_deg(self) -> Array:
         """[C,3] orientation (α, β, γ) of TR 38.901 §7.1.3 (γ = 0).

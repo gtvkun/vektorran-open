@@ -291,8 +291,8 @@ class _Tr38901Pathloss(Component):
                 allow_high_loss=self.allow_high_loss,
                 z=None if keys is None else keys.normal_ue(_SALT_O2I),
             )
-            if o2i.size:
-                pl = pl + o2i[None, :]
+            if o2i.size:  # [U] per UE or [C,U] per link (o2i_draw: link) / PT: [U] por UE ou [C,U] por enlace
+                pl = pl + (o2i if o2i.ndim == 2 else o2i[None, :])
         return pl
 
     def _keys(

@@ -23,7 +23,10 @@ following the same pattern), oxygen absorption (§7.6.1), blockage (§7.6.4).
 p_los(d2d_out[C,U], h_ut[U], **kw) -> prob[C,U]          # float64 in [0,1]
 sample(prob[C,U], rng, site_of_cell[C]) -> los[C,U]      # bool
 ```
-- `d2d_out`: outdoor 2D distance (= d2D for outdoor UEs; d2D − d2D-in for indoor ones), in m.
+- `d2d_out`: outdoor 2D distance (= d2D for outdoor UEs; d2D − d2D-in for indoor ones), in m. Opt-in
+  `indoor_plos_distance: d2d` (parameter of every TR 38.901 LOS component, default `d2d_out`) makes the engine pass
+  the full d2D for indoor UEs too, as ns-3 / 5G-LENA does (deviates from Tab. 7.4.2-1; for cross-simulator
+  comparisons). With the deployment option `o2i_draw: link`, d2D-in, and so d2D-out, is per link [C,U].
 - Draw (TR 38.901 §7.5 step 2): "propagation conditions for different BS-UT links are uncorrelated" →
   one U(0,1) per (site, UE); **co-located cells (same site) share the state** (same physical ray; decision
   consistent with "LSPs for links from co-sited sectors to a UT are the same", §7.5 step 4). `los = U < prob`.

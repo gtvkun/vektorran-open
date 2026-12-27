@@ -42,6 +42,7 @@ atributo `last_result` ou por `place_full(cfg, rng)`, com os campos extras abaix
 | `wrap_offsets` | `[W,2]` | float64, m | deslocamentos de imagem (W=7 para 19 sítios com wrap; W=1 sem wrap; linha 0 = (0,0)) |
 | `area_polygon` | `[V,2]` | float64, m | contorno da área de distribuição dos UEs (para mobilidade e mapas de sombreamento) |
 | `cell_channel_site` | `[C]` | int32, opcional | chave dos sorteios do canal (LOS, sombreamento / LSPs, h_E da perda de percurso, clusters, espalhamento de atraso do TDL); padrão `cell_site`. A implantação `tr38901` o define por setor com `channel_site: sector` (opcional, afasta-se do passo 4 da §7.5); `cell_site` continua sendo o sítio físico |
+| `link_d2d_in_m` | `[C,U]` | float, opcional | profundidade O2I d2D-in por enlace; padrão `None` (`ue_d2d_in_m` por UE, TR 38.901 §7.4.3). A implantação `tr38901` a define com `o2i_draw: link` (opcional, afasta-se da §7.4.3): um sorteio por chave de `channel_site()` e UE, com a mesma distribuição e o mesmo limite de d2D do sorteio por UE, feito depois de todos os outros sorteios da realização; `Layout.d2d_in_m(cols)` retorna a que está em uso |
 
 Convenções: GCS da TR 38.901 §7.1 (z para cima; azimute φ medido a partir de +x, no sentido anti-horário; zênite θ a partir de +z).
 Índices de células: `c = s·n_sectors + k` (sítio `s`, setor `k`).

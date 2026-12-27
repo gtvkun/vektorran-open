@@ -113,6 +113,15 @@ class LosParams(ParamsModel):
     soft_los_lambda_power: float = Field(
         1.0, ge=0, description="Soft-LOS wavelength exponent q (TR 38.901 eq. 7.6-18)."
     )
+    indoor_plos_distance: Literal["d2d_out", "d2d"] = Field(
+        "d2d_out",
+        description=(
+            "2D distance of the LOS probability of indoor (O2I) UEs: 'd2d_out' = d2D - d2D-in (TR 38.901 §7.4.2, "
+            "default) or 'd2d' (opt-in, deviates from TR 38.901: the full BS-UT 2D distance, as ns-3 / 5G-LENA "
+            "ThreeGppUmaChannelConditionModel::ComputePlos evaluates it; for cross-simulator comparisons). Applied "
+            "by the engine, which computes the distance passed to p_los."
+        ),
+    )
 
 
 def los_quantile(prob: Array) -> Array:

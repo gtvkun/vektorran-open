@@ -10,17 +10,18 @@ downlink SINR. The SINR of a UE in a slot is the linear mean of the SINR over th
 blocks, in dB. ``compare`` reads a 5G-LENA per-UE CSV and the VektorRAN CSV and prints the percentiles of both
 CDFs, their differences and the two-sample Kolmogorov-Smirnov statistic (optionally a CDF plot).
 
-The large-scale defaults of ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3``) deliberately
-depart from TR 38.901 to reproduce the choices of the ns-3 propagation models (docs/cross_sim_5glena.md §2);
-``--o2i-loss 38901 --channel-site site --sf-sigma 38901`` gives the TR 38.901 settings. The VektorRAN engine
-defaults are unchanged.
+The large-scale defaults of ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3 --plos-distance d2d
+--o2i-draw link``) deliberately depart from TR 38.901 to reproduce the choices of the ns-3 propagation models
+(docs/cross_sim_5glena.md §2); ``--o2i-loss 38901 --channel-site site --sf-sigma 38901 --plos-distance d2d_out
+--o2i-draw ue`` gives the TR 38.901 settings, and ``--plos-distance d2d_out --o2i-draw ue`` alone the settings of the
+campaigns made before these two options existed. The VektorRAN engine defaults are unchanged.
 
 Usage::
 
     python scripts/cross_sim_5glena.py run --beamforming cellscan --drops 8 --slots 1050 --warmup 50 \\
         --out validation/results/cross_sim_5glena/vektorran_densea_cellscan.csv
     python scripts/cross_sim_5glena.py run --association max_rsrp --o2i-loss 38901 --channel-site site \\
-        --sf-sigma 38901 --out ..._maxrsrp.csv
+        --sf-sigma 38901 --plos-distance d2d_out --o2i-draw ue --out ..._maxrsrp.csv
     python scripts/cross_sim_5glena.py compare --lena lena.csv --vr vektorran_densea.csv --plot cdf.png
     python scripts/cross_sim_5glena.py run --smoke --out /tmp/x.csv     # tiny run (tests)
 
@@ -34,10 +35,11 @@ com a SINR média de DL do UE. A SINR de um UE em um slot é a média linear da 
 transporte (a grandeza do trace ``DlDataSinr`` do 5G-LENA); o valor por UE é a média linear sobre seus blocos de
 transporte, em dB. ``compare`` lê um CSV por UE do 5G-LENA e o CSV do VektorRAN e imprime os percentis das duas
 CDFs, suas diferenças e a estatística de Kolmogorov-Smirnov de duas amostras (opcionalmente um gráfico das CDFs).
-Os padrões de larga escala de ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3``) se afastam de
-propósito da TR 38.901 para reproduzir as escolhas dos modelos de propagação do ns-3 (docs/cross_sim_5glena.pt.md
-§2); ``--o2i-loss 38901 --channel-site site --sf-sigma 38901`` dá as configurações da TR 38.901. Os padrões do motor
-do VektorRAN não mudam. Uso: ver os comandos acima.
+Os padrões de larga escala de ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3 --plos-distance d2d
+--o2i-draw link``) se afastam de propósito da TR 38.901 para reproduzir as escolhas dos modelos de propagação do ns-3
+(docs/cross_sim_5glena.pt.md §2); ``--o2i-loss 38901 --channel-site site --sf-sigma 38901 --plos-distance d2d_out
+--o2i-draw ue`` dá as configurações da TR 38.901, e só ``--plos-distance d2d_out --o2i-draw ue`` as das campanhas feitas
+antes dessas duas opções existirem. Os padrões do motor do VektorRAN não mudam. Uso: ver os comandos acima.
 """
 
 from __future__ import annotations
@@ -80,6 +82,9 @@ def overrides(
     o2i_loss: str = "tr36873",
     channel_site: str = "sector",
     sf_sigma: str = "ns3",
+    plos_distance: str = "d2d",
+    o2i_draw: str = "link",
+    cqi0: str = "lowest_mcs",
     beamforming: str = "analog_grid",
     smoke: bool = False,
 ) -> dict:
@@ -93,10 +98,17 @@ def overrides(
     6 GHz whatever the low/high-loss split; ``38901``: Tab. 7.4.3-2 low/high-loss mixture
     (``o2i_high_loss_ratio`` 0.2).
     ``channel_site``: ``sector`` (default: LOS state, shadowing, LSPs, pathloss h_E, clusters and TDL delay spread
-    drawn independently per sector, as ns-3 draws them per gNB node; the O2I depth stays per UE) or ``site``
-    (TR 38.901: shared by co-sited sectors).
+    drawn independently per sector, as ns-3 draws them per gNB node) or ``site`` (TR 38.901: shared by co-sited
+    sectors).
     ``sf_sigma``: ``ns3`` (default: σ_SF = 7 dB on every link, what ns-3 uses for UMa below 6 GHz) or ``38901``
     (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; O2I links: 7 dB in both).
+    ``plos_distance``: 2D distance of the LOS probability of indoor UEs: ``d2d`` (default: the full 2D distance,
+    as ns-3 ``ThreeGppUmaChannelConditionModel::ComputePlos``) or ``d2d_out`` (TR 38.901 §7.4.2: d2D − d2D-in).
+    ``o2i_draw``: O2I depth d2D-in ``link`` (default: per channel-draw key and UE, i.e. per sector with
+    ``channel_site='sector'``, as ns-3 draws it per gNB-UE link) or ``ue`` (TR 38.901: one per UE).
+    ``cqi0``: UEs whose wideband CQI is 0 (out of range): ``lowest_mcs`` (default: still scheduled, at MCS 0, as the
+    5G-LENA AMC maps CQI 0 to MCS 0 and its round robin serves every UE with data) or ``ineligible`` (VektorRAN
+    default: no new data, so such a UE may never be scheduled and has no SINR sample).
     ``beamforming``: ``analog_grid`` (beam management: 54 fixed beams, gains from the LOS direction of each link
     on top of SISO TDL fading) or ``mimo_dft`` (MIMO path: 32 single-polarized ports, TR 38.901 §7.5 cluster
     channel with the array response of every ray, best oversampled DFT beam per scheduled UE on its actual
@@ -112,10 +124,18 @@ def overrides(
     abaixo de 6 GHz qualquer que seja a divisão baixa/alta perda; ``38901``: mistura baixa/alta perda da
     Tab. 7.4.3-2 (``o2i_high_loss_ratio`` 0,2).
     ``channel_site``: ``sector`` (padrão: estado LOS, sombreamento, LSPs, h_E da perda de percurso, clusters e
-    espalhamento de atraso do TDL sorteados de forma independente por setor, como o ns-3 os sorteia por nó gNB; a
-    profundidade O2I continua por UE) ou ``site`` (TR 38.901: compartilhados pelos setores co-localizados).
+    espalhamento de atraso do TDL sorteados de forma independente por setor, como o ns-3 os sorteia por nó gNB) ou
+    ``site`` (TR 38.901: compartilhados pelos setores co-localizados).
     ``sf_sigma``: ``ns3`` (padrão: σ_SF = 7 dB em todo enlace, o que o ns-3 usa no UMa abaixo de 6 GHz) ou
     ``38901`` (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; enlaces O2I: 7 dB em ambos).
+    ``plos_distance``: distância 2D da probabilidade de LOS de UEs indoor: ``d2d`` (padrão: a distância 2D inteira,
+    como o ``ThreeGppUmaChannelConditionModel::ComputePlos`` do ns-3) ou ``d2d_out`` (TR 38.901 §7.4.2:
+    d2D − d2D-in).
+    ``o2i_draw``: profundidade O2I d2D-in ``link`` (padrão: por chave de sorteio do canal e UE, isto é, por setor com
+    ``channel_site='sector'``, como o ns-3 a sorteia por enlace gNB-UE) ou ``ue`` (TR 38.901: uma por UE).
+    ``cqi0``: UEs cujo CQI de banda larga é 0 (fora da faixa): ``lowest_mcs`` (padrão: continuam escalonados, com MCS
+    0, como o AMC do 5G-LENA mapeia o CQI 0 no MCS 0 e o seu round robin serve todo UE com dados) ou ``ineligible``
+    (padrão do VektorRAN: sem dados novos, então um UE assim pode nunca ser escalonado e fica sem amostra de SINR).
     ``beamforming``: ``analog_grid`` (gerenciamento de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace
     sobre desvanecimento TDL SISO) ou ``mimo_dft`` (caminho MIMO: 32 portas de polarização única, canal por
     clusters da TR 38.901 §7.5 com a resposta do arranjo em cada raio, melhor feixe DFT sobreamostrado por UE
@@ -135,6 +155,12 @@ def overrides(
         raise ValueError(f"unknown channel_site {channel_site!r}")
     if sf_sigma not in ("ns3", "38901"):
         raise ValueError(f"unknown sf_sigma {sf_sigma!r}")
+    if plos_distance not in ("d2d", "d2d_out"):
+        raise ValueError(f"unknown plos_distance {plos_distance!r}")
+    if o2i_draw not in ("link", "ue"):
+        raise ValueError(f"unknown o2i_draw {o2i_draw!r}")
+    if cqi0 not in ("lowest_mcs", "ineligible"):
+        raise ValueError(f"unknown cqi0 policy {cqi0!r}")
     out = {
         "results.record": False,
         "simulation.numerology": 0,  # 15 kHz: 52 PRB in 10 MHz / PT: 15 kHz: 52 PRB em 10 MHz
@@ -163,8 +189,10 @@ def overrides(
                 "ground_floor_outdoor": o2i == "height",
                 "o2i_model": o2i_loss,
                 "channel_site": channel_site,
+                "o2i_draw": o2i_draw,
             },
         },
+        "channel.los": {"name": "tr38901", "params": {"indoor_plos_distance": plos_distance}},
         "channel.pathloss": {"name": "tr38901", "params": {"o2i_model": o2i_loss}},
         "antenna": {
             "name": "tr38901_panel",
@@ -184,6 +212,9 @@ def overrides(
             "params": {"speed_dist": "per_class", "speed_indoor_kmh": 3.0, "speed_outdoor_kmh": 30.0},
         },
         "mac.scheduler": "round_robin",
+        # catalog OLLA (BLER target 0.1) with the CQI-0 policy / PT: OLLA do catálogo (BLER alvo 0,1) com a política
+        # PT: de CQI 0
+        "phy.link_adaptation": {"name": "olla", "params": {"bler_target": 0.1, "cqi0_policy": cqi0}},
         "traffic": {"name": "full_buffer", "params": {}},
         "rrm.association": association,
     }
@@ -308,6 +339,9 @@ def run(
     o2i_loss: str = "tr36873",
     channel_site: str = "sector",
     sf_sigma: str = "ns3",
+    plos_distance: str = "d2d",
+    o2i_draw: str = "link",
+    cqi0: str = "lowest_mcs",
     beamforming: str = "analog_grid",
     smoke: bool = False,
     fading: dict | None = None,
@@ -332,6 +366,9 @@ def run(
                 o2i_loss=o2i_loss,
                 channel_site=channel_site,
                 sf_sigma=sf_sigma,
+                plos_distance=plos_distance,
+                o2i_draw=o2i_draw,
+                cqi0=cqi0,
                 beamforming=beamforming,
                 smoke=smoke,
             ),
@@ -391,6 +428,9 @@ def run(
         "o2i_loss": o2i_loss,
         "channel_site": channel_site,
         "sf_sigma": sf_sigma,
+        "plos_distance": plos_distance,
+        "o2i_draw": o2i_draw,
+        "cqi0": cqi0,
         "beamforming": beamforming,
         "drops": drops,
         "slots": slots,
@@ -462,6 +502,16 @@ def read_column(path: str | Path, column: str = "mean_dl_sinr_db") -> np.ndarray
             raise ValueError(f"{path}: no column {column!r} (columns: {rd.fieldnames})")
         v = np.array([float(r[column]) for r in rd if r[column] not in ("", "nan", "NaN")], dtype=float)
     return v[np.isfinite(v)]
+
+
+def count_missing(path: str | Path, column: str = "mean_dl_sinr_db") -> int:
+    """Rows of a CSV file whose ``column`` is empty or not finite (VektorRAN: UEs never scheduled).
+
+    PT-BR: Linhas de um arquivo CSV cuja ``column`` está vazia ou não é finita (VektorRAN: UEs nunca escalonados).
+    """
+    with Path(path).open(newline="", encoding="utf-8") as f:
+        vals = [r.get(column, "") for r in csv.DictReader(f)]
+    return sum(1 for v in vals if v in ("", "nan", "NaN") or not math.isfinite(float(v)))
 
 
 def ks_statistic(a: np.ndarray, b: np.ndarray) -> float:
@@ -589,6 +639,24 @@ def main(argv: list[str] | None = None) -> int:
         default="ns3",
         help="shadowing sigma: 7 dB on every link (ns3, UMa below 6 GHz) or Tab. 7.4.1-1 (38901)",
     )
+    r.add_argument(
+        "--plos-distance",
+        choices=("d2d", "d2d_out"),
+        default="d2d",
+        help="LOS probability of indoor UEs from the full d2D (d2d, as ns-3) or from d2D-out (d2d_out, TR 38.901)",
+    )
+    r.add_argument(
+        "--o2i-draw",
+        choices=("link", "ue"),
+        default="link",
+        help="O2I depth d2D-in per link (link, as ns-3; per sector with --channel-site sector) or per UE (ue)",
+    )
+    r.add_argument(
+        "--cqi0",
+        choices=("lowest_mcs", "ineligible"),
+        default="lowest_mcs",
+        help="wideband CQI 0: schedule at MCS 0 (lowest_mcs, as 5G-LENA) or no new data (ineligible, VR default)",
+    )
     r.add_argument("--beamforming", choices=BEAMFORMING, default="analog_grid")
     r.add_argument(
         "--top-k-cells",
@@ -617,6 +685,9 @@ def main(argv: list[str] | None = None) -> int:
             o2i_loss=a.o2i_loss,
             channel_site=a.channel_site,
             sf_sigma=a.sf_sigma,
+            plos_distance=a.plos_distance,
+            o2i_draw=a.o2i_draw,
+            cqi0=a.cqi0,
             beamforming=a.beamforming,
             smoke=a.smoke,
             fading=_fading_args(a),
@@ -627,6 +698,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{a.out}: {len(rows)} UEs ({s['drops']} drops x {s['n_ues']}), association {s['association']}, "
             f"o2i {s['o2i']} / {s['o2i_loss']}, channel site {s['channel_site']}, sigma_SF {s['sf_sigma']}, "
+            f"P_LOS distance {s['plos_distance']}, d2D-in per {s['o2i_draw']}, CQI 0 {s['cqi0']}, "
             f"beamforming {s['beamforming']}; mean DL SINR [dB] {pct}; "
             f"{s['s_per_drop']:.1f} s/drop (build {s['build_s']:.1f} s)"
         )
@@ -634,6 +706,10 @@ def main(argv: list[str] | None = None) -> int:
     lena, vr = read_column(a.lena, a.column), read_column(a.vr, a.column)
     res = compare(lena, vr, column=a.column)
     print_comparison(res)
+    for name, path in (("5G-LENA", a.lena), ("VektorRAN", a.vr)):
+        n_miss = count_missing(path, a.column)
+        if n_miss:  # never-scheduled UEs are left out of the CDF / PT: UEs nunca escalonados ficam fora da CDF
+            print(f"{name}: {n_miss} rows without a value (UEs never scheduled) are not in the CDF")
     if a.plot:
         unit = " [dB]" if a.column.endswith("_db") else (" [Mbit/s]" if a.column.endswith("_mbps") else "")
         plot_cdf({"5G-LENA": lena, "VektorRAN": vr}, a.plot, a.column + unit)

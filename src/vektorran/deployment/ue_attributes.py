@@ -144,6 +144,38 @@ def draw_ue_attributes(
     return UeAttributes(indoor, in_car, floor, height, d_in, high)
 
 
+def draw_link_d2d_in(
+    rng: np.random.Generator, n_keys: int, indoor: Array, p: UeAttributeParams, d2d_nearest_m: Array | None = None
+) -> Array:
+    """[n_keys, U] O2I depth d2D-in drawn independently per channel-draw key and UE (opt-in ``o2i_draw: link``).
+
+    Same distribution and d2D bound as the per-UE draw (eq. D-7, re-drawn where it would exceed the 2D distance to
+    the nearest site), one row per key of ``Layout.channel_site()``; 0 for outdoor UEs. Called after every other
+    draw of the deployment, so the positions and the per-UE attributes are unchanged.
+
+    PT-BR: [n_keys, U] profundidade O2I d2D-in sorteada de forma independente por chave de sorteio do canal e UE
+    (opcional ``o2i_draw: link``). Mesma distribuição e mesmo limite de d2D do sorteio por UE (eq. D-7, sorteada de
+    novo onde excederia a distância 2D ao sítio mais próximo), uma linha por chave de ``Layout.channel_site()``; 0
+    para UEs outdoor. É chamada depois de todos os outros sorteios da implantação, então as posições e os atributos
+    por UE não mudam.
+    """
+    ind = np.asarray(indoor, dtype=bool)
+    n = ind.size
+    rows = []
+    for _ in range(int(n_keys)):
+        d_in = _draw_d2d_in(rng, n, p)
+        if d2d_nearest_m is not None and n:
+            lim = np.asarray(d2d_nearest_m, dtype=float)
+            for _ in range(100):
+                bad = np.flatnonzero(ind & (d_in > lim))
+                if bad.size == 0:
+                    break
+                d_in[bad] = _draw_d2d_in(rng, bad.size, p)
+            d_in = np.where(ind, np.minimum(d_in, lim), d_in)
+        rows.append(np.where(ind, d_in, 0.0))
+    return np.asarray(rows, dtype=float).reshape(int(n_keys), n)
+
+
 def _draw_d2d_in(rng: np.random.Generator, n: int, p: UeAttributeParams) -> Array:
     if p.o2i_model == "38901":
         return np.minimum(rng.random(n), rng.random(n)) * p.d2d_in_max_m
