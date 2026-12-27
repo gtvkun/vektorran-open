@@ -24,14 +24,14 @@ PT-BR: Estatísticas dos parâmetros de grande escala (LSP) da 3GPP TR 38.901 V1
 * Parâmetros log-normais de ZSD e o offset de ZOD: Tab. 7.5-7 (UMa), 7.5-8 (UMi), 7.5-9 (RMa), 7.5-10
   (InH-Office); dependem do enlace (d2D, h_UT, h_BS).
 * Matrizes de correlação cruzada na ordem do passo 4 da §7.5: ``s_M = [SF, K, DS, ASD, ASA, ZSD, ZSA]``
-  (linhas/colunas de K só para LOS).
+  (linhas/colunas de K apenas para LOS).
 
 Regras de frequência (Tab. 7.5-6 notas 6/7, Tab. 7.5-7..10 nota 4): UMa e InH usam fc = 6 GHz abaixo de 6 GHz;
 UMi usa fc = 2 GHz abaixo de 2 GHz. fc em GHz, ângulos em graus, d2D em metros.
 
 Um ``version="2016"`` opcional (:data:`TABLE_VERSIONS`) seleciona os valores da TR 38.900 V14.0.0 das campanhas de
-calibração de 2016 (coluna O2I de UMa/UMi e coluna InH-Office; só para calibração). A TR 38.900 V14.0.0
-define a coluna InH-Office só para fc > 6 GHz; o piso fc < 6 GHz → 6 GHz acima é a convenção da V17, reusada sem
+calibração de 2016 (coluna O2I de UMa/UMi e coluna InH-Office; apenas para calibração). A TR 38.900 V14.0.0
+define a coluna InH-Office apenas para fc > 6 GHz; o piso fc < 6 GHz → 6 GHz acima é a convenção da V17, reusada sem
 mudança em ``"2016"``.
 """
 
@@ -66,7 +66,7 @@ def lognormal_params(scenario: str, state: str, fc_ghz: float, version: str = "v
     PT-BR: (µ_lgX, σ_lgX) para X em DS (s), ASD, ASA, ZSA (graus) — Tab. 7.5-6.
 
     ``state`` em LOS/NLOS/O2I (InH não tem coluna O2I: recai em NLOS). ``version`` é uma entrada de
-    :data:`TABLE_VERSIONS`; ``"2016"`` muda só os valores de InH-Office (TR 38.900 V14.0.0 Tab. 7.5-6 Parte 2).
+    :data:`TABLE_VERSIONS`; ``"2016"`` muda apenas os valores de InH-Office (TR 38.900 V14.0.0 Tab. 7.5-6 Parte 2).
     """
     _check_version(version)
     f = _fc(scenario, fc_ghz)
@@ -194,7 +194,7 @@ def zsd_params(
     PT-BR: (µ_lgZSD, σ_lgZSD, µ_offset,ZOD [graus]) por enlace (Tab. 7.5-7..10).
 
     ``los`` é o estado LOS da parte (externa) do enlace (nota 5: enlaces O2I usam os parâmetros do estado LOS/NLOS
-    externo, exceto RMa, que tem coluna O2I própria). ``version="2016"`` muda só o InH-Office (TR 38.900 V14.0.0
+    externo, exceto RMa, que tem coluna O2I própria). ``version="2016"`` muda apenas o InH-Office (TR 38.900 V14.0.0
     Tab. 7.5-10).
     """
     _check_version(version)
@@ -350,7 +350,7 @@ def correlation_matrix(scenario: str, state: str, version: str = "v17") -> np.nd
 def active_lsps(state: str) -> tuple[int, ...]:
     """Indices (into :data:`LSP_ORDER`) of the LSPs that exist in ``state`` (K only in LOS).
 
-    PT-BR: Índices (em :data:`LSP_ORDER`) dos LSPs que existem em ``state`` (K só em LOS).
+    PT-BR: Índices (em :data:`LSP_ORDER`) dos LSPs que existem em ``state`` (K apenas em LOS).
     """
     return tuple(range(7)) if state == "LOS" else (0, 2, 3, 4, 5, 6)
 

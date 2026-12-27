@@ -23,7 +23,7 @@ PT-BR: Processos de Rayleigh por soma de senoides (Zheng & Xiao 2003) para desva
 Cada tap de Rayleigh ``l`` de um enlace evolui conforme a eq. F-19 de ``fading.md`` (fórmulas acima), com ϑ,
 φ_k, ψ_k ~ U[−π, π) por (enlace, tap). E|a_l|² = P_l exatamente e, como ϑ faz α_k cobrir [0, π/2]
 uniformemente, a autocorrelação de ensemble é exatamente P_l·J0(2π f_D τ) para qualquer N (espectro de
-Jakes/Clarke, TR 38.901 §7.7.2); N só controla quão ergódica é uma única realização. O tap LOS especular de
+Jakes/Clarke, TR 38.901 §7.7.2); N controla apenas quão ergódica é uma única realização. O tap LOS especular de
 TDL-D/E é ``sqrt(P_LOS) e^{j(2π f_S t + φ_0)}`` com f_S = 0.7 f_D (§7.7.2).
 
 Os parâmetros aleatórios vêm de :func:`hash_uniform` indexado por (id do enlace, tap, k): um enlace sempre

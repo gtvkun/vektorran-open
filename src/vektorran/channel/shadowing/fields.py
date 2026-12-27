@@ -29,7 +29,7 @@ PT-BR: Campos aleatórios gaussianos espacialmente correlacionados e números al
 Utilitários públicos compartilhados pelos componentes de sombreamento e desvanecimento (``shadowing.md`` §2):
 
 * :class:`CorrelatedFieldBank` — campos N(0,1) estacionários, indexados e criados sob demanda, com a
-  autocorrelação exponencial ``R(d) = exp(-d/d_cor)`` da TR 38.901 §7.4.4 (eq. 7.4-5). Método default:
+  autocorrelação exponencial ``R(d) = exp(-d/d_cor)`` da TR 38.901 §7.4.4 (eq. 7.4-5). Método padrão:
   circulant embedding em grade regular (Dietrich & Newsam 1997; Wood & Chan 1994) + interpolação bilinear
   normalizada para variância unitária (``shadowing.md`` eq. S-2). Opção ``"sos"``: soma de senoides com números
   de onda sorteados da densidade espectral radial da covariância exponencial 2-D (``shadowing.md`` §4.4); área

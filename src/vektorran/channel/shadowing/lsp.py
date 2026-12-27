@@ -73,7 +73,7 @@ class LspGenerator:
     PT-BR: Normais LSP correlacionadas por (sítio, estado, andar) — ver a docstring do módulo.
 
     ``state`` é um índice em ``("LOS", "NLOS", "O2I")``. ``bbox`` é a área coberta pelos campos em grade (método
-    ``circulant``/``auto``); o método default ``sos`` não precisa de grade.
+    ``circulant``/``auto``); o método padrão ``sos`` não precisa de grade.
     """
 
     def __init__(

@@ -13,16 +13,16 @@
 Both: co-sited sectors get the same value (§7.5 step 4), sites are independent unless
 ``inter_site_corr = ρ > 0`` (``z_s = √ρ z_common + √(1-ρ) z_s``, ``shadowing.md`` §5.1).
 
-PT-BR: Sombreamento log-normal da TR 38.901 (kind ``shadowing``, spec ``shadowing.md``).
+PT-BR: Sombreamento log-normal da TR 38.901 (kind ``shadowing``, especificação ``shadowing.md``).
 
 ``sf_db = σ_SF(scenario, state) · z`` com ``z ~ N(0,1)``; estado = O2I para UEs indoor (não se aplica a InH),
 senão o estado LOS/NLOS do enlace. Positivo = ganho.
 
-* ``spatial`` (modelo default): ``z`` é lido de um campo espacialmente correlacionado por (sítio, estado,
+* ``spatial`` (modelo padrão): ``z`` é lido de um campo espacialmente correlacionado por (sítio, estado,
   andar) com autocorrelação ``exp(-Δx/d_cor)`` (eq. 7.4-5, d_cor da Tab. 7.5-6) gerado por circulant embedding
-  (:class:`CorrelatedFieldBank`). O valor depende só da posição do UE: mesmo ponto -> mesmo valor, e um UE em
+  (:class:`CorrelatedFieldBank`). O valor depende apenas da posição do UE: mesmo ponto -> mesmo valor, e um UE em
   movimento lê o mesmo campo (consistência temporal).
-* ``iid``: sem correlação espacial; um valor por (sítio, índice do UE, estado), fixo no drop.
+* ``iid``: sem correlação espacial; um valor por (sítio, índice do UE, estado), fixo na realização.
 
 Ambos: setores co-localizados recebem o mesmo valor (§7.5 passo 4), sítios são independentes a menos que
 ``inter_site_corr = ρ > 0`` (``z_s = √ρ z_common + √(1-ρ) z_s``, ``shadowing.md`` §5.1).

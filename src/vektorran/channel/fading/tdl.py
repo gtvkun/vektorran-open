@@ -20,7 +20,7 @@ detailed links than [C,U], the result is the sparse :class:`FadingOutput` (``cel
 Per slot the cost is one complex multiply per sinusoid (phasor rotation) plus one complex
 GEMM ``a[K,L] @ E[L,B]`` per (profile, DS) group.
 
-PT-BR: Desvanecimento tapped-delay-line (TR 38.901 §7.7.2–7.7.3, §7.7.6) — o modelo default rápido.
+PT-BR: Desvanecimento tapped-delay-line (TR 38.901 §7.7.2–7.7.3, §7.7.6) — o modelo padrão rápido.
 
 Por enlace (célula c, UE u), um perfil TDL-A..E escalado para um espalhamento de atraso DS (eq. 7.7-1), cujos
 taps de Rayleigh evoluem com um processo Doppler de soma de senoides de Zheng–Xiao
@@ -28,7 +28,7 @@ taps de Rayleigh evoluem com um processo Doppler de soma de senoides de Zheng–
 que E[gain] = 1 (tabelas normalizadas para Σ P_l = 1). Ganho de antena, perda de percurso e sombreamento *não*
 estão incluídos (``includes_antenna_gain = False``).
 
-Controle de complexidade (``fading.md`` §2): só as ``top_k_cells`` células mais fortes de cada UE (por potência
+Controle de complexidade (``fading.md`` §2): apenas as ``top_k_cells`` células mais fortes de cada UE (por potência
 recebida ``links.rx_rb_mw``; a célula servidora ``links.serving_cell`` é sempre incluída, interfaces v1.1)
 recebem um canal detalhado; os demais enlaces mantêm ganho médio 1. A seleção é atualizada quando o estado de
 grande escala muda (``links.version``); enlaces que continuam selecionados mantêm o estado (processos
@@ -163,8 +163,8 @@ class _Bank:
 
         PT-BR: Gira os fasores por ``dt`` (se ``step``) com o Doppler ``fd`` [K] de cada linha.
 
-        A rotação ``R`` é calculada sob demanda (enlaces estáticos nunca precisam dela) e atualizada só nas linhas cujo
-        Doppler mudou.
+        A rotação ``R`` é calculada sob demanda (enlaces estáticos nunca precisam dela) e atualizada apenas nas linhas
+        cujo Doppler mudou.
         """
         if self.size == 0:
             return
@@ -447,7 +447,7 @@ class TdlFading(Component):
             # while the large scale and the serving cells are unchanged (a handover must re-select at once, so
             # that the new serving link is detailed)
             # PT: desvanecimento em bloco opcional: mantém a última saída até passarem N slots desde a última
-            # PT: atualização, mas só enquanto a grande escala e as células servidoras não mudam (um handover
+            # PT: atualização, mas apenas enquanto a grande escala e as células servidoras não mudam (um handover
             # PT: precisa re-selecionar na hora, para que o novo enlace servidor seja detalhado)
             if t - self._t < (period - 0.5) * info.slot_duration_s:
                 return self._cache
