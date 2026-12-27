@@ -2,8 +2,8 @@
 
 ``vektorran.oran.env.XAppEnv`` makes one environment step = one control period: the action (``Box(-1, 1, (S,))``,
 shares ``softmax(2a)`` of the slices of cell 0) becomes a ``SliceQuotaControl``, the simulator runs until the next
-KPM report, and the observation (``Box(0, 1, (S·7,))``) and the reward (delay SLA of the slices + cell throughput)
-come from that report. Replace ``policy`` below with your agent; with ``--train`` and Stable-Baselines3 installed
+KPM report, and the observation (``Box(0, 1, (S·7,))``) and the reward (delay SLA of the slices, minus how far
+their budgets were overshot, + served share of the cell's demand) come from that report. Replace ``policy`` below with your agent; with ``--train`` and Stable-Baselines3 installed
 (``pip install vektorran[rl]``) a DDPG agent is trained for ``--train-steps`` control periods.
 
     python examples/17_oran/drl_xapp.py                       # random vs fixed policies, 3 episodes of 20 periods
@@ -16,7 +16,8 @@ PT-BR: Tutorial 17 — esqueleto de um xApp de DRL: um agente do Gymnasium no RI
 ``vektorran.oran.env.XAppEnv`` faz com que um passo do ambiente seja um período de controle: a ação
 (``Box(-1, 1, (S,))``, frações ``softmax(2a)`` das fatias da célula 0) vira um ``SliceQuotaControl``, o simulador
 executa até o próximo relatório KPM, e a observação (``Box(0, 1, (S·7,))``) e a recompensa (SLA de atraso das
-fatias + vazão da célula) vêm desse relatório. Substitua ``policy`` abaixo pelo seu agente; com ``--train`` e o
+fatias, menos o quanto os orçamentos foram ultrapassados, + parcela atendida da demanda da célula) vêm desse
+relatório. Substitua ``policy`` abaixo pelo seu agente; com ``--train`` e o
 Stable-Baselines3 instalado (``pip install vektorran[rl]``), um agente DDPG é treinado por ``--train-steps``
 períodos de controle. Comandos de exemplo acima.
 """

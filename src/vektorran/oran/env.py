@@ -9,9 +9,15 @@ from slot ``t + 1 + control_delay_slots``.
   (:class:`~vektorran.oran.model.SliceQuotaControl`); needs ``slicing.allocator: external``.
 * observation — ``Box(0, 1, (S·7,))``: for every slice of ``cell``, the columns of :data:`OBS_FEATURES`
   (report means, normalized).
-* reward — fraction of the active slices that met their delay budget (``hol_delay_max_s`` ≤ budget; slices without
-  a budget count as met) plus ``thp_weight`` × the cell throughput normalized by a nominal peak
-  (``n_rb · 12 · 14 · 6 bit / slot``). Replace it with ``reward_fn(report, env) -> float``.
+* reward — ``sla − delay_weight · excess + thp_weight · served``: ``sla`` is the fraction of the
+  active slices that met their delay budget (``hol_delay_max_s`` ≤ budget; slices without a budget count as met);
+  ``excess`` is the mean, over the active slices with a budget, of ``min(max(0, hol_delay_max_s / budget − 1),
+  10)`` (how far the budget was overshot, so that a near miss and a 10× miss differ); ``served`` is the share of
+  the cell's demand served in the window, ``bits / (bits + buffer_end)`` (bits delivered over bits delivered plus
+  bits still queued; with infinite full-buffer queues it falls back to the throughput over a nominal peak of
+  ``n_rb · 12 · 14 · 6 bit / slot``). Replace it with ``reward_fn(report, env) -> float``.
+* seeds — episode ``k`` after ``reset(seed=b)`` (or the constructor seed) simulates with seed
+  ``SeedSequence([b, k]).generate_state(1)[0]``, so the episodes of different base seeds never coincide.
 
 PT-BR: Wrapper do Gymnasium em que o agente é um xApp (``docs/specs/oran.md`` §7; exige o extra ``[rl]``).
 
@@ -24,9 +30,17 @@ do slot ``t`` atua a partir do slot ``t + 1 + control_delay_slots``.
   (:class:`~vektorran.oran.model.SliceQuotaControl`); exige ``slicing.allocator: external``.
 * observação — ``Box(0, 1, (S·7,))``: para cada fatia da ``cell``, as colunas de :data:`OBS_FEATURES` (médias do
   relatório, normalizadas).
-* recompensa — fração das fatias ativas que cumpriram o seu orçamento de atraso (``hol_delay_max_s`` ≤ orçamento;
-  fatias sem orçamento contam como cumpridas) mais ``thp_weight`` × a vazão da célula normalizada por um pico
-  nominal (``n_rb · 12 · 14 · 6 bit / slot``). Substitua-a com ``reward_fn(report, env) -> float``.
+* recompensa — ``sla − delay_weight · excesso + thp_weight · atendido``: ``sla`` é a fração das
+  fatias ativas que cumpriram o seu orçamento de atraso (``hol_delay_max_s`` ≤ orçamento; fatias sem orçamento
+  contam como cumpridas); ``excesso`` é a média, sobre as fatias ativas com orçamento, de
+  ``min(max(0, hol_delay_max_s / orçamento − 1), 10)`` (o quanto o orçamento foi ultrapassado, de modo que uma
+  violação por pouco e uma de 10× se distinguem); ``atendido`` é a parcela da demanda da célula atendida na
+  janela, ``bits / (bits + buffer_final)`` (bits entregues sobre bits entregues mais bits ainda em fila; com filas
+  infinitas de buffer cheio, recai na vazão dividida por um pico nominal de ``n_rb · 12 · 14 · 6 bit / slot``).
+  Substitua-a com ``reward_fn(report, env) -> float``.
+* sementes — o episódio ``k`` após ``reset(seed=b)`` (ou a semente do construtor) é simulado com a semente
+  ``SeedSequence([b, k]).generate_state(1)[0]``, de modo que os episódios de sementes base diferentes nunca
+  coincidem.
 """
 
 from __future__ import annotations
@@ -86,13 +100,15 @@ class _AgentXApp(XApp):
 class XAppEnv(gym.Env):
     """A DRL agent as an xApp (module docstring). ``scenario`` needs RAN slicing with the ``external`` allocator
     (e.g. ``drl_slicing``); an ``oran:`` section of the scenario only gives the control delay (its xApps are not
-    run). ``episode_reports`` control periods make an episode (truncation); ``warmup_reports`` reports are
-    simulated after ``reset`` with the initial shares.
+    run). ``episode_reports`` control periods make an episode (truncation). After ``reset`` the simulator runs
+    ``warmup_reports + 1`` report periods with the initial shares: the first ``warmup_reports`` are discarded and
+    the last one gives the first observation.
 
     PT-BR: Um agente de DRL como xApp (docstring do módulo). ``scenario`` exige fatiamento da RAN com o alocador
     ``external`` (p.ex. ``drl_slicing``); uma seção ``oran:`` do cenário só fornece o atraso de controle (os seus
-    xApps não são executados). ``episode_reports`` períodos de controle formam um episódio (truncamento);
-    ``warmup_reports`` relatórios são simulados após o ``reset`` com as frações iniciais.
+    xApps não são executados). ``episode_reports`` períodos de controle formam um episódio (truncamento). Após o
+    ``reset``, o simulador executa ``warmup_reports + 1`` períodos de relatório com as frações iniciais: os
+    ``warmup_reports`` primeiros são descartados e o último fornece a primeira observação.
     """
 
     metadata: dict[str, Any] = {"render_modes": []}
@@ -108,6 +124,7 @@ class XAppEnv(gym.Env):
         warmup_reports: int = 1,
         kappa: float = 2.0,
         thp_weight: float = 0.5,
+        delay_weight: float = 1.0,
         reward_fn: Callable[[KpmReport, XAppEnv], float] | None = None,
         overrides: Mapping[str, Any] | None = None,
         seed: int | None = None,
@@ -129,6 +146,7 @@ class XAppEnv(gym.Env):
             raise ValueError(f"cell {cell} out of range [0, {self.node_info.n_cells})")
         self.cell = int(cell)
         self.kappa, self.thp_weight, self.reward_fn = float(kappa), float(thp_weight), reward_fn
+        self.delay_weight = float(delay_weight)
         self.episode_reports, self.warmup_reports = int(episode_reports), int(warmup_reports)
         n_s = self.node_info.n_slices
         self.action_space = spaces.Box(-1.0, 1.0, (n_s,), dtype=np.float32)
@@ -139,6 +157,14 @@ class XAppEnv(gym.Env):
         self._k = 0
 
     # ------------------------------------------------------------------ helpers / auxiliares
+    @staticmethod
+    def episode_seed(base: int, k: int) -> int:
+        """Simulator seed of episode ``k`` of base seed ``base`` (module docstring).
+
+        PT-BR: Semente do simulador no episódio ``k`` da semente base ``base`` (docstring do módulo).
+        """
+        return int(np.random.SeedSequence([int(base) % 2**63, int(k)]).generate_state(1)[0])
+
     def shares(self, action: Any) -> np.ndarray:
         """Slice shares of an action: ``softmax(kappa·a)``.
 
@@ -188,25 +214,33 @@ class XAppEnv(gym.Env):
         m = report.mean("slice")
         active = m["active_ues"][c] > 0
         budget = np.asarray(info.slice_delay_budget_s, dtype=float)
-        met = m["hol_delay_max_s"][c] <= budget
-        sla = float(met[active].mean()) if active.any() else 1.0
-        peak = info.n_rb * 12 * 14 * 6.0 / info.slot_duration_s
-        thp = float(np.nansum(m["thp_bps"][c])) / peak
-        return sla + self.thp_weight * min(thp, 1.0)
+        hol = np.asarray(m["hol_delay_max_s"][c], dtype=float)
+        sla = float((hol <= budget)[active].mean()) if active.any() else 1.0
+        has = active & np.isfinite(budget) & (budget > 0)
+        excess = float(np.mean(np.clip(hol[has] / budget[has] - 1.0, 0.0, 10.0))) if has.any() else 0.0
+        thp = float(np.nansum(m["thp_bps"][c]))
+        backlog = np.asarray(m["buffer_bits"][c], dtype=float)
+        if np.all(np.isfinite(backlog)):
+            bits = thp * report.period_slots * info.slot_duration_s
+            tot = bits + float(np.nansum(backlog))
+            served = bits / tot if tot > 0 else 1.0
+        else:  # full-buffer queues: no finite demand / PT: filas de buffer cheio: sem demanda finita
+            served = min(thp / (info.n_rb * 12 * 14 * 6.0 / info.slot_duration_s), 1.0)
+        return sla - self.delay_weight * excess + self.thp_weight * served
 
     # ------------------------------------------------------------------ gymnasium API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[np.ndarray, dict]:
         super().reset(seed=seed)
         if seed is not None:  # a new base seed / PT: uma nova semente base
             self._seed, self._episode = int(seed), 0
-        self.sim.reset(self._seed + self._episode)  # episode k: seed base + k / PT: episódio k: semente base + k
+        self.sim.reset(self.episode_seed(self._seed, self._episode))
         self._episode += 1
         self._k = 0
         rep = self._next_report()
         for _ in range(self.warmup_reports):
             rep = self._next_report()
         self.report = rep
-        return self.observation(rep), {"slot": rep.slot_end}
+        return self.observation(rep), {"slot": rep.slot_end, "seed": int(self.sim.seed)}
 
     def step(self, action: Any) -> tuple[np.ndarray, float, bool, bool, dict]:
         assert self.report is not None, "call reset() first"

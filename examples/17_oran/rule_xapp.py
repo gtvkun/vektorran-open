@@ -10,6 +10,10 @@ Runs ``drl_slicing`` (eMBB FTP3 overload + URLLC with a 5 ms delay budget, slice
 3. built-in xApp from YAML — the catalog scenario ``oran_slicing`` (``oran:`` section, xApp
    ``slice_delay_balancer``, 20 ms period, 2-slot control delay).
 
+A passive ``UeAudit`` xApp (it sends no controls, so the results are unchanged) then lists, for runs 1 and 2,
+the URLLC UEs whose mean HOL delay exceeded the budget in some 20 ms window, with their wideband SINR and BLER
+from the per-UE KPM report.
+
     python examples/17_oran/rule_xapp.py            # 21 cells, 2000 slots (1 s) per run
     python examples/17_oran/rule_xapp.py --quick    # 3 cells, 400 slots (smoke test)
 
@@ -24,6 +28,10 @@ definidas pelo alocador ``external``) três vezes:
    HOL máximo passa da metade do orçamento;
 3. xApp embutido a partir do YAML — o cenário de catálogo ``oran_slicing`` (seção ``oran:``, xApp
    ``slice_delay_balancer``, período de 20 ms, atraso de controle de 2 slots).
+
+Em seguida, um xApp passivo ``UeAudit`` (não envia controles, portanto os resultados não mudam) lista, para as
+execuções 1 e 2, os UEs URLLC cujo atraso HOL médio passou do orçamento em alguma janela de 20 ms, com a SINR de
+banda larga (wideband) e a BLER do relatório KPM por UE.
 
 Comandos de exemplo acima.
 """
@@ -61,16 +69,60 @@ class UrllcGuard(XApp):
         return [SliceQuotaControl((1.0 - s, s), cell=c) for c, s in enumerate(self.share)]
 
 
-def run(scenario: str, n: int, seed: int, overrides: dict, xapp: XApp | None = None) -> dict:
+class UeAudit(XApp):
+    """Passive xApp: per-UE statistics of the URLLC slice from the KPM ``ue`` level (no controls).
+
+    PT-BR: xApp passivo: estatísticas por UE da fatia URLLC a partir do nível ``ue`` do KPM (sem controles).
+    """
+
+    def start(self, node):
+        subs = super().start(node)
+        self.u = node.slice_names.index("urllc")
+        self.budget = node.slice_delay_budget_s[self.u]
+        n = node.n_ues
+        self.over, self.win, self.hol, self.sinr = np.zeros(n), 0, np.zeros(n), np.zeros(n)
+        self.err, self.tx, self.slice = np.zeros(n), np.zeros(n), np.zeros(n, dtype=int)
+        return subs
+
+    def on_report(self, report):
+        m = report.mean("ue")
+        tx = report.weights["ue"]["bler"].sum(axis=0)  # TBs sent per UE / PT: TBs enviados por UE
+        self.slice = m["slice"].astype(int)
+        self.win += 1
+        self.over += m["hol_delay_s"] > self.budget
+        self.hol += m["hol_delay_s"]
+        self.sinr += m["sinr_db"]
+        self.err += np.nan_to_num(m["bler"]) * tx
+        self.tx += tx
+
+    def table(self, top: int = 5) -> list[str]:
+        ues = np.flatnonzero(self.slice == self.u)
+        frac = self.over[ues] / max(self.win, 1)
+        sinr = self.sinr[ues] / max(self.win, 1)
+        lines = [f"URLLC UEs: {ues.size}, median wideband SINR {np.median(sinr):.1f} dB; over budget in some window:"]
+        lines += ["| UE | windows over budget | mean HOL [ms] | SINR [dB] | BLER |", "|---|---|---|---|---|"]
+        for i in np.argsort(-frac, kind="stable")[:top]:
+            if frac[i] == 0:
+                break
+            u = ues[i]
+            bler = self.err[u] / self.tx[u] if self.tx[u] > 0 else float("nan")
+            lines.append(f"| {u} | {frac[i]:.2f} | {1e3 * self.hol[u] / self.win:.2f} | {sinr[i]:.1f} | {bler:.3f} |")
+        return lines
+
+
+def run(scenario: str, n: int, seed: int, overrides: dict, xapp: XApp | None = None, audit: bool = True) -> dict:
     sim = Simulator(scenario, seed=seed, overrides=overrides)
-    if xapp is not None:
-        NearRtRic.attach(sim, [xapp], control_delay_slots=2)
+    aud = UeAudit({"period_ms": 20.0, "levels": ["ue"]}) if audit else None
+    xs = [x for x in (xapp, aud) if x is not None]
+    if xs:
+        NearRtRic.attach(sim, xs, control_delay_slots=2)
     s = sim.run(n).summary
     return {
         "urllc_viol": s["slice_urllc_sla_violation_rate"],
         "urllc_hol_ms": s["slice_urllc_hol_delay_ms"],
         "embb_mbps": s["slice_embb_tput_mbps"],
         "controls": len(sim.ric.applied) if sim.ric is not None else 0,
+        "audit": aud,
     }
 
 
@@ -86,12 +138,17 @@ def main(argv: list[str] | None = None) -> None:
     rows = {
         "baseline (equal shares)": run("drl_slicing", n, a.seed, ov),
         "custom xApp (UrllcGuard, 20 ms)": run("drl_slicing", n, a.seed, ov, UrllcGuard({"period_ms": 20.0})),
-        "built-in xApp (oran_slicing YAML)": run("oran_slicing", n, a.seed, ov),
+        # attach() would replace the RIC of the YAML section: no audit here / PT: attach() substituiria o RIC do YAML
+        "built-in xApp (oran_slicing YAML)": run("oran_slicing", n, a.seed, ov, audit=False),
     }
     print("| run | URLLC SLA violation | URLLC HOL [ms] | eMBB [Mbit/s] | controls applied |")
     print("|---|---|---|---|---|")
     for name, r in rows.items():
         print(f"| {name} | {r['urllc_viol']:.3f} | {r['urllc_hol_ms']:.2f} | {r['embb_mbps']:.1f} | {r['controls']} |")
+    for name, r in rows.items():
+        if r["audit"] is not None:
+            print(f"\n{name}:")
+            print("\n".join(r["audit"].table()))
 
 
 if __name__ == "__main__":
