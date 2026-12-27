@@ -21,7 +21,7 @@ Note on the engine call order: ``init_velocity`` is called *after* ``bind`` and 
 
 PT-BR: Modelos de mobilidade: linear, random walk, random direction, Gauss-Markov (``docs/specs/mobility.md``).
 
-O movimento é só horizontal (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"): ``vel[:, 2] = 0`` e
+O movimento é apenas horizontal (TR 38.901 Tab. 7.2-1: "UT mobility (horizontal plane only)"): ``vel[:, 2] = 0`` e
 ``z`` nunca muda. Todos os modelos são vetorizados sobre os UEs.
 
 Fronteiras (§4.6), tiradas do :class:`~vektorran.core.interfaces.Layout` vinculado:
