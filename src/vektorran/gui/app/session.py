@@ -13,7 +13,7 @@ import panel as pn
 from vektorran.gui import backend as be
 from vektorran.gui import i18n
 from vektorran.gui.app.common import (
-    CSS,
+    _html,
     _scenario_options,
 )
 from vektorran.gui.app.tab_catalog import CatalogTab
@@ -58,9 +58,8 @@ class VektorApp(CatalogTab, EditorTab, NewComponentTab, RunTab, CompareTab, Resu
             f"## VektorRAN &nbsp;<small>{self.tr('app.subtitle')}</small>\n" + self.tr("app.workspace", path=self.ws),
             sizing_mode="stretch_width",
         )
-        self.lang_selector = pn.pane.HTML(self._lang_selector_html(), width=200, align="end")
+        self.lang_selector = _html(self._lang_selector_html(), width=200, align="end")
         self.root = pn.Column(
-            pn.pane.HTML(f"<style>{CSS}</style>", height=0),
             pn.Row(header, self.lang_selector, sizing_mode="stretch_width"),
             self.tabs,
             sizing_mode="stretch_width",
