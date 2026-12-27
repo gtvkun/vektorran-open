@@ -20,17 +20,17 @@ every gNB with the inter-cell interference of the UEs *actually scheduled* in th
 on that PRB → effective SINR → HARQ combining → BLER → decode → HARQ feedback → UE buffer
 delivered/lost/requeued, OLLA, TPC, EWMA → UL :class:`SlotReport` (``extra["link"] = "ul"``).
 
-PT-BR: Caminho de uplink (PUSCH) do motor (interfaces v1.4, ``docs/specs/uplink.md``). Módulo
+PT-BR: Caminho de enlace de subida (UL, PUSCH) do motor (interfaces v1.4, ``docs/specs/uplink.md``). Módulo
 ``vektorran.uplink.path`` desde as interfaces v1.6 (antes ``vektorran.core.uplink``, agora um shim); a parte de TB
 do ``end`` é o :class:`~vektorran.core.tb_pipeline.TbPipeline` compartilhado.
 
-:class:`UplinkPath` roda a parte UL de um slot com os seus próprios componentes (controle de potência, BSR, CSI
-baseada em SRS, adaptação de enlace, HARQ, escalonador, tráfego do UE) sobre a grande escala do motor de downlink
-(``uplink.md`` §4). Desvanecimento de pequena escala: o TDD reusa a realização de DL do slot (reciprocidade, mesma
-portadora); o FDD com ``link: both`` sorteia uma realização independente na portadora de UL a partir de uma segunda
-instância do componente de fading (stream ``ul_fading``); com ``link: ul`` a instância de fading do motor já é o
-canal de UL. A temporização do HARQ e da CSI de DL/UL segue o padrão de duplexação (``set_duplex``, ``uplink.md``
-§8.2):
+:class:`UplinkPath` executa a parte UL de um slot com os seus próprios componentes (controle de potência, BSR, CSI
+baseada em SRS, adaptação de enlace, HARQ, escalonador, tráfego do UE) sobre a grande escala do motor de enlace de
+descida (DL, ``uplink.md`` §4). Desvanecimento de pequena escala: o TDD reusa a realização de DL do slot
+(reciprocidade, mesma portadora); o FDD com ``link: both`` sorteia uma realização independente na portadora de UL a
+partir de uma segunda instância do componente de desvanecimento (stream ``ul_fading``); com ``link: ul`` a instância
+de desvanecimento do motor já é o canal de UL. A temporização do HARQ e da CSI de DL/UL segue o padrão de duplexação
+(``set_duplex``, ``uplink.md`` §8.2):
 
 ``begin`` — chegadas de tráfego no UE → BSR (conhecimento dos buffers no gNB) → PSD de malha aberta e headroom de
 potência a partir da estimativa de perda de percurso do DL → medição de SRS (slots UL) com a interferência que
@@ -81,7 +81,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from vektorran.core.state import LinkState
 
 #: Range of the reported power headroom [dB] (TS 38.133 §10.1.17, NR PH report mapping).
-# PT: Faixa do headroom de potência reportado [dB] (TS 38.133 §10.1.17, mapeamento do report de PH do NR).
+# PT: Faixa do headroom de potência reportado [dB] (TS 38.133 §10.1.17, mapeamento do relatório de PH do NR).
 PHR_RANGE_DB: tuple[float, float] = (-32.0, 38.0)
 
 
@@ -184,7 +184,7 @@ class UplinkPath:
     """
 
     #: (UL path, DL path, kind) of the components that default to the downlink choice.
-    # PT: (caminho UL, caminho DL, kind) dos componentes cujo default é a escolha do downlink.
+    # PT: (caminho UL, caminho DL, kind) dos componentes cujo valor padrão é a escolha do DL.
     SHARED: tuple[tuple[str, str, str], ...] = (
         ("uplink.link_adaptation", "phy.link_adaptation", "link_adaptation"),
         ("uplink.link_abstraction", "phy.link_abstraction", "link_abstraction"),
@@ -250,8 +250,8 @@ class UplinkPath:
             c.reset(self.info)
         # FDD with link: both: independent small-scale fading on the UL carrier (TR 38.901 §7.6:
         # only the large scale is common to the paired carriers); TDD: reciprocal DL realization
-        # PT: FDD com link: both: desvanecimento de pequena escala independente na portadora de UL (TR 38.901 §7.6: só a
-        # grande escala é comum às portadoras pareadas); TDD: realização recíproca do DL
+        # PT: FDD com link: both: desvanecimento de pequena escala independente na portadora de UL (TR 38.901 §7.6:
+        # PT: apenas a grande escala é comum às portadoras pareadas); TDD: realização recíproca do DL
         self.fading: Any = None
         if mode == "both" and fdd and not info.mimo:
             spec = cfg.get_path("channel.fading")
@@ -287,7 +287,7 @@ class UplinkPath:
         with ``link: ul`` the engine's own hooks act on the shared instances). TPC accumulation
         restarts in the new cell.
 
-        PT-BR: Efeitos colaterais do handover no UL (``link: both`` só esvazia o HARQ de UL separado; com
+        PT-BR: Efeitos colaterais do handover no UL (``link: both`` esvazia apenas o HARQ de UL separado; com
         ``link: ul`` os próprios hooks do motor agem sobre as instâncias compartilhadas). A acumulação de TPC
         recomeça na nova célula.
         """
@@ -363,7 +363,7 @@ class UplinkPath:
         bits = np.broadcast_to(np.asarray(est.bits, dtype=float), (n_u, n_b))
 
         # PHR-aware cap: a power-limited UE can fill only m_max PRBs at its full PSD
-        # PT: limite por PHR: um UE limitado em potência só preenche m_max PRBs com a PSD cheia
+        # PT: limite por PHR: um UE limitado em potência preenche apenas m_max PRBs com a PSD cheia
         need = known
         if ucfg.phr_aware:
             m_max = np.clip(np.floor(10.0 ** (ph1 / 10.0)), 1, n_b).astype(np.int64)
@@ -376,7 +376,7 @@ class UplinkPath:
         self.known_bits = known
 
         # geometry SINR of the UL: reference PSD, large scale only, mean measured interference
-        # PT: SINR de geometria do UL: PSD de referência, só grande escala, interferência média medida
+        # PT: SINR de geometria do UL: PSD de referência, apenas grande escala, interferência média medida
         u = np.arange(n_u)
         rx_ls = self.psd_ref_dbm + sim.links.coupling_db[serv, u] + ucfg.ue_antenna_gain_db
         self.wb_sinr_db = rx_ls - 10.0 * np.log10(self.i_mean_mw[serv] + self.noise_rb_mw)
@@ -432,7 +432,7 @@ class UplinkPath:
         the allocation actually transmitted (a copy when changed: the caller's object is never
         mutated) and True if RBs were released (TBS 0 after the back-off).
 
-        PT-BR: Back-off de MCS dos TBs novos transmitidos abaixo da PSD suposta pela sua estimativa de CSI. Devolve a
+        PT-BR: Back-off de MCS dos TBs novos transmitidos abaixo da PSD suposta pela sua estimativa de CSI. Retorna a
         alocação de fato transmitida (uma cópia quando alterada: o objeto do chamador nunca é mutado) e True se RBs
         foram liberados (TBS 0 após o back-off).
         """
@@ -521,7 +521,7 @@ class UplinkPath:
         # TB pipeline (shared with the DL, on the UL components): BSR grant of the new TBs before the
         # payload is pulled, closed-loop TPC on the effective SINR before the HARQ combining
         # PT: pipeline de TB (compartilhado com o DL, sobre os componentes de UL): concessão de BSR dos TBs novos
-        # antes de o payload ser puxado, TPC de malha fechada sobre a SINR efetiva antes da combinação HARQ
+        # antes de a carga útil ser puxada, TPC de malha fechada sobre a SINR efetiva antes da combinação HARQ
         out = self.tb.run(
             slot,
             alloc,
