@@ -4,16 +4,20 @@
 slot (after the metrics and observers) and :meth:`NearRtRic.on_reset` at every ``Simulator.reset``. Timing, for a
 report period of ``P`` slots and a control delay of ``d`` slots:
 
-* a report covers the slots ``[kP, (k+1)P − 1]`` and is delivered at the end of slot ``t = (k+1)P − 1``;
+* a report covers the slots ``[s0 + kP, s0 + (k+1)P − 1]`` and is delivered at the end of slot
+  ``t = s0 + (k+1)P − 1``, where ``s0`` is the slot at which the RIC was attached (0 when it is configured in
+  the scenario; the current slot when :meth:`NearRtRic.attach` is called mid-run);
 * the xApp's ``control()`` runs at once (decision time is zero in simulated time);
 * a valid control is scheduled on the engine event queue (``Simulator.events``) for the start of slot
   ``t + 1 + d``: it acts on the scheduling decision of that slot. ``d = 0`` therefore means "next slot".
 
 Controls are validated when they are submitted (:meth:`RcControl.check` against the current
 :class:`~vektorran.oran.model.E2NodeInfo`); with ``on_invalid: raise`` an invalid control raises
-:class:`~vektorran.oran.model.ControlError`, with ``drop`` it is logged in :attr:`NearRtRic.rejected`. Applied
-controls are logged in :attr:`NearRtRic.applied`. The RIC draws no random numbers; each xApp gets its own stream
-``sim.rng.get("oran", i)`` as ``xapp.rng``.
+:class:`~vektorran.oran.model.ControlError`, with ``drop`` it is logged in :attr:`NearRtRic.rejected`. A control
+that passed validation but fails when it is applied (the node changed in between) is always dropped, logged in
+:attr:`NearRtRic.rejected` and reported with a ``logging`` warning, whatever ``on_invalid`` says: raising there
+would abort the slot half-way. Applied controls are logged in :attr:`NearRtRic.applied`. The RIC draws no random
+numbers; each xApp gets its own stream ``sim.rng.get("oran", i)`` as ``xapp.rng``.
 
 PT-BR: RIC near-RT interno ao processo (``docs/specs/oran.md`` §5).
 
@@ -21,20 +25,26 @@ PT-BR: RIC near-RT interno ao processo (``docs/specs/oran.md`` §5).
 (depois das métricas e dos observadores) e :meth:`NearRtRic.on_reset` a cada ``Simulator.reset``. Temporização,
 para um período de relatório de ``P`` slots e um atraso de controle de ``d`` slots:
 
-* um relatório cobre os slots ``[kP, (k+1)P − 1]`` e é entregue ao fim do slot ``t = (k+1)P − 1``;
+* um relatório cobre os slots ``[s0 + kP, s0 + (k+1)P − 1]`` e é entregue ao fim do slot
+  ``t = s0 + (k+1)P − 1``, em que ``s0`` é o slot em que o RIC foi acoplado (0 quando ele é configurado no
+  cenário; o slot atual quando :meth:`NearRtRic.attach` é chamado no meio da execução);
 * o ``control()`` do xApp é executado imediatamente (o tempo de decisão é zero em tempo simulado);
 * um controle válido é agendado na fila de eventos do motor (``Simulator.events``) para o início do slot
   ``t + 1 + d``: ele atua na decisão de escalonamento desse slot. Portanto, ``d = 0`` significa "no slot seguinte".
 
 Os controles são validados quando submetidos (:meth:`RcControl.check` contra o
 :class:`~vektorran.oran.model.E2NodeInfo` atual); com ``on_invalid: raise`` um controle inválido levanta
-:class:`~vektorran.oran.model.ControlError`, com ``drop`` ele é registrado em :attr:`NearRtRic.rejected`. Os
-controles aplicados são registrados em :attr:`NearRtRic.applied`. O RIC não sorteia números aleatórios; cada xApp
-recebe o seu próprio stream ``sim.rng.get("oran", i)`` como ``xapp.rng``.
+:class:`~vektorran.oran.model.ControlError`, com ``drop`` ele é registrado em :attr:`NearRtRic.rejected`. Um
+controle que passou na validação mas falha ao ser aplicado (o nó mudou nesse intervalo) é sempre descartado,
+registrado em :attr:`NearRtRic.rejected` e informado com um aviso de ``logging``, independentemente de
+``on_invalid``: levantar uma exceção nesse ponto interromperia o slot pela metade. Os controles aplicados são
+registrados em :attr:`NearRtRic.applied`. O RIC não sorteia números aleatórios; cada xApp recebe o seu próprio
+stream ``sim.rng.get("oran", i)`` como ``xapp.rng``.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -42,6 +52,8 @@ from typing import Any
 from vektorran.oran.e2node import E2Node
 from vektorran.oran.kpm import KpmCollector
 from vektorran.oran.model import ControlError, RcControl, as_controls
+
+_log = logging.getLogger(__name__)
 
 __all__ = ["NEAR_RT_RANGE_S", "ControlRecord", "NearRtRic"]
 
@@ -202,15 +214,17 @@ class NearRtRic:
         return out
 
     def _apply(self, sim: Any, payload: tuple[int, int, str, RcControl]) -> None:
-        base, apply, name, c = payload
+        base, _, name, c = payload
         assert self.node is not None
         self._pending -= 1
         try:
             self.node.apply(c)
         except (ValueError, TypeError) as exc:  # e.g. state changed since validation / PT: estado mudou
-            if self.on_invalid == "raise":
-                raise ControlError(f"xApp {name}: {exc}") from None
-            self.rejected.append(ControlRecord(base, apply, name, c, str(exc)))
+            # Always drop here (raising would abort the slot half-way); validation errors raise at submit.
+            # PT: Sempre descarta aqui (levantar interromperia o slot pela metade); erros de validação levantam
+            # PT: no submit.
+            _log.warning("O-RAN control of xApp %s dropped at slot %d: %s", name, int(sim.slot), exc)
+            self.rejected.append(ControlRecord(base, int(sim.slot), name, c, str(exc)))
             return
         self.applied.append(ControlRecord(base, int(sim.slot), name, c))
 

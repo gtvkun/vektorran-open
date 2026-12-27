@@ -872,7 +872,11 @@ class OranConfig(_Section):
     )
     near_rt_bounds: bool = Field(True, description="Require control periods within the near-RT range 10 ms to 1 s.")
     on_invalid: Literal["raise", "drop"] = Field(
-        "raise", description="Invalid control: raise ControlError, or drop it and log it in ric.rejected."
+        "raise",
+        description=(
+            "Control invalid at submission: raise ControlError, or drop it and log it in ric.rejected "
+            "(a failure when it is applied is always dropped and logged)."
+        ),
     )
 
 

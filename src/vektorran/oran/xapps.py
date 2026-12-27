@@ -3,17 +3,22 @@
 * ``xapp/slice_delay_balancer`` — per cell, moves a step of PRB share from the slice with the lowest delay
   pressure to the slice whose head-of-line delay is closest to (or above) its delay budget; when no slice is
   under pressure the shares relax back towards their initial values. Needs ``slicing.allocator: external``.
+  The xApp keeps its own copy of the shares it commanded and does not read ``prb_quota`` back: with a control
+  delay the report still shows the old quota, and another xApp or external code that also sets shares makes
+  the two drift apart (run it as the only quota controller).
 * ``xapp/pf_fairness_tuner`` — tunes the exponent β of the proportional-fair scheduler(s) so that the Jain index
-  of the UE throughputs stays near a target (larger β = fairer).
+  of the active UEs' throughputs stays near a target (larger β = fairer).
 
 PT-BR: xApps embutidos (kind ``xapp``, ``docs/specs/oran.md`` §6): referências simples baseadas em regras.
 
 * ``xapp/slice_delay_balancer`` — em cada célula, transfere um passo de fração de PRBs da fatia com a menor pressão
   de atraso para a fatia cujo atraso de cabeça de fila (HOL) está mais próximo do (ou acima do) seu orçamento de
   atraso; quando nenhuma fatia está sob pressão, as frações voltam gradualmente aos valores iniciais. Exige
-  ``slicing.allocator: external``.
+  ``slicing.allocator: external``. O xApp mantém a sua própria cópia das frações que comandou e não relê
+  ``prb_quota``: com atraso de controle o relatório ainda mostra a cota anterior, e outro xApp ou código externo
+  que também altere as frações faz as duas divergirem (use-o como o único controlador de cotas).
 * ``xapp/pf_fairness_tuner`` — ajusta o expoente β do(s) escalonador(es) proportional fair para que o índice de
-  Jain das vazões dos UEs fique próximo de uma meta (β maior = mais justo).
+  Jain das vazões dos UEs ativos fique próximo de uma meta (β maior = mais justo).
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ from __future__ import annotations
 from typing import Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from vektorran.core.registry import register
 from vektorran.oran.model import (
@@ -136,6 +141,12 @@ class PfFairnessTuner(XApp):
         beta_min: float = Field(0.5, ge=0, description="Lowest beta.")
         beta_max: float = Field(4.0, gt=0, description="Highest beta.")
 
+        @model_validator(mode="after")
+        def _beta_range(self) -> PfFairnessTuner.Params:
+            if self.beta_min > self.beta_max:
+                raise ValueError(f"beta_min ({self.beta_min}) must not exceed beta_max ({self.beta_max})")
+            return self
+
     params: Params
 
     def start(self, node: E2NodeInfo) -> list[KpmSubscription]:
@@ -151,7 +162,16 @@ class PfFairnessTuner(XApp):
 
     def on_report(self, report: KpmReport) -> None:
         p = self.params
+        ue = report.level("ue")
         x = np.nan_to_num(np.asarray(report.mean("ue")["thp_bps"], dtype=float))
+        # Jain over the UEs active in the window (idle UEs would count as starved).
+        # PT: Jain sobre os UEs ativos na janela (UEs ociosos contariam como privados de recurso).
+        w = report.weights.get("ue", {}).get("hol_delay_s")
+        if w is not None:
+            act = np.asarray(w, dtype=float).sum(axis=0) > 0
+        else:
+            act = np.asarray(ue.get("buffer_bits", np.ones_like(x)), dtype=float).max(axis=0) > 0
+        x = x[act | (x > 0)]
         den = x.size * float(np.sum(x**2))
         self.jain = float(np.sum(x) ** 2 / den) if den > 0 else 1.0
         new = self.beta

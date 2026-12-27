@@ -45,6 +45,7 @@ PURPOSES: tuple[str, ...] = (
     "scheduler",
     "association",
     "rl",
+    "oran",  # one stream per xApp, index = position / PT: um stream por xApp, índice = posição
 )
 
 
