@@ -1,6 +1,6 @@
 """The "Compare" tab of the Panel app.
 
-PT-BR: Aba "Compare" (Comparação) da aplicação Panel.
+PT-BR: Aba "Comparação" (Compare) da aplicação Panel.
 """
 
 from __future__ import annotations
@@ -26,30 +26,30 @@ from vektorran.gui.app.common import (
 class CompareTab(_TabBase):
     """The "Compare" tab of :class:`~vektorran.gui.app.VektorApp` (a mixin).
 
-    PT-BR: A aba "Compare" (Comparação) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
+    PT-BR: A aba "Comparação" (Compare) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
     """
 
     # ------------------------------------------------------------------ compare / comparação
     def _compare_tab(self) -> Any:
-        opts = _scenario_options(self.ws)
-        self.cmp_scn = _w(pn.widgets.Select, "Scenario", options=opts, value=opts.get("minimal"))
+        opts = _scenario_options(self.ws, self.lang)
+        self.cmp_scn = _w(pn.widgets.Select, self.tr("common.scenario"), options=opts, value=opts.get("minimal"))
         self.cmp_scheds = _w(
             pn.widgets.MultiChoice,
-            "Schedulers",
+            self.tr("cmp.schedulers"),
             options=be.component_names("scheduler"),
             value=["round_robin", "proportional_fair", "max_ci"],
         )
         self.cmp_slots = _w(pn.widgets.IntInput, "Slots", value=200, start=1)
-        self.cmp_seed = _w(pn.widgets.IntInput, "Seed (empty = scenario)", value=None)
-        b = _w(pn.widgets.Button, "Compare", button_type="primary")
-        bc = _w(pn.widgets.Button, "Cancel", button_type="danger")
+        self.cmp_seed = _w(pn.widgets.IntInput, self.tr("common.seed_empty"), value=None)
+        b = _w(pn.widgets.Button, self.tr("cmp.compare"), button_type="primary")
+        bc = _w(pn.widgets.Button, self.tr("common.cancel"), button_type="danger")
         b.on_click(lambda e: self._cmp_start())
         bc.on_click(lambda e: self._cmp_cancel())
         self.cmp_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width")
         self.cmp_status = pn.pane.Markdown("")
         self.cmp_table = pn.Column(sizing_mode="stretch_width")
-        self.f_cmp_tput = _cdf_figure("UE throughput CDF", "Mb/s", height=340)
-        self.f_cmp_sinr = _cdf_figure("Mean effective SINR CDF", "dB", height=340)
+        self.f_cmp_tput = _cdf_figure(self.tr("common.ue_tput_cdf"), "Mb/s", height=340)
+        self.f_cmp_sinr = _cdf_figure(self.tr("cmp.sinr_cdf"), "dB", height=340)
         self.cmp_plots = pn.Row(
             pn.pane.Bokeh(self.f_cmp_tput, sizing_mode="stretch_width"),
             pn.pane.Bokeh(self.f_cmp_sinr, sizing_mode="stretch_width"),
@@ -57,14 +57,14 @@ class CompareTab(_TabBase):
         )
         self.cmp_download = _w(
             pn.widgets.FileDownload,
-            "Download CSV",
+            self.tr("cmp.download"),
             callback=self._cmp_csv,
             filename="compare.csv",
             button_type="default",
             disabled=True,
         )
         return pn.Column(
-            pn.pane.Markdown("Same scenario and seed for every scheduler (common random numbers)."),
+            pn.pane.Markdown(self.tr("cmp.help")),
             pn.Row(self.cmp_scn, self.cmp_scheds, self.cmp_slots, self.cmp_seed, sizing_mode="stretch_width"),
             pn.Row(b, bc, self.cmp_download),
             self.cmp_prog,
@@ -84,11 +84,12 @@ class CompareTab(_TabBase):
             return
         scn, scheds = self.cmp_scn.value, list(self.cmp_scheds.value)
         n, seed = self.cmp_slots.value, self.cmp_seed.value
+        lang = self.lang
         if not scheds:
-            self.cmp_status.object = "Pick at least one scheduler."
+            self.cmp_status.object = self.tr("cmp.pick_one")
             return
         self.cmp_task = be.Task(
-            lambda prog, canc: be.compare_schedulers(scn, scheds, n, seed, None, prog, canc)
+            lambda prog, canc: be.compare_schedulers(scn, scheds, n, seed, None, prog, canc, lang=lang)
         ).start()
         if self._cmp_cb is None:
             self._cmp_cb = pn.state.add_periodic_callback(self._cmp_poll, period=500)
@@ -100,7 +101,7 @@ class CompareTab(_TabBase):
         if t is None:
             return
         self.cmp_prog.value = int(100 * t.fraction)
-        self.cmp_status.object = f"**{t.state}** {t.message}"
+        self.cmp_status.object = f"**{self.tr('state.' + t.state)}** {t.message}"
         if t.running:
             return
         if self._cmp_cb is not None:
@@ -113,14 +114,14 @@ class CompareTab(_TabBase):
     def show_compare(self, res: be.CompareResult) -> None:
         self.cmp_result = res
         objs: list[Any] = [
-            pn.pane.Markdown(f"Scenario **{res.scenario}**, seed {res.seed}, {res.n_slots} slots"),
+            pn.pane.Markdown(self.tr("cmp.header", scenario=res.scenario, seed=res.seed, n_slots=res.n_slots)),
             pn.widgets.Tabulator(_df(res.rows), disabled=True, show_index=False, sizing_mode="stretch_width"),
         ]
         for k, v in res.errors.items():
             objs.append(_alert(f"{k}: {v}", "warning"))
         self.cmp_table.objects = objs
-        f1 = _cdf_figure("UE throughput CDF", "Mb/s", height=340)
-        f2 = _cdf_figure("Mean effective SINR CDF", "dB", height=340)
+        f1 = _cdf_figure(self.tr("common.ue_tput_cdf"), "Mb/s", height=340)
+        f2 = _cdf_figure(self.tr("cmp.sinr_cdf"), "dB", height=340)
         for i, name in enumerate(res.ue_tput_mbps):
             c = PALETTE[i % len(PALETTE)]
             f1.step(

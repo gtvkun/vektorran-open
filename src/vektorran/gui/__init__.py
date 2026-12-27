@@ -12,8 +12,8 @@ PT-BR: Interface gráfica (extra opcional ``[gui]``).
 
 * :mod:`vektorran.gui.backend` — toda a lógica (listagem do catálogo, especificações de widgets a partir dos
   modelos ``Params``, rascunhos de cenário, execuções em segundo plano, comparação, carregamento de resultados).
-  Depende só do núcleo e é testável sem o Panel.
-* :mod:`vektorran.gui.app` — a aplicação Panel (``build_app()``, ``serve()``); precisa de
+  Depende apenas do núcleo e pode ser testado sem o Panel.
+* :mod:`vektorran.gui.app` — a aplicação Panel (``build_app()``, ``serve()``); requer
   ``pip install 'vektorran[gui]'``.
 
 Importar este pacote nunca importa o Panel.

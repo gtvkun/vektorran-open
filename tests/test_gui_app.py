@@ -14,7 +14,10 @@ from vektorran.gui import backend as be  # noqa: E402
 
 @pytest.fixture(scope="module")
 def vapp(tmp_path_factory):
+    mp = pytest.MonkeyPatch()
+    mp.delenv("VEKTOR_LANG", raising=False)  # the default must stay English / PT: o padrão deve continuar inglês
     root = gui_app.build_app(tmp_path_factory.mktemp("ws"))
+    mp.undo()
     return root.vektor_app
 
 
@@ -25,6 +28,40 @@ def test_build_app_tabs(vapp):
     vapp.cat_kind.value = "pathloss"
     assert "free_space" in vapp.cat_cards.object and "proportional_fair" not in vapp.cat_cards.object
     vapp.cat_kind.value = "(all)"
+
+
+def test_default_language_is_english(vapp):
+    assert vapp.lang == "en"
+    assert "<b>EN</b>" in vapp.lang_selector.object and 'href="?lang=pt"' in vapp.lang_selector.object
+    assert "<th>param</th>" in vapp.cat_cards.object
+
+
+def test_build_app_portuguese(tmp_path, monkeypatch):
+    monkeypatch.delenv("VEKTOR_LANG", raising=False)
+    app = gui_app.build_app(tmp_path, lang="pt").vektor_app
+    assert app.lang == "pt"
+    assert list(app.tabs._names) == [
+        "Catálogo",
+        "Editor de cenários",
+        "Novo componente",
+        "Execução",
+        "Comparação",
+        "Resultados",
+        "Monitor de treinamento",
+    ]
+    assert "<b>PT-BR</b>" in app.lang_selector.object and 'href="?lang=en"' in app.lang_selector.object
+    assert "<th>parâmetro</th>" in app.cat_cards.object and "componente(s)" in app.cat_count.object
+    assert getattr(app.b_run, gui_app.LABEL) == "Executar"
+    assert app.run_sched.value == "(scenario)" and "(o do cenário)" in app.run_sched.options
+    # sentinel values (identifiers) are not translated / PT: valores-sentinela (identificadores) não são traduzidos
+    assert app.cat_kind.value == "(all)" and app.cat_status.value == ["validated", "tested", "experimental"]
+    app.job = be.RunJob("minimal", n_slots=5).run_sync()
+    app._run_poll()
+    assert "concluído" in app.run_status.object
+    # the environment variable selects the language when no argument is given
+    monkeypatch.setenv("VEKTOR_LANG", "pt_BR")
+    assert gui_app.build_app(tmp_path).vektor_app.tabs._names[0] == "Catálogo"
+    assert gui_app.build_app(tmp_path, lang="en").vektor_app.tabs._names[0] == "Catalog"
 
 
 def test_editor_preview_and_save(vapp):

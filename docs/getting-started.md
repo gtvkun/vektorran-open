@@ -30,6 +30,18 @@ Component names accept the aliases listed on their cards (`pf`, `rr`, `maxci`, .
 `vektor run` writes `summary.json`, `provenance.json` and `results.nc` (add
 `--format netcdf,parquet` for Parquet tables).
 
+### GUI language
+
+The browser interface (`vektor gui`) is available in English (default) and Brazilian Portuguese:
+
+- `vektor gui --lang pt` (or `--lang en`; `pt-BR` and `pt_BR` are accepted too);
+- the environment variable `VEKTOR_LANG=pt`;
+- the URL query `?lang=pt`, e.g. `http://localhost:5006/?lang=pt`, which takes precedence over the two above;
+- the `EN | PT-BR` selector in the header, which reloads the page with `?lang=`.
+
+Only the interface text is translated: component names, config keys and the YAML files written by the editor stay
+the same in both languages.
+
 ## Python
 
 ```python

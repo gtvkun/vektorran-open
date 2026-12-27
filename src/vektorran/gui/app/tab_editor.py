@@ -1,6 +1,6 @@
 """The "Scenario editor" tab of the Panel app.
 
-PT-BR: Aba "Scenario editor" (Editor de cenário) da aplicação Panel.
+PT-BR: Aba "Editor de cenários" (Scenario editor) da aplicação Panel.
 """
 
 from __future__ import annotations
@@ -25,23 +25,23 @@ from vektorran.gui.app.common import (
 class EditorTab(_TabBase):
     """The "Scenario editor" tab of :class:`~vektorran.gui.app.VektorApp` (a mixin).
 
-    PT-BR: A aba "Scenario editor" (Editor de cenário) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
+    PT-BR: A aba "Editor de cenários" (Scenario editor) do :class:`~vektorran.gui.app.VektorApp` (um mixin).
     """
 
     # ------------------------------------------------------------------ editor
     def _editor_tab(self) -> Any:
-        opts = _scenario_options(self.ws)
-        self.ed_base = _w(pn.widgets.Select, "Base scenario (extends)", options=opts, value=opts.get("minimal"))
-        self.ed_name = _w(pn.widgets.TextInput, "New scenario name", value="my_scenario")
-        self.ed_desc = _w(pn.widgets.TextInput, "Description", value="")
+        opts = _scenario_options(self.ws, self.lang)
+        self.ed_base = _w(pn.widgets.Select, self.tr("ed.base"), options=opts, value=opts.get("minimal"))
+        self.ed_name = _w(pn.widgets.TextInput, self.tr("ed.name"), value="my_scenario")
+        self.ed_desc = _w(pn.widgets.TextInput, self.tr("ed.description"), value="")
         self.ed_sections = pn.Accordion(sizing_mode="stretch_width", toggle=False)
         self.ed_msgs = pn.Column(sizing_mode="stretch_width")
         self.ed_yaml = pn.widgets.CodeEditor(
             value="", language="yaml", readonly=True, height=420, sizing_mode="stretch_width"
         )
-        b_prev = _w(pn.widgets.Button, "Validate + preview", button_type="primary")
-        b_save = _w(pn.widgets.Button, "Save as new scenario", button_type="success")
-        b_run = _w(pn.widgets.Button, "Save and open in Run")
+        b_prev = _w(pn.widgets.Button, self.tr("ed.preview"), button_type="primary")
+        b_save = _w(pn.widgets.Button, self.tr("ed.save"), button_type="success")
+        b_run = _w(pn.widgets.Button, self.tr("ed.save_run"))
         b_prev.on_click(lambda e: self._editor_preview())
         b_save.on_click(lambda e: self._editor_save())
         b_run.on_click(lambda e: self._editor_save(open_run=True))
@@ -51,10 +51,7 @@ class EditorTab(_TabBase):
         self._editor_load()
         left = pn.Column(
             pn.Row(self.ed_base, self.ed_name, self.ed_desc, sizing_mode="stretch_width"),
-            pn.pane.Markdown(
-                "Pick components per kind and edit parameters; only the values that differ from the base are "
-                "written to the new YAML (`extends: <base>`)."
-            ),
+            pn.pane.Markdown(self.tr("ed.help")),
             self.ed_sections,
             sizing_mode="stretch_width",
         )
@@ -65,7 +62,7 @@ class EditorTab(_TabBase):
         try:
             st = be.editor_state(self.ed_base.value)
         except Exception as exc:
-            self.ed_msgs.objects = [_alert(f"cannot load base: {exc}", "danger")]
+            self.ed_msgs.objects = [_alert(self.tr("ed.cannot_load", error=exc), "danger")]
             return
         self._ed_state = st
         self._ed_comp, self._ed_scalar = {}, {}
@@ -76,7 +73,7 @@ class EditorTab(_TabBase):
             names = be.component_names(kind)
             opts = {n: n for n in names}
             if path in be.OPTIONAL_COMPONENTS:
-                opts = {"(none)": "", **opts}
+                opts = {self.tr("common.none"): "", **opts}
             sel = _w(pn.widgets.Select, f"{path} ({kind})", options=opts, value=cur["name"] or "", width=300)
             holder = pn.Column(sizing_mode="stretch_width")
             entry = {"kind": kind, "select": sel, "holder": holder, "form": None}
@@ -92,7 +89,7 @@ class EditorTab(_TabBase):
         for sec, _m in be.SCALAR_SECTIONS:
             specs = be.section_widget_specs(sec)
             vals = {s.name: st["scalars"].get(f"{sec}.{s.name}") for s in specs}
-            form = ParamsForm(specs, vals, ncols=3)
+            form = ParamsForm(specs, vals, ncols=3, lang=self.lang)
             self._ed_scalar[sec] = form
             groups.setdefault(sec.split(".")[0], []).insert(0, pn.Column(pn.pane.Markdown(f"**{sec}**"), form.panel))
         self.ed_metrics = _w(
@@ -117,7 +114,9 @@ class EditorTab(_TabBase):
                 panels.append(pn.Column(*groups[g], name=g, sizing_mode="stretch_width"))
         self.ed_sections.objects = panels
         self.ed_name.value = f"{st['name']}_custom" if st["name"] else "my_scenario"
-        self.ed_msgs.objects = [pn.pane.Markdown(f"Base lineage: {' → '.join(st['lineage']) or '(defaults)'}")]
+        self.ed_msgs.objects = [
+            pn.pane.Markdown(self.tr("ed.base_lineage", lineage=" → ".join(st["lineage"]) or self.tr("ed.defaults")))
+        ]
         self.ed_yaml.value = ""
 
     def _editor_component_form(self, path: str) -> None:
@@ -130,11 +129,11 @@ class EditorTab(_TabBase):
         cur = self._ed_state["components"][path]
         vals = cur["params"] if name == cur["name"] else {}
         specs = be.component_widget_specs(e["kind"], name)
-        form = ParamsForm(specs, vals)
+        form = ParamsForm(specs, vals, lang=self.lang)
         e["form"] = form
         card = be.card_dict(be.registry.get_card(e["kind"], name))
         info = pn.pane.HTML(
-            f'<span class="vk-muted">{_esc(card["summary"])}</span>{_badge(card["status"])}',
+            f'<span class="vk-muted">{_esc(card["summary"])}</span>{_badge(card["status"], self.lang)}',
             sizing_mode="stretch_width",
         )
         e["holder"].objects = [info, form.panel] if specs else [info]
@@ -142,7 +141,8 @@ class EditorTab(_TabBase):
     def editor_child(self) -> dict[str, Any]:
         """Child scenario dict from the current editor widgets (raises ValueError on bad input).
 
-        PT-BR: Dict do cenário filho a partir dos widgets atuais do editor (levanta ValueError com entrada inválida).
+        PT-BR: Dicionário do cenário filho, montado com os widgets atuais do editor (levanta ValueError se a entrada for
+        inválida).
         """
         comps: dict[str, Any] = {}
         errs = []
@@ -173,26 +173,34 @@ class EditorTab(_TabBase):
             components=comps,
             scalars=scalars,
             metrics=list(self.ed_metrics.value),
+            lang=self.lang,
         )
 
     def _editor_preview(self) -> tuple[dict[str, Any] | None, bool]:
         try:
             child = self.editor_child()
         except ValueError as exc:
-            self.ed_msgs.objects = [_alert("**Invalid input**\n\n" + str(exc).replace("\n", "\n\n"), "danger")]
+            self.ed_msgs.objects = [
+                _alert(self.tr("ed.invalid_input") + "\n\n" + str(exc).replace("\n", "\n\n"), "danger")
+            ]
             return None, False
         self.ed_yaml.value = be.child_yaml(child)
         cfg, errors = be.validate_child(child)
         if errors:
             self.ed_msgs.objects = [
-                _alert("**Validation errors**\n\n" + "\n\n".join(f"- {e}" for e in errors), "danger")
+                _alert(self.tr("ed.validation_errors") + "\n\n" + "\n\n".join(f"- {e}" for e in errors), "danger")
             ]
             return child, False
         assert cfg is not None, "validate_child returns a config when there are no errors"
         self.ed_msgs.objects = [
             _alert(
-                f"Valid: {cfg.name} ({' → '.join(cfg.lineage)}), {cfg.carrier.n_rb} RBs, "
-                f"scheduler {cfg.mac.scheduler.name}",
+                self.tr(
+                    "ed.valid",
+                    name=cfg.name,
+                    lineage=" → ".join(cfg.lineage),
+                    n_rb=cfg.carrier.n_rb,
+                    scheduler=cfg.mac.scheduler.name,
+                ),
                 "success",
             )
         ]
@@ -203,7 +211,7 @@ class EditorTab(_TabBase):
         if not ok or child is None:
             return
         path = be.save_scenario(child, self.ws / "scenarios" / f"{child['name']}.yaml")
-        self.ed_msgs.append(_alert(f"Saved `{path}`", "success"))
+        self.ed_msgs.append(_alert(self.tr("common.saved_path", path=path), "success"))
         self.refresh_scenarios()
         if open_run:
             self.run_scn.value = str(path.resolve())

@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 
 from vektorran.core import registry
 from vektorran.gui.backend.common import SCALAR_SECTIONS, _jsonable
+from vektorran.gui.i18n import t as _t
 
 
 # ============================================================================ widget specs / especificações de widgets
@@ -57,10 +58,12 @@ class WidgetSpec:
         d["range"] = self.range_text
         return d
 
-    def parse(self, raw: Any) -> Any:
-        """Convert a widget value (text for ``text``/``yaml``/nullable fields) to the field value.
+    def parse(self, raw: Any, lang: str | None = None) -> Any:
+        """Convert a widget value (text for ``text``/``yaml``/nullable fields) to the field value
+        (``lang``: language of the error message).
 
-        PT-BR: Converte um valor de widget (texto para campos ``text``/``yaml``/anuláveis) no valor do campo.
+        PT-BR: Converte o valor de um widget (texto, para campos ``text``/``yaml``/anuláveis) no valor do campo
+        (``lang``: idioma da mensagem de erro).
         """
         if self.widget in ("yaml", "text") or (self.nullable and isinstance(raw, str)):
             if isinstance(raw, str):
@@ -72,7 +75,7 @@ class WidgetSpec:
                 try:
                     return yaml.safe_load(s)
                 except yaml.YAMLError as exc:
-                    raise ValueError(f"{self.name}: invalid YAML: {exc}") from None
+                    raise ValueError(_t("be.invalid_yaml", lang, name=self.name, error=exc)) from None
             return raw
         if self.widget == "int" and raw is not None:
             return int(raw)
@@ -106,7 +109,7 @@ def widget_specs(model: type[BaseModel], skip_models: bool = False) -> list[Widg
     sections, component specs).
 
     PT-BR: Um :class:`WidgetSpec` por campo de um modelo pydantic (``Params`` de componente ou uma seção da config).
-    ``skip_models`` descarta campos cujo tipo é ele mesmo um modelo (seções aninhadas, specs de componente).
+    ``skip_models`` descarta campos cujo tipo também é um modelo (seções aninhadas, specs de componente).
     """
     schema = model.model_json_schema()
     defs = schema.get("$defs", {})

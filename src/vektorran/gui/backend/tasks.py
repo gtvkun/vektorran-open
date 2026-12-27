@@ -2,7 +2,7 @@
 with live snapshots and the layout).
 
 PT-BR: Trabalho em segundo plano: :class:`Task` (cancelável, com progresso) e :class:`RunJob` (uma execução
-da simulação com snapshots ao vivo e o layout).
+da simulação, com estado ao vivo e posicionamento).
 """
 
 from __future__ import annotations
@@ -36,10 +36,10 @@ class Task:
     ``cancelled()`` returns True once :meth:`cancel` was called (the function should then
     stop, e.g. by raising :class:`Cancelled`). States: ``idle, running, done, cancelled, error``.
 
-    PT-BR: Roda ``fn(progress, cancelled)`` numa thread daemon.
+    PT-BR: Executa ``fn(progress, cancelled)`` em uma thread daemon.
 
     ``progress(fraction, message)`` atualiza :attr:`fraction`/:attr:`message`; ``cancelled()`` devolve True depois
-    que :meth:`cancel` foi chamado (a função deve então parar, p.ex. levantando :class:`Cancelled`). Estados:
+    que :meth:`cancel` foi chamado (a função deve então parar, por exemplo, levantando :class:`Cancelled`). Estados:
     ``idle, running, done, cancelled, error``.
     """
 
@@ -94,7 +94,7 @@ class RunJob:
     :meth:`layout`; :meth:`cancel` stops after the current slot (partial results are kept);
     :attr:`results` is the :class:`~vektorran.core.results.Results` at the end.
 
-    PT-BR: Uma execução de cenário numa thread em segundo plano com estatísticas ao vivo.
+    PT-BR: Uma execução de cenário em uma thread em segundo plano, com estatísticas ao vivo.
 
     Uso: ``job = RunJob("minimal", n_slots=200).start()``; consulte :meth:`snapshot` e :meth:`layout`;
     :meth:`cancel` para após o slot atual (os resultados parciais são mantidos); :attr:`results` é o
@@ -145,7 +145,7 @@ class RunJob:
     def run_sync(self) -> RunJob:
         """Run in the calling thread (tests, scripts).
 
-        PT-BR: Roda na thread chamadora (testes, scripts).
+        PT-BR: Executa na thread chamadora (testes, scripts).
         """
         self.state = "building"
         self._run()
@@ -219,9 +219,9 @@ class RunJob:
         ``window`` slots), per-slot NACK ratio of the scheduled UEs ("BLER"), per-UE
         throughput so far, wideband SINR and mean effective SINR per UE.
 
-        PT-BR: Estatísticas ao vivo: vazão de célula média/total por slot (Mb/s, + média móvel sobre ``window`` slots),
-        razão de NACK por slot dos UEs escalonados ("BLER"), vazão por UE até agora, SINR wideband e SINR efetiva média
-        por UE.
+        PT-BR: Estatísticas ao vivo: vazão média/total por célula em cada slot (Mb/s, com média móvel sobre ``window``
+        slots), fração de NACKs dos UEs escalonados em cada slot ("BLER"), vazão acumulada por UE, SINR de banda larga e
+        SINR efetiva média por UE.
         """
         with self._lock:
             n = len(self._cell_tput)
@@ -255,7 +255,8 @@ class RunJob:
     def layout(self) -> dict[str, Any] | None:
         """Cell/UE positions, sector azimuths and current serving cells (None before build).
 
-        PT-BR: Posições de células/UEs, azimutes dos setores e células servidoras atuais (None antes da construção).
+        PT-BR: Posições de células/UEs, azimutes dos setores e células servidoras atuais (None antes da montagem da
+        simulação).
         """
         sim = self.sim
         if sim is None or self._ue_pos is None:
