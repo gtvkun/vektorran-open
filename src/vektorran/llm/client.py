@@ -18,12 +18,12 @@ PT-BR: Abstração de provedores de LLM e controles de orçamento (``docs/specs/
 * :class:`LLMClient` — o protocolo que todo backend implementa: ``complete(system, prompt, max_tokens)``.
 * :class:`AnthropicClient` — o SDK oficial ``anthropic`` (extra ``[llm]``), modelo padrão ``claude-opus-5-6``.
 * :class:`OpenAICompatClient` — qualquer servidor que fale o protocolo ``/chat/completions`` da OpenAI (OpenAI e
-  servidores locais como Ollama ou vLLM via ``base_url``); só biblioteca padrão, sem extra.
+  servidores locais como Ollama ou vLLM via ``base_url``); apenas biblioteca padrão, sem extra.
 * :class:`~vektorran.llm.mock.MockClient` — determinístico e offline (testes, CI, tutoriais).
 * :class:`Budget` — número máximo de chamadas, máximo de tokens (entrada + saída) e limite de tempo de relógio;
   :func:`ask` o confere antes de toda chamada e registra o uso depois.
 
-Chaves de API são lidas só de variáveis de ambiente (``ANTHROPIC_API_KEY`` ou a cadeia de credenciais do próprio
+Chaves de API são lidas apenas de variáveis de ambiente (``ANTHROPIC_API_KEY`` ou a cadeia de credenciais do próprio
 SDK; ``OPENAI_API_KEY`` ou a variável indicada por ``api_key_env``). Nunca são guardadas no banco de programas,
 nunca escritas em logs e nunca passadas aos filhos isolados (:func:`vektorran.mcp.sandbox.child_env`).
 """

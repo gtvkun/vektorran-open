@@ -23,7 +23,7 @@ Um programa evoluído é uma função simples ``metric(v: MetricView) -> scores`
 acima). Este é o único módulo de :mod:`vektorran.llm` que código gerado pode importar (a verificação estática de
 ``vektorran.mcp.sandbox`` nega os outros). :class:`CandidateScheduler` é um
 :class:`~vektorran.mac.base.MetricScheduler`: retransmissões HARQ, elegibilidade, corte por buffer e adaptação de
-enlace ficam no framework, então um programa só decide *quem recebe qual RB*.
+enlace ficam no framework, então um programa decide apenas *quem recebe qual RB*.
 """
 
 from __future__ import annotations
@@ -106,15 +106,15 @@ class CandidateScheduler(MetricScheduler):
     The returned scores are converted to float, broadcast to ``[U, B]`` (``[U]`` and ``[U, 1]`` are
     accepted) and NaN becomes ``-inf`` (never scheduled). A wrong shape raises ``ValueError``.
 
-    PT-BR: Escalonador por métrica cuja prioridade vem de :meth:`score` (um ``metric(v)`` evoluído). Os scores
-    devolvidos são convertidos para float, difundidos para ``[U, B]`` (``[U]`` e ``[U, 1]`` são aceitos) e NaN vira
+    PT-BR: Escalonador por métrica cuja prioridade vem de :meth:`score` (um ``metric(v)`` evoluído). As pontuações
+    retornados são convertidos para float, difundidos para ``[U, B]`` (``[U]`` e ``[U, 1]`` são aceitos) e NaN se torna
     ``-inf`` (nunca escalonado). Um formato errado levanta ``ValueError``.
     """
 
     def score(self, v: MetricView) -> np.ndarray:
         """Scores of the evolved program (implemented by the generated wrapper).
 
-        PT-BR: Scores do programa evoluído (implementado pelo wrapper gerado).
+        PT-BR: Pontuações do programa evoluído (implementado pelo wrapper gerado).
         """
         raise NotImplementedError
 
