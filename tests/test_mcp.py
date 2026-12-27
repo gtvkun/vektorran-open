@@ -1,6 +1,7 @@
 import asyncio
 import json
 import sys
+import time
 
 import pytest
 
@@ -352,7 +353,7 @@ def test_oran_tools_with_plugins_run_only_in_the_sandbox(tools, monkeypatch):
 
     def fake(op, timeout_s=None, **payload):
         calls.append((op, payload))
-        return {"n_nodes": 1, "nodes": [], "ric": {"counts": {}}}
+        return {"n_nodes": 1, "nodes": [{"id": 0}]}
 
     monkeypatch.setattr(tools, "_sandbox", fake)
     monkeypatch.setattr(tools, "_oran_local", lambda payload: pytest.fail("ran in the server"))
@@ -360,6 +361,115 @@ def test_oran_tools_with_plugins_run_only_in_the_sandbox(tools, monkeypatch):
     assert tools.describe_e2_nodes(yaml_text=y)["n_nodes"] == 1
     assert calls[0][0] == "oran" and calls[0][1]["what"] == "nodes"
     assert calls[0][1]["plugins"][0].endswith("ws_rr_oran.py")
+
+
+def _forged_run(**over):
+    good = {
+        "n_slots": 5,
+        "summary": {"mean_ue_tput_mbps": 1.0},
+        "nodes": [],
+        "ric": {
+            "counts": {"reports": 0, "applied": 0, "rejected": 0, "conflicts": 0, "pending": 0},
+            "conflict_policy": "last_wins",
+            "node_scope": "ran",
+            "applied": [],
+            "rejected": [],
+            "conflicts": [],
+        },
+        "wall_s": 0.1,
+    }
+    return {**good, **over}
+
+
+def test_forged_sandbox_oran_output_is_rejected(tools, monkeypatch):
+    """The output of the ``oran`` op may be forged by the plugin: the server re-checks it and measures the time.
+
+    PT-BR: A saída da operação ``oran`` pode ser forjada pelo plugin: o servidor a reverifica e mede o tempo.
+    """
+    tools.scaffold_component("scheduler", "rr", "ws_rr_forge")
+    y = "extends: minimal\nplugins: [ws_rr_forge]\nmac: {scheduler: ws_rr_forge}\n"
+    answer = {}
+    monkeypatch.setattr(tools, "_sandbox", lambda op, timeout_s=None, **payload: answer["out"])
+    for wall in (-1e9, float("nan"), float("-inf")):  # a negative or NaN time never refunds the budget
+        # PT: um tempo negativo ou NaN nunca devolve orçamento
+        before = tools.jobs.cpu_used_s
+        answer["out"] = _forged_run(wall_s=wall)
+        out = tools.run_oran(yaml_text=y, slots=5)
+        assert "error" not in out and out["untrusted"] is True, out
+        assert tools.jobs.cpu_used_s >= before
+    ric = _forged_run()["ric"]
+    bad = [
+        "not a dict",
+        {"ric": ric},
+        _forged_run(n_slots=-3),
+        _forged_run(n_slots=10**12),
+        _forged_run(summary={"x": "1"}),
+        _forged_run(summary=[1]),
+        _forged_run(ric={**ric, "counts": {"reports": -1}}),
+        _forged_run(ric={**ric, "counts": {**ric["counts"], "applied": True}}),
+        _forged_run(ric={**ric, "conflict_policy": 3}),
+        _forged_run(ric={**ric, "applied": [{}] * 51}),
+        _forged_run(ric={**ric, "rejected": "x"}),
+    ]
+    for forged in bad:
+        answer["out"] = forged
+        out = tools.run_oran(yaml_text=y, slots=5)
+        assert out["error"]["code"] == "sandbox_failed", (forged, out)
+    answer["out"] = {"n_nodes": 3, "nodes": [{}]}
+    assert tools.describe_e2_nodes(yaml_text=y)["error"]["code"] == "sandbox_failed"
+
+
+def test_run_oran_goes_through_the_job_pool(tools, monkeypatch):
+    """Built-in xApps run as a job of the pool: provenance on disk, max_concurrent_jobs and max_wait_s apply.
+
+    PT-BR: xApps embutidos executam como um job do pool: proveniência em disco; max_concurrent_jobs e max_wait_s
+    valem.
+    """
+    out = tools.run_oran("oran_slicing", slots=20, seed=3)
+    assert "error" not in out and "untrusted" not in out, out
+    folder = tools.ws.runs / out["run_id"]
+    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+    assert job["tool"] == "run_oran" and job["origin"] == "mcp" and job["input"]["seed"] == 3
+    summ = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    assert summ["status"] == "done" and summ["ric"]["counts"] == out["ric"]["counts"]
+    assert tools.job_status(out["run_id"])["status"] == "done" and out["run_id"] not in tools.jobs.jobs
+    monkeypatch.setattr(tools.jobs, "active", lambda: tools.limits.max_concurrent_jobs)
+    assert tools.run_oran("oran_slicing", slots=20)["error"]["code"] == "busy"
+    monkeypatch.undo()
+    monkeypatch.setattr(tools.limits, "max_wait_s", 0.0)
+    slow = tools.run_oran("oran_slicing", slots=400)
+    assert slow["status"] in ("queued", "running") and "still running" in slow["message"], slow
+    tools.jobs.wait(slow["run_id"], 300)
+    for _ in range(200):
+        if slow["run_id"] not in tools.jobs.jobs:
+            break
+        time.sleep(0.05)
+    assert tools.job_status(slow["run_id"])["status"] == "done"
+    assert tools.run_oran("oran_slicing", slots=20, max_rows=201)["error"]["code"] == "invalid_input"
+
+
+def test_oran_op_runs_in_the_real_sandbox(tools):
+    """End to end: describe_e2_nodes and run_oran with a workspace plugin go through the real sandbox child.
+
+    PT-BR: De ponta a ponta: describe_e2_nodes e run_oran com um plugin do workspace passam pelo filho real do
+    sandbox.
+    """
+    from vektorran.core import registry
+
+    tools.scaffold_component("scheduler", "rr", "ws_rr_e2e")
+    y = "extends: minimal\nplugins: [ws_rr_e2e]\nmac: {scheduler: ws_rr_e2e}\n"
+    nodes = tools.describe_e2_nodes(yaml_text=y)
+    msg = str(nodes.get("error", {}).get("message", ""))
+    if "PermissionError: sandbox: read access" in msg or "KeyError: 'oran'" in msg:
+        # The sandbox child does not inherit PYTHONPATH: from a git worktree it imports the installed checkout
+        # (another tree, without the oran op), whose catalog lies outside the read roots.
+        # PT: O filho do sandbox não herda PYTHONPATH: a partir de um worktree ele importa o checkout instalado
+        # PT: (outra árvore, sem a op oran), cujo catálogo fica fora das raízes de leitura.
+        pytest.xfail(f"sandbox child imports another vektorran installation here: {msg[:120]}")
+    assert nodes["n_nodes"] == 7 and nodes["untrusted"] is True, nodes
+    out = tools.run_oran(yaml_text=y, slots=5)
+    assert "error" not in out and out["untrusted"] is True and out["n_slots"] == 5, out
+    assert "ws_rr_e2e" not in {c.name for c in registry.catalog("scheduler")}
 
 
 # ---------------------------------------------------------------------------- with the SDK

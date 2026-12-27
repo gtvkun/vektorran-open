@@ -37,7 +37,7 @@ from typing import Any
 from vektorran.oran.model import NODE_SCOPES
 from vektorran.oran.ric import CONFLICT_POLICIES
 
-__all__ = ["MAX_XAPPS", "describe_nodes", "oran_section", "run_with_ric", "xapp_catalog"]
+__all__ = ["MAX_XAPPS", "describe_nodes", "oran_section", "run_oran_job", "run_with_ric", "xapp_catalog"]
 
 #: Most xApps accepted by :func:`oran_section`. / PT: Número máximo de xApps aceito por :func:`oran_section`.
 MAX_XAPPS = 16
@@ -211,3 +211,24 @@ def run_with_ric(cfg: Any, slots: int | None = None, seed: int | None = None, ma
             "wall_s": time.perf_counter() - t0,
         }
     )
+
+
+def run_oran_job(job: Mapping[str, Any]) -> dict[str, Any]:
+    """:func:`run_with_ric` as a job of a process pool (top-level function, picklable): ``job`` holds the JSON
+    ``config`` of the scenario (built-in components only), ``slots``, ``seed`` and ``max_rows``. Errors come back
+    as ``{"error": ...}``; ``wall_s`` is always set.
+
+    PT-BR: :func:`run_with_ric` como job de um pool de processos (função de nível superior, serializável): ``job``
+    contém a ``config`` JSON do cenário (apenas componentes embutidos), ``slots``, ``seed`` e ``max_rows``. Erros
+    voltam como ``{"error": ...}``; ``wall_s`` é sempre definido.
+    """
+    from vektorran.core.config import ScenarioConfig
+
+    t0 = time.perf_counter()
+    try:
+        cfg = ScenarioConfig.model_validate(job["config"])
+        out = run_with_ric(cfg, job.get("slots"), job.get("seed"), int(job.get("max_rows") or 50))
+    except Exception as exc:
+        out = {"error": f"{type(exc).__name__}: {exc}"}
+    out["wall_s"] = time.perf_counter() - t0
+    return out
