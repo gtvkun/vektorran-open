@@ -17,7 +17,7 @@ canais branqueados para a CSI, convenções de pré-codificador/receptor e `rb_u
 A v1.3 (aditiva, veja [Mudanças na v1.3](#mudancas-na-v13)) define os tipos de RL
 `observation`, `action`, `reward` (pacote `vektorran.rl`), a seção `rl:` do cenário e o
 escalonador `onnx`.
-A v1.4 (aditiva, veja [Mudanças na v1.4](#mudancas-na-v14)) acrescenta o uplink (PUSCH): os tipos
+A v1.4 (aditiva, veja [Mudanças na v1.4](#mudancas-na-v14)) acrescenta o enlace de subida (UL, PUSCH): os tipos
 `ul_power_control`, `duplex`, `bsr`, as chaves de cenário `link` / `uplink:` e os campos de UL do
 `SlotContext` (spec [uplink](specs/uplink.md)), além do tipo de predição de CSI `csi_predictor`
 e do invólucro `csi/predictive` (spec [csi_prediction](specs/csi_prediction.md)).
@@ -25,17 +25,17 @@ A v1.5 (veja [Mudanças na v1.5](#mudancas-na-v15)) faz o motor **verificar o co
 (`modcod` ausente derivado da tabela MCS; TBS/MCS/camadas/retransmissões validados) e acrescenta
 `FadingOutput.selection_version`.
 A v1.6 (aditiva, veja [Mudanças na v1.6](#mudancas-na-v16)) agrupa os campos de contexto só de UL em
-`SlotContext.ul` (`UlInfo`), tira do `core` os caminhos MIMO e de uplink do motor
-(`vektorran.phy.mimo_path`, `vektorran.uplink.path`; os módulos antigos são shims obsoletos) e roda os dois
-enlaces por um único pipeline de TB compartilhado (`vektorran.core.tb_pipeline`).
+`SlotContext.ul` (`UlInfo`), tira do `core` os caminhos MIMO e de UL do motor
+(`vektorran.phy.mimo_path`, `vektorran.uplink.path`; os módulos antigos são camadas de compatibilidade obsoletas) e processa os dois
+enlaces em um único pipeline de TB compartilhado (`vektorran.core.tb_pipeline`).
 A v1.7 (aditiva, veja [Mudanças na v1.7](#mudancas-na-v17)) permite que a ficha de um componente declare a
 `interface_version` mínima de que precisa e as palavras-chave opcionais que recebe (`capabilities`), e torna o
-registry preguiçoso (fonte única de verdade para os embutidos, classe `Registry`).
+registro sob demanda (fonte única de verdade para os embutidos, classe `Registry`).
 A v1.8 (aditiva, veja [Mudanças na v1.8](#mudancas-na-v18)) acrescenta as superfícies inteligentes
 reconfiguráveis: o kind `ris_control` e a seção opcional de cenário `ris:` (spec [ris](specs/ris.md)).
 A v1.9 (aditiva, veja [Mudanças na v1.9](#mudancas-na-v19)) acrescenta a agregação de portadoras
-(`SlotContext.ca`, seção `carriers:`), o fatiamento da RAN (kind `slice_allocator`, seção `slicing:`,
-`MetricScheduler.rb_allowed`) e a gestão de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
+(`SlotContext.ca`, seção `carriers:`), o fatiamento de rede (kind `slice_allocator`, seção `slicing:`,
+`MetricScheduler.rb_allowed`) e a gerenciamento de feixes em FR2 (kind `beam_scheduler`, seção `beam_management:`) (specs
 [carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
 [beam_management](specs/beam_management.md)).
 
@@ -89,7 +89,7 @@ fornece `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` nas esp
 | `csi` | `CsiReport` | o relatório **disponível** neste slot (atraso/periodicidade aplicados) |
 | `sinr_est_db, mcs_rb, bits_per_rb` | `[U,B]` | estimativas da LA a partir de `csi` (`mcs_rb = -1` quando a LA não tem tabela) |
 | `rate_rb_bps` | `[U,B]` | `bits_per_rb / slot_duration_s` |
-| `avg_tput_bps` | `[U]` | EWMA mantida **pelo framework** (`mac.tc_slots`, `mac.average_on`), não pelo PF |
+| `avg_tput_bps` | `[U]` | EWMA mantida **pelo arcabouço** (`mac.tc_slots`, `mac.average_on`), não pelo PF |
 | `wideband_sinr_db` | `[U]` | SINR de geometria (larga escala) do enlace servidor |
 | `buffer_bits` | `[U]` | bits na fila (dados novos; as retransmissões estão em `retx`) |
 | `hol_delay_s, deadline_remaining_s` | `[U]` | atraso de cabeça de fila; PDB − HOL (`inf` se nenhum) |
@@ -98,8 +98,8 @@ fornece `self.layout`), `observe(report: SlotReport)` (≡ `on_slot_end` nas esp
 | `retx` | `RetxList` | retransmissões pendentes (atenda-as primeiro) |
 | `rng` | `Generator` | fluxo do escalonador |
 | `link_adaptation, link_abstraction` | componentes | |
-| `action` | qualquer | v1.1: decisão externa de primeira classe (agente de RL / LLM) para este slot, `None` = nenhuma; `score` lê notas `[U]`/`[U,B]`, `weighted` lê pesos `[F]`/`[U,F]` (ambos recorrem a `extra` por compatibilidade). Defina-a entre `begin_slot()` e `allocate`, ou use `Simulator.step(action=...)` |
-| `extra` | dict | **reservado para plugins**; o framework nunca coloca dados de primeira classe aqui |
+| `action` | qualquer | v1.1: decisão externa de primeira classe (agente de RL / LLM) para este slot, `None` = nenhuma; `score` lê escores `[U]`/`[U,B]`, `weighted` lê pesos `[F]`/`[U,F]` (ambos recorrem a `extra` por compatibilidade). Defina-a entre `begin_slot()` e `allocate`, ou use `Simulator.step(action=...)` |
+| `extra` | dict | **reservado para plugins**; o arcabouço nunca coloca dados de primeira classe aqui |
 | `link` | str | v1.4: `"dl"` ou `"ul"` |
 | `ul` | `UlInfo \| None` | v1.6: campos só de UL, `None` no DL: `phr_db [U]` (headroom de potência reportado), `bsr_bits [U]` (último BSR utilizável). Os campos planos `phr_db` / `bsr_bits` (v1.4) continuam como aliases |
 | `ca` | `CaInfo \| None` | v1.9: campos de agregação de portadoras, `None` sem `carriers:`: `cc` (0 = PCell), `n_cc`, `configured [U]`, `policy`, `avg_tput_cc_bps [U]`, `avg_tput_agg_bps [U]`, `granted_bits [U]` (dados novos já concedidos nas CCs de índice menor neste slot), `fc_hz` |
@@ -127,7 +127,7 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 | `precoder` | `weights(H, csi) -> W`; chamada SU da v1.2 `weights(H [K,B,R,T], csi, ues=, layers=) -> W [K,B',T,L]`; chamada MU `weights(Heff [G,N,T], csi) -> [G,T,N]` | colunas de norma unitária (‖W‖²_F = L) | [antenna](specs/antenna.md) §4.6 | `type1`, `svd`, `zf`, `rzf` |
 | `csi` | `measure(slot, meas: SinrMeasurement[, rng=]) -> None` (v1.1: `rng` = fluxo `"csi"`, se aceito); `available(slot) -> CsiReport` | atraso/periodicidade em slots | [csi_harq_la](specs/csi_harq_la.md) | `ideal` (`delay_slots`, `period_slots`) |
 | `csi_predictor` | `update(ue, t_meas, x[K,F]) -> None`; `predict(ue, t_target) -> [K,F]`; `forget(ue) -> None` | slots; x real (dB/CQI) ou complexo | [csi_prediction](specs/csi_prediction.md) | `none` (contornado por `csi/predictive`) |
-| `link_abstraction` | `effective_sinr(sinr_layer_lin [K,B,L], mask [K,B,L], modcod [K]) -> [K] dB` (nan se vazio); `bler(sinr_eff_db [K], modcod, n_re [K], harq_state=None, *, tbs_bits=None, layers=None) -> [K]`; `decode(p [K], rng) -> ack [K]` | BLER em [0,1], não crescente na SINR | [link_abstraction](specs/link_abstraction.md) | `shannon` (BLER de outage) |
+| `link_abstraction` | `effective_sinr(sinr_layer_lin [K,B,L], mask [K,B,L], modcod [K]) -> [K] dB` (nan se vazio); `bler(sinr_eff_db [K], modcod, n_re [K], harq_state=None, *, tbs_bits=None, layers=None) -> [K]`; `decode(p [K], rng) -> ack [K]` | BLER em [0,1], não crescente na SINR | [link_abstraction](specs/link_abstraction.md) | `shannon` (BLER de interrupção, outage) |
 | `link_adaptation` | `rb_estimates(csi, layers) -> RbEstimate`; `select(csi, rbs [U,B], layers) -> mcs [U]`; `sinr_estimate_db(csi, rbs)`; `tbs(mcs, rbs, layers, csi) -> bits [U]`; `modcod(mcs)`; `update(ue, ack, first_tx)` (OLLA); `decide(csi, rbs, layers) -> LaDecision`; opcional `reset_offset(ue)` (v1.1: chamado para UEs que trocam de célula servidora) | bits | [csi_harq_la](specs/csi_harq_la.md), [phy_tables](specs/phy_tables.md) | `shannon` (base: `phy/la_base.py`) |
 | `harq` | `free_process(slot) -> [U]`; `pending_retx(slot) -> RetxList`; `register_tx(slot, ue, proc, tb_id, tbs_bits, payload_bits, mcs, rbs, layers, is_new[, modcod=]) -> proc [K]`; `combine(ue, proc, sinr_eff_db) -> [K] dB`; `feedback(slot, ue, proc, ack) -> HarqEvents` | K1 / RV dentro do componente | [csi_harq_la](specs/csi_harq_la.md) | `none` |
 | `scheduler` | `allocate(ctx: SlotContext) -> Allocation` | | [schedulers](specs/schedulers.md) | `round_robin`, `proportional_fair` (sobre `mac.base.MetricScheduler`) |
@@ -150,7 +150,7 @@ A CSI é medida com a interferência da alocação do **slot anterior**
 `metric(ctx) -> [U,B]` (o maior vence) é o único método obrigatório. Depois, `allocate`:
 (1) posiciona `ctx.retx` primeiro (`retx_priority`, `retx_mode: adaptive | non_adaptive`),
 (2) executa passagens de argmax por célula sobre `ctx.eligible()` (`max_passes`),
-(3) corta RBs além do buffer de cada UE (`buffer_aware`, `trim`) e os dá a outros,
+(3) retira os RBs que excedem o buffer de cada UE (`buffer_aware`, `trim`) e os repassa a outros,
 (4) `complete()` chama `la.decide`; UEs com TBS 0 perdem seus RBs, (5) `post_allocate`.
 `MetricScheduler.finalize(ctx, rb_owner)` monta uma `Allocation` completa a partir de uma
 decisão externa (agentes de RL).
@@ -177,7 +177,7 @@ Sempre que a célula servidora de um UE muda (associação após uma renovação
 
 ## Desvios das especificações (deliberados)
 
-* **Handover**: `start(serving, rsrp)` em vez de `reset(...)` (o `reset(info)` do componente é o gancho do framework).
+* **Handover**: `start(serving, rsrp)` em vez de `reset(...)` (o `reset(info)` do componente é o gancho do arcabouço).
 * **HARQ**: `register_tx` também recebe `tb_id` e `payload_bits` (carga útil vs. TBS para a contabilidade do tráfego); `combine` devolve a SINR efetiva combinada em **dB**.
 * **Adaptação de enlace** acrescenta `rb_estimates`, `tbs`, `modcod` e `decide` (auxiliares vetorizados de que o escalonador e o motor precisam).
 * **Tráfego** é indexado por `tb_id` e contado em bits (especificações em bytes são convertidas na borda).
@@ -221,7 +221,7 @@ mudou.
 | Motor | SINR pós-receptor por RB e por camada `[U,B,L]` (MMSE/ZF/MRC) com interferência intercelular das alocações **reais** por meio dos seus pré-codificadores (`H_c,u W_c`) nos enlaces detalhados e potência branca nos demais; fluxos MU intracelulares como interferência. O TBS usa `layers`; `link_abstraction.effective_sinr` recebe `[K,B,L]` com a máscara de camadas. A potência do RB é dividida igualmente entre todas as camadas de todos os UEs coescalonados. |
 | MU-MIMO | `Allocation.rb_users [C,B,K]`; invólucro de escalonador `mu_sus` (`mac/mumimo.py`, seleção semiortogonal de usuários sobre os feixes PMI reportados, Yoo & Goldsmith 2006); UEs pareados têm posto 1 e o seu TBS é recalculado com um recuo pela divisão de potência. |
 | Ganchos de RRM | Palavras-chave opcionais passadas quando aceitas: `los.sample(prob, rng, cell_site, ue_idx=, ue_pos_m=)`, `handover.start(..., rng=)` / `handover.step(..., rng=)` (fluxo `"handover"`). Opcional `mobility.init_position(ue_pos_m [U,3], rng) -> [U,3]` (depois de `reset`, antes de `init_velocity`). A cada troca de célula servidora o motor esvazia o HARQ (`harq.flush(ue) -> (ue, tb_id, payload_bits)`, depois `traffic.requeue` para `rrm.harq_on_ho = "drop"` (padrão), `traffic.lost(..., "handover")` para `"lose"`, nada para `"keep"`) e chama `csi.invalidate(ue)` (relatório inválido até chegar uma medição posterior). Retransmissões de UEs interrompidos são removidas de `ctx.retx`; `report.ue["interrupted"]` [U] bool. |
-| Desempenho (motor) | O caminho MIMO avalia as matrizes de canal **sob demanda, por enlace** (`vektorran.phy.mimo_path.LinkChannels`, antes `vektorran.core.mimo`): só os enlaces servidores dos UEs que medem/estão escalonados e, para a interferência, só os pares (enlace, RB) dos RBs alocados. Quando o componente de CSI tem `measuring(slot)` (todos os modelos baseados em `csi/cqi`), `h_white`/`sinr_rb_lin` são calculados só para esses UEs (as demais linhas são NaN, `measured` marca as linhas válidas) — um modelo de CSI com agenda de relatórios deve ler só as linhas de `measuring(slot)`. O estado dependente da geometria (seleção de enlaces, ordem, fases DFT, mapas esparsos) fica em cache por `links.version`, então UEs estáticos nunca o recalculam. Os resultados são idênticos bit a bit à avaliação imediata (`MimoPath.eager = True`, `tests/test_mimo_perf.py`). |
+| Desempenho (motor) | O caminho MIMO avalia as matrizes de canal **sob demanda, por enlace** (`vektorran.phy.mimo_path.LinkChannels`, antes `vektorran.core.mimo`): só os enlaces servidores dos UEs que medem/estão escalonados e, para a interferência, só os pares (enlace, RB) dos RBs alocados. Quando o componente de CSI tem `measuring(slot)` (todos os modelos com base em `csi/cqi`), `h_white`/`sinr_rb_lin` são calculados só para esses UEs (as demais linhas são NaN, `measured` marca as linhas válidas) — um modelo de CSI com agenda de relatórios deve ler só as linhas de `measuring(slot)`. O estado dependente da geometria (seleção de enlaces, ordem, fases DFT, mapas esparsos) fica em cache por `links.version`, então UEs estáticos nunca o recalculam. Os resultados são idênticos bit a bit à avaliação imediata (`MimoPath.eager = True`, `tests/test_mimo_perf.py`). |
 | `phy.mimo.matrix_top_k` | Opcional: só os `k` enlaces detalhados mais fortes de cada UE (+ servidor) carregam matriz de canal; os outros enlaces detalhados da saída de desvanecimento interferem como espacialmente brancos com seu ganho SISO por RB (`LinkChannels.white`). `None` (padrão) = todos os enlaces detalhados. |
 | Mobilidade | `mobility/trajectory` implementa `init_position` (os UEs começam no seu traço em t = 0; `initial: deployment` restaura o comportamento antigo). |
 | Tráfego | Parâmetro `groups` de `traffic/rlc_am`: com um modelo interno `mix`, só os grupos de tráfego citados usam RLC AM; os demais se comportam como UM (falhas de HARQ são perdidas). |
@@ -244,59 +244,59 @@ Blocos de construção de aprendizado por reforço (`src/vektorran/rl/`, especif
 | Apelidos nas fichas | `ComponentCard.aliases` (por exemplo `scheduler/proportional_fair`: `pf`; `round_robin`: `rr`; `max_ci`: `maxci`, `max_c/i`, `max_rate`; `mlwdf`: `m-lwdf`; `exp_pf`: `exp/pf`), sem diferenciar maiúsculas, não herdados por fichas filhas. `registry.get/create` os aceitam, `registry.canonical_name(kind, name)` e `registry.aliases(kind)` os expõem; uma configuração guarda o nome canônico. |
 | Configuração | `ScenarioConfig.resolved()` (proveniência, `--show-config`) recarrega com `load_scenario(dict)`: o `simulation.slot_duration_s` derivado é aceito (deve casar com a numerologia) e a `lineage` guardada é mantida. `apply_overrides` / `with_overrides` aplicam primeiro os caminhos mais curtos e leem uma string em uma seção de componente como `{name: ...}`, então `{"x": "name", "x.params.p": v}` funciona em qualquer ordem. `find_scenario`: um nome simples é procurado na pasta do arquivo que o declara, nos caminhos de busca, no catálogo e só então no diretório atual (`./name.yaml` ou `name.yaml` = caminho explícito, diretório atual primeiro); `extends:` nunca resolve para o próprio arquivo que o declara. |
 | Resultados | coordenada estática `cell_azimuth_deg [cell]` (direção de apontamento do setor) ao lado de `cell_x_m`, `cell_y_m`. |
-| Ferramentas de RL | `vektorran.rl.sb3` (`load_model`, `make_model`, `train`), `vektorran.rl.make_vec_env` / `make_env_fns` (ambientes de treino paralelos), CLI `vektor rl train / evaluate / record-dataset / bench`; cenário do catálogo `drl_fullbuffer` (benchmark DRL). |
+| Ferramentas de RL | `vektorran.rl.sb3` (`load_model`, `make_model`, `train`), `vektorran.rl.make_vec_env` / `make_env_fns` (ambientes de treinamento paralelos), CLI `vektor rl train / evaluate / record-dataset / bench`; cenário do catálogo `drl_fullbuffer` (benchmark DRL). |
 
 ## Mudanças na v1.4
 
-Uplink (PUSCH), spec [uplink](specs/uplink.md). Todas as adições são opcionais: um cenário sem
-`link` / `uplink:` roda o downlink exatamente como na v1.3 (idêntico bit a bit,
+Enlace de subida (PUSCH), especificação [uplink](specs/uplink.md). Todas as adições são opcionais: um cenário sem
+`link` / `uplink:` simula o DL exatamente como na v1.3 (idêntico bit a bit,
 `tests/test_uplink.py`).
 
 | Área | Adição |
 |---|---|
 | Configuração | `ScenarioConfig.link`: `dl` (padrão), `ul`, `both`. `ScenarioConfig.uplink` (`UplinkConfig`, preenchido com os padrões quando `link` não é `dl`): `duplex`, `power_control`, `bsr`, `csi` (padrão `ideal` com `delay_slots: 2`), `link_adaptation`, `link_abstraction`, `harq`, `scheduler`, `traffic` opcionais (`None` = a escolha do DL: a mesma instância com `link: ul`, uma instância separada com `link: both`), `gnb_noise_figure_db` (5), `ue_antenna_gain_db` (0), `bandwidth_mhz` (portadora UL FDD com `link: both`), `phr_aware`, `mcs_backoff`. `resolved()` omite `link`/`uplink` quando não usados. |
 | Tipos | `ul_power_control` (`fractional`), `duplex` (`fdd`, `tdd`), `bsr` (`ideal`, `periodic`); contratos `ul_power_capped_monotone`, `duplex_flags_consistent`, `bsr_known_buffer`. |
-| `SlotContext` | `link` (`"dl"`/`"ul"`), `phr_db [U]` (headroom de potência de 1 PRB reportado, só UL), `bsr_bits [U]` (último BSR utilizável, só UL). Num contexto de UL, `buffer_bits` é o BSR limitado pelo headroom de potência (`uplink.phr_aware`). |
+| `SlotContext` | `link` (`"dl"`/`"ul"`), `phr_db [U]` (headroom de potência de 1 PRB reportado, só UL), `bsr_bits [U]` (último BSR utilizável, só UL). Em um contexto de UL, `buffer_bits` é o BSR limitado pelo headroom de potência (`uplink.phr_aware`). |
 | Motor | `link: ul`: `begin_slot`/`end_slot` trabalham sobre o UL (`vektorran.uplink.path.UplinkPath`, antes `vektorran.core.uplink`); `Simulator.scheduler`, `traffic`, `harq`, `la`, `link`, `csi` apontam para as instâncias de UL. `link: both`: `begin_slot` devolve o contexto de DL, `Simulator.ul_ctx` é o de UL; `end_slot(alloc, ul_allocation=None)`, `step(..., ul_allocation=, ul_action=)`; o relatório de UL é `report.extra["ul_report"]`. Um padrão TDD em `uplink.duplex` apaga o enlace que não é dono de um slot (`Simulator.dl_active(slot)`). Novos streams de RNG `ul_traffic`, `ul_csi`, `ul_link`, `ul_scheduler`. Só o caminho SISO. |
 | Relatório de UL | `extra["link"] = "ul"`, `extra["ul_active"]`; `ue`: `tx_power_dbm`, `psd_dbm`, `phr_db` (tipo 1, virtual sem PUSCH), `pathloss_db`, `bsr_bits`; `cell`: `iot_db`. |
 | Tabelas | Tabela MCS 4 = TS 38.214 Tabela 6.1.4.1-1 (PUSCH com transform precoding, q = 2) em `vektorran.phy.tables`; `link_adaptation/olla` aceita `mcs_table: 4`. |
 | Métrica / RL | métrica `uplink` (vazão de UL, eficiência espectral, SINR do PUSCH, distribuições de potência de Tx e de PHR, BLER de UL); observação `ul_ue_features` (`ue_features` + `phr` + `bsr`). |
-| Predição de CSI | tipo `csi_predictor` (`update(ue, t_meas, x)`, `predict(ue, t_target)`, `forget(ue)`; `none`, `last_value`, `linear`, `ar`, `wiener`, `kalman`, `nn`; classe base `vektorran.phy.prediction.CsiPredictorBase`) e o invólucro `csi/predictive` (modelo de CSI base + preditor; `predictor: none` é bit-exato com o modelo base). Contratos `csi_predictor_shapes_deterministic`, `csi_predictor_forget_and_scalar_target`, `csi_predictor_constant_and_fresh`; observação `ue_features_csi`; CLI `vektor csi dataset / train / evaluate`; extra opcional `ml` (PyTorch/ONNX, só para treino); cenário de catálogo `3gpp_uma_mobility_pred`. Spec [csi_prediction](specs/csi_prediction.md). |
+| Predição de CSI | tipo `csi_predictor` (`update(ue, t_meas, x)`, `predict(ue, t_target)`, `forget(ue)`; `none`, `last_value`, `linear`, `ar`, `wiener`, `kalman`, `nn`; classe base `vektorran.phy.prediction.CsiPredictorBase`) e o invólucro `csi/predictive` (modelo de CSI base + preditor; `predictor: none` é bit-exato com o modelo base). Contratos `csi_predictor_shapes_deterministic`, `csi_predictor_forget_and_scalar_target`, `csi_predictor_constant_and_fresh`; observação `ue_features_csi`; CLI `vektor csi dataset / train / evaluate`; extra opcional `ml` (PyTorch/ONNX, só para treinamento); cenário de catálogo `3gpp_uma_mobility_pred`. Spec [csi_prediction](specs/csi_prediction.md). |
 
 ## Mudanças na v1.5
 
 Contrato de alocação (achados de revisão COR-01, COR-02, COR-06). Todo escalonador embutido já o
-cumpria: os cenários do catálogo rodam **idênticos bit a bit** à v1.4. Só alocações feitas à mão,
+cumpria: os cenários do catálogo produzem resultados **idênticos bit a bit** aos da v1.4. Só alocações feitas à mão,
 por um agente de RL ou por um otimizador externo podem se comportar de outro modo.
 
 | Área | Mudança |
 |---|---|
 | `Allocation.modcod` | Opcional como antes, mas um `modcod` omitido agora vale `-1` ("desconhecido") e o motor o deriva em `end_slot` como `link_adaptation.modcod(mcs)` para todo UE escalonado com `mcs >= 0`. Até a v1.4 ele virava em silêncio uma **cópia de `mcs`**, que é a curva de BLER errada para toda tabela MCS (o MCS 0 da tabela 1 é o modcod 6; só a tabela 3 começa em 0): em `drl_small`, semente 3, a mesma alocação PF dava BLER média de 0,106 com `modcod` e 0,035 sem ele. O objeto do chamador nunca é modificado; `report.allocation` é a alocação de fato simulada. |
-| Verificações | `vektorran.core.engine.validate_allocation(alloc, info, serving, la, csi, retx, mode)` roda no início de `end_slot`. Sempre: formas (`rb_owner [C,B]`; `mcs, layers, tbs_bits, is_retx, modcod, harq_proc, tb_id [U]`), faixas de índices, célula servidora, `mcs >= -1`, `tbs_bits >= 0` e `1 <= layers <= info.max_layers` para UEs escalonados. Exceto com `off`, para todo TB **novo**: `mcs` dentro da tabela MCS da LA (`la.modcod(mcs) >= 0`; linhas reservadas rejeitadas; uma LA sem tabela, como a `shannon`, mapeia todo MCS nele mesmo e não tem a faixa verificada), um `modcod` dado `== la.modcod(mcs)` e, quando `mcs >= 0`, `tbs_bits <= la.tbs(mcs, rbs, layers, csi)` (TS 38.214 §5.1.3.2 para a `olla`; um TBS **menor** é permitido, um maior deixaria um escalonador declarar bits que o MCS não carrega; um TB sem MCS — `mcs = -1`, LA `shannon` — tem como TBS a própria decisão de taxa, que um `la_offset` de RL pode enviesar, e a abstração resolve o seu modcod a partir do TBS, então ele não é limitado); `tbs_bits == 0` para UEs não escalonados; cada retransmissão (`is_retx`) casa com uma entrada pendente de `ctx.retx` (mesmo UE, `tb_id` quando dado, mesmo `tbs_bits`). |
+| Verificações | `vektorran.core.engine.validate_allocation(alloc, info, serving, la, csi, retx, mode)` é executada no início de `end_slot`. Sempre: formas (`rb_owner [C,B]`; `mcs, layers, tbs_bits, is_retx, modcod, harq_proc, tb_id [U]`), faixas de índices, célula servidora, `mcs >= -1`, `tbs_bits >= 0` e `1 <= layers <= info.max_layers` para UEs escalonados. Exceto com `off`, para todo TB **novo**: `mcs` dentro da tabela MCS da LA (`la.modcod(mcs) >= 0`; linhas reservadas rejeitadas; uma LA sem tabela, como a `shannon`, mapeia todo MCS nele mesmo e não tem a faixa verificada), um `modcod` dado `== la.modcod(mcs)` e, quando `mcs >= 0`, `tbs_bits <= la.tbs(mcs, rbs, layers, csi)` (TS 38.214 §5.1.3.2 para a `olla`; um TBS **menor** é permitido, um maior deixaria um escalonador declarar bits que o MCS não carrega; um TB sem MCS — `mcs = -1`, LA `shannon` — tem como TBS a própria decisão de taxa, que um `la_offset` de RL pode enviesar, e a abstração resolve o seu modcod a partir do TBS, então ele não é limitado); `tbs_bits == 0` para UEs não escalonados; cada retransmissão (`is_retx`) casa com uma entrada pendente de `ctx.retx` (mesmo UE, `tb_id` quando dado, mesmo `tbs_bits`). |
 | Política | `Simulator.allocation_check`: `"strict"` (padrão) levanta `AllocationError` (um `ValueError`); `"clamp"` reduz um TBS inflado à referência, troca um `modcod` errado e zera o TBS de UEs não escalonados, e informa as contagens em `report.extra["allocation_fixes"]`; o que não pode ser corrigido sem adivinhar a intenção (formas, camadas, MCS fora da tabela, retransmissões) ainda levanta; `"off"` mantém só as verificações estruturais e a derivação do `modcod` (a confiança da v1.4, para depuração). Uma futura chave `simulation.validate_allocations` é lida quando existir. Uma alocação rejeitada deixa o slot aberto: `end_slot` pode ser chamado de novo com uma corrigida. |
 | Por que levantar por padrão | Um clamp silencioso esconde bugs de escalonador e enviesa resultados; um agente de RL que deva ser perdoado usa `"clamp"` explicitamente, e as camadas de ação de `vektorran.rl` montam as alocações pela LA, então nunca disparam as verificações. |
 | `FadingOutput` | `selection_version: int` opcional. O cache de enlaces esparsos do motor era indexado por `id(fo.cells)`, que o coletor de lixo pode reciclar; agora usa `selection_version` quando dado, senão a identidade de `fo.cells` guardando uma referência (de modo que o id não pode ser reutilizado). Um componente de desvanecimento que reseleciona enlaces **no lugar** deve incrementar `selection_version`. |
-| Escopo | `end_slot` do downlink. O caminho de uplink (`vektorran.uplink.path`) tem as suas próprias verificações; ele pode chamar `validate_allocation` com os componentes de UL. |
+| Escopo | `end_slot` do DL. O caminho de UL (`vektorran.uplink.path`) tem as suas próprias verificações; ele pode chamar `validate_allocation` com os componentes de UL. |
 
 ## Mudanças na v1.6
 
 Camadas do motor (achados de revisão ARQ-01, ARQ-04, ARQ-05, QUA-04, COR-09). Nenhuma interface de componente
-muda: todo cenário do catálogo roda **idêntico bit a bit** à v1.5.
+muda: todo cenário do catálogo produz resultados **idênticos bit a bit** aos da v1.5.
 
 | Área | Mudança |
 |---|---|
-| `SlotContext.ul` | Novo `UlInfo(phr_db, bsr_bits)` opcional (`vektorran.core.interfaces.UlInfo`), `None` num contexto de DL. Os campos planos `phr_db` / `bsr_bits` continuam como aliases: qualquer das formas dada na construção preenche a outra. Código novo deve ler `ctx.ul`. |
-| Caminhos de módulo | O caminho MIMO é `vektorran.phy.mimo_path` (`MimoPath`, `SpatialFallback`, `LinkChannels`, `is_mimo`, o novo `port_layout_for`); o caminho de uplink é `vektorran.uplink.path` (`UplinkPath`, `UlGain`, `quantize_phr`, `PHR_RANGE_DB`). `vektorran.core.mimo` e `vektorran.core.uplink` os reexportam e emitem um `DeprecationWarning`; serão removidos numa versão minor posterior. Os nomes de cenários de propagação ficam em `vektorran.core.scenarios` (reexportados sem mudança por `vektorran.channel.scenario`). O `is_mimo` fica em `vektorran.core.config`. |
+| `SlotContext.ul` | Novo `UlInfo(phr_db, bsr_bits)` opcional (`vektorran.core.interfaces.UlInfo`), `None` em um contexto de DL. Os campos planos `phr_db` / `bsr_bits` continuam como aliases: qualquer das formas dada na construção preenche a outra. Código novo deve ler `ctx.ul`. |
+| Caminhos de módulo | O caminho MIMO é `vektorran.phy.mimo_path` (`MimoPath`, `SpatialFallback`, `LinkChannels`, `is_mimo`, o novo `port_layout_for`); o caminho de UL é `vektorran.uplink.path` (`UplinkPath`, `UlGain`, `quantize_phr`, `PHR_RANGE_DB`). `vektorran.core.mimo` e `vektorran.core.uplink` os reexportam e emitem um `DeprecationWarning`; serão removidos em uma versão minor posterior. Os nomes de cenários de propagação ficam em `vektorran.core.scenarios` (reexportados sem mudança por `vektorran.channel.scenario`). O `is_mimo` fica em `vektorran.core.config`. |
 | Pipeline de TB | `vektorran.core.tb_pipeline.TbPipeline(harq, link, la, traffic, n_re_per_rb).run(slot, alloc, mask, layer_sinr, rng, on_new=, on_effective=)` são os passos 8–9 de um slot para um enlace: ids dos TBs novos → `traffic.pull` → `harq.register_tx` → `effective_sinr` → (`on_effective`, TPC do UL) → `harq.combine` → `bler` → `decode` → `harq.feedback` → `traffic.delivered/lost/requeue` → `la.update`. O DL (`Simulator._tb`) e o UL (`UplinkPath.tb`) têm um cada; os caminhos só fornecem a SINR por RB (`layer_sinr(k) -> (sinr [K,B,L], mask [K,B,L])`). Auxiliares compartilhados: `ewma_throughput`, `qos_group`, `ue_report_fields`, `pending_retx`, `flush_on_handover`. |
 | Palavras-chave opcionais | `vektorran.core.component.accepts(fn, name)` é a verificação de assinatura única (também importável de `vektorran.core.engine`). |
-| Imports | O `core/` não importa nenhum pacote-folha no nível do módulo; uma execução SISO de downlink nunca carrega a física MIMO nem a de uplink. |
-| LOS sob mobilidade | Quando uma atualização parcial (mobilidade) de grande escala sorteia de novo um estado LOS aleatório de forma independente (um modelo de LOS sem `sample`, ou `draw: rng`), o motor avisa uma vez (`UserWarning`): sem consistência espacial (TR 38.901 §7.6.3.3). Os modelos `los/*` embutidos usam `draw: hash` por padrão, que é consistente; o padrão não muda. |
+| Imports | O `core/` não importa nenhum pacote-folha no nível do módulo; uma execução SISO de DL nunca carrega a física MIMO nem a de UL. |
+| LOS sob mobilidade | Quando uma atualização parcial (mobilidade) de larga escala sorteia de novo um estado LOS aleatório de forma independente (um modelo de LOS sem `sample`, ou `draw: rng`), o motor avisa uma vez (`UserWarning`): sem consistência espacial (TR 38.901 §7.6.3.3). Os modelos `los/*` embutidos usam `draw: hash` por padrão, que é consistente; o padrão não muda. |
 
 ## Mudanças na v1.7
 
-Registry e interfaces versionadas (achados da revisão ARQ-02, ARQ-03, ARQ-07, PERF-06). Aditiva: componentes
-que não declaram nada se comportam exatamente como na v1.6, e todo cenário do catálogo roda **bit a bit
-igual**.
+Registro e interfaces versionadas (achados da revisão ARQ-02, ARQ-03, ARQ-07, PERF-06). Aditiva: componentes
+que não declaram nada se comportam exatamente como na v1.6, e todo cenário do catálogo produz resultados **idênticos
+bit a bit**.
 
 | Área | Mudança |
 |---|---|
@@ -308,7 +308,7 @@ igual**.
 
 ## Mudanças na v1.8
 
-Superfícies inteligentes reconfiguráveis (spec [ris](specs/ris.md)). Aditiva: um cenário sem seção `ris:` roda
+Superfícies inteligentes reconfiguráveis (spec [ris](specs/ris.md)). Aditiva: um cenário sem seção `ris:` é executado
 exatamente como na v1.7 (idêntico bit a bit; nenhum módulo de `vektorran.ris` é importado).
 
 | Área | Adição |
@@ -320,10 +320,10 @@ exatamente como na v1.7 (idêntico bit a bit; nenhum módulo de `vektorran.ris` 
 
 ## Mudanças na v1.9
 
-Agregação de portadoras, fatiamento da RAN e gestão de feixes em FR2 (specs
+Agregação de portadoras, fatiamento de rede e gerenciamento de feixes em FR2 (specs
 [carrier_aggregation](specs/carrier_aggregation.md), [slicing](specs/slicing.md),
 [beam_management](specs/beam_management.md)). Aditiva: um cenário sem `carriers:`, `slicing:` ou `beam_management:`
-roda exatamente como na v1.8 (idêntico bit a bit; goldens inalterados). As três seções ainda não podem ser combinadas
+é executado exatamente como na v1.8 (idêntico bit a bit; goldens inalterados). As três seções ainda não podem ser combinadas
 entre si (rejeitado na validação).
 
 | Área | Adição |
@@ -333,5 +333,5 @@ entre si (rejeitado na validação).
 | Kinds | `beam_scheduler` (`BeamScheduler`: `select(slot, view, rng)`; contratos `beam_scheduler_shapes`, `_deterministic`, `_serves_demand`, recomendados `_idle_without_demand`, `_no_starvation`). `slice_allocator` (`SliceAllocator`: `budgets(slot, state, rng)`; contratos `slice_budget_valid`, `slice_budget_deterministic`). |
 | MAC | `MetricScheduler.rb_allowed` (`[C,B]` bool ou `None`) restringe `_assign_new` e o escalonador MILP a um conjunto de PRBs. Novo escalonador `sliced` (dois níveis). |
 | Motor | `Simulator.ca` (`CarrierAggregationPath`: `contexts()`, `set_allocation(k, alloc)`, `clear_allocation(k)`, `configured`, `infos()`); `Simulator.bm` (`BeamPath` ou `None`); `Simulator.reset` envolve o `mac.scheduler` em `scheduler/sliced` quando `slicing:` está definida. Novos streams de RNG `slicing` e `beam`. |
-| Report | Com CA: chaves por CC `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; os campos aditivos são agregados sobre as CCs; o dataset de resultados pode ter uma dimensão `cc`. Com fatiamento: `extra["slicing"]` (`SliceSlotStats`). Com gestão de feixes: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` e KPIs de feixe em `Simulator.summary()`. |
-| RL | Ações `slice_shares` e `beam_select`, observações `slice_features` e `beam_features`, recompensa `slice_sla`; o núcleo de RL rejeita uma ação de escalonamento sem `slice_aware = True` num cenário com fatiamento. |
+| Report | Com CA: chaves por CC `ue.cc_served_bits`, `ue.cc_n_rb`, `ue.cc_tbs_bits`, `ue.cc_sinr_eff_db`, `cell.cc_rb_used`, `cell.cc_served_bits`, `extra["cc_reports"]`; os campos aditivos são agregados sobre as CCs; o conjunto de dados de resultados pode ter uma dimensão `cc`. Com fatiamento: `extra["slicing"]` (`SliceSlotStats`). Com gerenciamento de feixes: `ue.serving_beam`, `ue.beam_misalignment_db`, `ue.beam_recovery`, `extra["beam"]` e KPIs de feixe em `Simulator.summary()`. |
+| RL | Ações `slice_shares` e `beam_select`, observações `slice_features` e `beam_features`, recompensa `slice_sla`; o núcleo de RL rejeita uma ação de escalonamento sem `slice_aware = True` em um cenário com fatiamento. |

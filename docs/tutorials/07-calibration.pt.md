@@ -9,7 +9,7 @@ sobre a faixa de referência.
 ## 1. O que é calibrado
 
 O TR 38.901 §7.8.1 (Tabela 7.8-1) define uma calibração de *larga escala*. Não há
-desvanecimento rápido, há uma coluna de antenas 10×1 por setor com tilt elétrico, e leiautes
+desvanecimento rápido, há uma coluna de antenas 10×1 por setor com inclinação elétrica (tilt), e leiautes
 UMa / UMi-Street Canyon / InH-Office em 6, 30 e 70 GHz. As métricas são:
 
 * **ganho de acoplamento** da célula servidora, CG = G_BS − PL + SF (= −perda de acoplamento);
@@ -30,7 +30,7 @@ $$|F_{VR}^{-1}(p) - \bar F_{ref}^{-1}(p)| \le \max(1\ \mathrm{dB},\ 2\,s(p)),$$
 em que s(p) é a dispersão entre empresas. Além disso, a distância de Kolmogorov–Smirnov à CDF
 de referência média deve ser ≤ 0,05.
 
-## 2. Rode uma campanha
+## 2. Execute uma campanha
 
 ```bash
 python examples/07_calibration_plot.py --campaign uma:6 --plot uma6.png   # 20 sorteios, ~20 s
@@ -39,7 +39,7 @@ python scripts/calibrate.py                     # as 9 campanhas, 20 sorteios (~
 VEKTORRAN_SLOW=1 pytest tests/calibration       # o mesmo, como teste
 ```
 
-Saída para UMa em 6 GHz (20 sorteios = 11 400 UEs, semente 1):
+Saída para UMa em 6 GHz (20 realizações = 11 400 UEs, semente 1):
 
 | métrica | p5 | p10 | p50 | p90 | p95 | KS |
 |---|---|---|---|---|---|---|
@@ -56,10 +56,10 @@ está dentro da tolerância, mas é sistemático, e está anotado lá como ponto
 
 O `scripts/calibrate.py` não usa um caminho de código especial. Ele configura o cenário
 `3gpp_uma` com sobrescritas para a Tabela 7.8-1: `channel.fading = flat`, o painel 10×1 com
-tilt de 102°/110°, a potência de TX e a banda por frequência, LOS de escritório aberto para
+inclinação de 102°/110°, a potência de TX e a banda por frequência, LOS de escritório aberto para
 InH, e associação por ganho de acoplamento. Depois lê o próprio estado de enlace de larga escala
 do motor (`sim.links`) após cada `reset(seed)`. Assim, os modelos calibrados são exatamente os
-mesmos que as execuções de nível de sistema usam.
+mesmos usados nas execuções em nível de sistema.
 
 ```python
 cal = load_calibrate()                        # importa scripts/calibrate.py
@@ -75,7 +75,7 @@ c["delta"], c["tol"], c["pass"], c["ks"]
 * A **calibração completa** do TR 38.901 §7.8.2 (com desvanecimento rápido: espalhamentos de
   atraso/ângulo, valores singulares; R1-165975) precisa de curvas de referência digitalizadas.
   Elas ainda não estão no repositório.
-* Uma calibração de **nível de sistema** (CDFs de vazão / eficiência espectral, autoavaliação
+* Uma calibração em **nível de sistema** (CDFs de vazão / eficiência espectral, autoavaliação
   ITU-R M.2412 / 3GPP TR 37.910) está pendente. Os requisitos mínimos da ITU-R M.2410 estão
   listados na referência de calibração para comparação futura.
 

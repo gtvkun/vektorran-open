@@ -1,26 +1,26 @@
 # 15. Projeto assistido por LLM: escalonadores e termos de recompensa evoluídos
 
 No [tutorial 9](09-llm-mcp.md) um LLM *conduz* o VektorRAN pelo servidor MCP. Aqui o LLM *escreve o
-código*, e o simulador dá a nota. Há dois laços:
+código*, e o simulador atribui a nota. Há dois laços:
 
 * `vektor llm evolve-scheduler` evolui uma métrica de escalonamento `metric(v)`. Funciona no espírito do
   FunSearch (Romera-Paredes et al., Nature 2024): o laço mantém um banco de programas, mostra os melhores ao
   LLM e pede um melhor.
 * `vektor llm design-reward` projeta um termo de recompensa DRL. Funciona no espírito do Eureka (Ma et al.,
   ICLR 2024): o LLM propõe recompensas, cada uma treina uma execução DRL curta, e um resumo em texto do
-  treino volta ao LLM.
+  treinamento volta ao LLM.
 
-Todo comando desta página roda **offline** com o backend determinístico `mock`, então dá para acompanhar
-sem chave de API. A §4 mostra como trocar para um modelo real. O projeto está na
+Todo comando desta página é executado **offline** com o backend determinístico `mock`, o que permite
+acompanhar sem chave de API. A §4 mostra como trocar para um modelo real. A especificação está na
 [spec](../specs/llm_design.md). Os números abaixo vêm de um notebook com o VektorRAN 0.1.0.dev0 e são
 exatos para o backend mock.
 
 !!! warning "Código gerado é código hostil"
     Os laços nunca importam um candidato no seu processo Python. Cada candidato passa pela verificação
-    estática do servidor MCP, depois pelos testes de contrato, e só então roda, apenas no sandbox em
+    estática do servidor MCP, depois pelos testes de contrato, e só então é executado, apenas no sandbox em
     subprocesso. O sandbox tem um ambiente mínimo sem chaves de API, um timeout, limites de CPU e memória e
     um audit hook que bloqueia processos, sockets e acesso a arquivos. Leia o
-    [modelo de ameaça](../mcp.md#modelo-de-ameaca) antes de rodar um modelo real com um objetivo escrito por
+    [modelo de ameaça](../mcp.md#modelo-de-ameaca) antes de executar um modelo real com um objetivo escrito por
     outra pessoa.
 
 ## 1. Evoluir uma métrica de escalonamento
@@ -29,9 +29,9 @@ exatos para o backend mock.
 vektor llm evolve-scheduler --export my_metric
 ```
 
-Com os padrões, cada candidato roda 200 slots do `minimal` nas sementes 1, 2 e 3. O proportional fair (PF)
-roda nas mesmas sementes. A nota é o ganho relativo pareado e ponderado sobre o PF de `p5_ue_tput_mbps` +
-`mean_ue_tput_mbps`. O laço roda 3 gerações × 2 propostas e começa do PF escrito como programa (geração 0):
+Com os valores padrão, cada candidato é executado por 200 slots do `minimal` nas sementes 1, 2 e 3. O
+proportional fair (PF) é executado nas mesmas sementes. A nota é o ganho relativo pareado e ponderado sobre o PF de `p5_ue_tput_mbps` +
+`mean_ue_tput_mbps`. O laço executa 3 gerações × 2 propostas e começa do PF escrito como programa (geração 0):
 
 ```text
 generation 0: evaluating the proportional-fair seed program
@@ -50,18 +50,18 @@ best: #6 llm_c101e3c78c25 score +0.1156
 exported: my_metric\my_metric.py
 ```
 
-Como ler:
+Interpretação:
 
 * **A semente tem nota 0.** O PF escrito como programa `metric(v)` dá exatamente as execuções do PF. Isso
-  confere o avaliador.
+  valida o avaliador.
 * **Cada linha é uma chamada ao LLM.** O bloco de código da resposta é verificado, testado e executado. Os
   programas #2 a #4 são as propostas prontas do mock: um PF generalizado com o expoente β da vazão média
   abaixo de 1 (mais guloso por taxa) e acima de 1 (mais justo), e um PF sensível a atraso. Os outros
   programas são mutações dos melhores pais.
-* **O #4 tem nota exatamente 0.** Esse candidato reforça UEs pelo atraso head-of-line. Num cenário de
+* **O #4 tem nota exatamente 0.** Esse candidato reforça UEs pelo atraso head-of-line. Em um cenário de
   buffer cheio esse atraso fica perto de zero, então o programa se comporta exatamente como o PF. A
-  verificação de duplicatas compara código, não comportamento, então não pega esse caso.
-* **O objetivo é um compromisso.** Os melhores programas sobem o percentil 5 em ~20 % e perdem ~9 % da
+  verificação de duplicatas compara código, não comportamento, e por isso não detecta esse caso.
+* **O objetivo é um compromisso.** Os melhores programas elevam o percentil 5 em ~20 % e perdem ~9 % da
   média. A nota pesa os dois KPIs igualmente, então eles vencem. Mude `--objective` (por exemplo
   `p5_ue_tput_mbps=1,mean_ue_tput_mbps=3`) e a classificação muda.
 
@@ -88,7 +88,7 @@ O programa #6 descende do #3 (β = 1,5) e do #5. O mock só muda os números do 
 ainda diz β = 1,5, mas o expoente evoluído é 1,557. Um modelo real também muda a estrutura do programa.
 
 **Retomar e estender.** Todo candidato fica em `runs/llm_evolve/programs.sqlite`, com código, pais,
-operador, nota, métricas e modelo. Rode o mesmo comando de novo e a execução retoma. Um `--generations`
+operador, nota, métricas e modelo. Execute o mesmo comando de novo e a execução retoma. Um `--generations`
 maior continua uma execução terminada. Uma execução com outro cenário, outras sementes ou outro objetivo é
 recusada.
 
@@ -114,9 +114,9 @@ def metric(v):
     return v.rate_rb_bps / (v.avg_tput_bps[:, None] + 1.0)      # proportional fair
 ```
 
-O framework continua cuidando das retransmissões HARQ, da elegibilidade, do corte por buffer e da adaptação
+O arcabouço continua cuidando das retransmissões HARQ, da elegibilidade, da limitação pelo buffer e da adaptação
 de enlace. O programa só ordena os UEs em cada RB. Um candidato com `import os`, `open(...)`, `getattr` ou
-atributos dunder é rejeitado antes de qualquer escrita. Um candidato em laço infinito é morto no timeout do
+atributos dunder é rejeitado antes de qualquer escrita. Um candidato em laço infinito é encerrado pelo tempo limite do
 sandbox (`--timeout`). `vektor llm show` lista os dois tipos como `rejected` e `failed`, com o motivo.
 
 ## 3. Projetar um termo de recompensa
@@ -126,9 +126,9 @@ vektor llm design-reward "maximize the 5th-percentile user throughput without lo
     --steps 600 --episode-slots 50 --iterations 2 --samples 2
 ```
 
-Cada candidato é um `CellRewardTerm` (`rl/extend.py`). Ele é a **única** recompensa de um treino curto do
+Cada candidato é um `CellRewardTerm` (`rl/extend.py`). Ele é a **única** recompensa de um treinamento curto do
 agente do scaffold: por padrão `custom`, o DDPG em PyTorch puro do `vektor new drl-scheduler`. O cenário é
-o `drl_fullbuffer`, célula 0. Treino e avaliação rodam dentro do sandbox. A aptidão vem de você, não da
+o `drl_fullbuffer`, célula 0. Treinamento e avaliação são executados dentro do sandbox. A aptidão vem de você, não da
 recompensa: o ganho relativo pareado sobre o PF de `tput_p5_mbps` + `tput_mean_mbps` (`--kpis`), nas
 sementes de avaliação 1000 e 1001:
 
@@ -163,17 +163,17 @@ training: 600 steps, 12 episodes; reward per step mean 0.3139, std 0.2066, min 0
   correlation of the episode reward with: tput_mean_mbps +0.82, tput_p5_mbps +0.72, cell_tput_mbps +1.00, ...
 ```
 
-Leia como um pesquisador leria:
+Interpretação:
 
 * **Todos os candidatos perdem para o PF aqui.** 600 passos é curto demais. O agente sai do início
-  residual-PF e ainda não aprendeu. Use estas configurações só para conferir o pipeline. Numa busca de
-  verdade use os padrões (2000 passos) ou mais, e confirme todo vencedor com um treino completo
+  residual-PF e ainda não aprendeu. Use estas configurações só para conferir o pipeline. Em uma busca
+  real, use os valores padrão (2000 passos) ou mais, e confirme todo vencedor com um treinamento completo
   (tutorial 10).
-* **A reflexão diz por quê.** Uma recompensa de vazão se correlaciona com a vazão da célula (+1,00) e sobe a
+* **A reflexão diz por quê.** Uma recompensa de vazão se correlaciona com a vazão da célula (+1,00) e eleva a
   média (+2 %), mas custa 23 % no percentil 5. O próximo prompt recebe exatamente este texto. Um modelo
   real pode então acrescentar um termo de justiça ou de utilidade logarítmica.
 * **O #3 e o #4 são mutações do #1 que não mudam nada.** Em `max(s.capacity_bits, 1.316)` a constante
-  nunca vence, então o treino é idêntico. O mock só perturba constantes. Um modelo real propõe termos
+  nunca vence, então o treinamento é idêntico. O mock só perturba constantes. Um modelo real propõe termos
   novos.
 
 A melhor recompensa é um arquivo de plugin (`runs/llm_reward/programs/llm_r_<hash>.py`). Para usá-la no seu
@@ -202,7 +202,7 @@ vektor llm design-reward "keep VoIP delay low" --provider openai --model gpt-5 -
   `--model claude-opus-5-5`.
 * **Orçamentos.** Defina-os em toda execução real. `--max-calls` limita as chamadas ao LLM, `--max-tokens`
   os tokens de entrada + saída e `--max-wall-s` o tempo de relógio (chamadas ao LLM e avaliações). Quando um
-  limite é atingido a execução para de forma limpa e mantém todos os programas. Rode de novo para
+  limite é atingido a execução é interrompida de forma limpa e mantém todos os programas. Execute de novo para
   continuar. `vektor llm show` imprime o uso acumulado.
 * **Chaves** vêm só de variáveis de ambiente. Nunca são escritas no banco, nos logs nem nos filhos isolados.
   Só `provedor:modelo` é registrado com cada programa.
@@ -215,5 +215,5 @@ vektor llm design-reward "keep VoIP delay low" --provider openai --model gpt-5 -
 * [Spec](../specs/llm_design.md): os provedores, a API de programas, a nota, o banco, testes e segurança.
 * [Tutorial 10](10-drl-from-scratch.md): o projeto DRL completo em que uma recompensa projetada é treinada de
   verdade.
-* [Tutorial 3](03-new-scheduler.md): escrever um escalonador à mão. `vektor compare` funciona do mesmo jeito
+* [Tutorial 3](03-new-scheduler.md): escrever um escalonador à mão. `vektor compare` funciona da mesma forma
   para métricas exportadas.

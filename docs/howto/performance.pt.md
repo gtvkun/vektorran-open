@@ -1,10 +1,10 @@
 # Guia: dicas de desempenho
 
-Para treino de DRL (desvanecimento em bloco, `top_k_cells`, N ambientes paralelos e o erro medido) veja
-[Velocidade para treino de DRL](../performance.md).
+Para o treinamento de DRL (desvanecimento em bloco, `top_k_cells`, N ambientes paralelos e o erro medido), veja
+[Velocidade para treinamento de DRL](../performance.md).
 
 O VektorRAN é vetorizado. Um slot custa um número fixo de operações NumPy sobre arrays de
-tamanho aproximado C × U, U × B ou (enlaces detalhados) × B. Então a maior parte do tempo é
+tamanho aproximado C × U, U × B ou (enlaces detalhados) × B. Assim, a maior parte do tempo é
 gasta em poucas operações grandes sobre arrays, e os ajustes abaixo mudam o tamanho desses
 arrays. Meça com:
 
@@ -13,12 +13,12 @@ python scripts/bench.py <scenario> --slots 200 [--scheduler NAME] [--record]
 python -m cProfile -o prof.out scripts/bench.py 3gpp_uma --slots 100    # depois: snakeviz prof.out
 ```
 
-Efeito medido dos principais ajustes (mesma máquina dos [benchmarks](../benchmarks.md),
-slots/s, maior é melhor):
+Efeito medido dos principais ajustes (mesma máquina das [medições de desempenho](../benchmarks.md),
+em slots/s; quanto maior, melhor):
 
-Medido em um único processo depois dos benchmarks do catálogo, enquanto outros jobs carregavam
-a máquina, então os valores absolutos são menores que na tabela de
-[benchmarks](../benchmarks.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
+Medido em um único processo depois das medições do catálogo, com outros processos carregando
+a máquina; por isso, os valores absolutos são menores que os da tabela de
+[medições de desempenho](../benchmarks.md). Compare apenas as linhas de um mesmo bloco (mesma execução,
 mesma carga). O ruído de medição é de cerca de ±15 %.
 
 | cenário | variante | slots/s | vs. padrão |
@@ -51,7 +51,7 @@ de escalonamento.
 O desvanecimento costuma ser o maior custo. Os modelos TDL / CDL / estocástico calculam o canal
 seletivo em frequência detalhado só para as `top_k_cells` células mais fortes de cada UE. Isso
 sempre inclui a célula servidora. Os demais enlaces mantêm seu ganho de larga escala (ganho de
-desvanecimento 1), o que é preciso para interferentes fracos. Quando existem K < C·U enlaces
+desvanecimento 1), o que é suficientemente preciso para interferentes fracos. Quando existem K < C·U enlaces
 detalhados, a saída é **esparsa**: um array `[K, B]` mais os índices dos enlaces, em vez de um
 `[C, U, B]` denso (`channel.fading.params.output: auto | dense | sparse`).
 
@@ -61,7 +61,7 @@ detalhados, a saída é **esparsa**: um array `[K, B]` mais os índices dos enla
   8 (tabela acima). O arquivo do cenário relata uma variação de −0,15 dB na SINR efetiva ao
   longo de 200 slots.
 * `channel.fading: flat` remove completamente o desvanecimento de pequena escala. Use-o em
-  estudos de larga escala e de calibração, nunca para ganhos de escalonamento, porque a
+  estudos de larga escala e de calibração, nunca para avaliar ganhos de escalonamento, porque a
   diversidade multiusuário vem do desvanecimento.
 
 ## 2. SISO vs MIMO
@@ -79,8 +79,8 @@ RI/PMI. Custa cerca de 1,3–2× o SISO em 4T2R e cresce com o número de portas
 | `channel.fading` | `tdl` + aproximação de Kronecker | `stochastic_38901` (raios nativos, ~1,5× mais lento) |
 | `carrier.n_tx` | 4 | 32 (~4× mais lento) |
 
-Use SISO na maioria dos estudos de escalonamento. Passe para MIMO quando o escalonador decide
-camadas ou coescalonamento (MU-MIMO), ou quando a eficiência espectral absoluta importa.
+Use SISO na maioria dos estudos de escalonamento. Passe para MIMO quando o escalonador decidir
+camadas ou coescalonamento (MU-MIMO), ou quando a eficiência espectral absoluta for relevante.
 
 ## 3. Tamanho do sistema
 
@@ -96,7 +96,7 @@ camadas ou coescalonamento (MU-MIMO), ou quando a eficiência espectral absoluta
 
 ## 4. Gravação e métricas
 
-* `results.record: false` pula a gravação xarray por slot. `vektor run` sem `--out` e
+* `results.record: false` desativa a gravação xarray por slot. `vektor run` sem `--out` e
   `vektor compare` já fazem isso. Quando precisar de séries temporais, grave um slot a cada N
   (`results.every: 10`) e só os campos necessários (`results.ue_fields`).
 * Cada item de `metrics:` é um observador chamado a cada slot. Mantenha só os que você usa.
@@ -115,7 +115,7 @@ métrica própria:
 
 ## 6. Muitas execuções
 
-Execuções isoladas usam uma só thread. Para estudos, rode sementes e variantes em processos
+Execuções isoladas usam uma só thread. Para estudos, execute sementes e variantes em processos
 paralelos:
 
 ```bash
@@ -124,5 +124,5 @@ vektor sweep --scenario 3gpp_uma --grid deployment.params.ue_per_cell=5,10,20 --
 ```
 
 Se o NumPy usa um BLAS multithread (caminho MIMO), limite-o a uma thread por processo quando
-rodar muitos workers. Caso contrário, as threads disputam os núcleos:
+executar muitos workers. Caso contrário, as threads disputam os núcleos:
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 vektor compare ... --workers 8`.

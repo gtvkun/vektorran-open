@@ -16,7 +16,7 @@
 `results.nc` e, com `parquet`, `ue.parquet` / `cell.parquet` (requer o extra `io`). A CLI faz o
 mesmo com `vektor run ... --out dir --format netcdf,parquet`.
 
-## O dataset
+## O conjunto de dados (conjunto de dados)
 
 ```text
 Dimensions:  (slot: 500, ue: 210, cell: 21)
@@ -107,7 +107,7 @@ e semente.
 
 ## Análise ao vivo durante uma execução
 
-Para grandezas que o dataset não guarda (atrasos por pacote, eventos de HARQ, eventos de
+Para grandezas que o conjunto de dados não guarda (atrasos por pacote, eventos de HARQ, eventos de
 handover), use um **observador**: um chamável `f(report)` ou um objeto com `on_slot(report)` e,
 opcionalmente, `on_reset(sim)`. Leia os componentes depois da execução, por exemplo
 `sim.traffic.stats()` ou `sim.traffic.summary_by_group()`. Veja o

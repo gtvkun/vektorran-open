@@ -1,7 +1,7 @@
 # Tutorial 3 — Escrever um escalonador novo a partir do proportional fair
 
 **Objetivo:** criar um escalonador *herdando* de `proportional_fair`, dar a ele parâmetros e
-uma ficha, manter verdes os seus testes de contrato e compará-lo com o pai.
+uma ficha, fazê-lo passar nos testes de contrato e compará-lo com o pai.
 
 **Arquivos:** `examples/03_new_scheduler/pf_delay/` (gerado e depois editado) e `compare.py`
 
@@ -34,8 +34,8 @@ pf_delay/
 
 A maioria dos escalonadores deriva de `MetricScheduler`. Você implementa só
 `metric(ctx) -> [U, B]` (o maior vence). A classe base faz o resto: retransmissões HARQ
-primeiro, elegibilidade (com dados, processo HARQ livre, fora de handover), o argmax por célula
-e por RB, o corte pelo buffer e MCS/TBS pela adaptação de enlace configurada. O `pf_delay.py`
+primeiro, elegibilidade (com dados, processo HARQ livre, sem interrupção por handover), o argmax por
+célula e por RB, a limitação pelo buffer e MCS/TBS pela adaptação de enlace configurada. O `pf_delay.py`
 editado:
 
 ```python
@@ -65,11 +65,11 @@ class PfDelay(ProportionalFair):
         return m * boost[:, None]
 ```
 
-As regras que importam:
+As regras essenciais:
 
 * **Vetorizado.** Trabalhe com arrays `[U]` / `[U, B]` inteiros. Nunca faça laço sobre UEs.
-* **Números aleatórios** vêm somente de `ctx.rng` (o fluxo do escalonador). Assim os números
-  aleatórios comuns continuam funcionando.
+* **Números aleatórios** vêm somente de `ctx.rng` (o fluxo do escalonador). Assim, o mecanismo de
+  números aleatórios comuns continua válido.
 * **Todo parâmetro** tem valor padrão, limites, descrição e unidade
   (`json_schema_extra={"unit": ...}`). A ficha, a GUI e a documentação os leem dali.
 * **Cite a fonte** em `references` (regra de clean-room, veja `CONTRIBUTING.md`).
@@ -87,7 +87,7 @@ vektor test scheduler pf_delay --plugin examples/03_new_scheduler/pf_delay/pf_de
 
 Os testes de contrato verificam invariantes de escalonador: no máximo um dono por RB e célula,
 RBs só para UEs daquela célula que têm dados, MCS/TBS consistentes e determinismo para uma
-semente. Eles também rodam cada conjunto de parâmetros dos `examples` da ficha. Quando todos os
+semente. Eles também executam cada conjunto de parâmetros dos `examples` da ficha. Quando todos os
 contratos obrigatórios passam, o `vektor test` sugere promover a ficha a `status="tested"`.
 
 Também acrescentamos um teste unitário próprio: com `weight = 0`, a execução deve ser igual ao
@@ -130,8 +130,8 @@ for spec in [{"name": "proportional_fair"},
 python examples/03_new_scheduler/compare.py
 ```
 
-Saída (cenário qos_loaded, 21 células, 420 UEs, 600 slots, semente 1). A linha `w=0` é igual
-ao PF exatamente, como o teste unitário exige:
+Saída (cenário qos_loaded, 21 células, 420 UEs, 600 slots, semente 1). A linha `w=0` coincide
+exatamente com o PF, como o teste unitário exige:
 
 | escalonador | atraso p95 VoIP ms | atraso p95 vídeo ms | goodput FTP Mbit/s | vazão média por UE Mbit/s | Jain |
 |---|---|---|---|---|---|
@@ -141,10 +141,10 @@ ao PF exatamente, como o teste unitário exige:
 | pf_delay w=4 | 2.0 | 2.5 | 163.63 | 0.411 | 0.053 |
 | pf_delay w=20, gamma=2 | 2.0 | 2.5 | 163.46 | 0.411 | 0.053 |
 
-Leia o resultado com honestidade. Neste cenário a carga de tempo real é pequena em comparação
+Interprete o resultado com cautela. Neste cenário, a carga de tempo real é pequena em comparação
 com a capacidade da célula. Pacotes de VoIP e vídeo já são servidos em 2–3 ms pelo PF simples.
-Então o reforço por atraso quase não tem sobre o que agir, e todas as variantes de PF dão
-resultados quase iguais. Para ver diferença, aumente a carga de tempo real (mais UEs de
+Por isso, o reforço por atraso quase não tem efeito, e todas as variantes de PF dão
+resultados quase iguais. Para observar diferenças, aumente a carga de tempo real (mais UEs de
 VoIP/vídeo, menos banda). O [tutorial de QoS](04-qos-study.md) mostra como. Use `--seeds` para
 verificar se uma diferença é significativa.
 
@@ -160,4 +160,4 @@ mac:
 ```
 
 Para compartilhar o escalonador como pacote instalável, veja [Guia: plugins](../howto/plugins.md).
-Para contribuí-lo ao catálogo principal, siga o `CONTRIBUTING.md` §3.
+Para incluí-lo no catálogo principal, siga o `CONTRIBUTING.md` §3.

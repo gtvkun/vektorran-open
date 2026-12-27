@@ -16,10 +16,10 @@ traduzidos.
 | block fading | desvanecimento em bloco | |
 | pathloss | perda de percurso | |
 | shadowing | sombreamento | large-scale / de larga escala |
-| line of sight (LOS) / non-LOS (NLOS) | linha de visada (LOS) / sem linha de visada (NLOS) | |
+| line of sight (LOS) / non-LOS (NLOS) | visada direta (LOS) / sem visada direta (NLOS) | |
 | large-scale parameters (LSP) | parâmetros de larga escala (LSP) | |
 | link | enlace | |
-| downlink / uplink | enlace direto (downlink) / enlace reverso (uplink) | the English terms are common in Brazil / os termos em inglês são comuns no Brasil |
+| downlink / uplink | enlace de descida (DL, downlink) / enlace de subida (UL, uplink) | the English terms are common in Brazil / os termos em inglês e as siglas DL/UL são comuns no Brasil |
 | link abstraction | abstração de enlace | L2S mapping / mapeamento L2S |
 | link adaptation | adaptação de enlace | |
 | throughput | vazão | |
@@ -37,11 +37,11 @@ traduzidos.
 | user equipment (UE) | equipamento de usuário (UE) | |
 | base station (BS, gNB) | estação rádio base (ERB, gNB) | |
 | deployment | implantação (cenário de implantação) | |
-| drop | sorteio (posicionamento) de usuários | |
+| drop | realização (sorteio das posições dos usuários) | |
 | wrap-around | wrap-around (enrolamento toroidal) | |
 | outdoor-to-indoor (O2I) penetration | penetração externo-interno (O2I) | |
 | mobility | mobilidade | |
-| handover | handover (transferência) | |
+| handover | transferência (handover) | |
 | radio link failure (RLF) | falha de enlace de rádio (RLF) | |
 | association | associação (célula servidora) | |
 | precoder / precoding | pré-codificador / pré-codificação | |
@@ -67,10 +67,10 @@ traduzidos.
 | component | componente | |
 | card (component card) | ficha (ficha do componente) | |
 | registry | registro (de componentes) | |
-| plugin | plugin | |
+| plugin | plugin (módulo de extensão) | |
 | calibration | calibração | |
 | validation | validação | |
-| benchmark | benchmark (avaliação comparativa) | |
+| benchmark | avaliação comparativa (benchmark) | |
 | reinforcement learning (RL) | aprendizado por reforço (RL) | |
 | deep RL (DRL) | aprendizado por reforço profundo (DRL) | |
 | agent / policy | agente / política | |

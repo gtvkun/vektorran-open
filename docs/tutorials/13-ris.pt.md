@@ -6,9 +6,9 @@ em nível de sistema e depois escreve uma política própria como plugin. A últ
 comandar as fases da RIS junto com o escalonador. O modelo, as equações, as hipóteses e a validação estão na
 [spec](../specs/ris.md).
 
-## 1. Ligar a RIS num cenário
+## 1. Ligar a RIS em um cenário
 
-A RIS é uma seção opcional do cenário. Sem ela, o motor roda o caminho inalterado (idêntico bit a bit). O cenário de
+A RIS é uma seção opcional do cenário. Sem ela, o motor executa o caminho original, inalterado (idêntico bit a bit). O cenário de
 catálogo `6g_ris_uma` estende o `3gpp_uma` (21 setores, 210 UEs, 20 % internos) com um painel 32×32 por setor:
 
 ```yaml
@@ -55,7 +55,7 @@ for name, ov in cases.items():
           f"p5 {s['p5_ue_tput_mbps']:.2f}  p50 {s['p50_ue_tput_mbps']:.2f} Mbit/s")
 ```
 
-| caso | ganho RIS p90 | média / p5 / p50 [Mbit/s] | SINR wideband mediana [dB] |
+| caso | ganho RIS p90 | média / p5 / p50 [Mbit/s] | SINR de banda larga mediana [dB] |
 |---|---:|---|---:|
 | sem RIS | — | 3,83 / 0,80 / 3,08 | 8,4 |
 | `random` | 0,0 dB | 3,80 / 0,77 / 3,06 | 8,2 |
@@ -66,9 +66,9 @@ for name, ov in cases.items():
 
 Três pontos se destacam:
 
-- Uma superfície não configurada (`random`) espalha o sinal de toda célula com `E|AF|² ≈ N`. Ela soma interferência
+- Uma superfície não configurada (`random`) espalha o sinal de toda célula com `E|AF|² ≈ N`. Ela acrescenta interferência,
   mas nenhum ganho coerente, e fica um pouco pior que sem RIS.
-- O ganho vai para os UEs perto dos painéis. Pelo proportional fair, esses UEs precisam de menos RBs, então a mediana
+- O ganho beneficia os UEs perto dos painéis. Com o proportional fair, esses UEs precisam de menos RBs, então a mediana
   e o 5º percentil sobem mais que a média.
 - `aligned` é um limite superior: CSI ideal e uma reconfiguração para cada UE atendido. Um livro-código DFT com
   treinamento de feixe perde cerca de 1,6 dB no p90, e defasadores de 1 bit perdem cerca de 3 dB, perto dos −3,9 dB
@@ -96,7 +96,7 @@ for side in (8, 16, 32, 48):
 | RIS / direto mediana [dB] | −24,5 | −12,4 | −0,4 | +6,6 |
 | ganho p50 / p90 nos UEs alvo [dB] | 0,0 / 0,2 | 0,2 / 2,8 | 2,8 / 11,9 | 7,5 / 18,6 |
 
-O passo é +12,0 dB por dobra do lado, como previsto (+7,0 dB de 32² para 48², ou seja 40·log10(1,5)). Painéis
+O passo é +12,0 dB a cada duplicação do lado, como previsto (+7,0 dB de 32² para 48², ou seja 40·log10(1,5)). Painéis
 maiores têm uma distância de Fraunhofer `2D²/λ` maior: 88 m para 32×32 e 198 m para 48×48. O motor avisa quando
 muitos UEs estão mais perto que isso, porque o modelo de campo distante então superestima o ganho (spec §3.5).
 
@@ -138,9 +138,9 @@ vektor run 6g_ris_uma --plugin centroid_beam.py --set ris.control=centroid_beam 
 ```
 
 Resultado: ganho p90 de 0,1 dB e média de 3,70 Mbit/s, ou seja *pior* que sem RIS. O feixe de um painel 32×32 tem
-só alguns graus de largura. Um único feixe, portanto, quase não alcança os UEs espalhados pelo setor, e ainda soma
+só alguns graus de largura. Um único feixe, portanto, quase não alcança os UEs espalhados pelo setor, e ainda acrescenta
 interferência. São necessárias configurações por UE (compartilhamento de tempo) ou feixes mais largos (um subarranjo
-menor, um livro-código mais grosso). É esse tipo de compromisso que uma política aprendida pode explorar.
+menor, um livro-código de resolução mais grosseira). É esse tipo de compromisso que uma política aprendida pode explorar.
 
 ## 5. DRL: escalonar e apontar a RIS
 
@@ -178,6 +178,6 @@ Dois pontos práticos:
 - Só campo distante, com CSI ideal para `aligned` / `codebook` e sem sobrecarga de sinalização de controle.
 - Os caminhos direto e RIS são combinados em potência, o fator de arranjo é plano em frequência e não há múltiplas
   reflexões.
-- No caminho MIMO, a RIS muda só a grande escala.
+- No caminho MIMO, a RIS altera só a larga escala.
 
 A lista completa e a tabela de validação estão na [spec](../specs/ris.md#35-validade).

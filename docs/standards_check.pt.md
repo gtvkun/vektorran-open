@@ -27,7 +27,7 @@ Apache-2.0) como ferramenta externa; os itens 67–68 usam estudos de sensibilid
 | 2 | antenna | módulo N1O1 em l′ | corrigido (justificativa) | a TS não limita i11; o módulo é exato porque v_{l,m} tem período N1O1 | TS 38.214 V17.5.0 §5.2.2.2.1, eq. de v_{l,m} | não |
 | 3 | calibration | títulos e reunião de R1-165974/-165975/-1700990 | corrigido | RAN1#85 (não #86); R1-1700990 no NR AH#1 (jan. 2017) | os TDocs; TR 38.901 §7.8 | não |
 | 4 | calibration | curvas de referência precisam ser digitalizadas | corrigido | as CDFs vêm em anexos `.xlsx` | mesmos TDocs | não |
-| 5 | calibration | número de sorteios | confirmado (não especificado) | cada empresa escolheu o seu; decisão do projeto | R1-165974/-165975, TR 38.901 §7.8 | não |
+| 5 | calibration | número de realizações (drops) | confirmado (não especificado) | cada empresa escolheu o seu; decisão do projeto | R1-165974/-165975, TR 38.901 §7.8 | não |
 | 6 | calibration | critério de aceitação | confirmado (não especificado) | o 3GPP não tem critério numérico; decisão do projeto | R1-165974/-165975 | não |
 | 7 | calibration | orientação do UT Ω_α ~ U[0, 360°], β = 90°, γ = 0 | confirmado | aplicar literalmente com a rotação do §7.1.3 | TR 38.901 V17.0.0 Tab. 7.8-2 | não |
 | 8 | calibration | mínimos de eficiência espectral do IMT-2020 | confirmado | pico/média/percentil 5 como na especificação | ITU-R M.2410-0 Tab. 1, 2 | não |
@@ -89,7 +89,7 @@ Apache-2.0) como ferramenta externa; os itens 67–68 usam estudos de sensibilid
 | 64 | schedulers | constantes da regra LOG | corrigido | a_u = 5/τ_u, c = 1,1, sem o fator 0,99 | idem | **sim** |
 | 65 | schedulers | tratamento de NRT no EXP/PF | confirmado (desvio) | simplificação documentada | Rhee et al. 2003 | não |
 | 66 | schedulers | coeficientes do FLS | corrigido | c(0) = 0, c(n) = 1 − (n−1)/M, M = τ/T_f − 1 | Piro et al., IEEE TMM 13(5), 2011, eqs. (4)–(11) | opcional |
-| 67 | schedulers | ε padrão do SUS | corrigido (ajustável) | sem valor padronizado; 0,4 mantido (a especificação dizia 0,3, alinhada ao código); estudo de sensibilidade em 4T2R Type I: nenhum ε supera o SU, 0,4 mantém o percentil 5 a menos de 1 % do SU (−2,35 % de vazão de célula) | Yoo & Goldsmith, JSAC 24(3), 2006; Wang, Samarasinghe, Evans, arXiv:1412.0883; `validation/sus_epsilon_study.py` | só a especificação |
+| 67 | schedulers | ε padrão do SUS | corrigido (ajustável) | sem valor padronizado; 0,4 mantido (a especificação dizia 0,3, alinhada ao código); estudo de sensibilidade em 4T2R Tipo I: nenhum ε supera o SU, 0,4 mantém o percentil 5 a menos de 1 % do SU (−2,35 % de vazão de célula) | Yoo & Goldsmith, JSAC 24(3), 2006; Wang, Samarasinghe, Evans, arXiv:1412.0883; `validation/sus_epsilon_study.py` | só a especificação |
 | 68 | schedulers | NOMA FTPA α_F = 0,4 | confirmado (ajustável) | sem valor do 3GPP; 0,4 é o meio da faixa 0,3–0,5 em que tanto a taxa soma do par (+18 %) quanto o UE fraco (+12 %) ganham sobre o OMA | Saito et al. 2013; Benjebbour et al. 2013; `validation/noma_ftpa_study.py` | não (PF-NOMA não implementado) |
 | 69 | schedulers | licença do SCIP | confirmado | Apache-2.0 desde a 8.0.3 (2022-11-04) | scipopt.org | não |
 | 70 | schedulers | versão mínima do cvxpy | corrigido | ≥ 1.6 (HiGHS nativo) | notas de versão do CVXPY | **sim** (pyproject) |
@@ -147,6 +147,6 @@ o marcador permanece e aponta para esta página.
 | Local | Item |
 |---|---|
 | `src/vektorran/antenna/codebook.py` (postos 3/4, estrutura em blocos para P ≥ 16) | estrutura ṽ_{l,m} / θ_p da TS 38.214 §5.2.2.2.1 não rededuzida aqui |
-| `src/vektorran/antenna/tr38901.py` (pesos de tilt elétrico sem conjugação) | não coberto |
+| `src/vektorran/antenna/tr38901.py` (pesos de inclinação elétrica sem conjugação) | não coberto |
 | `src/vektorran/channel/fading/stochastic.py` (variáveis de raio por enlace com consistência espacial) | não coberto |
 | `src/vektorran/rrm/handover.py` (`rlm_period_ms`, `mro_window_ms`) | não coberto (valores de engenharia) |
