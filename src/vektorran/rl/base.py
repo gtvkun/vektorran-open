@@ -6,7 +6,7 @@ These components only need NumPy and the core; ``gymnasium`` is imported lazily 
 
 PT-BR: Base comum dos blocos de RL (kinds ``observation``, ``action``, ``reward``).
 
-Estes componentes só precisam de NumPy e do núcleo; o ``gymnasium`` é importado sob demanda por ``space()``, para
+Estes componentes precisam apenas de NumPy e do núcleo; o ``gymnasium`` é importado sob demanda por ``space()``, para
 que o catálogo os liste (e o ``OnnxScheduler`` os use) sem o extra ``[rl]``.
 """
 

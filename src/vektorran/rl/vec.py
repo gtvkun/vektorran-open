@@ -63,16 +63,16 @@ ação/observação são semeados pelo filho ``i + 1``, que não depende de ``n_
 determinística de ``seed``; sementes passadas a ``reset`` (p.ex. pelo ``VecEnv.seed`` do SB3 ou pelo
 ``reset(seed=s)`` do gymnasium → ``s + i``) são ignoradas (com um aviso por processo), salvo com
 ``honor_reset_seed=True``. As sementes não podem se repetir; sementes >= 1000 (as de avaliação) geram um aviso.
-``seed_pool=P`` mantém só ``P`` sementes e restaura todo reset após o primeiro ciclo de um snapshot pós-aquecimento
+``seed_pool=P`` mantém apenas ``P`` sementes e restaura todo reset após o primeiro ciclo de um snapshot pós-aquecimento
 (``reset_cache``: o modo opcional de pular a reconstrução do simulador e o aquecimento de um cenário estático).
 
 Workers: com ``worker_threads=1`` (padrão) cada ambiente deve usar uma thread de BLAS (é uma simulação NumPy de
 thread única; ``N`` workers × ``M`` threads de BLAS sobrecarregam a CPU). Dois mecanismos, por melhor esforço: as
-variáveis de threads de BLAS/OpenMP são definidas (só onde ainda não estão) enquanto os workers iniciam, o que é
+variáveis de threads de BLAS/OpenMP são definidas (apenas onde ainda não estão) enquanto os workers iniciam, o que é
 confiável com ``spawn`` (padrão no Windows e no macOS); com ``fork`` a biblioteca BLAS do pai já está inicializada
 e as ignora, e um ``forkserver`` mantém os valores com que foi iniciado. Em cada worker (nunca no processo que
 chama) o ``threadpoolctl`` (extra ``[rl]``) também limita as threads quando instalado, o que cobre o ``fork``. O
-backend SB3 roda o seu próprio laço de worker sem torch (mesmo protocolo do
+backend SB3 executa o seu próprio laço de worker sem torch (mesmo protocolo do
 ``SubprocVecEnv`` do SB3, do qual é subclasse), então os workers não importam o PyTorch (segundos de partida e
 centenas de MB por worker). Uma exceção num worker é relançada no processo principal como
 :class:`VecEnvWorkerError` com o índice do ambiente, o cenário, a semente do episódio e o traceback do worker (os
@@ -83,7 +83,7 @@ todo worker.
 
 Versões do gymnasium: ``monitor=True`` (``RecordEpisodeStatistics`` para ambientes vetoriais) precisa do
 gymnasium >= 1.0, e o autoreset difere: o gymnasium 1.x reinicia um ambiente terminado no seu *próximo* passo (esse
-passo devolve a observação do reset e recompensa 0), o 0.29 reinicia no mesmo passo.
+passo retorna a observação do reset e recompensa 0), o 0.29 reinicia no mesmo passo.
 
 IPC: o ``AsyncVectorEnv`` do gymnasium passa observações ``Box``/``Dict`` por memória compartilhada
 (``shared_memory=True``); o backend SB3 as serializa com pickle. As observações do ambiente de escalonamento têm
@@ -188,7 +188,7 @@ def _pool(seed: int, seeds: Iterable[int] | None, shuffle: bool, check: bool = F
 
 def _child(seed: int, i: int) -> np.random.SeedSequence:
     # spawn children only depend on their index, not on how many are spawned
-    # PT: filhos de spawn só dependem do índice, não de quantos são gerados
+    # PT: filhos de spawn dependem apenas do índice, não de quantos são gerados
     return np.random.SeedSequence(int(seed), spawn_key=(int(i),))
 
 
@@ -304,7 +304,7 @@ class EnvFactory:
 
         if self.threads and self.creator_pid is not None and os.getpid() != self.creator_pid:
             # only in a worker, never in the process that made the factories (gymnasium builds env 0 there)
-            # PT: só num worker, nunca no processo que fez as fábricas (o gymnasium constrói o ambiente 0 nele)
+            # PT: apenas num worker, nunca no processo que fez as fábricas (o gymnasium constrói o ambiente 0 nele)
             _limit_threads(self.threads)
         try:
             env: gym.Env = VektorRanEnv(self.scenario, **self.env_kwargs)
@@ -717,7 +717,7 @@ _GUARDED: Any = None
 def _guarded_subproc_class() -> Any:
     """``SubprocVecEnv`` subclass running :func:`_sb3_worker` (built lazily: SB3 is optional).
 
-    PT-BR: Subclasse de ``SubprocVecEnv`` que roda :func:`_sb3_worker` (construída sob demanda: o SB3 é opcional).
+    PT-BR: Subclasse de ``SubprocVecEnv`` que executa :func:`_sb3_worker` (construída sob demanda: o SB3 é opcional).
     """
     global _GUARDED
     if _GUARDED is not None:
@@ -730,8 +730,8 @@ def _guarded_subproc_class() -> Any:
         """Receive one reply from every remote, then raise the first error: a failing worker never
         leaves the replies of the others unread in their pipes.
 
-        PT-BR: Recebe uma resposta de cada remoto e só então levanta o primeiro erro: um worker com falha nunca deixa
-        as respostas dos outros sem ler nos seus pipes.
+        PT-BR: Recebe uma resposta de cada remoto e apenas então levanta o primeiro erro: um worker com falha nunca
+        deixa as respostas dos outros sem ler nos seus pipes.
         """
         out: list[Any] = []
         first: VecEnvWorkerError | None = None
@@ -887,7 +887,7 @@ def bench_vec_env(
     ``step_ms`` (wall time of one vector step), ``episodes`` (finished while measuring).
 
     PT-BR: Vazão do ambiente com ações aleatórias: para cada ``n`` em ``n_envs`` constrói :func:`make_vec_env`
-    (``**kwargs``), reinicia, roda ``warmup_steps`` passos vetoriais e depois passos por ``seconds``. Linhas:
+    (``**kwargs``), reinicia, executa ``warmup_steps`` passos vetoriais e depois passos por ``seconds``. Linhas:
     ``n_envs``, ``steps_per_s`` (passos de ambiente de todos os ambientes), ``speedup`` e ``efficiency`` (contra a
     primeira linha), ``startup_s`` (construção + primeiro reset), ``step_ms`` (tempo de um passo vetorial),
     ``episodes`` (terminados durante a medição).

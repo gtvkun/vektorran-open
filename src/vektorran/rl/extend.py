@@ -38,13 +38,13 @@ Derive uma delas, decore-a com :func:`vektorran.core.registry.register` (kinds
 ``observation``, ``reward``, ``action``), liste o arquivo em ``plugins:`` num cenário e
 selecione-a pelo nome na seção ``rl:``, como qualquer componente embutido (exemplo acima).
 
-* :class:`PerUeObservation` — matriz de atributos por UE ``[U_max, F]``: você calcula as linhas
+* :class:`PerUeObservation` — matriz de atributos por UE ``[U_max, F]``: o usuário calcula as linhas
   dos UEs visíveis; preenchimento, recorte para [0, 1], tratamento de NaN, colunas embutidas
   opcionais e achatamento ficam por conta da base.
 * :class:`CellRewardTerm` — um escalar por célula agente e slot a partir de um :class:`CellSlot`
   (UEs da célula, bits servidos, médias de vazão antes/depois, capacidade do slot, atrasos HOL).
 * :class:`PfModulationAction` — ação contínua ``a ∈ [-1, 1]^U_max`` que modula a métrica PF;
-  você escreve ``modulate(a, pf, ctx, view)``. A ação ``a = 0`` deve devolver o PF (o teste de
+  o usuário escreve ``modulate(a, pf, ctx, view)``. A ação ``a = 0`` deve retornar o PF (o teste de
   contrato :func:`vektorran.testing.rl.check_neutral_is_pf` confere).
 
 Os testes de contrato de :mod:`vektorran.testing` (``assert_contracts``) e
@@ -88,7 +88,7 @@ class PerUeObservation(RlComponent):
 
     Derive e defina :attr:`FEATURES` (nomes das suas colunas) e implemente :meth:`ue_features`.
     ``params.base_columns`` antepõe colunas embutidas de ``ue_features``. Linhas de
-    preenchimento são zero; NaN vira 0 e os valores são recortados para [0, 1] (``params.clip``),
+    preenchimento são zero; NaN se torna 0 e os valores são recortados para [0, 1] (``params.clip``),
     então a observação está sempre dentro do seu espaço.
 
     O componente é reiniciado a cada episódio (``reset(info)``), então atributos de instância
@@ -145,7 +145,7 @@ class PerUeObservation(RlComponent):
 
         PT-BR: Suas colunas: um array ``[U_max, len(FEATURES)]`` (linhas de preenchimento são
         ignoradas). ``view.members`` são os índices globais dos UEs visíveis; ``view.gather(x)``
-        pega ``x[ue]`` por posição. Use o que o gNB sabe no momento da decisão (``ctx``).
+        obtém ``x[ue]`` por posição. Use o que o gNB sabe no momento da decisão (``ctx``).
         """
         raise NotImplementedError("implement ue_features(ctx, last_report, view)")
 
@@ -213,7 +213,7 @@ class CellRewardTerm(RewardTerm):
     fixed constant, never by statistics of the episode), and must be finite.
 
     PT-BR: Termo de recompensa calculado a partir de um :class:`CellSlot`; implemente
-    :meth:`value`. O cenário combina termos com pesos; cada termo deve devolver um valor da
+    :meth:`value`. O cenário combina termos com pesos; cada termo deve retornar um valor da
     ordem de 1 por slot (normalize por ``capacity_bits`` ou por uma constante fixa, nunca por
     estatísticas do episódio) e deve ser finito.
     """

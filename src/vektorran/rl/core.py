@@ -41,7 +41,7 @@ Ações mantidas mapeiam pela identidade do UE (``rl.md`` §2.1): a linha ``i`` 
 posição ``i`` quando a ação foi escolhida, em todo slot da decisão (:func:`~vektorran.rl.view.hold_view`); um UE
 que sai da célula no meio do período é descartado, um que entra recebe a ação neutra até a próxima decisão. Com
 um padrão TDD em ``uplink.duplex`` e ``skip_non_dl`` (padrão) os slots sem DL são simulados entre as decisões
-(alocação de DL vazia) e não são observados nem recompensados; ``t`` e ``episode_slots`` contam só os slots
+(alocação de DL vazia) e não são observados nem recompensados; ``t`` e ``episode_slots`` contam apenas os slots
 controlados.
 
 Números aleatórios comuns: ``reset(seed)`` reconstrói todo componente a partir de ``SeedSequence(seed)`` (um fluxo
@@ -50,14 +50,14 @@ ações; duas políticas avaliadas com a mesma semente veem os mesmos canais.
 
 Snapshots pós-aquecimento (``reset_cache=N``, ``rl.md`` §2.3): o estado logo após o aquecimento das últimas ``N``
 sementes é guardado (``copy.deepcopy``, LRU); um ``reset`` posterior com uma dessas sementes o restaura em vez de
-reconstruir o simulador e rodar o aquecimento de novo, e produz o mesmo episódio que um reset a frio. Observadores
+reconstruir o simulador e executar o aquecimento de novo, e produz o mesmo episódio que um reset a frio. Observadores
 acrescentados a ``core.sim`` são mantidos, mas não veem os slots de aquecimento de um episódio restaurado;
 ``core.sim`` é um objeto novo após um reset desses.
 
-Controle conjunto DL+UL (``joint_ul=True``, cenário ``link: both``, ``rl.md`` §2.4): observações e ações viram
+Controle conjunto DL+UL (``joint_ul=True``, cenário ``link: both``, ``rl.md`` §2.4): observações e ações se tornam
 dicionários ``{"dl": ..., "ul": ...}``; a parte de UL é materializada sobre ``sim.ul_ctx`` pelo seu próprio
-componente de ação (``ul_action``, padrão: o de DL) e recompensada por ``ul_reward`` (padrão: a spec de recompensa
-de DL) sobre o report de UL. Com TDD todo slot com DL ou UL é uma decisão; ``info["dl_active"]`` /
+componente de ação (``ul_action``, padrão: o de DL) e recompensada por ``ul_reward`` (padrão: a especificação de
+recompensa de DL) sobre o relatório de UL. Com TDD todo slot com DL ou UL é uma decisão; ``info["dl_active"]`` /
 ``info["ul_active"]`` dizem qual metade da ação tem efeito (a outra é ignorada e não recompensada).
 """
 
@@ -197,15 +197,17 @@ class SchedulingCore:
 
     PT-BR: Ver a docstring do módulo. Parâmetros (``None`` = seção ``rl:`` do cenário, depois :data:`DEFAULTS`):
     ``action``,
-    ``observation`` (specs de componente), ``reward`` (ver :class:`RewardSet`), ``agent_cells`` (lista ou
-    ``"all"``), ``decision_period``, ``episode_slots``, ``warmup_slots``, ``u_max``, ``default_scheduler`` (spec de
-    escalonador para as células não agente e o aquecimento), ``ue_slots`` (``"sorted"`` ou ``"persistent"``, ver
+    ``observation`` (especificações de componente), ``reward`` (ver :class:`RewardSet`), ``agent_cells`` (lista ou
+    ``"all"``), ``decision_period``, ``episode_slots``, ``warmup_slots``, ``u_max``, ``default_scheduler``
+    (especificação de escalonador para as células não agente e o aquecimento), ``ue_slots`` (``"sorted"`` ou
+    ``"persistent"``, ver
     :mod:`vektorran.rl.view`), ``skip_non_dl`` (TDD: pula os slots sem DL), ``reward_aggregation`` (``"sum"`` ou
     ``"mean"`` das recompensas por slot de uma decisão; os custos são sempre a média), ``warmup_policy`` (``None`` =
     escalonador configurado, ``"neutral"`` = a ação neutra do modo, ou um chamável ``(obs_list, info) -> ações``),
     ``reset_cache`` (número de snapshots pós-aquecimento guardados, LRU; 0 = desligado), ``joint_ul`` (ação conjunta
-    DL+UL, exige ``link: both``), ``ul_action`` / ``ul_observation`` / ``ul_reward`` (specs dos componentes de UL do
-    modo conjunto; ``None`` = a spec de ação / recompensa de DL), ``overrides`` (sobrescritas do cenário).
+    DL+UL, exige ``link: both``), ``ul_action`` / ``ul_observation`` / ``ul_reward`` (especificações dos componentes de
+    UL do modo conjunto; ``None`` = a especificação de ação / recompensa de DL), ``overrides`` (sobrescritas do
+    cenário).
     """
 
     def __init__(
@@ -433,9 +435,9 @@ class SchedulingCore:
         With ``reset_cache > 0`` and a non-callable warm-up policy the post-warm-up state is
         restored from (or stored in) the snapshot cache (see the module docstring).
 
-        PT-BR: Inicia um episódio: reconstrói/reinicia o simulador, roda o aquecimento e devolve ``(obs, info)``.
-        ``warmup_policy`` (sobrescreve a configurada): ``None`` roda o aquecimento com o escalonador configurado
-        (``sim.step``); ``"neutral"`` ou um chamável ``(obs_list, info) -> ações`` o roda como decisões do agente que
+        PT-BR: Inicia um episódio: reconstrói/reinicia o simulador, executa o aquecimento e retorna ``(obs, info)``.
+        ``warmup_policy`` (sobrescreve a configurada): ``None`` executa o aquecimento com o escalonador configurado
+        (``sim.step``); ``"neutral"`` ou um chamável ``(obs_list, info) -> ações`` o executa como decisões do agente que
         não contam em ``t`` nem nas estatísticas. Com ``reset_cache > 0`` e uma política de aquecimento não chamável
         o estado pós-aquecimento é restaurado do (ou guardado no) cache de snapshots (ver a docstring do módulo).
         """
@@ -577,7 +579,7 @@ class SchedulingCore:
     def _controlled(self) -> bool:
         """The agent controls the current slot (False only for the non-DL slots of a TDD pattern).
 
-        PT-BR: O agente controla o slot atual (False só nos slots sem DL de um padrão TDD).
+        PT-BR: O agente controla o slot atual (False apenas nos slots sem DL de um padrão TDD).
         """
         if not self.skip_non_dl or getattr(self.sim, "link_mode", "dl") == "ul":
             return True
@@ -708,8 +710,8 @@ class SchedulingCore:
         """Allocation of the configured scheduler for the non-agent cells only (``cells=``: no link
         adaptation / ``post_allocate`` state for the agent cells, which the materializer fills).
 
-        PT-BR: Alocação do escalonador configurado só para as células não agente (``cells=``: sem adaptação de enlace
-        / estado de ``post_allocate`` para as células agente, que o materializador preenche).
+        PT-BR: Alocação do escalonador configurado apenas para as células não agente (``cells=``: sem adaptação de
+        enlace / estado de ``post_allocate`` para as células agente, que o materializador preenche).
         """
         if len(self.agent_cells) == self.sim.info.n_cells:
             return None
@@ -761,7 +763,7 @@ class SchedulingCore:
         """Apply one action per agent cell (joint mode: ``{"dl", "ul"}`` dicts); returns
         ``(obs, rewards [A], truncated, info)``.
 
-        PT-BR: Aplica uma ação por célula agente (modo conjunto: dicts ``{"dl", "ul"}``); devolve
+        PT-BR: Aplica uma ação por célula agente (modo conjunto: dicts ``{"dl", "ul"}``); retorna
         ``(obs, rewards [A], truncated, info)``.
         """
         return self._step_actions(actions)

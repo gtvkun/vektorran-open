@@ -19,7 +19,7 @@ decisão. Os espaços são os espaços por célula do ambiente de agente único.
 ``r_c = (1−ρ)·r_local,c + ρ·mean_c' r_local,c'`` (``rho``, padrão 0,5). ``neighbor_obs=k`` acrescenta, para
 observações em array, ``k`` linhas descrevendo as ``k`` células agente mais interferentes (potência recebida de
 grande escala nos UEs da célula): sua ocupação de RBs no slot anterior e sua carga — permitindo coordenação de
-interferência; a observação vira um ``Dict`` ``{"own": ..., "neighbors": [k, B+1]}``.
+interferência; a observação se torna um ``Dict`` ``{"own": ..., "neighbors": [k, B+1]}``.
 
 RLlib: ``ParallelPettingZooEnv(VektorRanParallelEnv(...))`` com uma política compartilhada.
 """

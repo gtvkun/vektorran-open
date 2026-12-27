@@ -18,7 +18,8 @@ Cada modo define ``space(info)`` (um espaço ``gymnasium`` para **uma** célula 
 :mod:`vektorran.rl.materialize`): a ação é materializada pelo pipeline do ``MetricScheduler``, nunca por fora
 dele. ``neutral()`` é a ação que reproduz o comportamento de referência do modo (PF para
 ``scores``/``la_offset``/``metric_weights``) e ``from_allocation(alloc, ctx, view)`` a ação "equivalente" a uma
-alocação de outro escalonador (exata para ``rb_discrete``, a ação neutra nos demais; usada em datasets offline).
+alocação de outro escalonador (exata para ``rb_discrete``, a ação neutra nos demais; usada em conjuntos de dados
+offline).
 
 UEs da célula além de ``U_max`` (``view.overflow``) sempre recebem o tratamento neutro.
 """

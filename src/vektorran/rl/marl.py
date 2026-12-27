@@ -31,7 +31,7 @@ o próximo episódio começa automaticamente com a próxima semente de ``seeds``
 infos, como o SB3 espera). Os infos por agente do ambiente paralelo (``ue_ids``, ``slot_type``, ``skipped_slots``,
 ``action_mask``) são repassados; os do reset vão para ``reset_infos`` (SB3 ≥ 2.0) e o resumo do episódio
 ``info["episode"]`` também tem ``skipped`` (slots TDD sem DL simulados no episódio). ``env_method("action_masks")``
-devolve uma máscara por agente (``MaskablePPO`` do ``sb3_contrib`` com compartilhamento de parâmetros). Exemplo: ver
+retorna uma máscara por agente (``MaskablePPO`` do ``sb3_contrib`` com compartilhamento de parâmetros). Exemplo: ver
 acima.
 """
 

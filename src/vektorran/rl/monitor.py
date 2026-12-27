@@ -52,7 +52,7 @@ def find_runs(root: str | Path, max_depth: int = 4) -> list[Path]:
 def read_csv(path: str | Path, comment: str = "#") -> dict[str, np.ndarray]:
     """Numeric columns of a CSV (non-numeric cells become NaN; ``#`` lines skipped).
 
-    PT-BR: Colunas numéricas de um CSV (células não numéricas viram NaN; linhas ``#`` ignoradas).
+    PT-BR: Colunas numéricas de um CSV (células não numéricas se tornam NaN; linhas ``#`` ignoradas).
     """
     path = Path(path)
     if not path.is_file():
@@ -173,7 +173,7 @@ def inspect_decisions(model: str | Path | Any, seed: int, slots: int = 50, run: 
     decision slot (``info["slot_type"]``) and the TDD slots without DL simulated before the next
     decision (``info["skipped_slots"]``).
 
-    PT-BR: Roda ``model`` por ``slots`` decisões em ``seed`` e registra, por slot, os donos dos RBs
+    PT-BR: Executa ``model`` por ``slots`` decisões em ``seed`` e registra, por slot, os donos dos RBs
     da célula agente (como índice de posição de UE, -1 = vazio), a ação por posição de UE, a
     métrica PF média por posição de UE, a recompensa, o UE global de cada posição
     (``info["ue_ids"]``), o tipo de duplexação do slot da decisão (``info["slot_type"]``) e os slots

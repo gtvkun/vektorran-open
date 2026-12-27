@@ -14,9 +14,9 @@ engineering choice with no normative value, ``docs/standards_check.md`` item 50)
 
 PT-BR: ``scheduler/onnx``: uma política treinada como escalonador do catálogo (``docs/specs/rl.md`` §9).
 
-Carrega um ator ONNX exportado por :func:`vektorran.rl.export.to_onnx` e o roda dentro do simulador só com o
+Carrega um ator ONNX exportado por :func:`vektorran.rl.export.to_onnx` e o executa dentro do simulador apenas com o
 ONNX Runtime (sem PyTorch, sem Gymnasium): por slot e célula controlada ele monta a observação (componente
-``observation``), roda a rede (uma chamada em lote para todas as células controladas) e materializa a ação
+``observation``), executa a rede (uma chamada em lote para todas as células controladas) e materializa a ação
 (componente ``action``) pelo pipeline do ``MetricScheduler``. Células não controladas usam proportional fair. Sem
 modelo, é exatamente o proportional fair (a política neutra).
 
@@ -142,7 +142,8 @@ class OnnxScheduler(ProportionalFair):
             self.act.observe(report)
 
     # mypy: no ``cells`` keyword on purpose: allocate_cells() reads the signature and runs a full allocate
-    # PT: mypy: sem a palavra-chave ``cells`` de propósito: allocate_cells() lê a assinatura e roda um allocate completo
+    # PT: mypy: sem a palavra-chave ``cells`` de propósito: allocate_cells() lê a assinatura e executa um allocate
+    # PT: completo
     def allocate(self, ctx: SlotContext) -> Allocation:  # type: ignore[override]
         if self._sess is None:
             return super().allocate(ctx)

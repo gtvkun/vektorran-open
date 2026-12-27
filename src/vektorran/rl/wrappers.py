@@ -265,7 +265,7 @@ class RunningObsNorm(gym.Wrapper):
     correntes: ``clip((o − μ)/√(σ² + ε), ±clip)``. ``mask_padding`` (padrão True): as posições de UE com
     ``info["ue_ids"] == -1`` (ver :func:`padding_mask`) não atualizam as estatísticas, para que uma posição raramente
     ocupada não seja dominada pelo seu preenchimento zero. A transformação em si é a mesma para todo elemento
-    (preenchimento incluído), então pode ser reproduzida só com as estatísticas na implantação (ONNX,
+    (preenchimento incluído), então pode ser reproduzida apenas com as estatísticas na implantação (ONNX,
     :class:`~vektorran.rl.sb3.NormalizedPolicy`). ``training=False`` congela as estatísticas (avaliação). :meth:`save`
     grava ``mean``/``var``/``clip``/``eps`` num ``npz`` que :func:`vektorran.rl.sb3.load_policy` lê
     (``<modelo>_obs_norm.npz``).
