@@ -21,12 +21,12 @@ PT-BR: Observação de RL ``beam_features``: o estado da gestão de feixes da c�
 
 * por UE da célula (``ue``): ``valid``, ``in_recovery``, feixe servidor ``(b + 1)/NB`` (0 = nenhum / em
   recuperação), ``serving_pointed`` (o seu feixe foi apontado no último slot), qualidade do enlace do BFD
-  ``clip((q + 10)/40)`` e, para cada um dos ``N`` feixes do último report de L1-RSRP, ``(b + 1)/NB`` e
+  ``clip((q + 10)/40)`` e, para cada um dos ``N`` feixes do último relatório de L1-RSRP, ``(b + 1)/NB`` e
   ``(RSRP + 140)/96``;
 * por feixe do codebook (``beam``): apontado pela célula no último slot, UEs da célula servidos pelo feixe / U_max,
   UEs com dados servidos pelo feixe / U_max.
 
-Sem um simulador anexado (testes de contrato) só ``valid`` é preenchido e os tamanhos vêm de ``n_beams`` /
+Sem um simulador anexado (testes de contrato) apenas ``valid`` é preenchido e os tamanhos vêm de ``n_beams`` /
 ``n_reported``.
 """
 
@@ -44,7 +44,7 @@ from vektorran.rl.observations import sinr_norm
 from vektorran.rl.view import CellView
 
 #: Fixed per-UE columns of ``beam_features`` (the report columns follow).
-# PT: Colunas fixas por UE de ``beam_features`` (as colunas do report vêm depois).
+# PT: Colunas fixas por UE de ``beam_features`` (as colunas do relatório vêm depois).
 BEAM_UE_FEATURES: tuple[str, ...] = ("valid", "in_recovery", "serving_beam", "serving_pointed", "link_quality")
 #: Per-beam columns of ``beam_features``.
 # PT: Colunas por feixe de ``beam_features``.

@@ -27,9 +27,9 @@ cadeia deixada à reserva (round robin). Sem um simulador anexado (testes de con
 dimensionada por ``n_beams`` × ``n_rf``.
 
 Com ``beam_space: box`` a parte de feixe é um ``Box(-1, 1, (K, n_beams + 1))`` contínuo de notas por feixe (coluna
-``n_beams`` = reserva) para DDPG/TD3/SAC: a cadeia ``k`` pega o feixe de maior nota não pego por uma cadeia anterior
-(argmax). Ações discretas são arredondadas para o inteiro mais próximo; valores fora de ``[0, n_beams]`` levantam
-``ValueError``; uma cadeia que repete o feixe de uma cadeia anterior é deixada à reserva. ``from_allocation``
+``n_beams`` = reserva) para DDPG/TD3/SAC: a cadeia ``k`` escolhe o feixe de maior nota não escolhido por uma cadeia
+anterior (argmax). Ações discretas são arredondadas para o inteiro mais próximo; valores fora de ``[0, n_beams]``
+levantam ``ValueError``; uma cadeia que repete o feixe de uma cadeia anterior é deixada à reserva. ``from_allocation``
 preenche a parte de feixe com os feixes que a célula de fato apontou no slot (imitação do escalonador de feixes).
 """
 

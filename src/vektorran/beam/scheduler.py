@@ -13,9 +13,9 @@ among the UEs of the active beams.
 PT-BR: Kind ``beam_scheduler``: os feixes analógicos que toda célula aponta num slot
 (``docs/specs/beam_management.md`` §6).
 
-Com beamforming analógico um painel forma um feixe por cadeia de RF e por slot, então uma célula só pode atender os
-UEs cujo feixe servidor ela aponta naquele slot. ``select(slot, view, rng)`` devolve ``[C, K]`` índices de feixe
-(``K`` = cadeias de RF, ``-1`` = cadeia sem uso); o motor então deixa o escalonador comum (``mac.scheduler``)
+Com conformação de feixe analógica um painel forma um feixe por cadeia de RF e por slot, então uma célula pode apenas
+atender os UEs cujo feixe servidor ela aponta naquele slot. ``select(slot, view, rng)`` retorna ``[C, K]`` índices de
+feixe (``K`` = cadeias de RF, ``-1`` = cadeia sem uso); o motor então deixa o escalonador comum (``mac.scheduler``)
 alocar os RBs entre os UEs dos feixes ativos.
 
 * ``round_robin`` — percorre ciclicamente os feixes que têm UEs com dados (ou uma retransmissão pendente);
@@ -57,7 +57,7 @@ class BeamView:
     PT-BR: O que um ``beam_scheduler`` vê no início de um slot (``beam_management.md`` §6). ``serving_cell`` [U];
     ``serving_beam`` [U] o feixe que o gNB usa para cada UE (``-1`` = não escalonável, p.ex. durante a recuperação de
     falha de feixe); ``demand`` [U] o UE tem dados ou uma retransmissão pendente; ``retx`` [U] há uma retransmissão
-    pendente; ``buffer_bits`` [U] (``inf`` = full buffer); ``avg_tput_bps`` [U] a vazão EWMA do escalonador.
+    pendente; ``buffer_bits`` [U] (``inf`` = buffer cheio); ``avg_tput_bps`` [U] a vazão EWMA do escalonador.
     """
 
     slot: int
