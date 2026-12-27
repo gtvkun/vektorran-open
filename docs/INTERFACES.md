@@ -1,6 +1,6 @@
-# Interfaces v1 (v1.10)
+# Interfaces v1 (v1.11)
 
-`vektorran.core.interfaces.INTERFACE_VERSION = "1.10"` (also stored in the results
+`vektorran.core.interfaces.INTERFACE_VERSION = "1.11"` (also stored in the results
 provenance as `interface_version`). This page is the contract that component authors
 follow; the source of truth is `src/vektorran/core/interfaces/` and the executable
 contracts are in `vektorran.testing.contracts` (`vektor test <kind> <name>`).
@@ -38,6 +38,8 @@ management (kind `beam_scheduler`, section `beam_management:`) (specs [carrier_a
 v1.10 (additive, see [Changes in v1.10](#changes-in-v110)) adds an O-RAN-style near-RT RIC: the kind `xapp`
 (`XAppProtocol`), `Simulator.ric`, the optional scenario section `oran:` and the scheduler flags
 `supports_ue_weight` / `runtime_params` (spec [oran](specs/oran.md)).
+v1.11 (additive, see [Changes in v1.11](#changes-in-v111)) adds one E2 node per gNB (`oran.node_scope`) and a
+policy for xApps that control the same target (`oran.conflict`) (spec [oran](specs/oran.md)).
 
 ## Conventions
 
@@ -347,3 +349,16 @@ O-RAN-style near-RT RIC (spec [oran](specs/oran.md), tutorial
 | Engine | `Simulator.ric` (`NearRtRic` or `None`): created at `reset` from the `oran:` section, or attached with `NearRtRic.attach(sim, xapps)`; called at the end of every slot after the observers; controls are applied through `Simulator.events`. New RNG stream `oran` (one per xApp). |
 | MAC | Class attributes `MetricScheduler.supports_ue_weight` (default `False`) and `MetricScheduler.runtime_params` (default empty), set on the built-in schedulers that honour per-UE weights and runtime parameter changes; constant `vektorran.mac.base.RUNTIME_BASE`. They change no scheduling decision. |
 | RL | `vektorran.oran.env.XAppEnv` (Gymnasium; one step = one control period; extra `[rl]`). |
+
+## Changes in v1.11
+
+O-RAN node scope and conflict policy (spec [oran](specs/oran.md) §2.1, §5.1, §5.2, §12). Additive: with the
+defaults `node_scope: ran` and `conflict: last_wins` every run is bit-exact with v1.10.
+
+| Area | Addition |
+|---|---|
+| Config | `OranConfig.node_scope: ran \| per_gnb`, `OranConfig.conflict: last_wins \| reject \| priority`. |
+| xApps | Parameters `nodes` (`None`, an id or a list of ids) and `priority` (int, default 0) in `XApp.Params`; `XApp.start` stores the scoped view in `self.node`. |
+| Data model | `KpmSubscription.node`; `E2NodeInfo.node_scope`, `node`, `cells`, `node_ids`, `node_cells()`, `select()`, `scope_cells`, `full_scope`, `in_scope()`; `KpmReport.node`, `cells`, `ue_mask`; `RcControl.claims()`; constants `NODE_SCOPES`, `RAN_WIDE_CONTROLS`. |
+| RIC | `NearRtRic(node_scope=, conflict=)`, `NearRtRic.conflicts` (`ConflictRecord`), `scopes`, `priorities`, `view()`, `log()`, `nodes()`; `CONFLICT_POLICIES`; `vektorran.oran.service`. |
+| MCP / GUI | Tools `list_xapps`, `describe_e2_nodes`, `run_oran`; O-RAN card and RIC log in the Run tab. |

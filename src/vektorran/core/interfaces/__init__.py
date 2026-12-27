@@ -31,6 +31,9 @@ v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` and ``slice
 ("Changes in v1.9").
 v1.10: kind ``xapp`` (:class:`XAppProtocol`), ``Simulator.ric``, the optional section ``oran`` and the scheduler
 flags ``supports_ue_weight`` / ``runtime_params`` (``docs/specs/oran.md``, "Changes in v1.10").
+v1.11: O-RAN node scope and conflict policy: ``oran.node_scope`` / ``oran.conflict``, the xApp parameters ``nodes``
+/ ``priority``, ``KpmSubscription.node``, ``E2NodeInfo.select`` and the new fields of ``E2NodeInfo`` / ``KpmReport``
+("Changes in v1.11").
 
 Package layout: :mod:`~vektorran.core.interfaces.static` (port layout, system info, layout),
 :mod:`~vektorran.core.interfaces.phy` (channel / PHY data), :mod:`~vektorran.core.interfaces.mac` (allocation, slot
@@ -72,6 +75,9 @@ v1.9: :class:`CaInfo` (``SlotContext.ca``), kinds ``beam_scheduler`` e ``slice_a
 ("Mudanças na v1.9").
 v1.10: kind ``xapp`` (:class:`XAppProtocol`), ``Simulator.ric``, a seção opcional ``oran`` e os atributos de
 escalonador ``supports_ue_weight`` / ``runtime_params`` (``docs/specs/oran.md``, "Mudanças na v1.10").
+v1.11: escopo de nós e política de conflito da O-RAN: ``oran.node_scope`` / ``oran.conflict``, os parâmetros de xApp
+``nodes`` / ``priority``, ``KpmSubscription.node``, ``E2NodeInfo.select`` e os novos campos de ``E2NodeInfo`` /
+``KpmReport`` ("Mudanças na v1.11").
 
 Organização do pacote: :mod:`~vektorran.core.interfaces.static` (layout de portas, informação do sistema, layout),
 :mod:`~vektorran.core.interfaces.phy` (dados de canal / PHY), :mod:`~vektorran.core.interfaces.mac` (alocação,
