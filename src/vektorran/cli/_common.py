@@ -49,7 +49,7 @@ def _console(stderr: bool = False) -> Any:
 def _fail(msg: str, code: int = 2) -> typer.Exit:
     """Print an error to stderr and return the Exit to raise.
 
-    PT-BR: Imprime um erro em stderr e devolve o Exit a ser levantado.
+    PT-BR: Imprime um erro em stderr e retorna o Exit a ser levantado.
     """
     _console(stderr=True).print(f"[bold red]error:[/] {escape(msg)}", markup=True, soft_wrap=True)
     return typer.Exit(code)

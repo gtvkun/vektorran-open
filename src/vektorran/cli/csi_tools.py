@@ -11,8 +11,8 @@ PT-BR: ``vektor csi`` — ferramentas de predição de CSI (``docs/specs/csi_pre
 
 * ``vektor csi dataset`` — grava pares de CSI envelhecida/fresca de um cenário em várias velocidades;
 * ``vektor csi train`` — treina um GRU / LSTM / Transformer (PyTorch) ou ajusta um modelo AR;
-* ``vektor csi evaluate`` — NMSE vs horizonte/velocidade (dataset e coeficientes de Jakes) e BLER / vazão em nível
-  de sistema com e sem predição, OLLA ligado/desligado.
+* ``vektor csi evaluate`` — NMSE vs horizonte/velocidade (conjunto de dados e coeficientes de Jakes) e BLER / vazão em
+  nível de sistema com e sem predição, OLLA ligado/desligado.
 
 Todas as execuções longas são retomáveis (arquivos existentes / execuções terminadas são pulados).
 """

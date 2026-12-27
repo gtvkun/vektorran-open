@@ -34,7 +34,7 @@ def test_cmd(
 ) -> None:
     """Run the contract tests of a component and suggest a status upgrade.
 
-    PT-BR: Roda os testes de contrato de um componente e sugere uma promoção de status.
+    PT-BR: Executa os testes de contrato de um componente e sugere uma promoção de status.
     """
     from vektorran.core import registry
     from vektorran.studies.names import StudyError, resolve_component

@@ -85,7 +85,7 @@ def mcp_serve(
 ) -> None:
     """Start the MCP server (stdio by default).
 
-    PT-BR: Inicia o servidor MCP (stdio por default).
+    PT-BR: Inicia o servidor MCP (stdio por padrão).
     """
     from vektorran.studies.names import did_you_mean
 

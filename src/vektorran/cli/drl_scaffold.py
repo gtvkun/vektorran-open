@@ -6,7 +6,7 @@ end to end. See the generated ``README.md``.
 
 PT-BR: ``vektor new drl-scheduler <nome>``: um projeto independente para desenvolver o seu
 próprio escalonador DRL. O projeto (modelos em ``cli/templates/drl_scheduler``) funciona logo
-após a geração: ``pytest tests`` roda os testes de contrato e ``python train.py --quick`` treina
+após a geração: ``pytest tests`` executa os testes de contrato e ``python train.py --quick`` treina
 um agente pequeno de ponta a ponta. Veja o ``README.md`` gerado.
 """
 
@@ -61,7 +61,7 @@ def generate_drl_project(
 ) -> Path:
     """Write the project folder ``directory/name`` and return its path.
 
-    PT-BR: Escreve a pasta do projeto ``directory/name`` e devolve o seu caminho.
+    PT-BR: Escreve a pasta do projeto ``directory/name`` e retorna o seu caminho.
     """
     if not _NAME_RE.match(name):
         raise ValueError(f"invalid name {name!r}: use lowercase letters, digits and _ (start with a letter)")
