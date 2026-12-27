@@ -326,3 +326,66 @@ class CqiCsi(Component):
             sinr_rb_lin=None if self._sinr_rb is None else self._sinr_rb.copy(),
             subband_size_rb=self.subband_size,
         )
+
+
+@register(
+    "csi",
+    "beam_cqi",
+    summary="cqi on the best-beam SINR (dft_grid or cellscan_grid beams) of the whitened channel (single-pol MIMO).",
+    description=(
+        "Same reports as csi/cqi, but the per-RB measurement SINR is Σ_r |hw_b v*|² with v* the wideband-best "
+        "oversampled DFT beam of the measured channel (the beam the dft_grid precoder would use), instead of the "
+        "port-averaged ‖hw_b‖²/T. Needs the MIMO path with a single-polarized port layout (phy.mimo.n_pol = 1)."
+    ),
+    references=["3GPP TS 38.214 V17 §5.2.2.1 (CQI on a beamformed CSI reference resource)"],
+    status="experimental",
+    author="VektorRAN contributors",
+    examples=[{"delay_slots": 0, "period_slots": 1}],
+)
+class BeamCqiCsi(CqiCsi):
+    """CQI on the SINR of the best beam of a DFT or cell-scan grid.
+
+    At each report instance the beam is searched again on the *whitened* channel ``h_white`` (maximum
+    SINR), and the per-RB SINR ``Σ_r |h_white,r · v|²`` of that beam feeds the usual CQI chain. This is an
+    idealised beam-aware CQI: it is not tied to the beam a precoder actually uses. The ``cellscan_grid``
+    precoder chooses on the *unwhitened* channel (maximum power) and holds its beam for ``period_slots``, so
+    the CQI can be on a different (better-SINR) beam than the transmitted one; link adaptation (OLLA) absorbs
+    the bias. Without ``h_white`` (non-MIMO path) it falls back to ``CqiCsi``.
+
+    PT-BR: CQI sobre a SINR do melhor feixe de uma grade DFT ou de varredura de célula. Em cada instância de report
+    o feixe é buscado de novo sobre o canal *branqueado* ``h_white`` (máxima SINR), e a SINR por RB
+    ``Σ_r |h_white,r · v|²`` desse feixe alimenta a cadeia usual de CQI. É um CQI idealizado ciente do feixe: não
+    está ligado ao feixe que um precoder de fato usa. O precoder ``cellscan_grid`` escolhe sobre o canal *não
+    branqueado* (máxima potência) e mantém seu feixe por ``period_slots``, de modo que o CQI pode estar num feixe
+    diferente (de SINR melhor) do transmitido; a adaptação de enlace (OLLA) absorve o viés. Sem ``h_white``
+    (caminho não-MIMO) recai em ``CqiCsi``.
+    """
+
+    class Params(CqiCsi.Params):
+        beams: Literal["dft", "cellscan"] = Field(
+            "dft", description="Beam set searched: oversampled DFT grid (dft_grid) or cell-scan grid (cellscan_grid)."
+        )
+        d_h: float = Field(0.5, gt=0, le=10, description="cellscan: horizontal element spacing (wavelengths).")
+        d_v: float = Field(0.5, gt=0, le=10, description="cellscan: vertical element spacing (wavelengths).")
+
+    params: Params
+
+    def measure(self, slot: int, meas: SinrMeasurement, rng: Any = None) -> None:
+        hw = getattr(meas, "h_white", None)
+        if hw is None or self.info is None or self.info.ports is None:
+            super().measure(slot, meas, rng)
+            return
+        from vektorran.antenna.codebook import cellscan_grid, dft_grid
+        from vektorran.phy.precoding.components import best_dft_beam
+
+        ue = self.measuring(slot)
+        if ue.size == 0:
+            return
+        h = np.asarray(hw)[ue]
+        if h.ndim == 3:
+            h = h[:, None]
+        pt, p = self.info.ports, self.params
+        grid = dft_grid(pt) if p.beams == "dft" else cellscan_grid(int(pt.n1), int(pt.n2), p.d_h, p.d_v, int(pt.n_pol))
+        v = grid.T[best_dft_beam(h, grid)]  # [U',T]
+        sb = np.sum(np.abs(np.einsum("ubrt,ut->ubr", h, v)) ** 2, axis=2)  # [U',B']
+        self._enqueue(slot, ue, np.broadcast_to(sb, (ue.size, self.info.n_rb)).astype(np.float64))

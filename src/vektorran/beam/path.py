@@ -260,7 +260,7 @@ class BeamPath:
         self.n_beams = int(self.theta_lcs.size)
         self.n_rf = int(cfg.n_rf_chains)
         self.l_max, self.ssb_scs_khz = ssb_limits(float(sim.config.carrier.fc_ghz), cfg.ssb_scs_khz)
-        if self.n_beams > self.l_max:
+        if cfg.enforce_ssb_l_max and self.n_beams > self.l_max:
             raise ValueError(
                 f"beam_management.codebook: {self.n_beams} beams > L_max = {self.l_max} SSBs at "
                 f"{sim.config.carrier.fc_ghz} GHz (TS 38.213 §4.1)"

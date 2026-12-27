@@ -76,12 +76,15 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "tr38901_panel": "vektorran.antenna.tr38901:Tr38901Panel",
     },
     "precoder": {
+        "cellscan_grid": "vektorran.phy.precoding.components:CellScanPrecoder",
+        "dft_grid": "vektorran.phy.precoding.components:DftGridPrecoder",
         "rzf": "vektorran.phy.precoding.components:RzfPrecoder",
         "svd": "vektorran.phy.precoding.components:SvdPrecoder",
         "type1": "vektorran.phy.precoding.components:TypeIPrecoder",
         "zf": "vektorran.phy.precoding.components:ZfPrecoder",
     },
     "csi": {
+        "beam_cqi": "vektorran.phy.csi_3gpp:BeamCqiCsi",
         "cqi": "vektorran.phy.csi_3gpp:CqiCsi",
         "ideal": "vektorran.phy.csi:IdealCsi",
         "mimo": "vektorran.phy.csi_mimo:MimoCsi",
@@ -141,6 +144,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
         "xr": "vektorran.traffic.models:XrTraffic",
     },
     "association": {
+        "dropped_cell": "vektorran.rrm.association:DroppedCell",
         "max_rsrp": "vektorran.rrm.association:MaxRsrp",
         "max_rx_power": "vektorran.rrm.association:MaxRxPower",
     },

@@ -1,0 +1,4 @@
+  drop 1/1 seed 1: SINR p5/p50/p95 6.08 / 23.13 / 39.85 dB (1258.2 s)
+mean_s1.csv: 210 UEs (1 drops x 210), association dropped_cell, o2i height, beamforming cellscan; mean DL SINR [dB] p5 6.08 / p10 8.25 / p50 23.13 / p90 36.21 / p95 39.85; 1258.2 s/drop (build 2.2 s)
+  drop 1/1 seed 2: SINR p5/p50/p95 3.18 / 25.52 / 41.43 dB (1222.3 s)
+mean_s2.csv: 210 UEs (1 drops x 210), association dropped_cell, o2i height, beamforming cellscan; mean DL SINR [dB] p5 3.18 / p10 7.89 / p50 25.52 / p90 37.82 / p95 41.43; 1222.3 s/drop (build 2.2 s)

@@ -69,12 +69,25 @@ class UeAttributeParams(ParamsModel):
         "38901", description="d2D-in = min(U1,U2) (38901) or a single U(0,d_max) (tr36873, Tab. 7.4.3-3)."
     )
 
+    ground_floor_outdoor: bool = Field(
+        False,
+        description=(
+            "Treat indoor UEs drawn on floor 1 (h_UT = h_ut_m) as outdoor, i.e. the O2I state follows the UE "
+            "height (O2I only above the ground floor), as in simulators that link the O2I condition to the "
+            "antenna height."
+        ),
+    )
+
     @model_validator(mode="after")
     def _check(self) -> UeAttributeParams:
         if self.indoor_ratio + self.in_car_ratio > 1.0 + 1e-12:
             raise ValueError("indoor_ratio + in_car_ratio must be <= 1")
         if self.n_fl_min > self.n_fl_max:
             raise ValueError("n_fl_min must be <= n_fl_max")
+        if self.ground_floor_outdoor and self.ue_height_model != "tr36873_floors":
+            # every UE is on floor 1 without floors, so the flag would make all UEs outdoor
+            # PT: sem andares todo UE está no andar 1, então a opção tornaria todos os UEs outdoor
+            raise ValueError("ground_floor_outdoor needs ue_height_model='tr36873_floors'")
         return self
 
 
@@ -110,6 +123,9 @@ def draw_ue_attributes(
     else:
         floor = np.ones(n, dtype=np.int16)
     height = p.h_ut_m + FLOOR_HEIGHT_M * (floor.astype(float) - 1.0)
+    if p.ground_floor_outdoor:  # O2I state from the height: ground-floor UEs are outdoor (no extra draw)
+        # PT: estado O2I pela altura: UEs do térreo são outdoor (sem sorteio extra)
+        indoor = indoor & (floor > 1)
     # 3. d2D-in (eq. D-7), re-drawn where it would exceed the 2D distance to the nearest site
     # PT: 3. d2D-in (eq. D-7), sorteado de novo onde excederia a distância 2D ao sítio mais próximo
     d_in = _draw_d2d_in(rng, n, p)

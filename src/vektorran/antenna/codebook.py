@@ -59,7 +59,15 @@ import numpy as np
 
 from vektorran.core.interfaces import PortLayout
 
-__all__ = ["SUPPORTED_LAYOUTS", "TypeICodebook", "codebook_for", "port_layout"]
+__all__ = [
+    "SUPPORTED_LAYOUTS",
+    "TypeICodebook",
+    "cellscan_grid",
+    "codebook_for",
+    "copol_grid",
+    "dft_grid",
+    "port_layout",
+]
 
 #: TS 38.214 Tab. 5.2.2.2.1-2 — supported (N1, N2) per number of CSI-RS ports (first = default).
 # PT: TS 38.214 Tab. 5.2.2.2.1-2 — (N1, N2) suportados por número de portas CSI-RS (o primeiro é o default).
@@ -74,7 +82,12 @@ SUPPORTED_LAYOUTS: dict[int, tuple[tuple[int, int], ...]] = {
 
 
 def port_layout(
-    n_tx: int, n1: int | None = None, n2: int | None = None, o1: int | None = None, o2: int | None = None
+    n_tx: int,
+    n1: int | None = None,
+    n2: int | None = None,
+    o1: int | None = None,
+    o2: int | None = None,
+    n_pol: int = 2,
 ) -> PortLayout | None:
     """Port layout of ``n_tx`` BS ports: ``None`` for 1 port, the 2-port codebook for 2, else
     (N1, N2) of Tab. 5.2.2.2.1-2 (``n1``/``n2`` override the first row) and (O1, O2) = (4, 4), or
@@ -87,6 +100,12 @@ def port_layout(
     n_tx = int(n_tx)
     if n_tx == 1:
         return None
+    if n_pol == 1:  # single-polarized N1 x N2 array (no Type I codebook) / PT: arranjo N1 x N2 de polarização única
+        if n1 is None or n2 is None or n1 * n2 != n_tx:
+            raise ValueError(f"single-polarized ports need n1·n2 = n_tx = {n_tx} (got n1={n1}, n2={n2})")
+        o1 = 4 if o1 is None else int(o1)
+        o2 = (4 if n2 > 1 else 1) if o2 is None else int(o2)
+        return PortLayout(int(n1), int(n2), o1, o2, 1)
     if n_tx == 2:
         return PortLayout(1, 1, 1, 1, 2)
     if n1 is None or n2 is None:
@@ -329,3 +348,73 @@ def codebook_for(layout: PortLayout | None) -> TypeICodebook:
     PT-BR: Instância de codebook compartilhada (em cache) para um layout.
     """
     return TypeICodebook(layout)
+
+
+def copol_grid(grid: np.ndarray, n_pol: int) -> np.ndarray:
+    """Extend a single-polarization beam grid ``[T', NB]`` to a port layout with ``n_pol`` polarizations.
+
+    ``n_pol = 1``: the grid itself. ``n_pol = 2``: ``[2T', 4·NB]`` beams ``[v; φ·v]/√2`` with the co-phasing
+    ``φ = j^p``, p = 0..3 (port order ``t = pol·T' + …``, beam index ``p·NB + b``), as in a rank-1 Type I PMI.
+
+    PT-BR: Estende uma grade de feixes de polarização única ``[T', NB]`` para um layout de portas com ``n_pol``
+    polarizações. ``n_pol = 1``: a própria grade. ``n_pol = 2``: ``[2T', 4·NB]`` feixes ``[v; φ·v]/√2`` com a
+    co-fase ``φ = j^p``, p = 0..3 (ordem das portas ``t = pol·T' + …``, índice do feixe ``p·NB + b``), como num PMI
+    Tipo I de rank 1.
+    """
+    if n_pol == 1:
+        return grid
+    phi = 1j ** np.arange(4)
+    w = np.concatenate([np.vstack([grid, f * grid]) for f in phi], axis=1) / np.sqrt(2.0)
+    w.flags.writeable = False
+    return w
+
+
+def dft_grid(ports: PortLayout) -> np.ndarray:
+    """[T, N1O1·N2O2·(4 if dual-pol)] unit-norm oversampled 2D DFT beams ``v_{l,m}`` of a port layout (port
+    order ``t = pol·N1N2 + n1·N2 + n2``), beam index ``l·N2O2 + m`` (dual-pol: co-phased, see ``copol_grid``).
+
+    PT-BR: [T, N1O1·N2O2·(4 se dupla pol.)] feixes DFT 2D sobreamostrados ``v_{l,m}`` de norma unitária de um
+    layout de portas (ordem das portas ``t = pol·N1N2 + n1·N2 + n2``), índice do feixe ``l·N2O2 + m`` (dupla
+    polarização: co-fasados, ver ``copol_grid``).
+    """
+    return _dft_grid(int(ports.n1), int(ports.n2), int(ports.o1), int(ports.o2), int(ports.n_pol))
+
+
+@lru_cache(maxsize=16)
+def _dft_grid(n1: int, n2: int, o1: int, o2: int, n_pol: int = 1) -> np.ndarray:
+    ls = np.arange(n1 * o1)
+    m = np.arange(n2 * o2)
+    v1 = np.exp(2j * np.pi * np.outer(np.arange(n1), ls) / (o1 * n1))  # [N1, L]
+    v2 = np.exp(2j * np.pi * np.outer(np.arange(n2), m) / (o2 * n2))  # [N2, M]
+    w = np.einsum("al,bm->ablm", v1, v2).reshape(n1 * n2, -1) / np.sqrt(n1 * n2)
+    w.flags.writeable = False
+    return copol_grid(w, n_pol)
+
+
+@lru_cache(maxsize=16)
+def cellscan_grid(n1: int, n2: int, d_h: float = 0.5, d_v: float = 0.5, n_pol: int = 1) -> np.ndarray:
+    """[n_pol·N1·N2, N1·N2·(4 if n_pol = 2 else 1)] unit-norm directional beams of an ideal cell-scan search on an
+    N1 x N2 array (single-polarized, or dual-polarized with 4 co-phasings per beam).
+
+    Port ``t = i1·N2 + i2`` sits at LCS ``(0, d_h·i1, d_v·i2)`` (wavelengths, boresight +x). Beam ``k·N1 + s``
+    points at zenith ``θ_k = (180/N2)·k + 90/N2`` and azimuth ``φ_s = 180·s/N1 − 90`` (deg), with weights
+    ``w_t = exp(−j2π r̂(θ_k, φ_s)·d_t)/√T`` (matched to the array response ``exp(+j2π r̂·d)``). With N2 = 4,
+    N1 = 8: θ ∈ {22.5, 67.5, 112.5, 157.5}°, φ ∈ {−90, −67.5, …, 67.5}° (32 beams). ``n_pol = 2``: co-phased on
+    both polarizations (``copol_grid``).
+
+    PT-BR: [n_pol·N1·N2, N1·N2·(4 se n_pol = 2, senão 1)] feixes direcionais de norma unitária de uma busca ideal de
+    varredura de célula num arranjo N1 x N2 (de polarização única, ou dupla com 4 co-fases por feixe).
+    A porta ``t = i1·N2 + i2`` fica no LCS em ``(0, d_h·i1, d_v·i2)`` (comprimentos de
+    onda, apontamento +x). O feixe ``k·N1 + s`` aponta para o zênite ``θ_k = (180/N2)·k + 90/N2`` e o azimute
+    ``φ_s = 180·s/N1 − 90`` (graus), com pesos ``w_t = exp(−j2π r̂(θ_k, φ_s)·d_t)/√T`` (casados com a resposta
+    do arranjo ``exp(+j2π r̂·d)``). ``n_pol = 2``: co-fasado nas duas polarizações (``copol_grid``).
+    """
+    t = np.arange(n1 * n2)
+    y, z = d_h * (t // n2), d_v * (t % n2)
+    th = np.radians(180.0 / n2 * np.arange(n2) + 90.0 / n2)
+    ph = np.radians(180.0 * np.arange(n1) / n1 - 90.0)
+    th_b, ph_b = np.repeat(th, n1), np.tile(ph, n2)  # beam k·N1 + s / PT: feixe k·N1 + s
+    phase = np.outer(y, np.sin(th_b) * np.sin(ph_b)) + np.outer(z, np.cos(th_b))  # [T, NB]
+    w = np.exp(-2j * np.pi * phase) / np.sqrt(t.size)
+    w.flags.writeable = False
+    return copol_grid(w, n_pol)

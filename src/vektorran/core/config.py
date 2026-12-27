@@ -277,6 +277,13 @@ class MimoConfig(_Section):
     n2: int | None = Field(None, ge=1, description="Vertical ports per polarization (None: Tab. 5.2.2.2.1-2).")
     o1: int | None = Field(None, ge=1, description="Horizontal DFT oversampling (None: 4).")
     o2: int | None = Field(None, ge=1, description="Vertical DFT oversampling (None: 4, or 1 if N2 = 1).")
+    n_pol: Literal[1, 2] = Field(
+        2,
+        description=(
+            "BS port polarizations: 2 = cross-polarized Type I layout (n_tx = 2·N1·N2); 1 = single-polarized "
+            "N1 x N2 array (n_tx = N1·N2, n1/n2 required; no Type I codebook, use e.g. precoder dft_grid)."
+        ),
+    )
     mu_precoder: ComponentSpec = _spec("rzf")
     top_k_cells: int = Field(8, ge=1, description="Fallback: detailed MIMO links per UE when fading output is dense.")
     matrix_top_k: int | None = Field(
@@ -640,6 +647,14 @@ class BeamManagementConfig(_Section):
     report: BeamReportConfig = Field(default_factory=BeamReportConfig)
     failure: BeamFailureConfig = Field(default_factory=BeamFailureConfig)
     blockage: BeamBlockageConfig | None = Field(None, description="Dynamic blockage (None = off).")
+    enforce_ssb_l_max: bool = Field(
+        True,
+        description=(
+            "Limit the codebook to the L_max SSBs of the carrier (TS 38.213 §4.1: 4 / 8 in FR1). False = an "
+            "idealized beam search over a larger grid (up to 64 beams) at any frequency, e.g. to compare with "
+            "simulators that scan a beam grid without SSB constraints."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check(self) -> BeamManagementConfig:

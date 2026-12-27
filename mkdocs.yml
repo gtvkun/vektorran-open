@@ -65,6 +65,7 @@ plugins:
             Calibration reference: Referência de calibração
             Validation: Validação
             IMT-2020 evaluation: Avaliação IMT-2020
+            Cross-simulator (5G-LENA): Entre simuladores (5G-LENA)
             Benchmarks: Benchmarks
             DRL scheduler benchmark: Benchmark de escalonadores DRL
             FAQ: Perguntas frequentes
@@ -121,6 +122,7 @@ nav:
   - Calibration reference: calibration_reference.md
   - Validation: validation.md
   - IMT-2020 evaluation: imt2020.md
+  - Cross-simulator (5G-LENA): cross_sim_5glena.md
   - Benchmarks: benchmarks.md
   - DRL scheduler benchmark: benchmark_drl.md
   - FAQ: faq.md
@@ -215,11 +217,14 @@ nav:
               - tr38901_element: catalog/antenna__tr38901_element.md
               - tr38901_panel: catalog/antenna__tr38901_panel.md
           - precoder:
+              - cellscan_grid: catalog/precoder__cellscan_grid.md
+              - dft_grid: catalog/precoder__dft_grid.md
               - rzf: catalog/precoder__rzf.md
               - svd: catalog/precoder__svd.md
               - type1: catalog/precoder__type1.md
               - zf: catalog/precoder__zf.md
           - csi:
+              - beam_cqi: catalog/csi__beam_cqi.md
               - cqi: catalog/csi__cqi.md
               - ideal: catalog/csi__ideal.md
               - mimo: catalog/csi__mimo.md
@@ -272,6 +277,7 @@ nav:
               - voip: catalog/traffic__voip.md
               - xr: catalog/traffic__xr.md
           - association:
+              - dropped_cell: catalog/association__dropped_cell.md
               - max_rsrp: catalog/association__max_rsrp.md
               - max_rx_power: catalog/association__max_rx_power.md
           - handover:

@@ -80,7 +80,7 @@ def port_layout_for(n_tx: int, cfg: Any) -> PortLayout | None:
     """
     from vektorran.antenna.codebook import port_layout
 
-    return port_layout(n_tx, cfg.n1, cfg.n2, cfg.o1, cfg.o2)
+    return port_layout(n_tx, cfg.n1, cfg.n2, cfg.o1, cfg.o2, getattr(cfg, "n_pol", 2))
 
 
 def _exp_sqrt(n: int, rho: float) -> np.ndarray:

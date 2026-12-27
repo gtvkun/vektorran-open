@@ -6,7 +6,9 @@ the 3GPP R1-165975 curves, and (3) the investigation of the ~0.6 dB SIR offset o
 calibration. The large-scale calibration itself (all 9 campaigns pass) is documented in
 [Calibration reference](calibration_reference.md). The IMT-2020 spectral-efficiency evaluation
 (ITU-R M.2412 / M.2410, with the 3GPP TR 37.910 NR results as reference ranges) has its own page,
-[IMT-2020 evaluation](imt2020.md).
+[IMT-2020 evaluation](imt2020.md). The cross-simulator layer, a like-for-like comparison with the open-source
+5G-LENA (ns-3 `nr`) on its DenseA calibration scenario that anyone can repeat, is in
+[Cross-simulator comparison with 5G-LENA](cross_sim_5glena.md).
 
 Versions, sections and official download links of every standard used here, and the reference values as CSV with their source: [Standards used](standards.md) and `validation/reference/`.
 
@@ -18,6 +20,7 @@ Everything here can be re-run from the repository:
 | SIR-offset sensitivity study | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | full calibration (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
 | IMT-2020 spectral efficiency (ITU-R M.2412 / M.2410), see [IMT-2020 evaluation](imt2020.md) | `python scripts/imt2020_eval.py` | stdout table, `--json FILE` |
+| cross-simulator comparison with 5G-LENA (DenseA), see [Cross-simulator comparison](cross_sim_5glena.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
 | tests | `pytest tests/validation` (`VEKTORRAN_SLOW=1` for the campaign test) | |
 
 The `validation/` folder is not part of the installed package.

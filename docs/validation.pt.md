@@ -6,7 +6,9 @@ caixa-preta com um simulador de referência independente, (2) a calibração com
 calibração de grande escala (§7.8.1). A calibração de grande escala em si (as 9 campanhas passam)
 está documentada em [Referência de calibração](calibration_reference.md). A avaliação de eficiência
 espectral IMT-2020 (ITU-R M.2412 / M.2410, com os resultados de NR da 3GPP TR 37.910 como faixas de
-referência) tem página própria, [Avaliação IMT-2020](imt2020.md).
+referência) tem página própria, [Avaliação IMT-2020](imt2020.md). A camada entre simuladores, uma comparação em condições equivalentes com o
+5G-LENA (`nr` do ns-3), de código aberto, no seu cenário de calibração DenseA, que qualquer pessoa pode repetir,
+está em [Comparação entre simuladores com o 5G-LENA](cross_sim_5glena.md).
 
 Versões, seções e links oficiais de download de todas as normas usadas aqui, e os valores de referência em CSV com a fonte: [Normas usadas](standards.md) e `validation/reference/`.
 
@@ -18,6 +20,7 @@ Tudo aqui pode ser reexecutado a partir do repositório:
 | estudo de sensibilidade do desvio de SIR | `python validation/sir_offset_study.py` | `validation/results/sir_offset/` |
 | calibração completa (§7.8.2) | `python validation/calibrate_full.py` | `validation/results/full_calibration/` |
 | eficiência espectral IMT-2020 (ITU-R M.2412 / M.2410), ver [Avaliação IMT-2020](imt2020.md) | `python scripts/imt2020_eval.py` | tabela no stdout, `--json ARQ` |
+| comparação entre simuladores com o 5G-LENA (DenseA), ver [Comparação entre simuladores](cross_sim_5glena.md) | `python scripts/cross_sim_5glena.py run/compare`, `scripts/5glena/` | `validation/results/cross_sim_5glena/` |
 | testes | `pytest tests/validation` (`VEKTORRAN_SLOW=1` para os testes de campanha) | |
 
 A pasta `validation/` não faz parte do pacote instalado.

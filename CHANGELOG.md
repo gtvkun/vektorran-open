@@ -10,6 +10,19 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Added
+- Cross-simulator comparison with 5G-LENA (ns-3 `nr` v5.4) on its DenseA calibration scenario
+  (docs/cross_sim_5glena.md): `scripts/cross_sim_5glena.py` (VektorRAN runs with the `cellscan`, `mimo_dft` and
+  `analog_grid` beam models, per-UE CSV, `compare` with percentiles, KS statistic and CDF plot),
+  `scripts/5glena/` (runner of the 5G-LENA example and SQLite-to-CSV exporter) and the per-UE data of both
+  simulators in `validation/results/cross_sim_5glena/`. Like-for-like median per-UE DL SINR: 5G-LENA 19.3 dB,
+  VektorRAN 21.2 dB (`cellscan`).
+- Options used by that comparison (all opt-in, defaults unchanged): deployment `ue_drop: sector_hexagon`,
+  `site_rotation_deg` (rotated "cloverleaf" site lattice on which the sector hexagons tile) and
+  `ground_floor_outdoor`; association `dropped_cell`; `phy.mimo.n_pol: 1` (single-polarized port layouts);
+  precoders `dft_grid` (best oversampled DFT beam on the actual channel) and `cellscan_grid` (32-beam cell scan,
+  held per period); CSI `beam_cqi` (CQI on the best-beam SINR); `beam_management.enforce_ssb_l_max`. `dft_grid`,
+  `cellscan_grid` and `beam_cqi` also accept dual-polarized port layouts (each beam co-phased on both
+  polarizations, `antenna.codebook.copol_grid`).
 - IMT-2020 downlink spectral-efficiency evaluation (docs/imt2020.md): `scripts/imt2020_eval.py` runs full-buffer
   drops of the ITU-R M.2412-0 Table 5 configuration-A eMBB environments (Dense Urban 4 GHz / ISD 200 m, Indoor
   Hotspot 4 GHz, Rural 700 MHz / ISD 1732 m; FDD 10 MHz). It reports the average and 5th-percentile user spectral

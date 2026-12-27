@@ -7,6 +7,8 @@
   cells (TR 36.839 / TR 36.932: bias 0–12 dB studied), random tie-breaking (``association``
   stream) and optional admission limit ``max_ues_per_cell`` (UEs in random order; a UE that
   finds its best cell full goes to the next best one with room).
+* ``dropped_cell`` — geometric association: every UE stays on the cell whose area it was dropped in
+  (``Layout.ue_cell_hint``), whatever the received powers (fallback ``max_rx_power`` for UEs without a hint).
 
 PT-BR: Associação inicial de célula (``docs/specs/rrm.md`` §4).
 
@@ -17,6 +19,9 @@ PT-BR: Associação inicial de célula (``docs/specs/rrm.md`` §4).
   TR 36.932: bias de 0–12 dB estudados), desempate aleatório (stream ``association``) e limite de admissão
   opcional ``max_ues_per_cell`` (UEs em ordem aleatória; um UE que encontra sua melhor célula cheia vai para a
   próxima melhor com vaga).
+* ``dropped_cell`` — associação geométrica: todo UE fica na célula em cuja área foi distribuído
+  (``Layout.ue_cell_hint``), quaisquer que sejam as potências recebidas (fallback ``max_rx_power`` para UEs sem
+  dica).
 """
 
 from __future__ import annotations
@@ -165,3 +170,41 @@ class MaxRsrp(Component):
                     break
             load[out[u]] += 1
         return out
+
+
+@register(
+    "association",
+    "dropped_cell",
+    summary="Serving cell = the cell the UE was dropped in (Layout.ue_cell_hint); geometric, not RSRP-based.",
+    description=(
+        "Geometric association used by some calibration campaigns: each UE is attached to the sector whose area "
+        "(rhombus or sector hexagon) it was dropped in, independently of RSRP, shadowing and fading. Needs a "
+        "deployment that fills Layout.ue_cell_hint (hex_38901 family with ue_drop per_cell or sector_hexagon); "
+        "UEs with a negative or missing hint fall back to argmax(RSRP + bias)."
+    ),
+    references=["3GPP TR 38.901 V17.0.0 §7.2 (UEs dropped per cell)"],
+    status="experimental",
+    author="VektorRAN contributors",
+)
+class DroppedCell(Component):
+    """Geometric association to the cell of the drop (``Layout.ue_cell_hint``).
+
+    PT-BR: Associação geométrica à célula do drop (``Layout.ue_cell_hint``).
+    """
+
+    def associate(
+        self,
+        rsrp_dbm: Array,
+        sinr_wb_db: Array | None,
+        cell_bias_db: Array,
+        rng: np.random.Generator,
+    ) -> Array:
+        best = np.argmax(rsrp_dbm + np.asarray(cell_bias_db)[:, None], axis=0).astype(np.int32)
+        hint = None if self.layout is None else self.layout.ue_cell_hint
+        if hint is None:
+            return best
+        hint = np.asarray(hint, dtype=np.int64)
+        if hint.shape != best.shape:
+            raise ValueError(f"dropped_cell: ue_cell_hint has shape {hint.shape}, expected {best.shape}")
+        ok = (hint >= 0) & (hint < rsrp_dbm.shape[0])
+        return np.where(ok, hint, best).astype(np.int32)

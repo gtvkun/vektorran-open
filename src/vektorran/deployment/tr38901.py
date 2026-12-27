@@ -78,13 +78,25 @@ def _rhombus(rng: np.random.Generator, origin: Array, az_deg: Array, big_r: floa
     return origin + u[:, None] * p1 + v[:, None] * p3
 
 
-def _in_hexagon(rng: np.random.Generator, origin: Array, big_r: float) -> Array:
-    """Uniform points in the pointy-top hexagons centred at ``origin`` (one of 3 rhombi).
+def _in_hexagon(rng: np.random.Generator, origin: Array, big_r: float, rot_deg: float = 0.0) -> Array:
+    """Uniform points in the hexagons centred at ``origin`` with vertices at ``30° + rot + 60°·k`` (one of 3 rhombi).
 
-    PT-BR: Pontos uniformes nos hexágonos "pointy-top" centrados em ``origin`` (um de 3 losangos).
+    PT-BR: Pontos uniformes nos hexágonos centrados em ``origin`` com vértices em ``30° + rot + 60°·k``
+    (um de 3 losangos).
     """
     k = rng.integers(0, 3, int(origin.shape[0]))
-    return _rhombus(rng, origin, 30.0 + 120.0 * k, big_r)
+    return _rhombus(rng, origin, 30.0 + rot_deg + 120.0 * k, big_r)
+
+
+def _rotate(xy: Array, deg: float) -> Array:
+    """Rotate ``[..., 2]`` points counter-clockwise by ``deg`` about the origin.
+
+    PT-BR: Gira pontos ``[..., 2]`` no sentido anti-horário de ``deg`` em torno da origem.
+    """
+    if deg == 0.0:
+        return xy
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    return np.stack([c * xy[..., 0] - s * xy[..., 1], s * xy[..., 0] + c * xy[..., 1]], axis=-1)
 
 
 class _HexParams(UeAttributeParams):
@@ -103,8 +115,23 @@ class _HexParams(UeAttributeParams):
     ue_per_cell: int = Field(
         10, ge=0, le=100000, description="UEs per cell (sector).", json_schema_extra={"unit": "UE"}
     )
-    ue_drop: Literal["per_cell", "uniform_area"] = Field(
-        "per_cell", description="Drop UEs per sector rhombus or uniformly in the union of the hexagons."
+    ue_drop: Literal["per_cell", "sector_hexagon", "uniform_area"] = Field(
+        "per_cell",
+        description=(
+            "Drop UEs per sector rhombus, per sector-cell hexagon (radius ISD/3, centred ISD/3 along the "
+            "boresight, the site at one vertex) or uniformly in the union of the hexagons."
+        ),
+    )
+    site_rotation_deg: float = Field(
+        0.0,
+        ge=-180,
+        le=180,
+        description=(
+            "Rotate the site lattice (and the wrap-around offsets) about the centre site while keeping the "
+            "boresights; 30° puts ring-1 sites at 30/90/…/330°, the 'cloverleaf' lattice in which the "
+            "sector_hexagon cells of all sites tile the plane."
+        ),
+        json_schema_extra={"unit": "deg"},
     )
     min_d2d_m: float = Field(35.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
     wrap_around: bool = Field(True, description="Expose wrap-around offsets (eq. D-3; needs n_rings >= 1).")
@@ -151,22 +178,28 @@ class Hex38901(Component):
 
     def place(self, rng: np.random.Generator) -> Layout:
         p = self.params
-        sites = hex_site_positions(p.n_rings, p.isd_m)
+        rot = float(p.site_rotation_deg)
+        sites = _rotate(hex_site_positions(p.n_rings, p.isd_m), rot)
         n_s, n_sec = sites.shape[0], p.n_sectors
         az = np.asarray(p.sector_azimuths_deg or _default_azimuths(n_sec), dtype=float)
         cell_xy = np.repeat(sites, n_sec, axis=0)
         n_c = cell_xy.shape[0]
         cell_az = np.tile(az, n_s)
         cell_site = np.repeat(np.arange(n_s, dtype=np.int32), n_sec)
-        wrap = hex_wrap_offsets(p.n_rings, p.isd_m) if (p.wrap_around and p.n_rings >= 1) else np.zeros((1, 2))
+        wrap = np.zeros((1, 2))
+        if p.wrap_around and p.n_rings >= 1:
+            wrap = _rotate(hex_wrap_offsets(p.n_rings, p.isd_m), rot)
         big_r = p.isd_m / SQRT3
 
         if p.ue_drop == "per_cell":
             hint = np.repeat(np.arange(n_c, dtype=np.int32), p.ue_per_cell)
-            ue_xy = self._drop_per_cell(rng, cell_xy[hint], cell_az[hint], big_r, n_sec)
+            ue_xy = self._drop_per_cell(rng, cell_xy[hint], cell_az[hint], big_r, n_sec, rot)
+        elif p.ue_drop == "sector_hexagon":
+            hint = np.repeat(np.arange(n_c, dtype=np.int32), p.ue_per_cell)
+            ue_xy = self._drop_sector_hexagon(rng, cell_xy[hint], cell_az[hint], p.isd_m / 3.0, n_sec, rot)
         else:
             hint = None
-            ue_xy = self._drop_uniform(rng, sites, n_c * p.ue_per_cell, big_r, wrap)
+            ue_xy = self._drop_uniform(rng, sites, n_c * p.ue_per_cell, big_r, wrap, rot)
 
         d_near, _ = nearest_site_distance(ue_xy, sites, wrap)
         att = draw_ue_attributes(rng, ue_xy.shape[0], p, d_near)
@@ -184,17 +217,19 @@ class Hex38901(Component):
             ue_d2d_in_m=att.d2d_in_m,
             ue_o2i_high_loss=att.o2i_high_loss,
             wrap_offsets_m=wrap,
-            area_polygon_m=union_outline(hex_vertices(sites, p.isd_m)),
+            area_polygon_m=union_outline(_rotate(hex_vertices(_rotate(sites, -rot), p.isd_m), rot)),
         )
 
     # ------------------------------------------------------------------ drops / distribuição de UEs
-    def _drop_per_cell(self, rng: np.random.Generator, origin: Array, az: Array, big_r: float, n_sec: int) -> Array:
+    def _drop_per_cell(
+        self, rng: np.random.Generator, origin: Array, az: Array, big_r: float, n_sec: int, rot: float = 0.0
+    ) -> Array:
         p = self.params
-        standard = n_sec == 3 and np.allclose(np.mod(az - 30.0, 60.0), 0.0) if az.size else True
+        standard = n_sec == 3 and np.allclose(np.mod(az - 30.0 - rot, 60.0), 0.0) if az.size else True
 
         def draw(idx: Array) -> Array:
             if n_sec == 1:
-                return _in_hexagon(rng, origin[idx], big_r)
+                return _in_hexagon(rng, origin[idx], big_r, rot)
             if standard:
                 return _rhombus(rng, origin[idx], az[idx], big_r)
             out = np.empty((idx.size, 2))
@@ -202,7 +237,7 @@ class Hex38901(Component):
             for _ in range(_MAX_REJECTION_ROUNDS):
                 if todo.size == 0:
                     return out
-                cand = _in_hexagon(rng, origin[idx[todo]], big_r)
+                cand = _in_hexagon(rng, origin[idx[todo]], big_r, rot)
                 ang = np.degrees(np.arctan2(*(cand - origin[idx[todo]]).T[::-1]))
                 ok = np.abs(_wrap_deg(ang - az[idx[todo]])) <= 180.0 / n_sec
                 out[todo[ok]] = cand[ok]
@@ -217,11 +252,52 @@ class Hex38901(Component):
             xy[bad] = draw(bad)
         raise RuntimeError("min_d2d rejection did not converge")
 
-    def _drop_uniform(self, rng: np.random.Generator, sites: Array, n: int, big_r: float, wrap: Array) -> Array:
+    def _drop_sector_hexagon(
+        self, rng: np.random.Generator, site: Array, az: Array, r_sec: float, n_sec: int, rot: float = 0.0
+    ) -> Array:
+        """Uniform points in the sector-cell hexagon of each UE, with ``d2D(site) >= min_d2d``.
+
+        The hexagon has circumradius ``r_sec = ISD/3``, is centred ``r_sec`` from the site along the boresight and
+        has its vertices at ``az + 60°·k`` from the centre, so the site is one of its vertices and the 3 hexagons
+        of a site tile the site's neighbourhood. The hexagons of *all* sites tile the plane only on the
+        'cloverleaf' lattice, i.e. with ``site_rotation_deg = 30`` (ring-1 sites at 30/90/…/330° for boresights
+        30/150/270°); with the default lattice (ring-1 sites at 0/60/…/300°) neighbouring sites' hexagons
+        overlap and leave gaps. One sector: the site hexagon itself (radius ISD/√3).
+
+        PT-BR: Pontos uniformes no hexágono da célula-setor de cada UE, com ``d2D(sítio) >= min_d2d``. O hexágono tem
+        circunraio ``r_sec = ISD/3``, centro a ``r_sec`` do sítio na direção do apontamento e vértices em
+        ``az + 60°·k`` a partir do centro, de modo que o sítio é um de seus vértices e os 3 hexágonos de um sítio
+        ladrilham a vizinhança do sítio. Os hexágonos de *todos* os sítios só ladrilham o plano na rede
+        'cloverleaf', i.e. com ``site_rotation_deg = 30`` (sítios do anel 1 em 30/90/…/330° para apontamentos
+        30/150/270°); na rede padrão (sítios do anel 1 em 0/60/…/300°) os hexágonos de sítios vizinhos se
+        sobrepõem e deixam lacunas. Um setor: o próprio hexágono do sítio (raio ISD/√3).
+        """
+        p = self.params
+        if n_sec == 1:
+            centre, r_hex, base = site, r_sec * SQRT3, np.full(site.shape[0], 30.0 + rot)
+        else:
+            a = np.radians(az)
+            centre, r_hex, base = site + r_sec * np.column_stack([np.cos(a), np.sin(a)]), r_sec, az
+
+        def draw(idx: Array) -> Array:
+            k = rng.integers(0, 3, idx.size)
+            return _rhombus(rng, centre[idx], base[idx] + 120.0 * k, r_hex)
+
+        xy = draw(np.arange(site.shape[0]))
+        for _ in range(_MAX_REJECTION_ROUNDS):
+            bad = np.flatnonzero(np.hypot(*(xy - site).T) < p.min_d2d_m)
+            if bad.size == 0:
+                return xy
+            xy[bad] = draw(bad)
+        raise RuntimeError("min_d2d rejection did not converge")
+
+    def _drop_uniform(
+        self, rng: np.random.Generator, sites: Array, n: int, big_r: float, wrap: Array, rot: float = 0.0
+    ) -> Array:
         p = self.params
 
         def draw(m: int) -> Array:
-            return _in_hexagon(rng, sites[rng.integers(0, sites.shape[0], m)], big_r)
+            return _in_hexagon(rng, sites[rng.integers(0, sites.shape[0], m)], big_r, rot)
 
         xy = draw(n)
         for _ in range(_MAX_REJECTION_ROUNDS):

@@ -8,6 +8,8 @@ unit-norm columns for ``l < layers[k]`` and zero columns beyond:
   (``csi.pmi`` [U] wideband or [U,S] per sub-band, delayed CSI); ignores ``H``.
 * ``svd`` — eigen-beamforming: right singular vectors of the slot's channel per RB or of the
   wideband covariance (ideal CSIT, upper bound; Telatar 1999).
+* ``dft_grid`` — analog-like rank-1 beam: the oversampled 2D DFT beam (co-phased on dual-polarized ports) with
+  the largest wideband received power on the slot's channel (ideal beam search).
 
 Multi-user (``phy.mimo.mu_precoder``), ``weights(Heff [G,N,T]) -> [G,T,N]`` on stacked effective
 channels (one row per co-scheduled stream):
@@ -25,6 +27,8 @@ o canal servidor do slot dos UEs escalonados; devolve W [K,B',T,L_max] com colun
   wideband ou [U,S] por sub-banda, CSI atrasada); ignora ``H``.
 * ``svd`` — eigen-beamforming: vetores singulares à direita do canal do slot por RB ou da covariância wideband
   (CSIT ideal, limite superior; Telatar 1999).
+* ``dft_grid`` — feixe de rank 1 do tipo analógico: o feixe DFT 2D sobreamostrado de um arranjo de polarização
+  única com a maior potência recebida wideband no canal do slot (busca ideal de feixe).
 
 Multiusuário (``phy.mimo.mu_precoder``), ``weights(Heff [G,N,T]) -> [G,T,N]`` sobre canais efetivos empilhados
 (uma linha por fluxo co-escalonado):
@@ -40,13 +44,21 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import Field
 
-from vektorran.antenna.codebook import codebook_for
+from vektorran.antenna.codebook import cellscan_grid, codebook_for, dft_grid
 from vektorran.core.component import Component, ParamsModel
 from vektorran.core.registry import register
 from vektorran.phy.cqi import subband_index
 from vektorran.phy.precoding.linear import rzf_precoder, svd_precoder
 
-__all__ = ["RzfPrecoder", "SvdPrecoder", "TypeIPrecoder", "ZfPrecoder"]
+__all__ = [
+    "CellScanPrecoder",
+    "DftGridPrecoder",
+    "RzfPrecoder",
+    "SvdPrecoder",
+    "TypeIPrecoder",
+    "ZfPrecoder",
+    "best_dft_beam",
+]
 
 
 def _ues_layers(H: np.ndarray, csi: Any, ues: Any, layers: Any) -> tuple[np.ndarray, np.ndarray]:
@@ -149,6 +161,136 @@ class SvdPrecoder(Component):
         w = np.array(v[..., :l_max], dtype=np.complex128)
         keep = np.arange(l_max)[None, :] < nu[:, None]  # [K,L]
         return w * keep[:, None, None, :]
+
+
+def best_dft_beam(H: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    """[K] index of the beam of ``grid`` [T,NB] with the largest Σ_{b,r} |H_b w|² for ``H`` [K,B,R,T] (NaN rows → 0).
+
+    PT-BR: [K] índice do feixe de ``grid`` [T,NB] com a maior Σ_{b,r} |H_b w|² para ``H`` [K,B,R,T] (linhas NaN → 0).
+    """
+    H = np.asarray(H)
+    if H.ndim == 3:
+        H = H[:, None]
+    cov = np.einsum("kbrt,kbrs->kts", np.conj(H), H)  # Σ H^H H [K,T,T]
+    gain = np.einsum("tn,kts,sn->kn", np.conj(grid), cov, grid).real  # w^H C w [K,NB]
+    gain = np.where(np.isfinite(gain), gain, -np.inf)
+    return np.argmax(gain, axis=1)
+
+
+@register(
+    "precoder",
+    "dft_grid",
+    summary="Rank-1 ideal beam search: best oversampled 2D DFT beam (wideband power), co-phased if dual-pol.",
+    description=(
+        "W[k] = v_{l,m} of TS 38.214 §5.2.2.2.1 (N1O1 x N2O2 grid of phy.mimo; with phy.mimo.n_pol = 2 "
+        "each beam on both polarizations with co-phasing j^p, p = 0..3) maximizing Σ_b ‖H_b v‖² on the "
+        "scheduled UE's actual channel of the slot; the same "
+        "beam on every RB (analog-like, one beam per UE). Interfering cells transmit the beam of their own "
+        "scheduled UE (MIMO path). Rank 1 only."
+    ),
+    references=["3GPP TS 38.214 V17 §5.2.2.2.1 (DFT vectors v_{l,m})", "3GPP TR 38.901 V17.0.0 §7.5 (channel)"],
+    status="experimental",
+    author="VektorRAN contributors",
+)
+class DftGridPrecoder(Component):
+    """Best DFT beam per scheduled UE (ideal CSIT, rank 1).
+
+    PT-BR: Melhor feixe DFT por UE escalonado (CSIT ideal, rank 1).
+    """
+
+    class Params(ParamsModel):
+        pass
+
+    params: Params
+
+    def weights(self, H: np.ndarray, csi: Any, ues: Any = None, layers: Any = None) -> np.ndarray:
+        assert self.info is not None, "reset(info) must be called first"
+        grid = dft_grid(self.info.ports)
+        best = best_dft_beam(H, grid)
+        return grid.T[best][:, None, :, None].astype(np.complex128)  # [K,1,T,1]
+
+
+@register(
+    "precoder",
+    "cellscan_grid",
+    summary=(
+        "Ideal cell-scan beam search: best of N1·N2 directional beams (x4 co-phasings if dual-pol; zenith x azimuth "
+        "grid), held per period."
+    ),
+    description=(
+        "N1 x N2 array (phy.mimo.n_pol = 1; n_pol = 2: co-phased on both polarizations). Beam set of "
+        "antenna.codebook.cellscan_grid: zenith "
+        "(180/N2)·k + 90/N2, azimuth 180·s/N1 − 90 deg, w = exp(−j2π r̂·d)/√T with the element spacings d_h, d_v. "
+        "Per UE, the beam with the largest wideband received power Σ_b ‖H_b w‖² on its actual serving channel is "
+        "chosen at the first use in each period of period_slots slots and held in between; interfering cells "
+        "transmit the beam of their own scheduled UE (MIMO path). Rank 1."
+    ),
+    references=["3GPP TR 38.901 V17.0.0 §7.3 (array response), §7.5 (channel)"],
+    status="experimental",
+    author="VektorRAN contributors",
+    examples=[{"d_v": 0.8, "period_slots": 10}],
+)
+class CellScanPrecoder(Component):
+    """Cell-scan beam search with a periodic update (ideal CSIT at the update, rank 1): the best of N1·N2
+    directional beams (x4 co-phasings if dual-pol; zenith x azimuth grid).
+
+    The beam of a UE is chosen at its first scheduling in each period of ``period_slots`` slots (epoch
+    ``slot // period_slots``), on the *unwhitened* serving channel ``H`` (maximum received power), and held
+    for the rest of the period. The hold is per UE and is **not** reset when the serving cell changes (handover
+    inside a period keeps the old beam index until the next period); with a static association, as in the
+    cross-simulator scenario, this never happens.
+
+    PT-BR: Busca de feixe por varredura de célula com atualização periódica (CSIT ideal na atualização, rank 1): o
+    melhor de N1·N2 feixes direcionais (x4 co-fases se dupla polarização; grade zênite x azimute).
+    O feixe de um UE é escolhido no seu primeiro escalonamento em cada período de ``period_slots`` slots (época
+    ``slot // period_slots``), sobre o canal servidor ``H`` *não branqueado* (máxima potência recebida), e mantido
+    no restante do período. A retenção é por UE e **não** é reiniciada quando a célula servidora muda (handover
+    dentro de um período mantém o índice antigo até o período seguinte); com associação estática, como no cenário
+    de comparação entre simuladores, isso nunca acontece.
+    """
+
+    class Params(ParamsModel):
+        d_h: float = Field(
+            0.5, gt=0, le=10, description="Horizontal element spacing.", json_schema_extra={"unit": "lambda"}
+        )
+        d_v: float = Field(
+            0.5, gt=0, le=10, description="Vertical element spacing.", json_schema_extra={"unit": "lambda"}
+        )
+        period_slots: int = Field(10, ge=1, description="Beam update period (first use in each period).")
+
+    params: Params
+
+    def reset(self, info: Any) -> None:
+        super().reset(info)
+        self._slot = 0
+        self._beam = np.full(int(info.n_ues), -1, dtype=np.int64)
+        self._epoch = np.full(int(info.n_ues), -1, dtype=np.int64)
+
+    def observe(self, report: Any) -> None:
+        self._slot = int(report.slot) + 1
+
+    def grid(self) -> np.ndarray:
+        """[T, NB] beam weights of the configured array.
+
+        PT-BR: [T, NB] pesos dos feixes do arranjo configurado.
+        """
+        assert self.info is not None, "reset(info) must be called first"
+        ports = self.info.ports
+        if ports is None:
+            raise ValueError("cellscan_grid needs the MIMO path (a port layout)")
+        p = self.params
+        return cellscan_grid(int(ports.n1), int(ports.n2), float(p.d_h), float(p.d_v), int(ports.n_pol))
+
+    def weights(self, H: np.ndarray, csi: Any, ues: Any = None, layers: Any = None) -> np.ndarray:
+        grid = self.grid()
+        H = np.asarray(H)
+        u = np.arange(H.shape[0]) if ues is None else np.asarray(ues, dtype=np.int64)
+        epoch = self._slot // self.params.period_slots
+        stale = (self._epoch[u] != epoch) | (self._beam[u] < 0)
+        if stale.any():
+            self._beam[u[stale]] = best_dft_beam(H[stale], grid)
+            self._epoch[u[stale]] = epoch
+        return grid.T[self._beam[u]][:, None, :, None].astype(np.complex128)  # [K,1,T,1]
 
 
 class _MuBase(Component):
