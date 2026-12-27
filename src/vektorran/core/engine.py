@@ -463,6 +463,9 @@ class Simulator:
             site=np.asarray(layout.cell_site, dtype=np.int32),
             tx_power_dbm=tx,
         )
+        # key of the channel draws (= cell_site unless the deployment sets cell_channel_site)
+        # PT: chave dos sorteios do canal (= cell_site, salvo se a implantação define cell_channel_site)
+        self._chan_site = np.asarray(layout.channel_site(), dtype=np.int32)
         self.cell_orientation_deg = layout.cell_orientation_deg()
         ue_pos = np.asarray(layout.ue_pos_m, dtype=float)
         if mimo_on and comps.get("phy.precoder") is None:  # v1.2: default SU precoder / PT: v1.2: precoder SU default
@@ -669,18 +672,18 @@ class Simulator:
         if "ue_idx" in self._pl_kw:
             pl_kw["ue_idx"] = cols
         if "cell_site" in self._pl_kw:
-            pl_kw["cell_site"] = cells.site
+            pl_kw["cell_site"] = self._chan_site
         if hasattr(self.los_model, "sample"):
             los_kw: dict[str, Any] = {}
             if "ue_idx" in self._los_kw:
                 los_kw["ue_idx"] = cols
             if "ue_pos_m" in self._los_kw:
                 los_kw["ue_pos_m"] = pos
-            los = np.asarray(self.los_model.sample(p_los, rng_ch, cells.site, **los_kw), dtype=bool)
+            los = np.asarray(self.los_model.sample(p_los, rng_ch, self._chan_site, **los_kw), dtype=bool)
         else:  # one U(0,1) per (site, UE): co-sited cells share the LOS state
             # PT: um U(0,1) por (sítio, UE): células co-localizadas compartilham o estado LOS
-            u = rng_ch.random((info.n_sites, cols.size))
-            _, site_idx = np.unique(cells.site, return_inverse=True)
+            n_chan, site_idx = np.unique(self._chan_site, return_inverse=True)
+            u = rng_ch.random((n_chan.size, cols.size))
             los = u[site_idx] < p_los
         if ue_idx is not None:
             self._warn_los_redraw(p_los)
@@ -709,7 +712,7 @@ class Simulator:
                 ue_idx=cols,
                 indoor=indoor,
                 floor=lay.ue_floor[cols] if lay.ue_floor is not None else None,
-                cell_site=cells.site,
+                cell_site=self._chan_site,
             ),
             dtype=float,
         )

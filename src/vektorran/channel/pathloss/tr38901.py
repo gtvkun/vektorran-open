@@ -310,7 +310,7 @@ class _Tr38901Pathloss(Component):
         n_c, n_u = shape
         if cell_site is None:
             lay = self.layout
-            cell_site = lay.cell_site if lay is not None and np.shape(lay.cell_site) == (n_c,) else np.arange(n_c)
+            cell_site = lay.channel_site() if lay is not None and np.shape(lay.cell_site) == (n_c,) else np.arange(n_c)
         idx = np.arange(n_u) if ue_idx is None else np.asarray(ue_idx)
         return _LinkKeys(seed, np.asarray(cell_site), idx)
 

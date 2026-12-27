@@ -41,6 +41,7 @@ the `last_result` attribute or through `place_full(cfg, rng)`, with the extra fi
 | `o2i_high_loss` | `[U]` | bool | high-loss building (TR 38.901 Tab. 7.4.3-2) |
 | `wrap_offsets` | `[W,2]` | float64, m | image offsets (W=7 for 19 sites with wrap; W=1 without wrap; row 0 = (0,0)) |
 | `area_polygon` | `[V,2]` | float64, m | outline of the drop area (for mobility and shadowing maps) |
+| `cell_channel_site` | `[C]` | int32, optional | key of the channel draws (LOS, shadowing / LSPs, pathloss h_E, clusters, TDL delay spread); default `cell_site`. The `tr38901` deployment sets it per sector with `channel_site: sector` (opt-in, deviates from §7.5 step 4); `cell_site` stays the physical site |
 
 Conventions: GCS of TR 38.901 §7.1 (z up; azimuth φ measured from +x, counter-clockwise; zenith θ from +z).
 Cell indices: `c = s·n_sectors + k` (site `s`, sector `k`).

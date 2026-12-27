@@ -41,6 +41,7 @@ atributo `last_result` ou por `place_full(cfg, rng)`, com os campos extras abaix
 | `o2i_high_loss` | `[U]` | bool | prédio de alta perda (TR 38.901 Tab. 7.4.3-2) |
 | `wrap_offsets` | `[W,2]` | float64, m | deslocamentos de imagem (W=7 para 19 sítios com wrap; W=1 sem wrap; linha 0 = (0,0)) |
 | `area_polygon` | `[V,2]` | float64, m | contorno da área de distribuição dos UEs (para mobilidade e mapas de sombreamento) |
+| `cell_channel_site` | `[C]` | int32, opcional | chave dos sorteios do canal (LOS, sombreamento / LSPs, h_E da perda de percurso, clusters, espalhamento de atraso do TDL); padrão `cell_site`. A implantação `tr38901` o define por setor com `channel_site: sector` (opcional, afasta-se do passo 4 da §7.5); `cell_site` continua sendo o sítio físico |
 
 Convenções: GCS da TR 38.901 §7.1 (z para cima; azimute φ medido a partir de +x, no sentido anti-horário; zênite θ a partir de +z).
 Índices de células: `c = s·n_sectors + k` (sítio `s`, setor `k`).

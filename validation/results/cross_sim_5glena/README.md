@@ -40,7 +40,8 @@ empty (NaN) SINR. `log_*.txt` are the run logs (each campaign ran as 2- or 4-dro
 concatenated).
 
 The large-scale options of the script default to the ns-3 propagation-model choices (`--o2i-loss tr36873
---channel-site sector --sf-sigma ns3`, docs §2). The files marked "38901" below were produced before these
+--channel-site sector --sf-sigma ns3`, docs §2); these deviate from TR 38.901 on purpose, and the VektorRAN engine
+defaults are unchanged. The files marked "38901" below were produced before these
 options existed, i.e. with `--o2i-loss 38901 --channel-site site --sf-sigma 38901`.
 
 | file | variant |
@@ -74,5 +75,6 @@ descritas em docs/cross_sim_5glena.pt.md §4; nenhum código ou patch do ns-3 / 
 arquivos `vektorran_*` vêm de `scripts/cross_sim_5glena.py` (8 drops x 1000 slots medidos, salvo indicação, buffer
 cheio, na rede cloverleaf `site_rotation_deg: 30`), com as variantes da tabela acima. As opções de larga escala do
 script têm como padrão as escolhas dos modelos de propagação do ns-3 (`--o2i-loss tr36873 --channel-site sector
---sf-sigma ns3`); os arquivos marcados "38901" foram gerados antes dessas opções existirem, isto é, com
+--sf-sigma ns3`), que se afastam de propósito da TR 38.901; os padrões do motor do VektorRAN não mudam. Os arquivos
+marcados "38901" foram gerados antes dessas opções existirem, isto é, com
 `--o2i-loss 38901 --channel-site site --sf-sigma 38901`.

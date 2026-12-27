@@ -1,4 +1,5 @@
 # python scripts/cross_sim_5glena.py run --beamforming cellscan --drops 4 --seed {1,5} --slots 1050 --warmup 50 --o2i-loss tr36873 --channel-site site --sf-sigma 38901
+# note: these runs used an intermediate version of the script whose summary lines do not print the channel-site and sigma_SF settings; the settings are the ones of the command above.
   drop 1/4 seed 1: SINR p5/p50/p95 4.45 / 20.09 / 36.22 dB (1544.2 s)
   drop 2/4 seed 2: SINR p5/p50/p95 3.28 / 22.04 / 38.26 dB (1122.1 s)
   drop 3/4 seed 3: SINR p5/p50/p95 3.60 / 22.01 / 36.14 dB (706.8 s)

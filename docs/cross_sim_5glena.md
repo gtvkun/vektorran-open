@@ -49,7 +49,7 @@ implementation detail; **mismatch** = different model.
 | O2I loss: the configuration asks for 80 % low loss / 20 % high loss, but below 6 GHz ns-3 always applies the TR 38.901 Tab. 7.4.3-3 model (20 dB + 0.5·d2D-in, d2D-in ~ U(0, 25 m) per link, no extra spread) and ignores the split | `o2i_model: tr36873` in the deployment and the pathloss (`--o2i-loss tr36873`, default of the script; d2D-in per UE) | match |
 | TR 38.901 UMa pathloss, 4 GHz (with local change (d), §4: as shipped, the pathloss model runs at 0.5 GHz) | `channel.scenario: uma`, `pathloss: tr38901` | match |
 | TR 38.901 UMa LOS probability, evaluated with the full 2D distance also for indoor UEs | `los: tr38901`, evaluated with d2D-out = d2D − d2D-in for indoor UEs (TR 38.901 §7.4.2) | partial |
-| LOS state, shadowing, O2I depth and small-scale channel drawn per gNB node, i.e. independently for the three sectors of a site | `channel_site: sector` (`--channel-site sector`, default of the script): every sector is its own channel site; the VektorRAN default (`channel_site: site`) shares them between co-sited sectors | match |
+| LOS state, shadowing, O2I depth and small-scale channel drawn per gNB node, i.e. independently for the three sectors of a site | `channel_site: sector` (`--channel-site sector`, default of the script): every sector draws its LOS state, shadowing / large-scale parameters, pathloss h_E, clusters and TDL delay spread independently (`Layout.cell_site` stays the physical gNB); the VektorRAN default (`channel_site: site`) shares them between co-sited sectors. The O2I depth d2D-in and σ_P stay per UE | partial (O2I depth stays per UE, §6) |
 | shadowing σ_SF = 7 dB on every UMa link below 6 GHz (`ThreeGppUmaPropagationLossModel::GetShadowingStd`) | `cellscan` / `mimo_dft`: `lsp_coupled` (correlated large-scale parameters), `analog_grid`: `spatial`, both with `sigma_los_db = sigma_nlos_db = 7` (`--sf-sigma ns3`, default of the script; TR 38.901 Tab. 7.4.1-1: 4 / 6 dB; O2I: 7 dB in both) | match |
 | fast fading: TR 38.901 §7.5 cluster channel with the array response on every ray | `cellscan` / `mimo_dft`: `stochastic_38901` (same model) through the MIMO path, channel re-evaluated every 5 slots; `analog_grid`: TDL fading with beam gains from the LOS direction | match (`cellscan`, `mimo_dft`) / mismatch (`analog_grid`) |
 | UE speed 3 km/h indoor, 30 km/h outdoor | `mobility: linear`, `speed_dist: per_class` | match |
@@ -211,10 +211,10 @@ too-low pathloss happens to shift the CDF towards the VektorRAN median.
 | `cellscan`, TR 38.901 large scale | 1581 | 3.66 (+5.75) | 6.80 (+4.71) | 21.21 (+3.36) | 34.41 (−5.30) | 38.38 (−5.95) | 21.00 (+1.82) | 0.145 |
 | `mimo_dft`, TR 38.901 large scale | 1638 | 0.74 (+2.83) | 5.13 (+3.05) | 20.74 (+2.89) | 34.15 (−5.55) | 38.27 (−6.07) | 20.15 (+0.97) | 0.116 |
 | `analog_grid`, TR 38.901 large scale | 1680 | 6.67 (+8.76) | 12.05 (+9.97) | 29.18 (+11.34) | 42.53 (+2.82) | 44.94 (+0.60) | 27.87 (+8.69) | 0.308 |
-| 5G-LENA (a)–(c), saturated traffic (diagnostic) | 1680 | −7.56 (−5.47) | −2.08 (−4.17) | 19.11 (+1.26) | 40.93 (+1.23) | 46.14 (+1.80) | 19.18 (+0.00) | 0.097 |
+| 5G-LENA (a)–(c), saturated traffic (diagnostic)¹ | 1680 | −7.56 (−7.29) | −2.08 (−5.86) | 19.11 (−0.18) | 40.93 (+0.09) | 46.14 (+0.28) | 19.18 (−1.41) | 0.097 |
 
-Differences against the like-for-like reference in parentheses (the KS column of the saturated row is against
-VektorRAN `cellscan`). With 1568–1680 samples per side, the KS test rejects identical distributions even at
+Differences against the like-for-like reference in parentheses. ¹ Saturated row: differences against the (a)–(c)
+preset-burst runs (same tree, §5.1), KS against VektorRAN `cellscan`. With 1568–1680 samples per side, the KS test rejects identical distributions even at
 D = 0.07 (p = 1.7e-4 for `cellscan`, 7.4e-4 for `mimo_dft`): the agreement is quantitative at the median and the
 mean, not in the whole distribution.
 
@@ -290,8 +290,8 @@ the per-sector channel state reproduces (p95 53.6 against 52.1 dB).
   choices on the VektorRAN side, the 5G-LENA p95 is 3.1 dB above `cellscan` (4.6 dB above `mimo_dft`), down from
   7.5 dB. Terms not reproduced, which may account for part of the rest: 5G-LENA evaluates the UMa LOS probability
   of indoor UEs with the full 2D distance (`ThreeGppUmaChannelConditionModel::ComputePlos`), VektorRAN with
-  d2D-out as TR 38.901 §7.4.2 asks (in the single-site links, 41 % of the O2I serving links were LOS in 5G-LENA
-  against 59 % in VektorRAN); 5G-LENA draws d2D-in per link, so the O2I loss of the three co-sited sectors also
+  d2D-out as TR 38.901 §7.4.2 asks (in the single-site links of an unpublished single-site diagnostic, 41 % of the
+  O2I serving links were LOS in 5G-LENA against 59 % in VektorRAN); 5G-LENA draws d2D-in per link, so the O2I loss of the three co-sited sectors also
   differs, VektorRAN per UE. Neither is modelled in VektorRAN.
 - **Median and mean.** VektorRAN is 1.3–1.9 dB above 5G-LENA at the median and 0.3–1.1 dB in the mean. Change (d)
   moved the 5G-LENA CDF down by 1.1–1.8 dB over its whole range (1.45 dB at the median), so the agreement at the median quoted by

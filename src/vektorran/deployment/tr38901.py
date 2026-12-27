@@ -138,11 +138,12 @@ class _HexParams(UeAttributeParams):
     channel_site: Literal["site", "sector"] = Field(
         "site",
         description=(
-            "Channel identity of a cell (Layout.cell_site): 'site' (TR 38.901: co-sited sectors share the LOS "
-            "state, shadowing, large-scale parameters and clusters) or 'sector' (opt-in: every sector is its own "
-            "channel site, so these are drawn independently per sector, as in simulators that draw them per gNB "
-            "node, e.g. ns-3 / 5G-LENA; for cross-simulator comparisons). Positions and the site lattice are "
-            "unchanged."
+            "Key of the channel draws of a cell (Layout.cell_channel_site): 'site' (TR 38.901: co-sited sectors "
+            "share the LOS state, shadowing / large-scale parameters, the pathloss h_E draw, the clusters and the "
+            "TDL delay spread) or 'sector' (opt-in, deviates from TR 38.901: every sector draws these "
+            "independently, as simulators that draw them per gNB node do, e.g. ns-3 / 5G-LENA; for "
+            "cross-simulator comparisons). The O2I depth d2D-in and the O2I σ_P stay per UE. Layout.cell_site, "
+            "positions and the site lattice are unchanged (cell_site stays the physical gNB)."
         ),
     )
 
@@ -196,8 +197,9 @@ class Hex38901(Component):
         n_c = cell_xy.shape[0]
         cell_az = np.tile(az, n_s)
         cell_site = np.repeat(np.arange(n_s, dtype=np.int32), n_sec)
-        if p.channel_site == "sector":  # opt-in: independent channel draws per sector / PT: sorteios por setor
-            cell_site = np.arange(n_s * n_sec, dtype=np.int32)
+        # opt-in: independent channel draws per sector (cell_site stays physical)
+        # PT: opcional: sorteios do canal independentes por setor (cell_site continua físico)
+        chan_site = np.arange(n_s * n_sec, dtype=np.int32) if p.channel_site == "sector" else None
         wrap = np.zeros((1, 2))
         if p.wrap_around and p.n_rings >= 1:
             wrap = _rotate(hex_wrap_offsets(p.n_rings, p.isd_m), rot)
@@ -219,6 +221,7 @@ class Hex38901(Component):
             cell_pos_m=np.column_stack([cell_xy, np.full(n_c, p.h_bs_m)]),
             cell_azimuth_deg=cell_az,
             cell_site=cell_site,
+            cell_channel_site=chan_site,
             ue_pos_m=np.column_stack([ue_xy, att.height_m]),
             ue_indoor=att.indoor,
             ue_cell_hint=hint,

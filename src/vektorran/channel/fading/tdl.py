@@ -319,7 +319,7 @@ class TdlFading(Component):
             return state.astype(np.int64)
         lay = self.layout
         n_c = int(cells.max()) + 1 if cells.size else 0
-        site = np.asarray(lay.cell_site)[cells] if lay is not None and len(lay.cell_site) >= n_c else cells
+        site = np.asarray(lay.channel_site())[cells] if lay is not None and len(lay.cell_site) >= n_c else cells
         z = hash_normal(self._hseed, _SALT_DS, np.asarray(site, dtype=np.int64) + 1, ues)
         lg = np.empty(state.shape)
         assert self.info is not None

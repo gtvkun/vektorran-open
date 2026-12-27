@@ -161,7 +161,7 @@ class _LogNormalBase(Component):
         if cell_site is not None:
             return np.asarray(cell_site)
         if self.layout is not None and len(self.layout.cell_site) == n_cells:
-            return np.asarray(self.layout.cell_site)
+            return np.asarray(self.layout.channel_site())
         return np.arange(n_cells)
 
     def sample(

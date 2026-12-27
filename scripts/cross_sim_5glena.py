@@ -10,11 +10,17 @@ downlink SINR. The SINR of a UE in a slot is the linear mean of the SINR over th
 blocks, in dB. ``compare`` reads a 5G-LENA per-UE CSV and the VektorRAN CSV and prints the percentiles of both
 CDFs, their differences and the two-sample Kolmogorov-Smirnov statistic (optionally a CDF plot).
 
+The large-scale defaults of ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3``) deliberately
+depart from TR 38.901 to reproduce the choices of the ns-3 propagation models (docs/cross_sim_5glena.md §2);
+``--o2i-loss 38901 --channel-site site --sf-sigma 38901`` gives the TR 38.901 settings. The VektorRAN engine
+defaults are unchanged.
+
 Usage::
 
-    python scripts/cross_sim_5glena.py run --drops 8 --slots 1050 --warmup 50 \\
-        --out validation/results/cross_sim_5glena/vektorran_densea.csv
-    python scripts/cross_sim_5glena.py run --association max_rsrp --out ..._maxrsrp.csv
+    python scripts/cross_sim_5glena.py run --beamforming cellscan --drops 8 --slots 1050 --warmup 50 \\
+        --out validation/results/cross_sim_5glena/vektorran_densea_cellscan.csv
+    python scripts/cross_sim_5glena.py run --association max_rsrp --o2i-loss 38901 --channel-site site \\
+        --sf-sigma 38901 --out ..._maxrsrp.csv
     python scripts/cross_sim_5glena.py compare --lena lena.csv --vr vektorran_densea.csv --plot cdf.png
     python scripts/cross_sim_5glena.py run --smoke --out /tmp/x.csv     # tiny run (tests)
 
@@ -28,7 +34,10 @@ com a SINR média de DL do UE. A SINR de um UE em um slot é a média linear da 
 transporte (a grandeza do trace ``DlDataSinr`` do 5G-LENA); o valor por UE é a média linear sobre seus blocos de
 transporte, em dB. ``compare`` lê um CSV por UE do 5G-LENA e o CSV do VektorRAN e imprime os percentis das duas
 CDFs, suas diferenças e a estatística de Kolmogorov-Smirnov de duas amostras (opcionalmente um gráfico das CDFs).
-Uso: ver os comandos acima.
+Os padrões de larga escala de ``run`` (``--o2i-loss tr36873 --channel-site sector --sf-sigma ns3``) se afastam de
+propósito da TR 38.901 para reproduzir as escolhas dos modelos de propagação do ns-3 (docs/cross_sim_5glena.pt.md
+§2); ``--o2i-loss 38901 --channel-site site --sf-sigma 38901`` dá as configurações da TR 38.901. Os padrões do motor
+do VektorRAN não mudam. Uso: ver os comandos acima.
 """
 
 from __future__ import annotations
@@ -83,8 +92,9 @@ def overrides(
     (20 dB + 0.5·d2D-in, d2D-in ~ U(0, 25 m), σ_SF = 7 dB for O2I links), which is what ns-3 applies below
     6 GHz whatever the low/high-loss split; ``38901``: Tab. 7.4.3-2 low/high-loss mixture
     (``o2i_high_loss_ratio`` 0.2).
-    ``channel_site``: ``sector`` (default: LOS state, shadowing, LSPs and clusters drawn independently per sector,
-    as ns-3 draws them per gNB node) or ``site`` (TR 38.901: shared by co-sited sectors).
+    ``channel_site``: ``sector`` (default: LOS state, shadowing, LSPs, pathloss h_E, clusters and TDL delay spread
+    drawn independently per sector, as ns-3 draws them per gNB node; the O2I depth stays per UE) or ``site``
+    (TR 38.901: shared by co-sited sectors).
     ``sf_sigma``: ``ns3`` (default: σ_SF = 7 dB on every link, what ns-3 uses for UMa below 6 GHz) or ``38901``
     (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; O2I links: 7 dB in both).
     ``beamforming``: ``analog_grid`` (beam management: 54 fixed beams, gains from the LOS direction of each link
@@ -101,9 +111,9 @@ def overrides(
     TR 38.901 (20 dB + 0,5·d2D-in, d2D-in ~ U(0, 25 m), σ_SF = 7 dB para enlaces O2I), que é o que o ns-3 aplica
     abaixo de 6 GHz qualquer que seja a divisão baixa/alta perda; ``38901``: mistura baixa/alta perda da
     Tab. 7.4.3-2 (``o2i_high_loss_ratio`` 0,2).
-    ``channel_site``: ``sector`` (padrão: estado LOS, sombreamento, LSPs e clusters sorteados de forma independente
-    por setor, como o ns-3 os sorteia por nó gNB) ou ``site`` (TR 38.901: compartilhados pelos setores
-    co-localizados).
+    ``channel_site``: ``sector`` (padrão: estado LOS, sombreamento, LSPs, h_E da perda de percurso, clusters e
+    espalhamento de atraso do TDL sorteados de forma independente por setor, como o ns-3 os sorteia por nó gNB; a
+    profundidade O2I continua por UE) ou ``site`` (TR 38.901: compartilhados pelos setores co-localizados).
     ``sf_sigma``: ``ns3`` (padrão: σ_SF = 7 dB em todo enlace, o que o ns-3 usa no UMa abaixo de 6 GHz) ou
     ``38901`` (Tab. 7.4.1-1: 4 dB LOS, 6 dB NLOS; enlaces O2I: 7 dB em ambos).
     ``beamforming``: ``analog_grid`` (gerenciamento de feixes: 54 feixes fixos, ganhos pela direção LOS de cada enlace

@@ -258,7 +258,7 @@ class NtnShadowing(Component):
         lay = self.layout
         if lay is not None and np.shape(lay.cell_pos_m)[0] == n_c:
             _, e, _ = layout_geometry(np.asarray(lay.cell_pos_m), up)
-            site = np.asarray(lay.cell_site if cell_site is None else cell_site, dtype=np.int64)
+            site = np.asarray(lay.channel_site() if cell_site is None else cell_site, dtype=np.int64)
         else:  # no layout: satellite overhead / PT: sem layout: satélite no zênite
             e = np.full((n_c, n_u), 90.0)
             site = np.arange(n_c, dtype=np.int64) if cell_site is None else np.asarray(cell_site, dtype=np.int64)

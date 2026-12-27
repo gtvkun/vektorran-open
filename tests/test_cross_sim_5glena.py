@@ -141,19 +141,55 @@ def test_ground_floor_outdoor_links_o2i_to_height():
     assert np.all(b.ue_d2d_in_m[~b.ue_indoor] == 0.0) and not b.ue_o2i_high_loss[~b.ue_indoor].any()
 
 
-def test_channel_site_sector_gives_each_sector_its_own_site():
-    """channel_site='sector' only renumbers Layout.cell_site (one per cell); positions and UEs are unchanged.
+def test_channel_site_sector_gives_each_sector_its_own_channel_key():
+    """channel_site='sector' only sets Layout.cell_channel_site (one per cell); cell_site stays physical.
 
-    PT-BR: channel_site='sector' apenas renumera Layout.cell_site (um por célula); posições e UEs não mudam.
+    PT-BR: channel_site='sector' apenas define Layout.cell_channel_site (um por célula); cell_site continua físico.
     """
     kw = {"n_rings": 1, "ue_per_cell": 5, "wrap_around": False}
     a = Hex38901(**kw).place(np.random.default_rng(3))
     b = Hex38901(**kw, channel_site="sector").place(np.random.default_rng(3))
     np.testing.assert_array_equal(a.cell_site, np.repeat(np.arange(7), 3))
-    np.testing.assert_array_equal(b.cell_site, np.arange(21))
+    np.testing.assert_array_equal(b.cell_site, a.cell_site)
+    assert a.cell_channel_site is None
+    np.testing.assert_array_equal(a.channel_site(), a.cell_site)
+    np.testing.assert_array_equal(b.channel_site(), np.arange(21))
     np.testing.assert_array_equal(a.cell_pos_m, b.cell_pos_m)
     np.testing.assert_array_equal(a.ue_pos_m, b.ue_pos_m)
     np.testing.assert_array_equal(a.site_pos_m, b.site_pos_m)
+
+
+def test_channel_site_engine_level():
+    """Engine: explicit 'site' is bit-exact with the default; 'sector' decorrelates co-sited cells 0 and 1 but
+    keeps cell_site, n_sites and the O-RAN per-gNB nodes physical.
+
+    PT-BR: Motor: 'site' explícito é idêntico bit a bit ao padrão; 'sector' descorrelaciona as células
+    co-localizadas 0 e 1, mas mantém físicos cell_site, n_sites e os nós O-RAN por gNB.
+    """
+    from vektorran.core.engine import Simulator
+    from vektorran.oran.e2node import E2Node
+
+    def sim(site=None):
+        params = {"ue_per_cell": 4}
+        if site is not None:
+            params["channel_site"] = site
+        return Simulator("3gpp_uma", seed=5, overrides={"results.record": False, "deployment": {"params": params}})
+
+    ref, exp, sec = sim(), sim("site"), sim("sector")
+    np.testing.assert_array_equal(ref.links.coupling_db, exp.links.coupling_db)
+    assert ref.cells.site[0] == ref.cells.site[1]  # cells 0 and 1 are co-sited / PT: co-localizadas
+    l_ref, l_sec = ref.links, sec.links
+    # shared draws: identical LOS and shadowing on co-sited cells; per sector: they differ
+    # PT: sorteios compartilhados: LOS e sombreamento idênticos em células co-localizadas; por setor: diferem
+    np.testing.assert_array_equal(l_ref.los[0], l_ref.los[1])
+    np.testing.assert_array_equal(l_ref.shadowing_db[0], l_ref.shadowing_db[1])
+    assert not np.array_equal(l_sec.shadowing_db[0], l_sec.shadowing_db[1]) or not np.array_equal(
+        l_sec.los[0], l_sec.los[1]
+    )
+    np.testing.assert_array_equal(sec.cells.site, ref.cells.site)
+    assert sec.info.n_sites == ref.info.n_sites
+    nodes = [E2Node(x, node_scope="per_gnb").describe().node_ids for x in (ref, sec)]
+    assert nodes[0] == nodes[1]
 
 
 def test_o2i_loss_tr36873_option():
@@ -175,7 +211,7 @@ def test_o2i_loss_tr36873_option():
     cells = sim.cells
     h_ut = np.asarray(lay.ue_pos_m)[:, 2]
     args = (np.asarray(links.d2d_m), np.asarray(links.d3d_m), cells.height_m, h_ut, sim.info.fc_ghz, links.los)
-    kw = {"ue_idx": np.arange(h_ut.size), "cell_site": cells.site}  # same random h_E keys / PT: mesmas chaves
+    kw = {"ue_idx": np.arange(h_ut.size), "cell_site": lay.channel_site()}  # same random h_E keys / PT: mesmas chaves
     pl_out = sim.pathloss.compute(*args, **kw)
     pl_in = sim.pathloss.compute(*args, indoor=ind, d2d_in_m=d_in, o2i_high_loss=lay.ue_o2i_high_loss, **kw)
     exp = np.broadcast_to(np.where(ind, 20.0 + 0.5 * d_in, 0.0), pl_out.shape)

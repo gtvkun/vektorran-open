@@ -117,7 +117,8 @@ class Layout:
     (mechanical β, positive down), ``site_pos_m`` [S,3], ``ue_in_car`` [U] bool, ``ue_floor``
     [U] int (1 = ground), ``ue_d2d_in_m`` [U], ``ue_o2i_high_loss`` [U] bool,
     ``wrap_offsets_m`` [W,2] (row 0 = (0,0); W>1 enables wrap-around geometry),
-    ``area_polygon_m`` [V,2], ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C].
+    ``area_polygon_m`` [V,2], ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C],
+    ``cell_channel_site`` [C] int (key of the channel draws, see :meth:`channel_site`; ``None`` = ``cell_site``).
 
     PT-BR: Saída de um componente ``deployment`` (``DeploymentResult`` em ``deployment.md``).
 
@@ -126,7 +127,8 @@ class Layout:
     modelado): ``cell_downtilt_deg`` [C] (β mecânico, positivo para baixo), ``site_pos_m`` [S,3], ``ue_in_car``
     [U] bool, ``ue_floor`` [U] int (1 = térreo), ``ue_d2d_in_m`` [U], ``ue_o2i_high_loss`` [U] bool,
     ``wrap_offsets_m`` [W,2] (linha 0 = (0,0); W>1 habilita a geometria com wrap-around), ``area_polygon_m`` [V,2],
-    ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C].
+    ``ue_cell_hint`` [U], ``cell_tx_power_dbm`` [C], ``cell_channel_site`` [C] int (chave dos sorteios do canal, ver
+    :meth:`channel_site`; ``None`` = ``cell_site``).
     """
 
     cell_pos_m: Array
@@ -144,6 +146,7 @@ class Layout:
     ue_o2i_high_loss: Array | None = None
     wrap_offsets_m: Array | None = None
     area_polygon_m: Array | None = None
+    cell_channel_site: Array | None = None
 
     @property
     def n_cells(self) -> int:
@@ -152,6 +155,17 @@ class Layout:
     @property
     def n_ues(self) -> int:
         return int(self.ue_pos_m.shape[0])
+
+    def channel_site(self) -> Array:
+        """[C] key of the channel draws (LOS state, pathloss O2I/h_E keys, shadowing / LSPs, fading clusters and
+        TDL delay spread): ``cell_channel_site`` if set, else the physical ``cell_site``. ``cell_site`` itself
+        always stays the physical site (gNB).
+
+        PT-BR: [C] chave dos sorteios do canal (estado LOS, chaves O2I/h_E da perda de percurso, sombreamento /
+        LSPs, clusters do desvanecimento e espalhamento de atraso do TDL): ``cell_channel_site`` se definido; senão,
+        o ``cell_site`` físico. O próprio ``cell_site`` continua sempre sendo o sítio físico (gNB).
+        """
+        return self.cell_site if self.cell_channel_site is None else self.cell_channel_site
 
     def cell_orientation_deg(self) -> Array:
         """[C,3] orientation (α, β, γ) of TR 38.901 §7.1.3 (γ = 0).

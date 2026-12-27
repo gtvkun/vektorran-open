@@ -10,9 +10,12 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Added
-- Deployment option `channel_site: site | sector` of the `tr38901` hexagonal deployment (default `site`, unchanged):
-  with `sector`, every sector is its own channel site, so LOS state, shadowing, large-scale parameters and clusters
-  are drawn independently for co-sited sectors, as ns-3 / 5G-LENA do.
+- Deployment option `channel_site: site | sector` of the `tr38901` hexagonal deployment (default `site`, unchanged,
+  bit-exact) and the optional `Layout.cell_channel_site` / `Layout.channel_site()` (key of the channel draws):
+  with `sector` (deviates from TR 38.901, for cross-simulator comparisons), the LOS state, shadowing / large-scale
+  parameters, the pathloss h_E draw, the fading clusters and the TDL delay spread are drawn independently for
+  co-sited sectors, as ns-3 / 5G-LENA do; the O2I depth d2D-in and σ_P stay per UE. `Layout.cell_site`,
+  `SystemInfo.n_sites` and the O-RAN per-gNB nodes stay physical.
 - `scripts/cross_sim_5glena.py`: options `--o2i-loss {tr36873,38901}`, `--channel-site {sector,site}` and
   `--sf-sigma {ns3,38901}` that reproduce the large-scale choices of the ns-3 propagation models (TR 38.901
   Tab. 7.4.3-3 O2I loss, channel state per sector, σ_SF = 7 dB on every UMa link below 6 GHz).

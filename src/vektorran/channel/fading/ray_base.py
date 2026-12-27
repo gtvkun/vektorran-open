@@ -260,7 +260,7 @@ class RayFadingBase(Component):
         h_bs = h_ut - d3d * np.cos(np.radians(th))
         if lay is not None and lay_ok:
             orient = np.asarray(lay.cell_orientation_deg(), dtype=float)
-            sites = np.asarray(lay.cell_site, dtype=np.int64)
+            sites = np.asarray(lay.channel_site(), dtype=np.int64)
             indoor = np.asarray(lay.ue_indoor, dtype=bool)
             fl = lay.ue_floor
             floor = np.zeros(n_u, dtype=np.int64) if fl is None else np.asarray(fl, dtype=np.int64)

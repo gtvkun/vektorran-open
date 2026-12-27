@@ -331,7 +331,7 @@ class CarrierAggregationPath:
             if "ue_idx" in sim._pl_kw:
                 pl_kw["ue_idx"] = cols
             if "cell_site" in sim._pl_kw:
-                pl_kw["cell_site"] = cells.site
+                pl_kw["cell_site"] = sim._chan_site
             pl = np.asarray(
                 sim.pathloss.compute(
                     L.d2d_m[:, cols],
