@@ -22,7 +22,7 @@ using zero-forcing beamforming", IEEE JSAC 24(3), 2006).
 
 1. O escalonador ``base`` (qualquer escalonador registrado) aloca o slot (SU).
 2. Por célula, todo UE primário (dados novos, rank 1, CSI válida) é a semente de um grupo nos seus RBs.
-   Candidatos = UEs elegíveis da célula ainda não escalonados, report de rank 1, CSI válida. SUS guloso: com a
+   Candidatos = UEs elegíveis da célula ainda não escalonados, relatório de rank 1, CSI válida. SUS guloso: com a
    base ortonormal Q dos feixes selecionados g (= vetor de codebook de rank 1 do PMI reportado, norma
    unitária), o candidato k é admissível se ``|g_kᴴ g_j| ≤ ε`` para todo j selecionado; ele é ordenado por
    ``m_k·‖(I − QQᴴ)g_k‖²`` com ``m_k`` o valor tipo PF da base Σ_b rate_rb / R̄ sobre os RBs do grupo; até
@@ -127,7 +127,7 @@ class SusMuMimo(Component):
         pmi = np.asarray(csi.pmi)
         pmi_wb = pmi[:, 0] if pmi.ndim == 2 else pmi
         # rank-1 beams of every UE (from its report; other ranks: same (i11, i12) beam)
-        # PT: feixes de rank 1 de todo UE (a partir do seu report; outros ranks: mesmo feixe (i11, i12))
+        # PT: feixes de rank 1 de todo UE (a partir do seu relatório; outros ranks: mesmo feixe (i11, i12))
         conv = self.cb.convert(np.maximum(pmi_wb, 0), np.clip(ri, 1, self.cb.max_rank), 1)
         g = self.cb.matrices(1)[conv][:, :, 0]  # [U,T] unit norm / PT: [U,T] norma unitária
         mask = alloc.ue_rb_mask(ctx.serving_cell)

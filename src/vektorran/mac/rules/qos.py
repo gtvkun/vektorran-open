@@ -20,7 +20,7 @@ Separação RT/NRT por ``ctx.qos.is_rt``. As médias sobre "os outros fluxos" (�
 tomadas por célula servidora sobre os UEs elegíveis aos quais a regra se aplica.
 
 ``delay_signal="queue"`` substitui W_u pelo tamanho da fila Q_u [bytes] e a_u por a_u/d̄_u (a forma baseada em
-fila de Sadiq et al.; uma fila full-buffer infinita é limitada a ``queue_cap_bytes``).
+fila de Sadiq et al.; uma fila infinita de buffer cheio é limitada a ``queue_cap_bytes``).
 """
 
 from __future__ import annotations

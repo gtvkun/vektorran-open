@@ -35,13 +35,13 @@ proibido). Por slot e célula a classe base faz:
    métrica (empates → menor índice de UE, regra ``per_rb``); RBs em que a estimativa do UE é 0 bits
    (``bits_per_rb``, p.ex. CQI 0) são pulados (``skip_zero_rate``) — caso contrário uma regra que ignora a
    taxa (round robin) pode continuar desperdiçando os slots de uma célula com um UE que não pode ser servido;
-3. **consciência de buffer** (``buffer_aware`` + ``trim``): um UE mantém só os seus melhores RBs (maior
+3. **consciência de buffer** (``buffer_aware`` + ``trim``): um UE mantém apenas os seus melhores RBs (maior
    ``bits_per_rb``) necessários para esvaziar o buffer; os RBs liberados vão para os UEs restantes em até
    ``max_passes`` passadas extras;
 4. **adaptação de enlace**: ``layers = min(csi.ri, max_layers)``; ``la.decide`` dá MCS, TBS e modcod sobre o
    conjunto final de RBs; um UE cujo TBS é 0 perde os seus RBs.
 
-Tudo é vetorizado sobre UEs, RBs e células (``numpy.minimum.reduceat`` agrupando por célula servidora); só as
+Tudo é vetorizado sobre UEs, RBs e células (``numpy.minimum.reduceat`` agrupando por célula servidora); apenas as
 (poucas) retransmissões são posicionadas num laço Python.
 
 As subclasses implementam ``metric`` e opcionalmente ``eligible``, ``post_allocate(ctx, alloc)`` e
@@ -118,7 +118,7 @@ def _trim(
     need. Returns ``(released_mask [C,B], satisfied [U])``.
 
     PT-BR: Libera, por UE com ``need`` finito, os RBs além daqueles (melhores primeiro) que cobrem a necessidade.
-    Devolve ``(released_mask [C,B], satisfied [U])``.
+    Retorna ``(released_mask [C,B], satisfied [U])``.
     """
     n_u = need.shape[0]
     c, b = np.nonzero(owner >= 0)
@@ -268,7 +268,7 @@ class MetricScheduler(Component):
         (e.g. ``mac.optim``) or multi-stage rules (e.g. FLS).
 
         PT-BR: Preenche as entradas livres de ``owner`` [C,B] (in place) com UEs de dados novos dentre ``elig`` [U].
-        Default: passadas por métrica de :meth:`_assign_new`. Sobrescreva para decisores sem métrica (p.ex.
+        Padrão: passadas por métrica de :meth:`_assign_new`. Sobrescreva para decisores sem métrica (p.ex.
         ``mac.optim``) ou regras de vários estágios (p.ex. FLS).
         """
         self._assign_new(ctx, owner, elig, retx_mask)
@@ -285,8 +285,8 @@ class MetricScheduler(Component):
         """Metric passes over the free RBs. ``metric`` [U,B] defaults to ``self.metric(ctx)``,
         ``need`` [U] (bits, ``inf`` = unlimited) to ``ctx.buffer_bits``.
 
-        PT-BR: Passadas por métrica sobre os RBs livres. ``metric`` [U,B] tem default ``self.metric(ctx)``, ``need`` [U]
-        (bits, ``inf`` = ilimitado) tem default ``ctx.buffer_bits``.
+        PT-BR: Passadas por métrica sobre os RBs livres. ``metric`` [U,B] tem como padrão ``self.metric(ctx)``, ``need``
+        [U] (bits, ``inf`` = ilimitado) tem como padrão ``ctx.buffer_bits``.
         """
         p = self.params
         n_c = ctx.info.n_cells
@@ -350,8 +350,8 @@ class MetricScheduler(Component):
         """Build a complete :class:`Allocation` (all new data) from ``rb_owner`` [C,B] — for
         external deciders such as RL agents.
 
-        PT-BR: Monta uma :class:`Allocation` completa (só dados novos) a partir de ``rb_owner`` [C,B] — para decisores
-        externos como agentes de RL.
+        PT-BR: Monta uma :class:`Allocation` completa (apenas dados novos) a partir de ``rb_owner`` [C,B] — para
+        decisores externos como agentes de RL.
         """
         alloc = Allocation.empty(ctx.info.n_cells, ctx.n_ues, ctx.info.n_rb)
         alloc.rb_owner = np.asarray(rb_owner, dtype=np.int32).copy()

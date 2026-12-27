@@ -24,8 +24,8 @@ Módulos:
 * :mod:`.external` — ``score`` e ``weighted`` (scores / pesos externos: hooks para DRL).
 
 Convenção de unidades dentro das regras: taxas e médias em **bits por slot** (``r = ctx.bits_per_rb``,
-``R̄ = ctx.avg_tput_bps · slot_duration_s``), como na spec; toda métrica só importa pela sua ordenação por RB,
-então a escolha de unidade nunca muda uma decisão nas regras de razão e só reescala as demais.
+``R̄ = ctx.avg_tput_bps · slot_duration_s``), como na especificação; toda métrica importa apenas pela sua ordenação por
+RB, então a escolha de unidade nunca muda uma decisão nas regras de razão e reescala apenas as demais.
 """
 
 from __future__ import annotations

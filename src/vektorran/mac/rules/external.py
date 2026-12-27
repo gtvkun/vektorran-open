@@ -56,7 +56,7 @@ from vektorran.mac.proportional_fair import ProportionalFair
 class ScoreScheduler(ProportionalFair):
     """PF modulated by external scores (or raw scores as the metric).
 
-    PT-BR: PF modulado por scores externos (ou scores brutos como métrica).
+    PT-BR: PF modulado por pontuações externas (ou pontuações brutas como métrica).
     """
 
     class Params(ProportionalFair.Params):
@@ -74,7 +74,7 @@ class ScoreScheduler(ProportionalFair):
     def set_scores(self, scores: np.ndarray | None) -> None:
         """Scores [U] or [U,B] for the next ``allocate`` (``ctx.extra`` has precedence).
 
-        PT-BR: Scores [U] ou [U,B] para o próximo ``allocate`` (``ctx.extra`` tem precedência).
+        PT-BR: Pontuações [U] ou [U,B] para o próximo ``allocate`` (``ctx.extra`` tem precedência).
         """
         self.scores = None if scores is None else np.asarray(scores, dtype=float)
 
@@ -106,7 +106,7 @@ class ScoreScheduler(ProportionalFair):
 
 
 #: Feature order of :class:`WeightedRuleScheduler` (all positive; see ``rl.md`` §4.2).
-# PT: Ordem das features de :class:`WeightedRuleScheduler` (todas positivas; ver ``rl.md`` §4.2).
+# PT: Ordem dos atributos de :class:`WeightedRuleScheduler` (todos positivos; ver ``rl.md`` §4.2).
 FEATURES: tuple[str, ...] = ("rate", "avg_tput", "hol", "buffer", "inv_pdb", "priority", "neg_log_per")
 
 

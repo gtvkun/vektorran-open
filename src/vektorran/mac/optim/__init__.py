@@ -9,7 +9,7 @@ PT-BR: Escalonadores baseados em otimização (extra ``[optim]``: ``pip install 
 limitantes superiores / referências ótimas para escalonadores heurísticos e DRL
 (``docs/specs/schedulers.md`` §7).
 
-O CVXPY (e o solver) é importado **só dentro** das funções que resolvem um problema, então o resto do
+O CVXPY (e o solver) é importado **apenas dentro** das funções que resolvem um problema, então o resto do
 VektorRAN nunca precisa dele. :func:`require_cvxpy` levanta :class:`MissingExtraError` com uma dica de
 instalação quando ele não está presente.
 """
@@ -35,7 +35,7 @@ def has_cvxpy() -> bool:
 def require_cvxpy() -> Any:
     """Import and return the ``cvxpy`` module or raise :class:`MissingExtraError("optim")`.
 
-    PT-BR: Importa e devolve o módulo ``cvxpy`` ou levanta :class:`MissingExtraError("optim")`.
+    PT-BR: Importa e retorna o módulo ``cvxpy`` ou levanta :class:`MissingExtraError("optim")`.
     """
     try:
         return importlib.import_module("cvxpy")
