@@ -2,7 +2,7 @@
 
 O VektorRAN inclui um servidor [Model Context Protocol](https://modelcontextprotocol.io) para
 que um cliente LLM (Claude Desktop, Claude Code, assistentes de IDE, ...) possa navegar pelo
-catálogo, escrever e validar cenários, rodar estudos com várias sementes e testar componentes
+catálogo, escrever e validar cenários, executar estudos com várias sementes e testar componentes
 novos. O servidor **nunca chama um LLM por conta própria**: o cliente escreve o YAML/código, e o
 servidor o valida e executa dentro de limites.
 
@@ -15,9 +15,9 @@ vektor mcp config --workspace ~/vektor-ws   # imprime um trecho de configuraçã
 
 Funciona com o SDK oficial em Python 1.x (`FastMCP`) e 2.x (`MCPServer`).
 
-## Conectando
+## Conexão
 
-**Claude Code** — coloque um `.mcp.json` na raiz do seu projeto (ou rode
+**Claude Code** — coloque um `.mcp.json` na raiz do seu projeto (ou execute
 `claude mcp add vektorran -- vektor mcp serve`):
 
 ```json
@@ -51,7 +51,7 @@ do aplicativo, use o interpretador explicitamente:
 | `compare` | escalonadores / variantes nas mesmas sementes (CRN), diferença pareada em relação à primeira |
 | `sweep` | grade cartesiana sobre caminhos com pontos, recusada acima de `max_runs_per_call` |
 | `scaffold_component` / `write_component` / `test_component` | componente novo no workspace, verificação estática, testes de contrato em subprocesso isolado |
-| `get_limits` | limites e computação consumida |
+| `get_limits` | limites e recursos de computação consumidos |
 
 Recursos: `vektorran://catalog`, `vektorran://scenario/{name}`, `vektorran://run/{run_id}/summary`,
 `vektorran://docs/{interfaces|architecture|...}`, `vektorran://specs/{name}`.
@@ -60,7 +60,7 @@ Prompts: `compare-schedulers`, `explain-result`.
 ## Salvaguardas
 
 * **Só o workspace**: arquivos só são gravados dentro do workspace (`--workspace`, padrão
-  `~/.vektorran/workspace`, ou `$VEKTORRAN_WORKSPACE`); os nomes devem casar com
+  `~/.vektorran/workspace`, ou `$VEKTORRAN_WORKSPACE`); os nomes devem corresponder ao padrão
   `[a-z0-9_-]{1,64}`; cenários são referenciados pelo *nome* no catálogo/workspace, nunca por
   caminho; `plugins:` só pode citar componentes do workspace.
 * **Orçamento** (`Limits`): slots por execução (10⁶), UEs (2000) e células (200) por cenário,
@@ -92,7 +92,7 @@ e todo arquivo do workspace como hostil:
    constantes de string são verificadas como código (o pydantic avalia anotações em string). Uma
    lista permitida de uma linguagem dinâmica **não tem como ser completa**, então esta camada só
    bloqueia as rotas de fuga que conhecemos.
-2. **Sandbox em subprocesso (a fronteira).** Código do workspace só é importado num processo
+2. **Sandbox em subprocesso (a fronteira).** Código do workspace só é importado em um processo
    `python -I` separado — no `test_component`, no `validate_scenario`/`create_scenario` e no dry
    run, no planejamento de um estudo e em toda execução de simulação que usa um plugin do
    workspace. O filho recebe um ambiente mínimo (sem chaves de API, tokens nem diretório home;
@@ -108,12 +108,12 @@ e todo arquivo do workspace como hostil:
 
 **Laços de projeto com LLM.** `vektor llm evolve-scheduler` / `design-reward` ([spec](specs/llm_design.md))
 geram código sem cliente MCP; os candidatos passam pela mesma verificação estática e pelo mesmo sandbox em
-subprocesso, e nunca são importados pelo processo que roda o laço.
+subprocesso, e nunca são importados pelo processo que executa o laço.
 
-**Risco residual.** O filho roda como o mesmo usuário do SO que o servidor. Um audit hook não é
-um sandbox de kernel: um bug numa extensão C (numpy, scipy) pode contorná-lo, e o código dentro
+**Risco residual.** O processo filho é executado com o mesmo usuário do SO que o servidor. Um audit hook não é
+um sandbox de kernel: um bug em uma extensão C (numpy, scipy) pode contorná-lo, e o código dentro
 do sandbox ainda pode ler a instalação do Python e o workspace e gastar o seu orçamento de
-CPU/tempo. Se o cliente puder não ser confiável, rode `vektor mcp serve` num contêiner ou VM, ou
+CPU/tempo. Se o cliente puder não ser confiável, execute `vektor mcp serve` em um contêiner ou VM, ou
 como um usuário sem privilégios e sem acesso aos seus arquivos, e mantenha o workspace sem
 segredos.
 
@@ -130,7 +130,7 @@ importa *antes* da validação conforme `allow_plugins`:
 | `False` | nada (entrada não confiável; o servidor MCP sempre usa isto) |
 
 Entradas que vêm só de um dict, e arquivos fora da pasta do cenário (`../x.py`, caminhos absolutos
-em outro lugar), são ignoradas; se a validação então falhar, `PluginNotLoadedError` diz quais
+em outro lugar), são ignoradas; se, nesse caso, a validação falhar, `PluginNotLoadedError` diz quais
 plugins foram ignorados e como habilitá-los. Um arquivo de cenário ao lado de arquivos `.py` é
-código, como um script: não rode pastas de cenário de terceiros sem lê-las, ou carregue-as com
+código, como um script: não execute pastas de cenário de terceiros sem lê-las, ou carregue-as com
 `allow_plugins=False`.

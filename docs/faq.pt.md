@@ -3,27 +3,27 @@
 ## Geral
 
 **Para que serve o VektorRAN?**
-Simulação de nível de sistema de redes 5G/6G multicelulares no enlace direto (downlink). O foco
+Simulação em nível de sistema de redes 5G/6G multicelulares no enlace de descida (DL, downlink). O foco
 é o gerenciamento de recursos de rádio, em especial escalonadores (clássicos, com QoS, por
-otimização e por RL profundo), junto com os modelos de canal, abstração de PHY, tráfego e
-mobilidade de que eles precisam. Não é um simulador de nível de enlace: não há forma de onda,
-codificação ou detecção por símbolo. A PHY é abstraída por SINR efetiva e curvas de BLER.
+otimização e por aprendizado por reforço profundo), junto com os modelos de canal, abstração de PHY, tráfego e
+mobilidade de que eles precisam. Não é um simulador em nível de enlace: não modela forma de onda,
+codificação nem detecção símbolo a símbolo. A PHY é abstraída por SINR efetiva e curvas de BLER.
 
 **Preciso de MATLAB ou de um servidor de licenças?**
 Não. É Python puro. O núcleo precisa só de NumPy, SciPy, pydantic, PyYAML, Typer e xarray.
 Pacotes pesados (torch, Panel, CVXPY/HiGHS, Sionna, MCP) são extras opcionais.
 
 **É rápido o suficiente?**
-Uma rede TR 38.901 UMa com 57 células e 570 UEs, desvanecimento TDL, CQI/OLLA/HARQ e PF roda a
-cerca de 16 slots/s em um núcleo de notebook. Cenários pequenos de RL rodam a 70–500 slots/s.
-Veja os [benchmarks](benchmarks.md) e as [dicas de desempenho](howto/performance.md).
+Uma rede TR 38.901 UMa com 57 células e 570 UEs, desvanecimento TDL, CQI/OLLA/HARQ e PF é
+simulada a cerca de 16 slots/s em um núcleo de notebook. Cenários pequenos de RL atingem 70–500 slots/s.
+Veja as [medições de desempenho](benchmarks.md) e as [dicas de desempenho](howto/performance.md).
 
-**Uplink? Sidelink? NTN?**
-Ainda não. A versão 0.1 simula apenas o enlace direto. Contribuições são bem-vindas. O projeto
-de componentes/interfaces ([Interfaces](INTERFACES.md)) é o ponto de partida.
+**Enlace de subida (UL)? Sidelink? NTN?**
+Ainda não. A versão 0.1 simula apenas o enlace de descida. Contribuições são bem-vindas. O desenho
+de componentes e interfaces ([Interfaces](INTERFACES.md)) é o ponto de partida.
 
 **Quais versões do Python?**
-3.10 em diante. A CI roda no Linux e no Windows.
+3.10 em diante. A integração contínua (CI) é executada no Linux e no Windows.
 
 ## Uso
 
@@ -33,9 +33,9 @@ semente mestra. Veja [reprodutibilidade](howto/reproducibility.md). Isso é prop
 comparações pareadas.
 
 **De quantos slots e sementes eu preciso?**
-Rode pelo menos algumas vezes `mac.tc_slots` (a janela de média do PF) para que as médias se
-estabilizem. Use 5 ou mais sementes (sorteios) para estatísticas do percentil de 5 %.
-`vektor compare --seeds N` reporta intervalos de confiança de 95 %.
+Simule por pelo menos algumas vezes `mac.tc_slots` (a janela de média do PF), para que as médias
+se estabilizem. Use 5 ou mais sementes (realizações) para estatísticas do percentil de 5 %.
+`vektor compare --seeds N` informa intervalos de confiança de 95 %.
 
 **Como mudo um parâmetro sem escrever um YAML?**
 Use `--set caminho=valor` na CLI ou `overrides={"caminho": valor}` no Python. Exemplo:
@@ -43,8 +43,8 @@ Use `--set caminho=valor` na CLI ou `overrides={"caminho": valor}` no Python. Ex
 
 **O resumo mostra `nan`.**
 Uma métrica não teve amostras. Por exemplo, `mean_time_of_stay_s` é `nan` quando não houve
-handover, e os percentis de atraso são `nan` quando nenhum pacote foi entregue. Rode por mais
-tempo ou carregue mais a rede.
+handover, e os percentis de atraso são `nan` quando nenhum pacote foi entregue. Simule por mais
+tempo ou aumente a carga da rede.
 
 **Posso conectar minha própria política treinada?**
 Sim. Use os escalonadores `score` / `weighted` com `sim.step(action=...)`, ou monte uma
@@ -69,7 +69,7 @@ Cada ficha de componente lista suas referências com seção, equação e tabela
 O canal de larga escala (TR 38.901 §7.8.1) passa na comparação com a referência de 21 empresas
 do 3GPP R1-165974 nas 9 campanhas. Veja o [Tutorial 7](tutorials/07-calibration.md) e a
 [referência de calibração](calibration_reference.md). A calibração completa do canal (§7.8.2) e
-uma calibração de nível de sistema estão pendentes. Até lá, trate números absolutos de vazão
+uma calibração em nível de sistema estão pendentes. Até lá, trate números absolutos de vazão
 como indicativos. Comparações entre escalonadores no mesmo cenário são o uso pretendido.
 
 **O que significa o `status` do componente?**
@@ -85,7 +85,7 @@ conferidos contra fontes primárias públicas: 58 confirmados, 23 corrigidos, 2 
 tabela completa, com documento, versão, seção e as mudanças de código que implica, está em
 [Conferência com as normas](standards_check.md).
 
-Os itens fechados por último, e como:
+Os últimos itens resolvidos e o resultado de cada um:
 
 | especificação | item | resultado | evidência |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Ainda em aberto: o documento O-RAN para a temporização dos laços RT / near-RT
 rl). Os documentos do O-RAN WG1 exigem aceitar uma licença para baixar, e o projeto não os
 baixou; os valores em uso vêm de fontes secundárias.
 
-Ajuda é muito bem-vinda aqui. Se você tem acesso aos documentos citados, abra uma issue com o
+Contribuições são muito bem-vindas neste ponto. Se você tem acesso aos documentos citados, abra uma issue com o
 modelo "Standards conformance". Informe o documento, a versão, a seção e o valor correto.
 
 ## Projeto

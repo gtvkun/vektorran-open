@@ -11,10 +11,10 @@
 </p>
 
 !!! warning "Em construção"
-    O VektorRAN ainda está em desenvolvimento (pré-alfa). APIs, padrões, resultados e
+    O VektorRAN ainda está em desenvolvimento (pré-alfa). APIs, valores padrão, resultados e
     documentação mudam com frequência, e vários modelos ainda estão sendo validados.
 
-O VektorRAN é um **simulador de nível de sistema para redes de acesso por rádio 5G/6G**, de
+O VektorRAN é um **simulador em nível de sistema para redes de acesso por rádio 5G/6G**, de
 código aberto (Apache-2.0) e escrito em Python. Foi feito para pesquisa em gerenciamento de
 recursos de rádio, em especial **escalonamento** com métodos clássicos, com QoS, por otimização
 e por aprendizado por reforço profundo.
@@ -25,14 +25,14 @@ e por aprendizado por reforço profundo.
   contrato*. Componentes novos são derivados por herança (`vektor new ... --from ...`).
 * **Cenários tipados e herdáveis.** Cenários são YAML validados pelo pydantic, e `extends:`
   permite que um cenário herde de outro.
-* **Motor passo a passo.** Tem `reset` / `step` / `run`, e `begin_slot` / `end_slot` para
+* **Motor passo a passo.** Oferece `reset` / `step` / `run`, e `begin_slot` / `end_slot` para
   agentes de RL.
-* **Reprodutível.** Há um fluxo aleatório por finalidade, então escalonadores diferentes veem
-  os mesmos números aleatórios. Cada resultado guarda sua proveniência completa.
+* **Reprodutível.** Cada finalidade tem seu próprio fluxo de números aleatórios; assim,
+  escalonadores diferentes recebem os mesmos números aleatórios. Cada resultado guarda sua proveniência completa.
 
 !!! warning "Pré-alfa"
     As APIs ainda podem mudar. O canal de larga escala passa na calibração TR 38.901 §7.8.1
-    ([referência de calibração](calibration_reference.md)). A calibração completa de nível de
+    ([referência de calibração](calibration_reference.md)). A calibração completa em nível de
     sistema está pendente. Os extras de RL, GUI e MCP estão em desenvolvimento ativo.
 
 ## Instalação
@@ -56,8 +56,8 @@ A versão de desenvolvimento se instala a partir do GitHub:
 | `mcp` | mcp | `vektor mcp serve` (clientes LLM) |
 | `optim` | cvxpy, highspy | escalonador de referência `optim_milp_slot` |
 | `io` | pandas, pyarrow, h5netcdf | saída Parquet / NetCDF |
-| `bler` | sionna | curvas de BLER de nível de enlace (pesado: TensorFlow) |
-| `all` | todas as extras acima, exceto `bler` | |
+| `bler` | sionna | curvas de BLER em nível de enlace (pesado: TensorFlow) |
+| `all` | todos os extras acima, exceto `bler` | |
 
 Para desenvolver o próprio VektorRAN, veja o
 [guia de contribuição](https://github.com/gtvkun/vektorran-open/blob/main/CONTRIBUTING.pt-BR.md).
@@ -67,7 +67,7 @@ O que mudou em cada versão está nas [notas de versão](release-notes.md).
 
 | Quero... | Vá para |
 |---|---|
-| instalar e rodar um primeiro cenário | [Primeiros passos](getting-started.md) |
+| instalar e executar um primeiro cenário | [Primeiros passos](getting-started.md) |
 | comparar escalonadores em um cenário 3GPP | [Tutorial 1](tutorials/01-compare-schedulers.md) |
 | montar meu próprio cenário | [Tutorial 2](tutorials/02-extend-scenario.md) |
 | escrever um escalonador novo | [Tutorial 3](tutorials/03-new-scheduler.md), [Guia: adicionar um componente](howto/add-component.md) |
@@ -76,9 +76,9 @@ O que mudou em cada versão está nas [notas de versão](release-notes.md).
 | treinar um escalonador DRL | [Tutorial 8](tutorials/08-rl.md) |
 | distribuir componentes no meu próprio pacote | [Guia: plugins](howto/plugins.md) |
 | analisar resultados | [Guia: análise com xarray](howto/analyze-results.md) |
-| saber o que está implementado e qual a velocidade | [Catálogo](catalog/index.md), [Benchmarks](benchmarks.md), [FAQ](faq.md) |
+| saber o que está implementado e qual a velocidade | [Catálogo](catalog/index.md), [Desempenho (benchmarks)](benchmarks.md), [FAQ](faq.md) |
 
-O projeto é descrito em [Arquitetura](ARCHITECTURE.md) e [Interfaces](INTERFACES.md). A seção
+A concepção do projeto é descrita em [Arquitetura](ARCHITECTURE.md) e [Interfaces](INTERFACES.md). A seção
 [Especificações](specs/antenna.md) traz as notas de implementação norma por norma. Todo o site
 está disponível em inglês e em português do Brasil (seletor de idioma no cabeçalho); o
 [glossário](glossary.md) lista os termos usados nos dois idiomas.

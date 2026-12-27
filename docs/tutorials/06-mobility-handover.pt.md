@@ -1,6 +1,6 @@
 # Tutorial 6 — Mobilidade e handover
 
-**Objetivo:** rodar mobilidade em modo conectado com handover por evento A3 e varrer o
+**Objetivo:** simular a mobilidade em modo conectado com transferência (handover) por evento A3 e varrer o
 time-to-trigger (TTT). O estudo mostra o compromisso clássico entre handovers pingue-pongue e
 falhas de enlace de rádio.
 
@@ -12,7 +12,7 @@ O [`3gpp_uma_mobility`](../catalog/scenario__3gpp_uma_mobility.md) estende o `3g
 
 * **mobility/linear**: linhas retas com wrap-around na borda do cluster, em três grupos de
   velocidade iguais de 30 / 60 / 120 km/h (o UE *u* está no grupo *u* mod 3);
-* **LOS espacialmente consistente** (TR 38.901 §7.6.3.3), para que o estado de LOS não troque a
+* **LOS espacialmente consistente** (TR 38.901 §7.6.3.3), para que o estado de LOS não mude a
   cada atualização de larga escala enquanto os UEs se movem. Os parâmetros de larga escala são
   renovados quando um UE se deslocou `simulation.ls_update_distance_m`;
 * **association/max_rsrp** e **handover/a3** (TS 38.331): filtro L3 (`filter_k` = 4),
@@ -54,10 +54,10 @@ as primeiras falhas de enlace de rádio, porque UEs rápidos fazem handover tard
 taxas de handover crescem com a velocidade.
 
 !!! warning "Estatística"
-    2 s com 105 UEs dão só cerca de 30 handovers no total. Basta para um tutorial, mas não para
-    um artigo. Para estudos de MRO use `--slots 20000` ou mais, várias sementes
-    (`vektor sweep --seeds`) e o leiaute completo de 19 sítios. A mobilidade roda a cerca de 16
-    slots/s no leiaute de 57 células ([benchmarks](../benchmarks.md)).
+    2 s com 105 UEs dão só cerca de 30 handovers no total. É suficiente para um tutorial, mas não para
+    um artigo. Para estudos de MRO, use `--slots 20000` ou mais, várias sementes
+    (`vektor sweep --seeds`) e o leiaute completo de 19 sítios. O cenário de mobilidade é simulado a cerca
+    de 16 slots/s no leiaute de 57 células ([medições de desempenho](../benchmarks.md)).
 
 ## 3. Suas próprias trajetórias
 

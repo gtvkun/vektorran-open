@@ -5,7 +5,7 @@
 ## Sementes
 
 Uma execução é totalmente determinada por **(configuração resolvida, semente mestra, versão
-do VektorRAN, numérica da plataforma)**. A semente mestra é `simulation.seed` no YAML. Você pode
+do VektorRAN, comportamento numérico da plataforma)**. A semente mestra é `simulation.seed` no YAML. Você pode
 sobrescrevê-la com `Simulator(cfg, seed=...)`, `vektor run --seed` ou `sim.reset(seed)`.
 
 ```python
@@ -33,10 +33,10 @@ As consequências:
   desempates aleatórios ou serve UEs diferentes, a implantação, o sombreamento, o
   desvanecimento e as chegadas de tráfego continuam exatamente iguais.
 * Assim, duas execuções que diferem só no escalonador (ou em qualquer componente que não mude
-  as realizações) veem **o mesmo sorteio, o mesmo canal e o mesmo tráfego**. A diferença entre
+  as realizações) veem **a mesma realização, o mesmo canal e o mesmo tráfego**. A diferença entre
   elas é uma comparação *pareada*. A sua variância é muito menor que a diferença entre duas
   execuções independentes. `vektor compare` e `vektor sweep` usam as mesmas sementes para todas
-  as variantes e reportam intervalos de confiança pareados.
+  as variantes e informam intervalos de confiança pareados.
 
 ```python
 rr = Simulator("minimal_dense", seed=7, overrides={"mac.scheduler": "round_robin"})
@@ -57,8 +57,8 @@ Para seus próprios componentes: sorteie somente do argumento `rng` que você re
 
 ## Sementes para estatística
 
-Uma semente é um sorteio. Para resultados, use várias sementes. As mesmas sementes são usadas
-em todas as variantes:
+Uma semente corresponde a uma realização. Para obter resultados, use várias sementes; as mesmas
+sementes são usadas em todas as variantes:
 
 ```bash
 vektor run 3gpp_uma --seeds 5 --workers 5 --slots 500
@@ -93,7 +93,7 @@ publicáveis, faça o commit antes, ou arquive o diff junto com os resultados.
 
 ## Lista de verificação para um artigo
 
-* Fixe e informe as sementes. Use ≥ 5 sorteios para CDFs no percentil de 5 %.
+* Fixe e informe as sementes. Use ≥ 5 realizações para CDFs no percentil de 5 %.
 * Informe a versão e o commit do VektorRAN (`provenance.json`).
 * Publique os arquivos YAML dos cenários. Graças ao `extends`, eles são curtos.
 * Informe o aquecimento: a média do PF precisa de algumas vezes `mac.tc_slots` slots.

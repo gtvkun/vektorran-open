@@ -1,16 +1,16 @@
 # 12. Predição de CSI: AR, Kalman e preditores aprendidos
 
-No `3gpp_uma` o gNB usa reports de CSI com 4–8,5 ms de idade (período de 10 slots, atraso n_CSI_ref = 4 ms). A partir
-de cerca de 30 km/h o report já não descreve o desvanecimento no instante de uso e, sem OLLA, a BLER da primeira
-transmissão sobe muito acima do alvo de 10 %. Este tutorial encaixa um **preditor de CSI** entre o report e o seu uso.
-Ele cobre quatro passos: gerar um dataset, treinar um GRU / Transformer, medir o erro de predição contra o horizonte e
+No `3gpp_uma` o gNB usa relatórios de CSI com 4–8,5 ms de idade (período de 10 slots, atraso n_CSI_ref = 4 ms). A partir
+de cerca de 30 km/h o relatório já não descreve o desvanecimento no instante de uso e, sem OLLA, a BLER da primeira
+transmissão sobe muito acima do alvo de 10 %. Este tutorial encaixa um **preditor de CSI** entre o relatório e o seu uso.
+Ele cobre quatro passos: gerar um conjunto de dados, treinar um GRU / Transformer, medir o erro de predição contra o horizonte e
 medir o efeito em nível de sistema sobre BLER e vazão, com OLLA ligado e desligado. Fundamentos e equações estão na
 [spec](../specs/csi_prediction.md).
 
-Script: `examples/12_csi_prediction.py` (`--quick` roda em ~2 min). Os números abaixo vêm do estudo completo
+Script: `examples/12_csi_prediction.py` (`--quick` leva ~2 min). Os números abaixo vêm do estudo completo
 (21 setores, 84 UEs, 2000 slots, 2 processos, cerca de 40 min no total).
 
-## 1. Ligar a predição num cenário
+## 1. Ligar a predição em um cenário
 
 O preditor é um componente do novo kind `csi_predictor`. Ele é usado pelo modelo de CSI `csi/predictive`, que envolve
 o modelo de CSI do cenário:
@@ -26,23 +26,23 @@ phy:
 ```
 
 O cenário de catálogo `3gpp_uma_mobility_pred` faz exatamente isso sobre o `3gpp_uma_mobility`. Com
-`predictor: none` (o default) a execução é idêntica bit a bit ao modelo de CSI puro.
+`predictor: none` (o padrão) a execução é idêntica bit a bit ao modelo de CSI puro.
 
 ```bash
 vektor run 3gpp_uma_mobility_pred --slots 2000
 vektor run 3gpp_uma_mobility_pred --set phy.csi.params.predictor.name=kalman
 ```
 
-## 2. Dataset de CSI envelhecida / fresca
+## 2. Conjunto de dados de CSI envelhecida / recente
 
 ```bash
 vektor csi dataset --scenario 3gpp_uma --speeds 3,30,60,120 --seeds 1,2 --slots 2000 --workers 2 \
     --set deployment.params.n_rings=1 --set deployment.params.ue_per_cell=4 --out csi_dataset
 ```
 
-Cada execução (velocidade, semente) grava um `.npz` com os reports como entregues ao gNB e, para cada slot, o report
-*fresco* que o UE enviaria se medisse naquele slot. A velocidade define o Doppler do desvanecimento TDL (só o
-envelhecimento do desvanecimento rápido). Arquivos existentes são pulados, então basta rodar de novo um comando
+Cada execução (velocidade, semente) grava um `.npz` com os relatórios como entregues ao gNB e, para cada slot, o relatório
+*recente* que o UE enviaria se medisse naquele slot. A velocidade define o Doppler do desvanecimento TDL (só o
+envelhecimento do desvanecimento rápido). Arquivos existentes são pulados, então basta executar de novo um comando
 interrompido.
 
 ## 3. Treinar um preditor aprendido (opcional, precisa de `pip install 'vektorran[ml]'`)
@@ -53,9 +53,9 @@ vektor csi train csi_dataset --model transformer --epochs 30 --threads 2 --out m
 vektor csi train csi_dataset --model ar --column cqi_wb --out models/ar                   # ajuste AR agregado
 ```
 
-A semente 1 é usada no treino e a semente 2 na validação. O GRU chegou a um MSE de validação 2,5 dB abaixo do último
+A semente 1 é usada no treinamento e a semente 2 na validação. O GRU chegou a um MSE de validação 2,5 dB abaixo do último
 valor (Transformer: 2,4 dB), na média de todos os horizontes 0–28 slots e velocidades. Saídas: `.onnx` (ONNX Runtime),
-metadados `.json` e, para o GRU, um `.npz` que roda em NumPy puro. O GRU treinado aqui é distribuído com o pacote,
+metadados `.json` e, para o GRU, um `.npz` que é executado em NumPy puro. O GRU treinado aqui é distribuído com o pacote,
 então `predictor: {name: nn}` funciona sem PyTorch.
 
 ## 4. Erro de predição contra horizonte e velocidade
@@ -67,9 +67,9 @@ vektor csi evaluate --dataset csi_test -p none -p linear -p ar -p wiener -p kalm
     -p gru=models/gru.npz -p transformer=models/tfm.onnx --horizons 0:24
 ```
 
-O conjunto de teste é um dataset separado com a semente 3 (realizações de desvanecimento não vistas no treino). A
-tabela mostra o CQI wideband: NMSE = Σ(x̂−x)²/Σ(x−x̄_u)², onde 1 = tão bom quanto o CQI médio do UE e ≈ 2 = uma amostra
-antiga descorrelacionada. "acerto" é P(CQI previsto = CQI fresco) e "super" é P(CQI previsto > CQI fresco). O
+O conjunto de teste é um conjunto de dados separado com a semente 3 (realizações de desvanecimento não vistas no treinamento). A
+tabela mostra o CQI de banda larga (wideband): NMSE = Σ(x̂−x)²/Σ(x−x̄_u)², em que 1 = tão bom quanto o CQI médio do UE e ≈ 2 = uma amostra
+antiga descorrelacionada. "acerto" é P(CQI previsto = CQI recente) e "super" é P(CQI previsto > CQI recente). O
 horizonte é de 12 slots (6 ms), uma idade típica no uso.
 
 | v [km/h] | none NMSE / acerto / super | linear | AR(4) LS | Wiener | Kalman | GRU | Transformer |
@@ -79,9 +79,9 @@ horizonte é de 12 slots (6 ms), uma idade típica no uso.
 | 60 | 1,88 / 27 % / 37 % | 7,0 | 1,10 | 1,08 | **1,04** | 1,05 | 1,05 |
 | 120 | 2,02 / 26 % / 38 % | 7,3 | 1,11 | 1,09 | **1,06** | 1,08 | 1,08 |
 
-Como ler:
+Interpretação:
 
-- A **3 km/h** o report ainda é informativo (NMSE 0,27). O AR ganha um pouco (0,23), e o filtro de Kalman (AR(1)) e o
+- A **3 km/h** o relatório ainda é informativo (NMSE 0,27). O AR ganha um pouco (0,23), e o filtro de Kalman (AR(1)) e o
   Transformer perdem um pouco.
 - A partir de **30 km/h** o CQI medido 4–8,5 ms antes é descorrelacionado do desvanecimento no instante de uso
   (NMSE ≈ 2). Todo preditor razoável fica em NMSE ≈ 1,0–1,1. Isso é **encolhimento para a média do UE**: nenhum
@@ -90,7 +90,7 @@ Como ler:
   superestimação quase não muda (36–38 %), porque a previsão é arredondada de volta para um CQI inteiro.
 - A **extrapolação linear** amplifica o ruído e não deve ser usada.
 
-Para coeficientes de canal (`vektor csi evaluate --jakes`: processo Rayleigh de Clarke/Jakes, reports a cada 5 slots,
+Para coeficientes de canal (`vektor csi evaluate --jakes`: processo Rayleigh de Clarke/Jakes, relatórios a cada 5 slots,
 SNR de 20 dB) a predição consegue seguir a fase do desvanecimento enquanto o horizonte é curto em relação ao tempo de
 coerência:
 
@@ -102,7 +102,7 @@ coerência:
 | 60 | 5 slots | +4,1 dB | +0,2 dB | 0,0 dB | 0,0 dB |
 | 120 | 5 slots | +2,2 dB | +0,4 dB | +0,2 dB | 0,0 dB |
 
-A 60–120 km/h, um report a cada 2,5 ms amostra o desvanecimento abaixo da sua taxa de Nyquist (2·f_D = 390–780 Hz), e
+A 60–120 km/h, um relatório a cada 2,5 ms amostra o desvanecimento abaixo da sua taxa de Nyquist (2·f_D = 390–780 Hz), e
 nada supera 0 dB (prever zero). Ali são necessários pilotos mais densos, não um preditor melhor.
 
 ## 5. Efeito em nível de sistema: BLER e vazão
@@ -113,7 +113,7 @@ vektor csi evaluate --system --scenario 3gpp_uma --speeds 3,30,60,120 --seeds 3 
     --set deployment.params.n_rings=1 --set deployment.params.ue_per_cell=4 --out csi_eval
 ```
 
-A grade cobre 84 UEs, full buffer, PF, reports de CQI, MIESM, HARQ NR (IR) e alvo de BLER de 10 %, com a semente 3 e
+A grade cobre 84 UEs, buffer cheio, PF, relatórios de CQI, MIESM, HARQ NR (IR) e alvo de BLER de 10 %, com a semente 3 e
 uma execução por célula da tabela. A tabela dá a BLER da primeira transmissão e a vazão média por UE [Mbit/s]:
 
 | v [km/h] | OLLA | none | AR(4) | Kalman | GRU |
@@ -127,23 +127,23 @@ uma execução por célula da tabela. A tabela dá a BLER da primeira transmiss�
 | 120 | ligado | 0,130 / 4,67 | 0,122 / 4,61 | 0,120 / 4,60 | 0,121 / 4,54 |
 | 120 | desligado | **0,578** / 5,62 | 0,454 / 5,30 | 0,438 / 5,26 | 0,436 / 5,25 |
 
-O resultado honesto:
+Interpretação dos resultados:
 
 - A predição **reduz a BLER**. Sem OLLA, a BLER a 30–120 km/h cai de 0,52–0,58 para 0,38–0,46. Com OLLA ela cai de
   0,13 para 0,12, perto do alvo.
 - Ela **não aumenta a vazão** neste cenário. A vazão média por UE fica 0,5–6 % menor com predição, e o 5º percentil
-  também cai. Encolher todo CQI para a média do UE remove os "picos" velhos que o PF usa para escolher UEs. Com full
-  buffer e HARQ com redundância incremental, a maioria das primeiras transmissões que falham é recuperada, então um
+  também cai. Encolher todo CQI para a média do UE remove os "picos" desatualizados que o PF usa para escolher UEs. Com buffer
+  cheio e HARQ com redundância incremental, a maioria das primeiras transmissões que falham é recuperada, então um
   MCS otimista é pouco punido. Note também que, sem predição, OLLA desligado dá mais vazão que OLLA ligado (5,8 vs
   4,9 Mbit/s) com BLER de 52 %. O próprio alvo de 10 % não é ótimo em vazão com CSI envelhecida.
 - Kalman e GRU são os melhores a 30–120 km/h. A 3 km/h nada ajuda muito.
 
 Em resumo, com CQI de 4–8,5 ms a ≥ 30 km/h, a previsão no domínio do CQI só consegue encolher para a média. Isso
-corrige a BLER, mas não a vazão. Ganhos reais precisam de CSI mais fresca ou mais densa (`period_slots` menor, predição
-de canal baseada em SRS, tabela de coeficientes do §4), de um alvo de BLER ajustado à CSI envelhecida ou de um
-escalonador que use o report e a previsão. A última opção é uma boa tarefa para um escalonador DRL (próxima seção).
+corrige a BLER, mas não a vazão. Ganhos reais precisam de CSI mais recente ou mais densa (`period_slots` menor, predição
+de canal com base no SRS, tabela de coeficientes do §4), de um alvo de BLER ajustado à CSI envelhecida ou de um
+escalonador que use o relatório e a previsão. A última opção é uma boa tarefa para um escalonador DRL (próxima seção).
 
-## 6. Usar num escalonador DRL
+## 6. Usar em um escalonador DRL
 
 A observação `ue_features_csi` acrescenta três colunas ao `ue_features`: o CQI envelhecido, o Δ previsto − reportado e
 o horizonte de predição. Com qualquer outro modelo de CSI elas ficam neutras.
@@ -171,4 +171,4 @@ from vektorran.phy.prediction.evaluation import offline_nmse
 rows = offline_nmse(load_csi_dataset("csi_test"), {"ar": "ar", "meu": MeuPreditor}, horizons=[8, 12, 16])
 ```
 
-Num cenário, carregue-o com `plugins: [./my_pred.py]` e escolha `predictor: {name: my_pred}`.
+Em um cenário, carregue-o com `plugins: [./my_pred.py]` e escolha `predictor: {name: my_pred}`.

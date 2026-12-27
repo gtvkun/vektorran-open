@@ -1,4 +1,4 @@
-# Benchmark de escalonadores DRL
+# Avaliação comparativa (benchmark) de escalonadores DRL
 
 > Duas versões: **v1** (seções 1–3, discussão, custo, arquivos: inalteradas, reproduzidas por
 > `run_all.py`) e **[v2](#benchmark-v2)**: um protocolo de referência (recompensa recalibrada,
@@ -7,7 +7,7 @@
 > avalie-o com `vektor rl evaluate <modelo> --bench <nome>`.
 
 Esta página é o resultado de referência para escalonadores com aprendizado por reforço profundo
-(DRL) no VektorRAN: quatro cenários de benchmark com protocolo de avaliação fixo, quatro agentes
+(DRL) no VektorRAN: quatro cenários de avaliação comparativa com protocolo de avaliação fixo, quatro agentes
 (DDPG, TD3, SAC, PPO) e as seis regras clássicas, comparados nas mesmas sementes reservadas com
 intervalos de confiança pareados de 95 %. Tudo é reproduzido por um script:
 
@@ -18,16 +18,16 @@ python benchmarks/drl/run_all.py --quick    # execução rápida usada pelos tes
 python benchmarks/drl/run_all.py --phase report   # refaz tabelas e figuras a partir de results/
 ```
 
-Versão curta do resultado: **com o orçamento usado aqui (25 000 slots de treino por execução),
-nenhum agente de DRL supera o proportional fair (PF) em nenhum dos quatro benchmarks.** Os
+Versão curta do resultado: **com o orçamento usado aqui (25 000 slots de treinamento por execução),
+nenhum agente de DRL supera o proportional fair (PF) em nenhum dos quatro cenários de avaliação.** Os
 melhores checkpoints são no máximo tão bons quanto o PF, e os checkpoints posteriores costumam
 ser piores. A [discussão](#discussao) explica por quê, e o que mudar.
 
 ## 1. Cenários de benchmark
 
-Os cenários estão na pasta do catálogo `catalog/bench/`. Rode-os pelo nome, por exemplo
+Os cenários estão na pasta do catálogo `catalog/bench/`. Execute-os pelo nome, por exemplo
 `vektor run bench_fullbuffer_7` ou `VektorRanEnv("bench_qos_mixed")`. Cada um tem uma seção
-`rl:` com os padrões do ambiente e um bloco `rl.benchmark` com o protocolo, lido por
+`rl:` com os valores padrão do ambiente e um bloco `rl.benchmark` com o protocolo, lido por
 `vektorran.rl.bench.load_benchmark(name)`:
 
 | | `bench_fullbuffer_7` | `bench_qos_mixed` | `bench_mobility` | `bench_multicell` |
@@ -38,11 +38,11 @@ Os cenários estão na pasta do catálogo `catalog/bench/`. Rode-os pelo nome, p
 | mobilidade | estático (3 km/h virtual) | estático | linhas retas a 30 / 60 / 120 km/h, handover A3 | estático |
 | agente | célula 0 (demais PF) | célula 0 | célula 0 | células 0, 1, 2 (PettingZoo, política compartilhada, recompensa mista ρ = 0,5) |
 | ação | `scores`, `pf_mult`, κ = 2: métrica PF·exp(2·a_u), a = 0 é o PF bit a bit | igual | igual | igual, por célula |
-| observação | `ue_features` (14 colunas) + features relativas, achatadas | todas as 23 colunas, achatadas | como buffer cheio | como buffer cheio, por célula |
+| observação | `ue_features` (14 colunas) + atributos relativos, achatados | todas as 23 colunas, achatadas | como buffer cheio | como buffer cheio, por célula |
 | recompensa por slot | vazão + 0,6 · Jain(R̄) | vazão + delay_norm + 0,5 · gbr_deficit + drops | como buffer cheio | como buffer cheio (escopo misto) |
 | episódio | 100 de aquecimento + 300 slots | 200 de aquecimento + 300 slots | 100 + 300 | 100 + 300 |
 
-Protocolo comum (versão 1): sementes de treino 0–899 (numa ordem aleatória própria de cada
+Protocolo comum (versão 1): sementes de treinamento 0–899 (em uma ordem aleatória própria de cada
 execução), sementes de validação 900–904 (as 3 primeiras são usadas para seleção de checkpoint e
 curvas de aprendizado), **sementes de avaliação 1000–1019**. Esses conjuntos são disjuntos. As
 referências são `round_robin`, `proportional_fair`, `max_ci`, `mlwdf`, `exp_rule` e `log_rule`.
@@ -50,10 +50,10 @@ A métrica principal é o retorno do episódio. `config_hash` (em `BenchSpec`) i
 resolvido.
 
 Por que esta recompensa para buffer cheio? Uma recompensa só de vazão é maximizada pelo Max C/I,
-então um agente de DRL não tem nada a aprender. Uma utilidade PF baseada em potencial faz o ótimo
+então um agente de DRL não tem nada a aprender. Uma utilidade PF com base em potencial faz o ótimo
 guloso igual ao PF, então o DRL no máximo o redescobre. *Vazão + 0,6 · Jain* é um compromisso
 que nenhuma regra clássica mira por construção. O peso 0,6 deu retornos iguais ao PF e ao Max C/I
-numa versão preliminar do cenário; na final o PF fica à frente (ver a [discussão](#discussao)).
+em uma versão preliminar do cenário; na final o PF fica à frente (ver a [discussão](#discussao)).
 Use `info["reward_vec"]` e `ScalarizeReward` para estudar outros pesos.
 
 ### Métricas de episódio
@@ -68,7 +68,7 @@ Use `info["reward_vec"]` e `ScalarizeReward` para estudar outros pesos.
 * `delay_p95_ms`, `delay_mean_ms` (pacotes entregues), `plr` (pacotes descartados / chegados) e
   `pdb_violation_ratio`, para tráfego de pacotes. Essas quatro são NaN para buffer cheio.
 
-## 2. Agentes e treino
+## 2. Agentes e treinamento
 
 | agente | ação | hiperparâmetros (`benchmarks/drl/common.py`) |
 |---|---|---|
@@ -85,15 +85,15 @@ Use `info["reward_vec"]` e `ScalarizeReward` para estudar outros pesos.
   começa, portanto, no valor do PF. O PPO começa com preferência pela regra PF.
 * **Busca de taxa de aprendizado.** Em `bench_fullbuffer_7`, cada algoritmo é treinado com taxas
   3·10⁻⁴ e 10⁻³. A configuração com o melhor retorno de validação é avaliada
-  (`results/selected.json`). Os outros benchmarks usam os padrões: 10⁻³ para DDPG e TD3, 3·10⁻⁴
+  (`results/selected.json`). Os outros cenários usam os valores padrão: 10⁻³ para DDPG e TD3, 3·10⁻⁴
   para SAC e PPO.
 * **Seleção de checkpoint.** Um checkpoint é selecionado pelo retorno de validação, medido a cada
   5000 passos. Se nenhum checkpoint supera a política PF inicial nas sementes de validação, o
   "melhor" checkpoint *é* o PF. Esse é um resultado honesto da seleção de modelo, e as tabelas o
   relatam assim.
-* **Treino multicelular.** `vektorran.rl.marl.ParallelVecEnv` transforma o ambiente PettingZoo
-  num ambiente vetorizado com um subambiente por célula agente (compartilhamento de parâmetros).
-  A avaliação roda a política compartilhada linha a linha no ambiente centralizado
+* **Treinamento multicelular.** `vektorran.rl.marl.ParallelVecEnv` transforma o ambiente PettingZoo
+  em um ambiente vetorizado com um subambiente por célula agente (compartilhamento de parâmetros).
+  A avaliação executa a política compartilhada linha a linha no ambiente centralizado
   (`vektorran.rl.bench.shared_policy`).
 
 Orçamento: 25 000 slots por execução de célula única, 15 000 para multicelular (45 000
@@ -102,7 +102,7 @@ transições de agente), uma thread de CPU por processo, todas as execuções em
 ## 3. Resultados
 
 Avaliação: 20 sementes reservadas (1000–1019). Todas as políticas são avaliadas nas mesmas
-sementes, então veem os mesmos canais e chegadas de tráfego. Cada célula das tabelas é a média
+sementes e, portanto, veem os mesmos canais e chegadas de tráfego. Cada célula das tabelas é a média
 sobre as sementes. A última coluna é a diferença pareada do retorno para o PF, com intervalo
 bootstrap de 95 % (10⁴ reamostragens); fica em **negrito** quando o intervalo exclui 0. Cada
 execução treinada aparece duas vezes:
@@ -156,7 +156,7 @@ empataram no valor do PF (ver abaixo).
 As linhas da regra EXP e da regra LOG foram refeitas com as constantes corrigidas
 a_u = a_coeff/τ_u e `a_coeff` = 6 da EXP (`docs/standards_check.md` itens 63–64; a primeira
 execução do v1 usava a_coeff/(0,99 τ_u) e `a_coeff` = 5: EXP −36,3, LOG −32,4). A conclusão não
-muda. Nos três benchmarks de buffer cheio as linhas não mudaram (sem atrasos as duas regras se
+muda. Nos três cenários de buffer cheio, as linhas não mudaram (sem atrasos as duas regras se
 reduzem à mesma métrica taxa-sobre-média).
 
 ### bench_mobility
@@ -195,12 +195,12 @@ reduzem à mesma métrica taxa-sobre-média).
 
 ## Discussão
 
-**O que os números dizem.**
+**O que os números mostram.**
 
-* O PF é a melhor política, ou empata como melhor, nos quatro benchmarks. Nenhum agente de DRL o
+* O PF é a melhor política, ou empata como melhor, nos quatro cenários. Nenhum agente de DRL o
   supera com um intervalo de confiança que exclua 0.
 * Para DDPG, TD3 e SAC, nenhum checkpoint superou a política inicial nas sementes de validação.
-  Essa política inicial é a = 0, que é o PF. Então o checkpoint selecionado é o próprio PF: as
+  Essa política inicial é a = 0, que é o PF. Assim, o checkpoint selecionado é o próprio PF: as
   linhas são idênticas às do PF, com diferença exatamente 0. (O SAC em `bench_qos_mixed` escolheu
   um checkpoint um pouco acima do PF na validação; ele fica em −0,9 nas sementes de avaliação.)
 * Os últimos checkpoints são significativamente piores que o PF: −20 no retorno de buffer cheio
@@ -214,7 +214,7 @@ reduzem à mesma métrica taxa-sobre-média).
 
 **Por quê.** Três razões, em ordem de importância:
 
-1. *Pouca folga.* O peso de Jain 0,6 foi calibrado numa versão preliminar do cenário (8 UEs por
+1. *Pouca folga.* O peso de Jain 0,6 foi calibrado em uma versão preliminar do cenário (8 UEs por
    célula, desvanecimento rápido para 8 células), em que PF e Max C/I tinham o mesmo retorno. Na
    versão final, o PF supera o Max C/I por 15 pontos, o que coloca o PF perto do ótimo do
    compromisso.
@@ -225,11 +225,11 @@ reduzem à mesma métrica taxa-sobre-média).
 2. *Atribuição de crédito difícil para a ação `scores` por UE.* A ação tem 12–16 dimensões, a
    recompensa é um escalar por célula por slot e o ruído por slot é alto (desvanecimento, HARQ,
    CQI com 4–14 slots de idade). O crítico precisa de muito mais que 25 000 amostras para estimar
-   como a pontuação de um UE muda o retorno. Até lá, o ator segue um gradiente enviesado para
+   como o escore de um UE muda o retorno. Até lá, o ator segue um gradiente enviesado para
    longe do ponto a = 0 (PF) de onde partiu, que é a queda inicial das curvas.
 3. *Orçamento.* 25 000 slots são 83 episódios de 300 slots. Nesta CPU (e com a máquina
    compartilhada), uma execução de 25 000 passos leva 45–80 min. Escalonadores DRL publicados
-   tipicamente usam 10⁵–10⁶ passos, várias sementes de treino e treino em GPU.
+   tipicamente usam 10⁵–10⁶ passos, várias sementes de treinamento e treinamento em GPU.
 
 **O que mudaria o quadro** (em aberto, não feito aqui):
 
@@ -237,15 +237,15 @@ reduzem à mesma métrica taxa-sobre-média).
   claramente longe do PF.
 * Usar uma **escala de ação menor** (κ = 0,5) ou uma região de confiança em torno do PF, para
   que a exploração não destrua a referência PF.
-* Usar um **ator equivariante a permutações** (rede compartilhada por UE sobre as features por
+* Usar um **ator equivariante a permutações** (rede compartilhada por UE sobre os atributos por
   UE, em vez de uma MLP sobre o vetor achatado). Isso reduz o problema de atribuição de crédito
   de 12 dimensões a um UE por vez.
 * Usar objetivos em que o PF claramente não é ótimo: prazos com PDBs heterogêneos
   (`delay_violation` + restrições lagrangianas), coordenação de interferência multicelular
   (`neighbor_obs`) ou restrições de justiça de longo prazo.
-* Treinar por 10⁵–10⁶ passos com várias sementes de treino e relatar a dispersão entre elas.
+* Treinar por 10⁵–10⁶ passos com várias sementes de treinamento e relatar a dispersão entre elas.
 
-**Leitura honesta para um artigo.** Este benchmark mostra que o ambiente, o protocolo e a
+**Leitura honesta para um artigo.** Esta avaliação comparativa mostra que o ambiente, o protocolo e a
 avaliação funcionam de ponta a ponta: a política a = 0 reproduz o PF exatamente, os ICs são
 pareados e a seleção de modelo usa sementes reservadas. Mostra também que, com este orçamento,
 as receitas padrão de DDPG/TD3/SAC/PPO *não* superam o PF. Qualquer escalonador DRL avaliado
@@ -257,15 +257,15 @@ Outros fatos visíveis nas tabelas:
   coincidem.
 * Com mobilidade e CSI envelhecida, o Max C/I empata com o PF no retorno (+1,4 [−10, +13]). Seu
   ganho de vazão compensa sua injustiça.
-* No benchmark multicelular, o SAC fica dentro de ±1 do PF.
+* No cenário multicelular, o SAC fica dentro de ±1 do PF.
 
 ## Custo
 
-Numa CPU de notebook de 4 núcleos / 8 threads com até 14 processos em paralelo (compartilhada com
+Em uma CPU de notebook de 4 núcleos / 8 threads com até 14 processos em paralelo (compartilhada com
 outras tarefas), um passo de ambiente de `bench_fullbuffer_7` leva 25–40 ms, uma execução de
 25 000 passos leva 45–80 min, e avaliar uma política nas 20 sementes leva 3–8 min. Um
 `run_all.py` completo leva cerca de 3–4 h. Cada processo precisa de cerca de 1 GB de RAM: com
-`--jobs 14` numa máquina de 16 GB, o Windows pode falhar com *"paging file is too small"*. Use
+`--jobs 14` em uma máquina de 16 GB, o Windows pode falhar com *"paging file is too small"*. Use
 `--jobs 6–8` nesse caso. Os scripts podem ser retomados: execuções e avaliações terminadas são
 puladas (`--force` as refaz).
 
@@ -273,7 +273,7 @@ puladas (`--force` as refaz).
 
 * `src/vektorran/catalog/bench/*.yaml`: os cenários.
 * `vektorran.rl.bench`: `load_benchmark`, `BenchSpec.make_env` / `.evaluate`, `shared_policy`.
-* `vektorran.rl.marl.ParallelVecEnv`: treino multiagente com parâmetros compartilhados no SB3.
+* `vektorran.rl.marl.ParallelVecEnv`: treinamento multiagente com parâmetros compartilhados no SB3.
 * `vektorran.rl.sb3`: `load_policy`, `NormalizedPolicy`.
 * `benchmarks/drl/`:
     * `train.py`: uma execução;
@@ -298,9 +298,9 @@ vektor rl evaluate runs/ddpg_s0/best_model.zip --bench bench_fullbuffer_7_v2 --e
 
 O comando escreve `report.md`, `paired.csv` (diferença para cada referência, IC bootstrap
 pareado de 95 %), `summary.csv`, `per_seed.csv` e `paired.png`. As referências são calculadas uma
-vez por configuração de benchmark e guardadas em cache. Sua recompensa de treino pode diferir da
+vez por configuração de benchmark e guardadas em cache. Sua recompensa de treinamento pode diferir da
 recompensa do benchmark; a avaliação sempre usa a recompensa do benchmark. Relate a diferença
-pareada para o PF com seu IC e o número de sementes de treino.
+pareada para o PF com seu IC e o número de sementes de treinamento.
 
 O v1 não encontrou folga para o DRL acima do PF e listou o que mudar. O v2 aplica as mudanças ao
 protocolo. Os arquivos, resultados e textos do v1 acima estão inalterados e continuam sendo
@@ -331,7 +331,7 @@ resultado do benchmark.
 | agentes | DDPG, TD3, SAC, PPO-regra, treinados e relatados | nenhum: traga o seu |
 
 **Correção do v1.** Os cenários do v1 estendem `drl_small`, e o carregador de cenários mescla os
-mapeamentos de `rl.reward`. Então as recompensas do v1 também contêm o termo `pf_utility: 1.0`
+mapeamentos de `rl.reward`. Assim, as recompensas do v1 também contêm o termo `pf_utility: 1.0`
 de `drl_small`, e a recompensa de QoS do v1 também contém `jain: 0.6`. As tabelas do v1 usaram
 essas recompensas para todas as políticas, então as comparações continuam pareadas e válidas.
 As descrições de recompensa da seção 1, porém, estão incompletas. Os cenários do v2 zeram os
@@ -339,11 +339,11 @@ termos indesejados explicitamente, e um teste confere os pesos efetivos.
 
 ### Calibração do peso de justiça
 
-`sweep_weights.py` roda o round robin e a família PF generalizado M = r / R̄^β (β = 0 é o Max
+`sweep_weights.py` executa o round robin e a família PF generalizado M = r / R̄^β (β = 0 é o Max
 C/I, β = 1 é o PF) em 10 sementes de calibração (800–809). Essas sementes ficam dentro da faixa
-de treino e são disjuntas das sementes de validação e avaliação. O script registra Σ vazão e
+de treinamento e são disjuntas das sementes de validação e avaliação. O script registra Σ vazão e
 Σ Jain por episódio, então o retorno de cada regra pode ser calculado para qualquer peso w sem
-rodar de novo.
+executar de novo.
 
 ![Varredura de calibração](assets/benchmark_drl/fig_v2_sweep.png)
 
@@ -364,7 +364,7 @@ interessante. O mesmo peso é usado, sem calibração separada, em `bench_mobili
 
 ### Resultados das referências
 
-20 sementes de avaliação por benchmark. As tabelas dão a média de cada métrica e a diferença
+20 sementes de avaliação por cenário. As tabelas dão a média de cada métrica e a diferença
 pareada do retorno do episódio para o PF com seu IC bootstrap de 95 % (**negrito** quando o IC
 exclui 0). Tabelas: `benchmarks/drl/reference/v2/`.
 
@@ -422,7 +422,7 @@ exclui 0). Tabelas: `benchmarks/drl/reference/v2/`.
 O que isso significa para o seu agente:
 
 * **Há folga acima do PF.** Uma regra PF fixa e mais justa (GPF β = 2–5) supera o PF
-  significativamente nos três benchmarks de vazão/Jain. Um agente que não supera o **GPF β = 5**
+  significativamente nos três cenários de vazão/Jain. Um agente que não supera o **GPF β = 5**
   não aprendeu mais do que um expoente fixo melhor. Essa é a marca a superar.
 * **QoS é diferente.** Nenhuma referência supera o PF ali. O Max C/I empata com ele: seu atraso
   menor compensa sua injustiça.
@@ -439,7 +439,7 @@ O que isso significa para o seu agente:
 * `src/vektorran/catalog/bench/*_v2.yaml`: o protocolo (cenário, recompensa, sementes, métricas,
   referências).
 * `vektorran.rl.harness`: `evaluate_on_bench` (por trás de `vektor rl evaluate --bench`).
-* `vektorran.rl.extend`, `vektorran.testing.rl`, `vektorran.rl.debug`: classes base, checagens de
+* `vektorran.rl.extend`, `vektorran.testing.rl`, `vektorran.rl.debug`: classes base, verificações de
   contrato e auxiliares de depuração para a sua própria observação, recompensa e ação.
 * `vektorran.rl.policies`: atores compartilhados por UE (equivariantes a permutações)
   `SetTD3Policy` e `SetSACPolicy` para o SB3.
