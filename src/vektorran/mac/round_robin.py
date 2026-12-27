@@ -9,7 +9,7 @@ import numpy as np
 
 from vektorran.core.interfaces import Allocation, SlotContext, SystemInfo
 from vektorran.core.registry import register
-from vektorran.mac.base import MetricScheduler
+from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
 
 
 @register(
@@ -28,6 +28,8 @@ class RoundRobin(MetricScheduler):
     PT-BR: metric[u,b] = slots desde a última vez que o UE u foi escalonado (o trim com consciência de buffer passa os
     RBs restantes para os próximos UEs da fila).
     """
+
+    runtime_params = RUNTIME_BASE  # the age metric is not a priority weight / PT: a idade não é um peso
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

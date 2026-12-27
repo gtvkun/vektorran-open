@@ -18,7 +18,7 @@ from pydantic import Field
 
 from vektorran.core.interfaces import SlotContext
 from vektorran.core.registry import register
-from vektorran.mac.base import MetricScheduler
+from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
 from vektorran.mac.proportional_fair import ProportionalFair
 from vektorran.mac.rules import avg_slot, rate_slot
 
@@ -46,6 +46,9 @@ class MaxCI(MetricScheduler):
 
     PT-BR: M[u,b] = r_{u,b}.
     """
+
+    supports_ue_weight = True
+    runtime_params = RUNTIME_BASE
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         return rate_slot(ctx)
@@ -103,6 +106,8 @@ class AlphaFair(MetricScheduler):
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
 
     params: Params
+    supports_ue_weight = True
+    runtime_params = RUNTIME_BASE | {"alpha", "eps"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
@@ -132,6 +137,8 @@ class BlindEqualThroughput(MetricScheduler):
         eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
 
     params: Params
+    supports_ue_weight = True
+    runtime_params = RUNTIME_BASE | {"eps"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         return (1.0 / (avg_slot(ctx) + self.params.eps))[:, None]

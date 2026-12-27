@@ -79,19 +79,20 @@ class E2Node:
 
         PT-BR: O :class:`E2NodeInfo` atual do simulador.
         """
-        from vektorran.mac.base import MetricScheduler
-
         sim, info = self.sim, self.sim.info
         scheds: dict[str, SchedulerInfo] = {}
         for key, s in self.schedulers().items():
-            weighted = isinstance(s, MetricScheduler) and type(s).metric is not MetricScheduler.metric
+            # Explicit opt-in class flags (mac/base.py), never guessed from the code.
+            # PT: Flags de adesão explícita da classe (mac/base.py), nunca inferidas do código.
+            params = _scalar_params(getattr(s, "params", None))
             scheds[key] = SchedulerInfo(
                 name=str(getattr(s, "name", type(s).__name__)),
                 params_model=type(s).Params,
-                params=_scalar_params(getattr(s, "params", None)),
-                ue_weights=weighted,
+                params=params,
+                ue_weights=bool(getattr(type(s), "supports_ue_weight", False)),
+                runtime_params=frozenset(getattr(type(s), "runtime_params", ())) & set(params),
             )
-        controls = ["scheduler_params"] if any(si.params for si in scheds.values()) else []
+        controls = ["scheduler_params"] if any(si.runtime_params for si in scheds.values()) else []
         if scheds and all(si.ue_weights for si in scheds.values()):
             controls.append("ue_weight")
         names: tuple[str, ...] = ("default",)

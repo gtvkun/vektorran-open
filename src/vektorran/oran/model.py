@@ -41,12 +41,14 @@ __all__ = [
     "LEVELS",
     "SLICE_METRICS",
     "UE_METRICS",
+    "UE_WEIGHT_MAX",
     "ControlError",
     "E2NodeInfo",
     "HandoverOffsetControl",
     "KpmReport",
     "KpmSubscription",
     "RcControl",
+    "ReadOnlyMap",
     "SchedulerInfo",
     "SchedulerParamsControl",
     "SliceQuotaControl",
@@ -100,6 +102,9 @@ _METRICS = {"cell": CELL_METRICS, "slice": SLICE_METRICS, "ue": UE_METRICS}
 #: Accepted range of a handover cell individual offset (dB). / PT: Faixa aceita de um offset individual de célula.
 CIO_RANGE_DB: tuple[float, float] = (-24.0, 24.0)
 
+#: Largest accepted per-UE scheduler weight. / PT: Maior peso por UE aceito no escalonador.
+UE_WEIGHT_MAX: float = 1e6
+
 
 class ControlError(ValueError):
     """An RC-style control that the E2 node cannot accept (wrong shape, out of range, unsupported).
@@ -109,17 +114,57 @@ class ControlError(ValueError):
 
 
 # ====================================================================== E2 node / nó E2
+class ReadOnlyMap(Mapping):
+    """A read-only mapping (unlike ``types.MappingProxyType`` it can be copied and pickled with the simulator).
+
+    PT-BR: Um mapeamento somente leitura (ao contrário de ``types.MappingProxyType``, pode ser copiado e serializado
+    junto com o simulador).
+    """
+
+    __slots__ = ("_d",)
+
+    def __init__(self, data: Mapping[Any, Any] | None = None):
+        object.__setattr__(self, "_d", dict(data or {}))
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._d[key]
+
+    def __iter__(self) -> Any:
+        return iter(self._d)
+
+    def __len__(self) -> int:
+        return len(self._d)
+
+    def __repr__(self) -> str:
+        return repr(self._d)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("ReadOnlyMap is read-only")
+
+    def __reduce__(self) -> Any:
+        return (ReadOnlyMap, (self._d,))
+
+
 @dataclass(frozen=True)
 class SchedulerInfo:
-    """A controllable scheduler of the node: registered name, parameter model and current parameters.
+    """A controllable scheduler of the node: registered name, parameter model, current scalar parameters (read
+    only), the parameters a ``scheduler_params`` control may change (``runtime_params``: those the scheduler reads
+    at every slot) and whether it honours ``ue_weight`` controls.
 
-    PT-BR: Um escalonador controlável do nó: nome registrado, modelo de parâmetros e parâmetros atuais.
+    PT-BR: Um escalonador controlável do nó: nome registrado, modelo de parâmetros, parâmetros escalares atuais
+    (somente leitura), os parâmetros que um controle ``scheduler_params`` pode alterar (``runtime_params``: os que
+    o escalonador lê a cada slot) e se ele aceita controles ``ue_weight``.
     """
 
     name: str
     params_model: type
     params: Mapping[str, Any]
-    ue_weights: bool = True
+    ue_weights: bool = False
+    runtime_params: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "params", ReadOnlyMap(self.params))
+        object.__setattr__(self, "runtime_params", frozenset(self.runtime_params))
 
 
 @dataclass(frozen=True)
@@ -150,6 +195,9 @@ class E2NodeInfo:
     schedulers: Mapping[str, SchedulerInfo] = field(default_factory=dict)
     handover_cio: bool = False
     controls: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "schedulers", ReadOnlyMap(self.schedulers))
 
     @property
     def n_slices(self) -> int:
@@ -248,6 +296,14 @@ class KpmReport:
     PT-BR: Um relatório no estilo KPM (docstring do módulo). ``slot_start``..``slot_end`` (inclusive) é a janela;
     ``cell`` / ``slice`` / ``ue`` contêm arrays ``[G,...]``, uma linha por período de granularidade, do mais
     antigo ao mais recente.
+
+    ``weights`` holds, per level, the denominators ``[G,...]`` of the ratio metrics (active UE-slots for
+    ``hol_delay_s``, transport blocks sent for ``bler``, CQI samples for ``cqi``, UE-slots for the cell
+    ``sinr_db``), so that :meth:`mean` pools them instead of averaging ratios.
+
+    PT-BR: ``weights`` guarda, por nível, os denominadores ``[G,...]`` das medidas que são razões (pares UE-slot
+    ativos para ``hol_delay_s``, blocos de transporte enviados para ``bler``, amostras de CQI para ``cqi``, pares
+    UE-slot para a ``sinr_db`` da célula), de modo que :meth:`mean` os agrega em vez de tirar a média das razões.
     """
 
     xapp: str
@@ -261,6 +317,7 @@ class KpmReport:
     cell: dict[str, np.ndarray] = field(default_factory=dict)
     slice: dict[str, np.ndarray] = field(default_factory=dict)
     ue: dict[str, np.ndarray] = field(default_factory=dict)
+    weights: dict[str, dict[str, np.ndarray]] = field(default_factory=dict)
     kind: ClassVar[str] = "kpm"
 
     @property
@@ -296,18 +353,32 @@ class KpmReport:
         return {k: v[-1] for k, v in self.level(level).items()}
 
     def mean(self, level: str) -> dict[str, np.ndarray]:
-        """Mean over the granularity periods of ``level`` (NaN-aware; maxima are maxima, the buffer is the last
-        value).
+        """Value of ``level`` over the whole report window. Ratio metrics are pooled (sum of numerators over sum
+        of denominators, see ``weights``), so idle granularity periods do not pull ``hol_delay_s`` towards 0 and
+        ``bler`` is errors / blocks of the window; maxima are maxima; ``buffer_bits``, ``serving_cell``, ``slice``
+        and ``prb_quota`` are the last value; the other metrics (equal-length periods) are plain means.
 
-        PT-BR: Média sobre os períodos de granularidade do nível ``level`` (ignora NaN; máximos continuam máximos e
-        o buffer é o último valor).
+        PT-BR: Valor de ``level`` sobre a janela inteira do relatório. As medidas que são razões são agregadas (soma
+        dos numeradores sobre a soma dos denominadores, ver ``weights``), de modo que períodos de granularidade
+        ociosos não puxam ``hol_delay_s`` para 0 e ``bler`` é erros / blocos da janela; máximos continuam máximos;
+        ``buffer_bits``, ``serving_cell``, ``slice`` e ``prb_quota`` são o último valor; as demais medidas
+        (períodos de mesma duração) são médias simples.
         """
         out: dict[str, np.ndarray] = {}
+        wts = self.weights.get(level, {})
         for k, v in self.level(level).items():
             if k.endswith("_max_s"):
                 out[k] = np.max(v, axis=0)
             elif k in ("buffer_bits", "serving_cell", "slice", "prb_quota"):
                 out[k] = v[-1]
+            elif k in wts:
+                w = np.asarray(wts[k], dtype=float)
+                use = (w > 0) & np.isfinite(v)
+                num = np.where(use, v * w, 0.0).sum(axis=0)
+                den = np.where(use, w, 0.0).sum(axis=0)
+                with warnings.catch_warnings(), np.errstate(divide="ignore", invalid="ignore"):
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    out[k] = np.where(den > 0, num / np.where(den > 0, den, 1.0), np.nanmean(v, axis=0))
             else:
                 with warnings.catch_warnings():  # all-NaN columns / PT: colunas só com NaN
                     warnings.simplefilter("ignore", RuntimeWarning)
@@ -324,6 +395,13 @@ def _finite(x: Any, what: str) -> np.ndarray:
     if not np.all(np.isfinite(a)):
         raise ControlError(f"{what}: values must be finite, got {a.tolist()}")
     return a
+
+
+def _scalar(x: Any, what: str) -> float:
+    a = _finite(x, what)
+    if a.ndim != 0:
+        raise ControlError(f"{what}: expected a scalar value, got shape {a.shape}")
+    return float(a)
 
 
 def _cell(cell: int | None, node: E2NodeInfo, what: str) -> int | None:
@@ -454,6 +532,12 @@ class SchedulerParamsControl(RcControl):
             unknown = [k for k in clean if k not in fields]
             if unknown:
                 raise ControlError(f"scheduler_params: scheduler {s.name!r} has no parameter(s) {unknown}")
+            frozen = sorted(k for k in clean if k not in s.runtime_params)
+            if frozen:
+                raise ControlError(
+                    f"scheduler_params: scheduler {s.name!r} reads {frozen} only at reset, so a change would not "
+                    f"take effect (runtime parameters: {sorted(s.runtime_params)})"
+                )
             try:
                 s.params_model.model_validate({**dict(s.params), **clean})  # type: ignore[attr-defined]
             except Exception as exc:  # pydantic ValidationError
@@ -463,12 +547,13 @@ class SchedulerParamsControl(RcControl):
 
 @dataclass(frozen=True)
 class UeWeightControl(RcControl):
-    """Per-UE priority weights (``> 0``) multiplied into the metric of metric-based schedulers: a full ``[U]``
-    vector, or a mapping ``{ue: weight}`` that updates only those UEs. Weight 1 leaves a UE unchanged.
+    """Per-UE priority weights in ``(0, UE_WEIGHT_MAX]`` multiplied into the metric of the schedulers that opt in
+    (``supports_ue_weight``: PF, Max C/I, α-fair, BET, the delay rules, FLS): a full ``[U]`` vector, or a mapping
+    ``{ue: weight}`` that updates only those UEs. Weight 1 leaves a UE unchanged.
 
-    PT-BR: Pesos de prioridade por UE (``> 0``) multiplicados na métrica dos escalonadores baseados em métrica: um
-    vetor ``[U]`` completo, ou um mapeamento ``{ue: peso}`` que atualiza só esses UEs. Peso 1 mantém o UE
-    inalterado.
+    PT-BR: Pesos de prioridade por UE em ``(0, UE_WEIGHT_MAX]`` multiplicados na métrica dos escalonadores que
+    aderem explicitamente (``supports_ue_weight``: PF, Max C/I, α-fair, BET, as regras de atraso, FLS): um vetor
+    ``[U]`` completo, ou um mapeamento ``{ue: peso}`` que atualiza só esses UEs. Peso 1 mantém o UE inalterado.
     """
 
     weights: Any
@@ -481,16 +566,18 @@ class UeWeightControl(RcControl):
             for u, w in self.weights.items():
                 if isinstance(u, bool) or not isinstance(u, (int, np.integer)) or not 0 <= int(u) < node.n_ues:
                     raise ControlError(f"ue_weight: UE {u!r} out of range [0, {node.n_ues})")
-                wf = float(_finite(w, "ue_weight"))
-                if wf <= 0:
-                    raise ControlError(f"ue_weight: weights must be > 0, got {wf} for UE {u}")
+                wf = _scalar(w, "ue_weight")
+                if not 0 < wf <= UE_WEIGHT_MAX:
+                    raise ControlError(f"ue_weight: weights must be in (0, {UE_WEIGHT_MAX:g}], got {wf} for UE {u}")
                 out[int(u)] = wf
             if not out:
                 raise ControlError("ue_weight: empty mapping")
             return UeWeightControl(dict(sorted(out.items())))
         w = _finite(self.weights, "ue_weight.weights")
-        if w.shape != (node.n_ues,) or np.any(w <= 0):
-            raise ControlError(f"ue_weight: expected {node.n_ues} weights > 0, got shape {w.shape}")
+        if w.shape != (node.n_ues,) or np.any(w <= 0) or np.any(w > UE_WEIGHT_MAX):
+            raise ControlError(
+                f"ue_weight: expected {node.n_ues} weights in (0, {UE_WEIGHT_MAX:g}], got shape {w.shape}"
+            )
         return UeWeightControl(tuple(float(x) for x in w))
 
 
@@ -514,7 +601,7 @@ class HandoverOffsetControl(RcControl):
             out: dict[int, float] = {}
             for c, v in self.cio_db.items():
                 ci = _cell(c, node, "handover_offset")
-                vf = float(_finite(v, "handover_offset"))
+                vf = _scalar(v, "handover_offset")
                 if not lo <= vf <= hi:
                     raise ControlError(f"handover_offset: {vf} dB outside [{lo}, {hi}] for cell {c}")
                 out[int(ci)] = vf  # type: ignore[arg-type]

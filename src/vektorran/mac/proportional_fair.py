@@ -18,7 +18,7 @@ from pydantic import Field
 
 from vektorran.core.interfaces import SlotContext
 from vektorran.core.registry import register
-from vektorran.mac.base import MetricScheduler
+from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
 
 
 @register(
@@ -43,6 +43,8 @@ class ProportionalFair(MetricScheduler):
         eps_bps: float = Field(1e-9, gt=0, description="Added to R̄ to avoid division by zero.")
 
     params: Params
+    supports_ue_weight = True
+    runtime_params = RUNTIME_BASE | {"alpha", "beta", "eps_bps"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params

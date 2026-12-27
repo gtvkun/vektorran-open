@@ -50,7 +50,7 @@ As subclasses implementam ``metric`` e opcionalmente ``eligible``, ``post_alloca
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
@@ -58,6 +58,12 @@ from pydantic import Field
 from vektorran.core.component import Component, ParamsModel
 from vektorran.core.interfaces import Allocation, SlotContext
 from vektorran.core.state import group_by
+
+#: Parameters of :class:`MetricScheduler` read at every slot (``allocate``/``_assign_new``).
+# PT: Parâmetros de :class:`MetricScheduler` lidos a cada slot (``allocate``/``_assign_new``).
+RUNTIME_BASE: frozenset[str] = frozenset(
+    {"buffer_aware", "trim", "max_passes", "retx_priority", "retx_mode", "skip_zero_rate"}
+)
 
 
 def cell_mask(cells: np.ndarray | list[int], n_cells: int) -> np.ndarray:
@@ -162,6 +168,19 @@ class MetricScheduler(Component):
         )
 
     params: Params
+
+    #: O-RAN-style control capabilities (docs/specs/oran.md §6). ``supports_ue_weight``: multiplying
+    #: :meth:`metric` by a positive per-UE weight raises that UE's priority (opt-in per class; ``False`` when the
+    #: metric can be negative, is not a priority, or ``allocate``/``assign_new`` ignore it). ``runtime_params``:
+    #: parameters read at every slot, so a change between slots takes effect (the others are read only in
+    #: ``reset``; the default is none).
+    # PT: Capacidades de controle no estilo O-RAN (docs/specs/oran.md §6). ``supports_ue_weight``: multiplicar
+    # PT: :meth:`metric` por um peso positivo por UE eleva a prioridade desse UE (adesão explícita por classe;
+    # PT: ``False`` quando a métrica pode ser negativa, não é uma prioridade ou ``allocate``/``assign_new`` a
+    # PT: ignoram). ``runtime_params``: parâmetros lidos a cada slot, de modo que uma mudança entre slots tem
+    # PT: efeito (os demais só são lidos em ``reset``; por padrão, nenhum).
+    supports_ue_weight: ClassVar[bool] = False
+    runtime_params: ClassVar[frozenset[str]] = frozenset()
 
     #: Optional ``[C,B]`` mask of the RBs new data may use (``None`` = all). Set by ``scheduler/sliced`` around
     #: ``assign_new`` to restrict a slice scheduler to its PRBs (docs/specs/slicing.md §3); a custom

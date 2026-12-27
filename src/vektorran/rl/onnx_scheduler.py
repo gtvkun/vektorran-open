@@ -92,6 +92,11 @@ class OnnxScheduler(ProportionalFair):
         )
 
     params: Params
+    #: ``allocate`` is overridden by the policy: O-RAN-style UE weights and parameter changes would not apply.
+    # PT: ``allocate`` é substituído pela política: pesos por UE e mudanças de parâmetros no estilo O-RAN não
+    # PT: teriam efeito.
+    supports_ue_weight = False
+    runtime_params = frozenset()
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

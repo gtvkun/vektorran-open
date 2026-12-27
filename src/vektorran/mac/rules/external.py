@@ -66,6 +66,9 @@ class ScoreScheduler(ProportionalFair):
         score_key: str = Field("scores", description="Key of the scores in ctx.extra.")
 
     params: Params
+    #: ``score_map="raw"`` gives a signed metric, so a multiplicative UE weight is not a priority.
+    # PT: ``score_map="raw"`` produz uma métrica com sinal; um peso multiplicativo por UE não é uma prioridade.
+    supports_ue_weight = False
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -150,6 +153,9 @@ class WeightedRuleScheduler(ProportionalFair):
         weights_key: str = Field("weights", description="Key of the weights in ctx.extra.")
 
     params: Params
+    #: The log-linear metric is not a positive priority (NaN mapped to -1e100): no multiplicative UE weight.
+    # PT: A métrica log-linear não é uma prioridade positiva (NaN vira -1e100): sem peso multiplicativo por UE.
+    supports_ue_weight = False
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

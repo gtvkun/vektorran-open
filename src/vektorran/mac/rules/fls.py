@@ -78,6 +78,10 @@ class FLS(ProportionalFair):
         max_frames: int = Field(64, ge=1, le=4096, description="Max cohort depth (frames) tracked per UE.")
 
     params: Params
+    #: ``frame_s``, ``fls_coeffs`` and ``max_frames`` shape the cohort state built in ``reset``: not runtime.
+    # PT: ``frame_s``, ``fls_coeffs`` e ``max_frames`` definem o estado de coortes criado em ``reset``: não são
+    # PT: de tempo de execução.
+    runtime_params = ProportionalFair.runtime_params
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)

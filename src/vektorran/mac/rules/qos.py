@@ -32,7 +32,7 @@ from pydantic import Field
 
 from vektorran.core.interfaces import SlotContext, SystemInfo
 from vektorran.core.registry import register
-from vektorran.mac.base import MetricScheduler
+from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
 from vektorran.mac.rules import avg_slot, cell_mean, finite_metric, rate_slot
 
 _EXP_CAP = 700.0  # exp(700) ~ 1e304: keeps the metric finite / PT: exp(700) ~ 1e304: mantém a métrica finita
@@ -52,6 +52,8 @@ class DelayRule(MetricScheduler):
         min_pdb_s: float = Field(1e-4, gt=0, description="Lower clip of τ (avoids division by zero).")
 
     params: Params
+    supports_ue_weight = True
+    runtime_params = RUNTIME_BASE | {"eps", "delay_signal", "queue_cap_bytes", "rate_tc_slots", "min_pdb_s"}
 
     def reset(self, info: SystemInfo) -> None:
         super().reset(info)
@@ -121,6 +123,7 @@ class MLWDF(DelayRule):
         rt_only: bool = Field(True, description="Apply the delay weight only to RT UEs (others: PF).")
 
     params: Params
+    runtime_params = DelayRule.runtime_params | {"rt_only"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
@@ -205,6 +208,7 @@ class ExpRule(DelayRule):
         rt_only: bool = Field(False, description="Apply the exponential weight only to RT UEs.")
 
     params: Params
+    runtime_params = DelayRule.runtime_params | {"a_coeff", "c", "eta", "rt_only"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params
@@ -252,6 +256,7 @@ class LogRule(DelayRule):
         rt_only: bool = Field(False, description="Apply the log weight only to RT UEs.")
 
     params: Params
+    runtime_params = DelayRule.runtime_params | {"a_coeff", "c", "rt_only"}
 
     def metric(self, ctx: SlotContext) -> np.ndarray:
         p = self.params

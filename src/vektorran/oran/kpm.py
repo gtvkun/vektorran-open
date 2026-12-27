@@ -54,7 +54,7 @@ from vektorran.oran.model import (
     SchedulerInfo,
 )
 
-__all__ = ["OPS", "KpmCollector", "finalize", "synthetic_node", "synthetic_report"]
+__all__ = ["OPS", "KpmCollector", "finalize", "ratio_weights", "synthetic_node", "synthetic_report"]
 
 #: Accumulation rule of every per-slot sample field, per level.
 # PT: Regra de acumulação de cada campo da amostra por slot, por nível.
@@ -137,6 +137,23 @@ def finalize(level: str, acc: dict[str, np.ndarray], n_slots: int, slot_s: float
     return {k: out[k] for k in order}
 
 
+def ratio_weights(level: str, acc: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Denominators of the ratio metrics of one granularity period (pooled by :meth:`KpmReport.mean`).
+
+    PT-BR: Denominadores das medidas que são razões em um período de granularidade (agregados por
+    :meth:`KpmReport.mean`).
+    """
+    w = {
+        "hol_delay_s": acc["active" if level == "ue" else "n_active"].copy(),
+        "bler": acc["tx"].copy(),
+    }
+    if level in ("cell", "ue"):
+        w["cqi"] = acc["cqi_n"].copy()
+    if level == "cell":
+        w["sinr_db"] = acc["n_ue"].copy()
+    return w
+
+
 class KpmCollector:
     """Accumulates the samples of one subscription and builds its reports (module docstring).
 
@@ -149,6 +166,7 @@ class KpmCollector:
         self._acc: dict[str, dict[str, np.ndarray]] | None = None
         self._n = 0
         self._bins: list[dict[str, dict[str, np.ndarray]]] = []
+        self._wbins: list[dict[str, dict[str, np.ndarray]]] = []
 
     def add(self, sample: dict[str, dict[str, np.ndarray]]) -> None:
         """Accumulate one slot.
@@ -174,6 +192,7 @@ class KpmCollector:
             self._bins.append(
                 {lv: finalize(lv, self._acc[lv], self._n, node.slot_duration_s, node.n_rb) for lv in self.sub.levels}
             )
+            self._wbins.append({lv: ratio_weights(lv, self._acc[lv]) for lv in self.sub.levels})
             self._acc, self._n = None, 0
 
     @property
@@ -203,7 +222,8 @@ class KpmCollector:
         for lv in sub.levels:
             names = [k for k in self._bins[0][lv] if sub.wants(lv, k)]
             setattr(rep, lv, {k: np.stack([b[lv][k] for b in self._bins]) for k in names})
-        self._bins = []
+            rep.weights[lv] = {k: np.stack([b[lv][k] for b in self._wbins]) for k in self._wbins[0][lv] if k in names}
+        self._bins, self._wbins = [], []
         self.window_start = int(slot_end) + 1
         return rep
 
@@ -240,7 +260,16 @@ def synthetic_node(
         slice_allocator="external",
         slice_delay_budget_s=tuple(float(b) * 1e-3 for b in budget),
         slice_initial_shares=tuple([1.0 / n_s] * n_s),
-        schedulers={s: SchedulerInfo("proportional_fair", ProportionalFair.Params, params) for s in slices},
+        schedulers={
+            s: SchedulerInfo(
+                "proportional_fair",
+                ProportionalFair.Params,
+                params,
+                ue_weights=True,
+                runtime_params=ProportionalFair.runtime_params,
+            )
+            for s in slices
+        },
         handover_cio=True,
         controls=("handover_offset", "scheduler_params", "slice_quota", "slice_weight", "ue_weight"),
     )
