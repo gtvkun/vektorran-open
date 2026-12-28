@@ -1,0 +1,41 @@
+{
+  "drops": 6,
+  "seed": 1,
+  "ue_per_cell": 5,
+  "values": {
+    "SIM_TIME": "2",
+    "WARMUP": "0.2",
+    "N_GNB": 21,
+    "N_UE": 105,
+    "FC_GHZ": "2",
+    "N_RB": 52,
+    "FADING": "true",
+    "THERMAL_NOISE_DBM": "-104.2872",
+    "TX_POWER_DBM": "46",
+    "BS_GAIN_DBI": "8",
+    "UE_NF_DB": "7",
+    "PF_ALPHA": "0.01",
+    "PF_TC": "100",
+    "AREA_M": "4000",
+    "PKT_BYTES": 4000,
+    "PKT_INTERVAL_S": "0.00106666667",
+    "PKT_INTERVAL_MAXCI_S": "0.000533333333",
+    "PILOT_MODE": "AVG_CQI"
+  },
+  "case": {
+    "n_rings": 1,
+    "isd_m": 500.0,
+    "h_bs_m": 25.0,
+    "h_ut_m": 1.5,
+    "min_d2d_m": 35.0,
+    "fc_ghz": 2.0,
+    "bandwidth_mhz": 10.0,
+    "n_rb": 52,
+    "tx_power_dbm": 46.0,
+    "bs_gain_dbi": 8.0,
+    "ue_nf_db": 7.0,
+    "pf_tc_slots": 100.0,
+    "cqi_period_slots": 6,
+    "cqi_delay_slots": 1
+  }
+}

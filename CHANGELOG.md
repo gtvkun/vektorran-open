@@ -9,6 +9,16 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
+### Added
+- Cross-simulator comparison with Simu5G 1.9.0 (OMNeT++ 6.5.0 / INET 4.7.0) on a 21-cell TR 38.901 UMa scenario
+  at 2 GHz with the UEs at the same positions in both simulators (docs/cross_sim_simu5g.md):
+  `scripts/cross_sim_simu5g.py` (`gen` writes the Simu5G case from `validation/reference/simu5g/`, `run` the
+  VektorRAN side, `parse` the exported Simu5G scalars, `compare` percentiles / KS / paired differences), per-UE data
+  in `validation/results/cross_sim_simu5g/`. With a deterministic channel the per-UE SINR agrees to 0.0004 dB for
+  all 630 UEs; with random LOS / shadowing the SINR CDFs agree within 0.1–1.1 dB (KS D = 0.079), with per-RB Jakes
+  fading within 0.3–0.7 dB. Throughput differs by the link abstraction (+18 % VektorRAN with proportional fair
+  without fading). No engine change: the serving-link fading of the comparison is registered by the script.
+
 ### Changed
 - GUI: new light theme (no dark theme). Design tokens as CSS variables and per-widget stylesheets
   (`vektorran.gui.app.theme.VektorDesign`), both scoped to the app root: `pn.config.design` is not changed, so other

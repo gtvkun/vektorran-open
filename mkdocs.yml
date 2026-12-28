@@ -67,6 +67,7 @@ plugins:
             Validation: Validação
             IMT-2020 evaluation: Avaliação IMT-2020
             Cross-simulator (5G-LENA): Entre simuladores (5G-LENA)
+            Cross-simulator (Simu5G): Entre simuladores (Simu5G)
             Benchmarks: Benchmarks
             DRL scheduler benchmark: Benchmark de escalonadores DRL
             FAQ: Perguntas frequentes
@@ -125,6 +126,7 @@ nav:
   - Validation: validation.md
   - IMT-2020 evaluation: imt2020.md
   - Cross-simulator (5G-LENA): cross_sim_5glena.md
+  - Cross-simulator (Simu5G): cross_sim_simu5g.md
   - Benchmarks: benchmarks.md
   - DRL scheduler benchmark: benchmark_drl.md
   - FAQ: faq.md

@@ -1,0 +1,16 @@
+{
+  "simulator": "VektorRAN",
+  "scheduler": "pf",
+  "fading": "jakes6",
+  "subband": false,
+  "deterministic": true,
+  "drops": 6,
+  "slots": 500,
+  "warmup": 100,
+  "n_ues": 105,
+  "n_cells": 21,
+  "n_rb": 52,
+  "build_s": 2.493,
+  "wall_s_per_drop": 4.504,
+  "wall_s_per_sim_s": 9.008
+}
