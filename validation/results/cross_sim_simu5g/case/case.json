@@ -20,7 +20,8 @@
     "PKT_BYTES": 4000,
     "PKT_INTERVAL_S": "0.00106666667",
     "PKT_INTERVAL_MAXCI_S": "0.000533333333",
-    "PILOT_MODE": "AVG_CQI"
+    "PILOT_MODE": "AVG_CQI",
+    "UE_PORT": 5001
   },
   "case": {
     "n_rings": 1,

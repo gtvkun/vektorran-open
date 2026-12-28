@@ -15,9 +15,11 @@ release is in the release notes page of the documentation.
   `scripts/cross_sim_simu5g.py` (`gen` writes the Simu5G case from `validation/reference/simu5g/`, `run` the
   VektorRAN side, `parse` the exported Simu5G scalars, `compare` percentiles / KS / paired differences), per-UE data
   in `validation/results/cross_sim_simu5g/`. With a deterministic channel the per-UE SINR agrees to 0.0004 dB for
-  all 630 UEs; with random LOS / shadowing the SINR CDFs agree within 0.1–1.1 dB (KS D = 0.079), with per-RB Jakes
-  fading within 0.3–0.7 dB. Throughput differs by the link abstraction (+18 % VektorRAN with proportional fair
-  without fading). No engine change: the serving-link fading of the comparison is registered by the script.
+  all 630 UEs; with random LOS / shadowing the SINR CDFs agree within 0.1–1.1 dB (KS D = 0.079, p = 0.036), with
+  per-RB Jakes fading within 0.3–0.7 dB. Throughput differs by the link abstraction: +18–20 % VektorRAN with
+  proportional fair without fading, +4 % with max-C/I (16 HARQ processes on both sides). Simu5G's full-band
+  allocation on a static faded channel and its deficit round robin are documented as not comparable. No engine
+  change: the serving-link fading of the comparison is registered by the script.
 
 ### Changed
 - GUI: new light theme (no dark theme). Design tokens as CSS variables and per-widget stylesheets
