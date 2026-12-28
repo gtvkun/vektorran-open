@@ -106,6 +106,10 @@ CASE: dict[str, Any] = {
 #: Offset added to the VektorRAN coordinates in Simu5G (its constraint area starts at 0).
 # PT: Deslocamento somado às coordenadas do VektorRAN no Simu5G (a área de restrição começa em 0).
 OFFSET_M = 2000.0
+#: UDP port of the UE receivers and first source port of the server senders (one per UE).
+# PT: Porta UDP dos receptores dos UEs e primeira porta de origem dos emissores do servidor (uma por UE).
+UE_PORT = 5001
+SERVER_PORT0 = 20000
 
 
 def thermal_noise_dbm(n_rb: int) -> float:
@@ -134,12 +138,12 @@ def _register_fading() -> None:
     sofrem desvanecimento). ``dist='jakes6'`` sorteia ``|soma_i exp(j phi_i)|^2 / 6`` sobre 6 fases uniformes, o
     padrão ``numFadingPaths`` do Simu5G; ``dist='rayleigh'`` sorteia Exp(1).
     """
-    from vektorran.core.registry import get, register
+    from vektorran.core.registry import UnknownComponentError, get, register
 
     try:
         get("fading", FADING_NAME)
         return
-    except Exception:  # not registered yet / PT: ainda não registrado
+    except UnknownComponentError:  # not registered yet / PT: ainda não registrado
         pass
     from pydantic import Field
 
@@ -289,6 +293,18 @@ def overrides(
     return out
 
 
+def _serving_sinr_rb(sim: Any, active: Any) -> np.ndarray:
+    """[U, B] linear SINR per RB on the serving link with the interferers active on ``active`` [C, B] (``None`` =
+    every cell on every RB). The engine has no public per-RB accessor (``Simulator.sinr_wb_matrix_db`` is wideband
+    only), so this is the one place that calls the private ``Simulator._sinr_rb``.
+
+    PT-BR: [U, B] SINR linear por RB no enlace servidor com os interferentes ativos em ``active`` [C, B] (``None`` =
+    toda célula em todo RB). O motor não tem acesso público por RB (``Simulator.sinr_wb_matrix_db`` é só de banda
+    larga), então este é o único lugar que chama o privado ``Simulator._sinr_rb``.
+    """
+    return np.asarray(sim._sinr_rb(active), dtype=float)
+
+
 class _Collector:
     """Observer: per-UE sums of the SINR quantities, delivered bits and first-transmission outcomes after warm-up.
 
@@ -306,6 +322,7 @@ class _Collector:
         self.bits = np.zeros(n)
         self.first = np.zeros(n, dtype=np.int64)
         self.first_nack = np.zeros(n, dtype=np.int64)
+        self.mcs_sum = np.zeros(n)  # MCS index of the first transmissions / PT: índice MCS das primeiras transmissões
         self.n_rb = np.zeros(n)
         self.slot = 0
         self.measured = 0
@@ -318,7 +335,7 @@ class _Collector:
         ue = report.ue
         self.bits += np.asarray(ue["served_bits"], dtype=float)
         if (self.measured - 1) % self.wb_period == 0:  # all cells on every RB / PT: toda célula em todo RB
-            wb = np.asarray(self.sim._sinr_rb(None), dtype=float)
+            wb = _serving_sinr_rb(self.sim, None)
             self.wb_sum += np.mean(10.0 * np.log10(np.maximum(wb, 1e-30)), axis=-1)
             self.n_wb += 1
         alloc = report.allocation
@@ -329,7 +346,7 @@ class _Collector:
         if not sched.any():
             return
         sinr_db = 10.0 * np.log10(
-            np.maximum(np.broadcast_to(np.asarray(self.sim._sinr_rb(alloc.cell_active()), float), mask.shape), 1e-30)
+            np.maximum(np.broadcast_to(_serving_sinr_rb(self.sim, alloc.cell_active()), mask.shape), 1e-30)
         )
         self.rx_sum += np.where(sched, (sinr_db * mask).sum(axis=1) / np.maximum(n_rb, 1), 0.0)
         self.n_tb += sched
@@ -337,6 +354,7 @@ class _Collector:
         first = sched & ~np.asarray(ue["is_retx"], dtype=bool)
         self.first += first
         self.first_nack += first & ~np.asarray(ue["ack"], dtype=bool)
+        self.mcs_sum += np.where(first, np.asarray(ue["mcs"], dtype=float), 0.0)
 
 
 def geometry_sinr_db(sim: Any) -> np.ndarray:
@@ -445,6 +463,7 @@ def run(
                     "n_tb": int(col.n_tb[u]),
                     "mean_rb_per_tb": round(float(col.n_rb[u] / col.n_tb[u]), 3) if col.n_tb[u] else 0.0,
                     "bler_1st": round(float(col.first_nack[u] / col.first[u]), 5) if col.first[u] else float("nan"),
+                    "mcs_mean": round(float(col.mcs_sum[u] / col.first[u]), 3) if col.first[u] else float("nan"),
                     "throughput_mbps": round(col.bits[u] / t_meas / 1e6, 5) if t_meas else float("nan"),
                 }
             )
@@ -543,11 +562,12 @@ def gen(
         "PKT_INTERVAL_S": f"{packet_bytes * 8 / (rate_mbps * 1e6):.9g}",
         "PKT_INTERVAL_MAXCI_S": f"{packet_bytes * 8 / (rate_maxci_mbps * 1e6):.9g}",
         "PILOT_MODE": pilot_mode,
+        "UE_PORT": UE_PORT,
     }
     base = _fill((TEMPLATES / "base.ini").read_text(encoding="utf-8"), values)
     k = base.index("\n# ---- configurations")
     general, configs = base[:k].rstrip() + "\n", base[k:]
-    for name in ("VrHexNetwork.ned", "ipv4.xml", "run_cases.sh"):
+    for name in ("VrHexNetwork.ned", "run_cases.sh"):
         (out / name).write_text((TEMPLATES / name).read_text(encoding="utf-8"), "utf-8", newline="\n")
     written = []
     for d in range(drops):
@@ -577,6 +597,8 @@ def gen(
             lines += [
                 f"*.ue[{u}].mobility.initialX = {upos[u, 0] + OFFSET_M:.3f}m",
                 f"*.ue[{u}].mobility.initialY = {upos[u, 1] + OFFSET_M:.3f}m",
+                f'*.server.app[{u}].destAddress = "ue[{u}]"',
+                f"*.server.app[{u}].localPort = {SERVER_PORT0 + u}",
             ]
         p = out / f"drop{d}.ini"
         txt = general + "\n".join(lines) + "\n" + configs
@@ -670,9 +692,17 @@ def infer_serving_cell(
 def parse(case: str | Path, scalars: str | Path, *, config: str = "PF") -> tuple[list[dict], dict]:
     """Per-UE rows from the Simu5G scalars of every drop (``<scalars>/drop<d>_<config>.csv``).
 
+    The layout's ``vr_cell`` is the VektorRAN serving cell with random LOS / shadowing; for the deterministic
+    ``*_DET`` configs it does not apply, so ``vr_cell`` is -1 and ``cells_differing_from_vektorran`` is None (compare
+    the cells with ``compare --paired`` against the ``run --deterministic`` CSV instead).
+
     PT-BR: Linhas por UE a partir dos escalares do Simu5G de cada realização (``<scalars>/drop<d>_<config>.csv``).
+    O ``vr_cell`` do layout é a célula servidora do VektorRAN com LOS / sombreamento aleatórios; nas configs
+    determinísticas ``*_DET`` ele não se aplica, então ``vr_cell`` vale -1 e ``cells_differing_from_vektorran`` é
+    None (compare as células com ``compare --paired`` contra o CSV de ``run --deterministic``).
     """
     case, scalars = Path(case), Path(scalars)
+    det = config.endswith("_DET")
     meta = json.loads((case / "case.json").read_text("utf-8"))
     interval = meta["values"]["PKT_INTERVAL_MAXCI_S" if config.startswith("MAXCI") else "PKT_INTERVAL_S"]
     offered = float(meta["values"]["PKT_BYTES"]) * 8 / float(interval) / 1e6
@@ -702,7 +732,7 @@ def parse(case: str | Path, scalars: str | Path, *, config: str = "PF") -> tuple
             app_bytes = get(f"ue[{u}].app[0]", "cbrReceivedBytes:sum")
             ambiguous = bool(err[u] > 1.0 or not math.isfinite(dist[u]))
             n_amb += ambiguous
-            n_disagree += int(cell[u] != vr_cell[u])
+            n_disagree += int(cell[u] != vr_cell[u]) if not det else 0
             rows.append(
                 {
                     "drop": d,
@@ -713,7 +743,7 @@ def parse(case: str | Path, scalars: str | Path, *, config: str = "PF") -> tuple
                     "x_m": round(float(uxy[u, 0]), 3),
                     "y_m": round(float(uxy[u, 1]), 3),
                     "cell_ambiguous": int(ambiguous),
-                    "vr_cell": int(vr_cell[u]),
+                    "vr_cell": -1 if det else int(vr_cell[u]),
                     "wb_sinr_db": round(get(f"ue[{u}].cellularNic.nrRadio.receiver", "measuredSinrDl:mean"), 4),
                     "rx_sinr_db": round(get(f"ue[{u}].cellularNic.nrRadio.receiver", "rcvdSinrDl:mean"), 4),
                     "cqi_mean": round(get(f"ue[{u}].cellularNic.nrPhy", "averageCqiDl:mean"), 4),
@@ -728,7 +758,7 @@ def parse(case: str | Path, scalars: str | Path, *, config: str = "PF") -> tuple
         "config": config,
         "n_rows": len(rows),
         "ambiguous_cells": n_amb,
-        "cells_differing_from_vektorran": n_disagree,
+        "cells_differing_from_vektorran": None if det else n_disagree,
         "offered_mbps_per_ue": round(offered, 3),
         "max_throughput_mbps": float(np.nanmax(tp)) if tp.size else float("nan"),
         "ues_above_90pct_offered": int(np.sum(tp > 0.9 * offered)),
@@ -770,14 +800,25 @@ def column(rows: list[dict[str, str]], name: str) -> np.ndarray:
     return v[np.isfinite(v)]
 
 
-def cell_throughput(rows: list[dict[str, str]]) -> np.ndarray:
-    """Per-(drop, cell) sum of ``throughput_mbps`` over the UEs it serves (cells without UEs count as 0).
+def n_cells_of_case() -> int:
+    """Number of cells of :data:`CASE` (3 sectors per site, 1 + 3 n (n + 1) sites for n rings).
 
-    PT-BR: Soma por (realização, célula) de ``throughput_mbps`` sobre os UEs que ela serve (células sem UE contam 0).
+    PT-BR: Número de células de :data:`CASE` (3 setores por sítio, 1 + 3 n (n + 1) sítios para n anéis).
+    """
+    n = int(CASE["n_rings"])
+    return 3 * (1 + 3 * n * (n + 1))
+
+
+def cell_throughput(rows: list[dict[str, str]], n_cells: int | None = None) -> np.ndarray:
+    """Per-(drop, cell) sum of ``throughput_mbps`` over the UEs it serves; every one of the ``n_cells`` cells of a
+    drop is counted, cells without UEs as 0 (default: the cells of :data:`CASE`).
+
+    PT-BR: Soma por (realização, célula) de ``throughput_mbps`` sobre os UEs que ela serve; toda uma das ``n_cells``
+    células de uma realização entra, as sem UE como 0 (padrão: as células de :data:`CASE`).
     """
     tot: dict[tuple[int, int], float] = {}
     drops = sorted({int(r["drop"]) for r in rows})
-    n_c = max(int(r["cell"]) for r in rows) + 1 if rows else 0
+    n_c = n_cells_of_case() if n_cells is None else n_cells
     for d in drops:
         for c in range(n_c):
             tot[(d, c)] = 0.0

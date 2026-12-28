@@ -1,18 +1,19 @@
-// VektorRAN cross-simulator case: a hexagonal macro layout of numGnb sector
-// cells (gNBs) and numUe UEs for Simu5G 1.9.0 (OMNeT++ 6.5.0, INET 4.7.0).
-// Authored for the VektorRAN comparison (Apache-2.0); it only instantiates
-// and wires Simu5G / INET modules by name. Positions, antennas, sites and
-// traffic are set by the generated omnetpp.ini (scripts/cross_sim_simu5g.py gen).
+// VektorRAN cross-simulator case for Simu5G 1.9.0 (OMNeT++ 6.5.0, INET 4.7.0):
+// numGnb sector cells and numUe UEs; one traffic server reaches every gNB
+// through a single UPF (star backhaul). Authored for the VektorRAN comparison
+// (Apache-2.0): it instantiates and wires Simu5G / INET modules by name and
+// follows the wiring conventions of the Simu5G examples. Positions, antennas,
+// sites, addresses and traffic come from the generated omnetpp.ini
+// (scripts/cross_sim_simu5g.py gen).
 //
-// PT-BR: caso entre simuladores do VektorRAN: layout macro hexagonal com numGnb
-// células setoriais (gNBs) e numUe UEs para o Simu5G 1.9.0. Escrito para a
-// comparação do VektorRAN (Apache-2.0); apenas instancia e conecta módulos do
-// Simu5G / INET pelo nome. Posições, antenas, sítios e tráfego vêm do
-// omnetpp.ini gerado (scripts/cross_sim_simu5g.py gen).
+// PT-BR: caso entre simuladores do VektorRAN para o Simu5G 1.9.0: numGnb
+// células setoriais e numUe UEs; um servidor de tráfego alcança todo gNB por
+// uma única UPF (backhaul em estrela). Escrito para a comparação do VektorRAN
+// (Apache-2.0): instancia e conecta módulos do Simu5G / INET pelo nome e segue
+// as convenções de conexão dos exemplos do Simu5G. Posições, antenas, sítios,
+// endereços e tráfego vêm do omnetpp.ini gerado.
 
 import inet.networklayer.configurator.ipv4.Ipv4NetworkConfigurator;
-import inet.node.ethernet.Eth10G;
-import inet.node.inet.Router;
 import inet.node.inet.StandardHost;
 import simu5g.common.binder.Binder;
 import simu5g.common.carrierAggregation.CarrierAggregation;
@@ -23,6 +24,14 @@ import simu5g.nodes.gNodeB;
 import simu5g.nodes.Upf;
 import simu5g.stack.phy.medium.CellularRadioMedium;
 
+// backhaul / core link: fast enough never to limit the radio
+// PT: enlace de backhaul / núcleo: rápido o bastante para nunca limitar o rádio
+channel VrBackhaul extends ned.DatarateChannel
+{
+    datarate = 100Gbps;
+    delay = 1us;
+}
+
 network VrHexNetwork
 {
     parameters:
@@ -31,23 +40,19 @@ network VrHexNetwork
         radioMedium.numCarriers = carrierAggregation.numComponentCarriers;
         **.cellularNic.hasSdap = default(true);
     submodules:
-        configurator: Ipv4NetworkConfigurator;
         binder: Binder;
-        coreControl: CoreControl;
-        bearerConfigurator: BearerConfigurator;
         carrierAggregation: CarrierAggregation;
         radioMedium: CellularRadioMedium;
-        server: StandardHost;
-        router: Router;
+        coreControl: CoreControl;
+        bearerConfigurator: BearerConfigurator;
+        configurator: Ipv4NetworkConfigurator;
         upf: Upf;
-        iUpf: Upf;
+        server: StandardHost;
         gnb[numGnb]: gNodeB;
         ue[numUe]: NrUe;
     connections allowunconnected:
-        server.pppg++ <--> Eth10G <--> router.pppg++;
-        router.pppg++ <--> Eth10G <--> upf.dnPppg;
-        upf.pppg++ <--> Eth10G <--> iUpf.pppg++;
-        for i=0..numGnb-1 {
-            iUpf.pppg++ <--> Eth10G <--> gnb[i].ppp;
+        upf.dnPppg <--> VrBackhaul <--> server.pppg++;
+        for k=0..numGnb-1 {
+            gnb[k].ppp <--> VrBackhaul <--> upf.pppg++;
         }
 }

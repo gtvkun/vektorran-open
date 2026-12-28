@@ -110,7 +110,7 @@ def test_gen_writes_case_with_shared_positions(tmp_path):
     """
     files = cs.gen(tmp_path, drops=2, ue_per_cell=1, sim_time_s=0.5, warmup_s=0.1)
     assert [p.name for p in files] == ["drop0.ini", "drop1.ini"]
-    for name in ("VrHexNetwork.ned", "ipv4.xml", "run_cases.sh", "case.json"):
+    for name in ("VrHexNetwork.ned", "run_cases.sh", "case.json"):
         assert (tmp_path / name).exists(), name
     txt = files[0].read_text("utf-8")
     assert not re.search(r"@[A-Z_]+@", txt)
@@ -242,7 +242,7 @@ def test_compare_identical_and_shifted(tmp_path, capsys):
     assert all(d == pytest.approx(3.0, abs=1e-9) for _, _, d in wb["pct"].values())
     assert wb["ks"] > 0.1
     np.testing.assert_allclose(
-        sorted(cs.cell_throughput(cs.read_rows(a))),
+        sorted(cs.cell_throughput(cs.read_rows(a), n_cells=3)),
         sorted([sum(r["throughput_mbps"] for r in base if r["cell"] == k) for k in range(3)]),
     )
     assert cs.main(["compare", "--simu5g", str(a), "--vr", str(c), "--json", str(tmp_path / "r.json")]) == 0
@@ -282,3 +282,70 @@ def test_paired_and_export_config(tmp_path):
     assert sc[("N.ue[0].cellularNic.nrMac", "harqErrorRate_1st_Dl:mean")] == 0.25
     assert cs._seconds(ini["sim-time-limit"], 9.0) == 0.5 and cs._seconds(ini["warmup-period"], 9.0) == 0.1
     assert cs._seconds(None, 2.0) == 2.0
+
+
+def test_cell_throughput_counts_empty_cells():
+    """Every cell of the case enters the per-cell sample, also those without UEs (as 0).
+
+    PT-BR: Toda célula do caso entra na amostra por célula, também as sem UE (como 0).
+    """
+    rows = [{"drop": "0", "cell": "2", "throughput_mbps": "1.5"}, {"drop": "1", "cell": "0", "throughput_mbps": "2"}]
+    v = cs.cell_throughput(rows)
+    assert v.size == 2 * cs.n_cells_of_case() == 42
+    assert sorted(v)[-2:] == [1.5, 2.0] and np.count_nonzero(v) == 2
+    assert cs.cell_throughput(rows, n_cells=4).size == 8
+
+
+def test_overrides_deterministic_and_subband():
+    """``deterministic`` forces all-LOS, no shadowing and flat fading; ``subband`` turns on sub-band CQI reports.
+
+    PT-BR: ``deterministic`` força tudo LOS, sem sombreamento e desvanecimento plano; ``subband`` liga os relatórios de
+    CQI por sub-banda.
+    """
+    o = cs.overrides(deterministic=True)
+    assert o["channel.los"] == "always_los" and o["channel.shadowing"] == "none" and o["channel.fading"] == "flat"
+    o = cs.overrides(subband=True, fading="none")
+    csi = o["phy.csi"]
+    params = csi["params"] if isinstance(csi, dict) and "params" in csi else csi
+    assert params["report_subband"] is True
+    assert "channel.los" not in o
+
+
+def test_seconds_units():
+    """``_seconds`` reads OMNeT++ times in s and ms and rejects other text.
+
+    PT-BR: ``_seconds`` lê tempos do OMNeT++ em s e ms e rejeita outro texto.
+    """
+    assert cs._seconds("250ms", 0.0) == pytest.approx(0.25)
+    assert cs._seconds("2s", 0.0) == 2.0 and cs._seconds("1.5", 0.0) == 1.5
+    with pytest.raises(ValueError):
+        cs._seconds("2 min", 0.0)
+
+
+def test_compare_cli_paired_and_plot(tmp_path, capsys):
+    """``compare --paired --plot``: prints the paired differences and writes the CDF figure and the JSON.
+
+    PT-BR: ``compare --paired --plot``: imprime as diferenças pareadas e grava a figura das CDFs e o JSON.
+    """
+    pytest.importorskip("matplotlib")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    rng = np.random.default_rng(1)
+    base = [
+        {"drop": 0, "ue": u, "cell": u % 21, "wb_sinr_db": x, "rx_sinr_db": x, "throughput_mbps": abs(x)}
+        for u, x in enumerate(rng.normal(5, 6, 105))
+    ]
+    other = [{**r, "wb_sinr_db": r["wb_sinr_db"] + 1.0} for r in base]
+    a, b = tmp_path / "s5g.csv", tmp_path / "vr.csv"
+    cs.write_csv(base, a)
+    cs.write_csv(other, b)
+    png, js = tmp_path / "cdf.png", tmp_path / "c.json"
+    assert (
+        cs.main(["compare", "--simu5g", str(a), "--vr", str(b), "--paired", "--plot", str(png), "--json", str(js)]) == 0
+    )
+    out = capsys.readouterr().out
+    assert "paired wb_sinr_db: 105/105 UEs on the same cell; VR - Simu5G mean +1.000" in out
+    assert png.stat().st_size > 1000
+    res = json.loads(js.read_text("utf-8"))
+    assert any("paired" in x and x["paired"]["metric"] == "wb_sinr_db" for x in res)
