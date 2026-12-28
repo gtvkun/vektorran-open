@@ -23,6 +23,7 @@ from vektorran.gui.app.tab_editor import EditorTab
 from vektorran.gui.app.tab_new import NewComponentTab
 from vektorran.gui.app.tab_results import ResultsTab
 from vektorran.gui.app.tab_run import RunTab
+from vektorran.gui.app.theme import apply_design, root_styles
 
 
 # ============================================================================ app / aplicação
@@ -93,7 +94,8 @@ class VektorApp(CatalogTab, EditorTab, NewComponentTab, RunTab, CompareTab, Resu
                 "box-sizing": "border-box",
             },
         )
-        self.root = pn.Column(header, body, sizing_mode="stretch_width", margin=0)
+        # design and tokens scoped to this root (pn.config is left alone) / PT: design e tokens restritos a esta raiz
+        self.root = apply_design(pn.Column(header, body, sizing_mode="stretch_width", margin=0, styles=root_styles()))
 
     def _workspace_chip_html(self) -> str:
         """Chip with the workspace folder name; the full path is the tooltip.

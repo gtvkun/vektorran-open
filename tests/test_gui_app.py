@@ -132,6 +132,84 @@ def test_card_styles_reach_the_panes(vapp):
     assert ".vk-card" in gui_app.CSS
 
 
+class _FakeJob:
+    """Stand-in for a background job that never finishes (no thread). PT: substituto de um job que nunca termina."""
+
+    def __init__(self, *args, **kwargs):
+        self.done, self.running, self.state, self.fraction, self.message, self.error = False, True, "running", 0, "", ""
+
+    def start(self):
+        return self
+
+
+class _FakeCallback:
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+def test_empty_state_and_cancel_buttons(tmp_path, monkeypatch):
+    monkeypatch.delenv("VEKTOR_LANG", raising=False)
+    app = gui_app.build_app(tmp_path).vektor_app
+    monkeypatch.setattr(be, "RunJob", _FakeJob)
+    monkeypatch.setattr(be, "Task", _FakeJob)
+    monkeypatch.setattr(pn.state, "add_periodic_callback", lambda *a, **k: _FakeCallback())
+    # Run: the empty state is replaced by the plots once a run starts
+    # PT: Execução: o estado vazio dá lugar aos gráficos quando a execução começa
+    assert app.run_empty.visible and not any(p.visible for p in app.run_plots)
+    app._run_start()
+    assert not app.run_empty.visible and all(p.visible for p in app.run_plots) and app.run_prog.visible
+    assert app.b_run.disabled and not app.b_cancel.disabled
+    # Compare: Cancel is enabled only while running; an error drops earlier plots
+    # PT: Comparação: o Cancelar só fica ativo durante a execução; um erro descarta os gráficos anteriores
+    assert app.b_cmp_cancel.disabled
+    app._cmp_start()
+    assert not app.b_cmp_cancel.disabled and app.cmp_prog.visible
+    app.cmp_task.running, app.cmp_task.state, app.cmp_task.error = False, "error", "boom"
+    app._cmp_poll()
+    assert app.b_cmp_cancel.disabled and not app.cmp_prog.visible and app.cmp_download.disabled
+    assert "vk-empty" in app.cmp_plots.objects[0].object and app.cmp_result is None
+
+
+def test_theme_is_scoped_to_the_root(vapp):
+    # the design and the tokens live on the app root; the global Panel config is untouched
+    # PT: o design e os tokens ficam na raiz da aplicação; a configuração global do Panel não é alterada
+    assert pn.config.design is None
+    assert vapp.root.styles["--vk-primary"] == "#1F5FBF"
+    assert any(getattr(h, "__self__", None).__class__ is gui_app.VektorDesign for h in vapp.root._hooks)
+
+
+def test_plot_and_button_styles():
+    from vektorran.gui.plotstyle import PALETTE, StyleRegistry, series_style
+    from vektorran.gui.sizing import button_width
+
+    st = [series_style(i) for i in range(9)]
+    assert [s["color"] for s in st[:7]] == PALETTE and {s["line_dash"] for s in st[:7]} == {"solid"}
+    assert st[7] == {"color": PALETTE[0], "line_dash": "dashed"} and st[8]["color"] == PALETTE[1]
+    reg = StyleRegistry()
+    first = reg.styles(["a", "b", "c"])
+    assert first["c"] == series_style(2) and reg.styles(["c"])["c"] == first["c"]  # kept / PT: mantido
+    assert reg.styles(["zz", "a"]) == {"zz": series_style(3), "a": series_style(0)}
+    assert button_width("Run") == 140 and button_width("x" * 40) > button_width("x" * 30) > 140
+
+
+def test_compare_colours_follow_the_scheduler(vapp):
+    def colour(name):
+        fig = vapp.cmp_plots.objects[0].object
+        item = next(i for i in fig.legend[0].items if i.label.value == name)
+        return item.renderers[0].glyph.line_color
+
+    vapp.show_compare(be.compare_schedulers("minimal", ["round_robin", "proportional_fair"], n_slots=5))
+    pf, rr = colour("proportional_fair"), colour("round_robin")
+    assert pf != rr
+    vapp.show_compare(be.compare_schedulers("minimal", ["proportional_fair"], n_slots=5))
+    assert colour("proportional_fair") == pf  # removing a series does not repaint the others / PT: não repinta
+    vapp.show_compare(be.compare_schedulers("minimal", ["max_ci", "round_robin"], n_slots=5))
+    assert colour("round_robin") == rr and colour("max_ci") not in (pf, rr)
+
+
 def _free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

@@ -41,7 +41,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["panel>=1.3"]
+gui = ["panel>=1.11,<2"]
 rl = ["gymnasium>=0.29", "pettingzoo>=1.24", "stable-baselines3>=2.2", "torch>=2.1", "threadpoolctl>=3.1"]
 optim = ["cvxpy>=1.6", "highspy>=1.7"]
 bler = ["sionna>=0.18"]

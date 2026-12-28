@@ -24,7 +24,8 @@ from bokeh.palettes import Turbo256
 from bokeh.plotting import figure
 
 from vektorran.gui import i18n
-from vektorran.gui.plotstyle import PALETTE, series_style, style_figure
+from vektorran.gui.plotstyle import PALETTE, StyleRegistry, style_figure
+from vektorran.gui.sizing import BUTTON_HEIGHT, button_width
 from vektorran.rl import monitor as mon
 
 LABEL = "label" if "label" in pn.widgets.Select.param else "name"
@@ -33,7 +34,7 @@ LABEL = "label" if "label" in pn.widgets.Select.param else "name"
 def _w(cls: Any, label: str, **kw: Any) -> Any:
     if isinstance(cls, type) and issubclass(cls, pn.widgets.Button) and "width" not in kw:
         # natural size instead of stretched / PT: tamanho natural em vez de esticado
-        kw.update(width=max(140, int(7.2 * len(label)) + 36), height=36, sizing_mode="fixed")
+        kw.update(width=button_width(label), height=BUTTON_HEIGHT, sizing_mode="fixed")
     if "button_type" in kw and "color" in cls.param:
         kw["color"] = kw.pop("button_type")
     return cls(**{LABEL: label}, **kw)
@@ -53,6 +54,7 @@ class TrainingMonitor:
 
     def __init__(self, folder: str | Path | None = None, refresh_s: float = 5.0, lang: str | None = None):
         self.lang = i18n.resolve_lang(lang)
+        self._loss_styles = StyleRegistry()  # colours of the progress columns / PT: cores das colunas de progresso
         self.folder = _w(pn.widgets.TextInput, self.tr("rl.folder"), value=str(folder or Path.cwd() / "runs"))
         self.run = _w(pn.widgets.Select, self.tr("rl.run"), options={})
         self.live = _w(pn.widgets.Checkbox, self.tr("rl.live", seconds=refresh_s), value=True)
@@ -216,13 +218,18 @@ class TrainingMonitor:
     def _draw_progress(self) -> None:
         f = _fig(self.tr("rl.stats_title"), self.tr("rl.row"), self.tr("rl.value"))
         x_key = "time/total_timesteps" if "time/total_timesteps" in self._progress else "step"
-        for i, c in enumerate(self.loss_sel.value or []):
+        # colour by column, kept for the session (sorted option order), not by rank in the selection
+        # PT: cor por coluna, mantida na sessão (ordem das opções), não pela posição na seleção
+        styles = self._loss_styles.styles(
+            [c for c in sorted(self.loss_sel.options) if c in (self.loss_sel.value or [])]
+        )
+        for c in self.loss_sel.value or []:
             y = self._progress.get(c)
             if y is None:
                 continue
             x = self._progress.get(x_key, np.arange(len(y)))
             ok = np.isfinite(y) & np.isfinite(x)
-            f.line(x[ok], y[ok], legend_label=c, **series_style(i))
+            f.line(x[ok], y[ok], legend_label=c, **styles[c])
         if x_key in self._progress:
             f.xaxis.axis_label = self.tr("rl.training_step")
         self.loss_pane.object = style_figure(f)

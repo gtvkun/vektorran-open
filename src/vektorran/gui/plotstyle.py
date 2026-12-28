@@ -14,9 +14,15 @@ pode usá-lo isoladamente.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
-#: Categorical palette (Okabe-Ito based), in a fixed order. PT: paleta categórica (Okabe-Ito), em ordem fixa.
+#: Categorical palette based on Okabe-Ito, in a fixed order: blue first (the main series), the yellow #F0E442 left
+#: out (too little contrast on white) and black replaced by grey #6E6E6E (so it does not read as the axis or the
+#: cell markers).
+# PT: paleta categórica baseada na de Okabe-Ito, em ordem fixa: o azul primeiro (série principal), sem o amarelo
+# PT: #F0E442 (pouco contraste sobre o branco) e com o preto trocado por cinza #6E6E6E (para não se confundir com os
+# PT: eixos nem com os marcadores das células).
 PALETTE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#6E6E6E"]
 #: Line dashes used once the palette is exhausted. PT: tracejados usados quando a paleta se esgota.
 DASHES = ["solid", "dashed", "dotted", "dotdash"]
@@ -38,6 +44,32 @@ def series_style(i: int) -> dict[str, Any]:
     """
     n = len(PALETTE)
     return {"color": PALETTE[i % n], "line_dash": DASHES[(i // n) % len(DASHES)]}
+
+
+class StyleRegistry:
+    """Session-stable series styles: each new name takes the next free :func:`series_style` the first time it is
+    plotted and keeps it afterwards, so removing or failing a series never repaints the others, and the first seven
+    names always get solid lines.
+
+    PT-BR: Estilos de série estáveis na sessão: cada nome novo recebe o próximo :func:`series_style` livre na
+    primeira vez em que é plotado e o mantém depois; assim, remover uma série ou vê-la falhar nunca repinta as
+    demais, e os sete primeiros nomes sempre recebem linhas contínuas.
+    """
+
+    def __init__(self) -> None:
+        self._index: dict[str, int] = {}
+
+    def styles(self, names: Iterable[str]) -> dict[str, dict[str, Any]]:
+        """``{name: series_style}`` for ``names``, registering the new ones in the order given.
+
+        PT-BR: ``{nome: series_style}`` para ``names``, registrando os novos na ordem dada.
+        """
+        out = {}
+        for n in names:
+            if n not in self._index:
+                self._index[n] = len(self._index)
+            out[n] = series_style(self._index[n])
+        return out
 
 
 def style_figure(fig: Any) -> Any:
@@ -81,4 +113,4 @@ def style_figure(fig: Any) -> Any:
     return fig
 
 
-__all__ = ["DASHES", "NEUTRAL", "PALETTE", "series_style", "style_figure"]
+__all__ = ["DASHES", "NEUTRAL", "PALETTE", "StyleRegistry", "series_style", "style_figure"]

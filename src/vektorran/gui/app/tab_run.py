@@ -53,7 +53,14 @@ class RunTab(_TabBase):
             options={self.tr("run.scenario_default"): "(scenario)", **{n: n for n in be.component_names("scheduler")}},
             value="(scenario)",
         )
-        self.run_save = _w(pn.widgets.Checkbox, self.tr("run.save"), value=True, align="center", width=340)
+        self.run_save = _w(
+            pn.widgets.Checkbox,
+            self.tr("run.save"),
+            value=True,
+            align="center",
+            min_width=360,
+            sizing_mode="stretch_width",
+        )
         self.b_run = _w(pn.widgets.Button, self.tr("run.run"), button_type="primary", align="center")
         self.b_cancel = _w(
             pn.widgets.Button, self.tr("common.cancel"), button_type="danger", disabled=True, align="center"
@@ -338,6 +345,7 @@ class RunTab(_TabBase):
             if self._run_cb is not None:
                 self._run_cb.stop()
             self.b_run.disabled, self.b_cancel.disabled = False, True
+            self.run_prog.visible = False
             self._run_finish()
 
     def _run_finish(self) -> None:

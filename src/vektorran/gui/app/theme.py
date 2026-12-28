@@ -1,22 +1,36 @@
 """Light theme of the Panel app: design tokens, page CSS and :class:`VektorDesign` (per-widget stylesheets).
 
 Panel renders every component in its own shadow DOM, so a page-level selector never reaches the inside of a widget.
-CSS custom properties do cross the shadow boundary, so the tokens live in :data:`GLOBAL_CSS` (``:root``, passed to
-``pn.extension(global_css=...)``) and every widget type gets its own stylesheet through the ``modifiers`` of
-:class:`VektorDesign`, which ``build_app`` sets as the session design (``pn.extension(design=...)``). There is
-no dark theme on purpose.
+CSS custom properties do cross the shadow boundary (they inherit), so the tokens are set as inline ``styles`` of the
+app root (:func:`root_styles`) and every widget type gets its own stylesheet through the ``modifiers`` of
+:class:`VektorDesign`, which :func:`apply_design` attaches to the app root only, the same way Panel templates do.
+Nothing changes ``pn.config.design``, so other Panel objects of the process (a notebook, tests) keep their look; only
+under a server session :data:`PAGE_CSS` (page background) goes to ``pn.config.global_css``, which Panel keeps per
+session. There is no dark theme on purpose.
+
+The selectors target internal classes of Panel and Bokeh (``.bk-btn``, ``.bk-tab``, ``.card-header``,
+``.tabulator-*`` ...). They were validated on Panel 1.11.x / Bokeh 3.10, hence ``panel>=1.11,<2`` in the ``gui``
+extra.
 
 PT-BR: Tema claro da aplicação Panel: tokens de design, CSS da página e :class:`VektorDesign` (folhas de estilo por
 widget).
 
 O Panel renderiza cada componente no seu próprio shadow DOM; por isso, um seletor no nível da página nunca alcança o
-interior de um widget. Já as propriedades CSS personalizadas atravessam essa fronteira: os tokens ficam em
-:data:`GLOBAL_CSS` (``:root``, passado a ``pn.extension(global_css=...)``) e cada tipo de widget recebe a sua folha de
-estilos pelos ``modifiers`` de :class:`VektorDesign`, que ``build_app`` define como o design da sessão
-(``pn.extension(design=...)``). Não há tema escuro, de propósito.
+interior de um widget. Já as propriedades CSS personalizadas atravessam essa fronteira (são herdadas): os tokens são
+definidos como ``styles`` em linha da raiz da aplicação (:func:`root_styles`) e cada tipo de widget recebe a sua folha
+de estilos pelos ``modifiers`` de :class:`VektorDesign`, que :func:`apply_design` associa apenas à raiz da aplicação,
+do mesmo modo que os templates do Panel. Nada altera ``pn.config.design``; assim, os demais objetos Panel do processo
+(um notebook, os testes) mantêm a sua aparência. Somente numa sessão de servidor o :data:`PAGE_CSS` (fundo da
+página) vai para ``pn.config.global_css``, que o Panel guarda por sessão. Não há tema escuro, de propósito.
+
+Os seletores visam classes internas do Panel e do Bokeh (``.bk-btn``, ``.bk-tab``, ``.card-header``,
+``.tabulator-*`` ...). Eles foram validados no Panel 1.11.x / Bokeh 3.10; por isso o extra ``gui`` exige
+``panel>=1.11,<2``.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 import panel as pn
 from panel.layout.base import ListPanel
@@ -73,11 +87,27 @@ STATUS_STYLE = {
     "error": ("#CF222E", "#FFEBE9"),
 }
 
-GLOBAL_CSS = (
-    ":root {" + "".join(f"{k}:{v};" for k, v in TOKENS.items()) + "}\n"
-    "html, body {background:var(--vk-bg); color:var(--vk-text); font-family:var(--vk-font);"
-    " font-size:var(--vk-fs-md); margin:0;}\n"
-)
+#: Page CSS, used only under a server session (never in a notebook). PT: CSS da página, usado só numa sessão de
+#: servidor (nunca num notebook).
+PAGE_CSS = "html, body {background:#F6F8FA; margin:0;}\n"
+
+
+def root_styles() -> dict[str, str]:
+    """Inline ``styles`` of the app root: the tokens (inherited by every widget inside it), the page background and
+    the UI font.
+
+    PT-BR: ``styles`` em linha da raiz da aplicação: os tokens (herdados por todos os widgets internos), o fundo da
+    página e a fonte da interface.
+    """
+    return {
+        **TOKENS,
+        "background": "#F6F8FA",
+        "color": "#1B2430",
+        "font-family": TOKENS["--vk-font"],
+        "font-size": "14px",
+        "min-height": "100vh",
+    }
+
 
 # ---------------------------------------------------------------------------- per-widget stylesheets
 # PT: folhas de estilo por widget
@@ -218,6 +248,12 @@ CARD_TITLE_CSS = """
   font-weight:600; color:var(--vk-text); text-align:left; margin:6px 0;}
 """
 
+#: Plots sit in the same card as the rest of the page. PT: os gráficos ficam no mesmo cartão do resto da página.
+PLOT_CSS = """
+:host {border:1px solid var(--vk-border); border-radius:var(--vk-radius-card); background:var(--vk-surface);
+  box-shadow:var(--vk-shadow); overflow:hidden; box-sizing:border-box;}
+"""
+
 ALERT_CSS = """
 :host {font-family:var(--vk-font);}
 .alert {border-radius:var(--vk-radius); font-size:var(--vk-fs-sm); padding:10px 14px; border-width:1px 1px 1px 4px;
@@ -271,9 +307,24 @@ class VektorDesign(Native):
         pn.pane.Alert: {"stylesheets": [Inherit, ALERT_CSS]},
         pn.pane.Markdown: {"stylesheets": [Inherit, MARKDOWN_CSS]},
         pn.pane.HTML: {"stylesheets": [Inherit, CARD_TITLE_CSS]},
+        pn.pane.Bokeh: {"stylesheets": [Inherit, PLOT_CSS]},
         pn.indicators.Progress: {"stylesheets": [Inherit, PROGRESS_CSS], "bar_color": "primary"},
         ListPanel: {"stylesheets": [Inherit, FONT_CSS]},
     }
 
 
-__all__ = ["GLOBAL_CSS", "RIC_TABLE_CSS", "STATUS_STYLE", "TOKENS", "VektorDesign"]
+def apply_design(root: Any) -> Any:
+    """Attach :class:`VektorDesign` to ``root`` and to everything rendered inside it, now or later, without touching
+    ``pn.config.design``. It uses the hook Panel templates use (``Viewable._hooks``), checked on Panel 1.11.
+
+    PT-BR: Associa o :class:`VektorDesign` a ``root`` e a tudo o que for renderizado dentro dele, agora ou depois, sem
+    alterar ``pn.config.design``. Usa o mesmo gancho dos templates do Panel (``Viewable._hooks``), conferido no
+    Panel 1.11.
+    """
+    hook = VektorDesign()._apply_hooks
+    if hook not in root._hooks:
+        root._hooks.append(hook)
+    return root
+
+
+__all__ = ["PAGE_CSS", "RIC_TABLE_CSS", "STATUS_STYLE", "TOKENS", "VektorDesign", "apply_design", "root_styles"]

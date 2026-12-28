@@ -10,8 +10,10 @@ release is in the release notes page of the documentation.
 ## [Unreleased]
 
 ### Changed
-- GUI: new light theme (no dark theme). Design tokens as CSS variables (`vektorran.gui.app.theme`, applied with
-  `pn.extension(global_css=..., design=VektorDesign)`), a 56 px header with the workspace chip (folder name, full path
+- GUI: new light theme (no dark theme). Design tokens as CSS variables and per-widget stylesheets
+  (`vektorran.gui.app.theme.VektorDesign`), both scoped to the app root: `pn.config.design` is not changed, so other
+  Panel objects of the process (notebooks, tests) keep their look, and the page background CSS is set only under a
+  server session. A 56 px header with the workspace chip (folder name, full path
   as tooltip) and a segmented `EN | PT-BR` pill (still `?lang=` links), content centred up to 1440 px, tabs with an
   underline, buttons at their natural size (one primary action per tab, the others outlined; Cancel neutral while
   disabled), coloured status chips in the catalog filter, softer status badges and cards (class path labelled),
@@ -20,8 +22,12 @@ release is in the release notes page of the documentation.
   i18n keys in EN and PT-BR).
 - GUI plots: `vektorran.gui.plotstyle.style_figure` (UI font, light grid, no outline, transparent legend that hides
   a series on click, toolbar on hover) and an Okabe-Ito based categorical `PALETTE` in a fixed order;
-  `series_style(i)` changes the line dash instead of silently repeating a colour. The layout plot draws cells in
-  dark grey, boresights in vermillion and UEs in blue. No change to the simulation results.
+  `series_style(i)` changes the line dash instead of silently repeating a colour, and `stable_styles` colours a
+  series by entity (e.g. its position among all registered schedulers), so removing or failing a series does not
+  repaint the others. Plots sit in bordered cards. The layout plot draws cells in dark grey, boresights in vermillion
+  and UEs in blue. No change to the simulation results.
+- The `gui` extra now requires `panel>=1.11,<2` (was `panel>=1.3`): the stylesheets target Panel / Bokeh internal
+  classes validated on Panel 1.11.
 
 ## [0.2.0] — 2026-12-27
 

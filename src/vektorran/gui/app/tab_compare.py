@@ -21,7 +21,20 @@ from vektorran.gui.app.common import (
     _TabBase,
     _w,
 )
-from vektorran.gui.plotstyle import series_style, style_figure
+from vektorran.gui.plotstyle import StyleRegistry, style_figure
+
+
+def _number_formatters(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Display-only formatters of the comparison table: at most 3 decimals for float columns (the CSV keeps full
+    precision).
+
+    PT-BR: Formatadores apenas de exibição da tabela de comparação: no máximo 3 casas decimais nas colunas de ponto
+    flutuante (o CSV mantém a precisão completa).
+    """
+    from bokeh.models.widgets.tables import NumberFormatter
+
+    cols = {k for r in rows for k, v in r.items() if isinstance(v, float)}
+    return {c: NumberFormatter(format="0.[000]") for c in sorted(cols)}
 
 
 class CompareTab(_TabBase):
@@ -33,6 +46,7 @@ class CompareTab(_TabBase):
     # ------------------------------------------------------------------ compare / comparação
     def _compare_tab(self) -> Any:
         opts = _scenario_options(self.ws, self.lang)
+        self._cmp_styles = StyleRegistry()
         self.cmp_scn = _w(pn.widgets.Select, self.tr("common.scenario"), options=opts, value=opts.get("minimal"))
         self.cmp_scheds = _w(
             pn.widgets.MultiChoice,
@@ -107,8 +121,14 @@ class CompareTab(_TabBase):
         if self._cmp_cb is not None:
             self._cmp_cb.stop()
         self.b_cmp_cancel.disabled = True
+        self.cmp_prog.visible = False
         if t.state == "error":
             self.cmp_table.objects = [_alert(f"```\n{t.error[-3000:]}\n```", "danger")]
+            # drop the plots and the CSV of an earlier comparison
+            # PT: descarta os gráficos e o CSV de uma comparação anterior
+            self.cmp_plots.objects = [_empty(self.tr("empty.compare"), self.tr("empty.compare_hint"))]
+            self.cmp_result = None
+            self.cmp_download.disabled = True
         elif t.state == "done":
             self.show_compare(t.result)
 
@@ -117,7 +137,13 @@ class CompareTab(_TabBase):
         objs: list[Any] = [
             pn.pane.Markdown(self.tr("cmp.header", scenario=res.scenario, seed=res.seed, n_slots=res.n_slots)),
             pn.widgets.Tabulator(
-                _df(res.rows), disabled=True, show_index=False, layout="fit_data_stretch", sizing_mode="stretch_width"
+                _df(res.rows),
+                disabled=True,
+                show_index=False,
+                layout="fit_data_stretch",
+                frozen_columns=["scheduler"],
+                formatters=_number_formatters(res.rows),
+                sizing_mode="stretch_width",
             ),
         ]
         for k, v in res.errors.items():
@@ -125,8 +151,15 @@ class CompareTab(_TabBase):
         self.cmp_table.objects = objs
         f1 = _cdf_figure(self.tr("common.ue_tput_cdf"), "Mb/s", height=340)
         f2 = _cdf_figure(self.tr("cmp.sinr_cdf"), "dB", height=340)
-        for i, name in enumerate(res.ue_tput_mbps):
-            st = series_style(i)  # palette in order; a new dash once it is exhausted / PT: novo tracejado ao esgotar
+        # colour by scheduler, kept for the whole session (not by rank in this comparison): requested names are
+        # registered first, so a failed scheduler keeps its slot and the others keep their colours
+        # PT: cor por escalonador, mantida durante toda a sessão (não pela posição nesta comparação): os nomes
+        # PT: pedidos são registrados primeiro, de modo que um escalonador que falhou guarda a sua vaga e os demais
+        # PT: mantêm as cores
+        self._cmp_styles.styles([*res.ue_tput_mbps, *res.errors])
+        styles = self._cmp_styles.styles(res.ue_tput_mbps)
+        for name in res.ue_tput_mbps:
+            st = styles[name]
             f1.step(
                 "x",
                 "y",

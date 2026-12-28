@@ -48,7 +48,7 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 
 from vektorran.gui.app.common import CSS, LABEL, PALETTE, STATUS_COLORS, ParamsForm, card_html, tree_html
 from vektorran.gui.app.session import VektorApp
-from vektorran.gui.app.theme import GLOBAL_CSS, VektorDesign
+from vektorran.gui.app.theme import PAGE_CSS, VektorDesign
 from vektorran.gui.i18n import normalize_lang, resolve_lang
 
 
@@ -68,19 +68,27 @@ def _query_lang() -> str | None:
 def build_app(workspace: str | Path | None = None, lang: str | None = None) -> Any:
     """Build the GUI for one session and return its root Panel object.
 
-    The language is ``?lang=`` of the URL, else ``lang``, else ``$VEKTOR_LANG``, else English.
+    The language is ``?lang=`` of the URL, else ``lang``, else ``$VEKTOR_LANG``, else English. The light theme
+    (:mod:`~vektorran.gui.app.theme`) is scoped to the returned root: ``pn.config.design`` is not changed, so other
+    Panel objects of the process (a notebook, tests) keep their look; the page background CSS is added only under a
+    server session, where Panel keeps ``pn.config`` per session. ``pn.extension`` is still called (Tabulator,
+    code editor, notifications, ``sizing_mode="stretch_width"``), as before.
 
     PT-BR: Monta a GUI de uma sessão e devolve o seu objeto Panel raiz. O idioma é dado pelo ``?lang=`` da URL; na
-    falta dele, por ``lang``; depois, por ``$VEKTOR_LANG``; por fim, adota-se o inglês.
+    falta dele, por ``lang``; depois, por ``$VEKTOR_LANG``; por fim, adota-se o inglês. O tema claro
+    (:mod:`~vektorran.gui.app.theme`) fica restrito à raiz devolvida: ``pn.config.design`` não é alterado; assim, os
+    demais objetos Panel do processo (um notebook, os testes) mantêm a sua aparência. O CSS do fundo da página só é
+    acrescentado numa sessão de servidor, em que o Panel guarda o ``pn.config`` por sessão. A chamada a
+    ``pn.extension`` continua a ocorrer (Tabulator, editor de código, notificações, ``sizing_mode="stretch_width"``),
+    como antes.
     """
-    pn.extension(
-        "tabulator",
-        "codeeditor",
-        notifications=True,
-        sizing_mode="stretch_width",
-        global_css=[GLOBAL_CSS],
-        design=VektorDesign,
-    )
+    pn.extension("tabulator", "codeeditor", notifications=True, sizing_mode="stretch_width")
+    doc = pn.state.curdoc
+    if doc is not None and doc.session_context is not None:
+        # page background: per-session config under a server only / PT: fundo da página: config por sessão, só no
+        # servidor
+        if PAGE_CSS not in pn.config.global_css:
+            pn.config.global_css = [*pn.config.global_css, PAGE_CSS]
     app = VektorApp(workspace, lang=resolve_lang(_query_lang(), lang))
     root: Any = app.root  # access from tests / notebooks / PT: acesso por testes / notebooks
     root.vektor_app = app  # access from tests / notebooks / PT: acesso por testes / notebooks

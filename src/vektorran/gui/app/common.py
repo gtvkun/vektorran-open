@@ -26,6 +26,7 @@ from vektorran.gui import backend as be
 from vektorran.gui.app.theme import STATUS_STYLE
 from vektorran.gui.i18n import t as _t
 from vektorran.gui.plotstyle import NEUTRAL, PALETTE, style_figure
+from vektorran.gui.sizing import BUTTON_HEIGHT, button_width
 
 #: Text colour of each status badge (the soft background is in :data:`~vektorran.gui.app.theme.STATUS_STYLE`).
 # PT: cor do texto de cada selo de status (o fundo suave está em :data:`~vektorran.gui.app.theme.STATUS_STYLE`).
@@ -63,8 +64,8 @@ CSS = """
 .vk-empty {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
   min-height:160px; border:1px dashed #CBD3DD; border-radius:10px; background:#FFFFFF; color:#5B6675;
   font-size:14px; text-align:center; padding:24px;}
-.vk-empty .vk-empty-icon {font-size:22px; color:#9AA4B2;}
-.vk-empty .vk-empty-hint {font-size:12px; color:#8C959F;}
+.vk-empty .vk-empty-icon {font-size:22px; color:#5B6675;}
+.vk-empty .vk-empty-hint {font-size:12px; color:#5B6675;}
 .vk-head {display:flex; align-items:baseline; gap:12px; height:100%;}
 .vk-brand {font-size:20px; font-weight:600; color:#1B2430; letter-spacing:-.01em;}
 .vk-brand b {color:var(--vk-primary, #1F5FBF); font-weight:600;}
@@ -79,6 +80,7 @@ CSS = """
   text-decoration:none;}
 .vk-seg a {color:#5B6675; background:#fff;}
 .vk-seg a:hover {background:#F3F7FD; color:var(--vk-primary, #1F5FBF);}
+.vk-seg a:focus-visible {outline:2px solid var(--vk-primary, #1F5FBF); outline-offset:-2px;}
 .vk-seg b {background:var(--vk-primary, #1F5FBF); color:#fff;}
 """
 
@@ -103,21 +105,17 @@ def _w(cls: Any, label: str | None, **kw: Any) -> Any:
         # PT: tamanho natural em vez de esticado: no mínimo 140 px, mais largo para rótulos longos
         kw["width"] = button_width(label or "")
         kw["sizing_mode"] = "fixed"
-        kw.setdefault("height", 36)
+        kw.setdefault("height", BUTTON_HEIGHT)
     return cls(**kw)
 
 
 def _is_button(cls: Any) -> bool:
-    return isinstance(cls, type) and issubclass(cls, pn.widgets.Button | pn.widgets.FileDownload)
+    """Whether ``cls`` is a Panel button class (``Button`` or ``FileDownload``), which gets a natural width.
 
-
-def button_width(label: str) -> int:
-    """Width in px of a button with ``label`` (14px/500 text, 16px side padding, at least 140 px).
-
-    PT-BR: Largura em px de um botão com o rótulo ``label`` (texto 14px/500, margem interna lateral de 16 px, no
-    mínimo 140 px).
+    PT-BR: Indica se ``cls`` é uma classe de botão do Panel (``Button`` ou ``FileDownload``), que recebe uma
+    largura natural.
     """
-    return max(140, int(7.2 * len(label)) + 36)
+    return isinstance(cls, type) and issubclass(cls, pn.widgets.Button | pn.widgets.FileDownload)
 
 
 def _badge(status: str, lang: str | None = None) -> str:
