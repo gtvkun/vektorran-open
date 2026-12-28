@@ -66,10 +66,11 @@ CSS = """
   font-size:14px; text-align:center; padding:24px;}
 .vk-empty .vk-empty-icon {font-size:22px; color:#5B6675;}
 .vk-empty .vk-empty-hint {font-size:12px; color:#5B6675;}
-.vk-head {display:flex; align-items:baseline; gap:12px; height:100%;}
+.vk-head {display:flex; align-items:baseline; gap:12px; height:100%; min-width:0; overflow:hidden;}
 .vk-brand {font-size:20px; font-weight:600; color:#1B2430; letter-spacing:-.01em;}
 .vk-brand b {color:var(--vk-primary, #1F5FBF); font-weight:600;}
-.vk-sub {font-size:13px; color:#5B6675;}
+.vk-sub {font-size:13px; color:#5B6675; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+@media (max-width: 760px) {.vk-sub {display:none;}}
 .vk-right {display:flex; align-items:center; gap:12px; justify-content:flex-end;}
 .vk-chip {display:inline-flex; align-items:center; gap:6px; max-width:280px; height:28px; padding:0 10px;
   border:1px solid #E3E8EF; border-radius:999px; background:#F6F8FA; font-size:12px; color:#1B2430; cursor:default;}

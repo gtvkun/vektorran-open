@@ -47,7 +47,9 @@ class CatalogTab(_TabBase):
             width=380,
             margin=(5, 10, 8, 10),
         )
-        self.cat_query = _w(pn.widgets.TextInput, self.tr("cat.search"), placeholder=self.tr("cat.search_ph"))
+        self.cat_query = _w(
+            pn.widgets.TextInput, self.tr("cat.search"), placeholder=self.tr("cat.search_ph"), width=340
+        )
         self.cat_count = pn.pane.Markdown("")
         self.cat_cards = _html("", sizing_mode="stretch_width")
         self.cat_pick = _w(pn.widgets.Select, self.tr("cat.component"), options=[], width=320)
@@ -66,7 +68,8 @@ class CatalogTab(_TabBase):
         self._render_scenarios()
 
         comps = pn.Column(
-            pn.Row(self.cat_kind, self.cat_query, self.cat_status, sizing_mode="stretch_width"),
+            # wraps on narrow windows / PT: quebra de linha em janelas estreitas
+            pn.FlexBox(self.cat_kind, self.cat_query, self.cat_status, flex_wrap="wrap", sizing_mode="stretch_width"),
             pn.Row(self.cat_pick, derive),
             self.cat_count,
             self.cat_cards,
