@@ -12,11 +12,14 @@ from bokeh.models import ColumnDataSource
 
 from vektorran.gui import backend as be
 from vektorran.gui.app.common import (
+    NEUTRAL,
+    PALETTE,
     ParamsForm,
     _alert,
     _cdf_data,
     _cdf_figure,
     _df,
+    _empty,
     _esc,
     _layout_figure,
     _line_figure,
@@ -25,6 +28,11 @@ from vektorran.gui.app.common import (
     _update_layout,
     _w,
 )
+from vektorran.gui.app.theme import RIC_TABLE_CSS
+from vektorran.gui.plotstyle import style_figure
+
+#: Colour of the left stripe of each RIC log event. PT: cor da faixa à esquerda de cada evento do log do RIC.
+RIC_EVENT_COLORS = {"applied": "#1A7F37", "rejected": "#CF222E", "conflict": "#9A6700"}
 
 
 class RunTab(_TabBase):
@@ -45,12 +53,14 @@ class RunTab(_TabBase):
             options={self.tr("run.scenario_default"): "(scenario)", **{n: n for n in be.component_names("scheduler")}},
             value="(scenario)",
         )
-        self.run_save = _w(pn.widgets.Checkbox, self.tr("run.save"), value=True)
-        self.b_run = _w(pn.widgets.Button, self.tr("run.run"), button_type="primary")
-        self.b_cancel = _w(pn.widgets.Button, self.tr("common.cancel"), button_type="danger", disabled=True)
+        self.run_save = _w(pn.widgets.Checkbox, self.tr("run.save"), value=True, align="center", width=340)
+        self.b_run = _w(pn.widgets.Button, self.tr("run.run"), button_type="primary", align="center")
+        self.b_cancel = _w(
+            pn.widgets.Button, self.tr("common.cancel"), button_type="danger", disabled=True, align="center"
+        )
         self.b_run.on_click(lambda e: self._run_start())
         self.b_cancel.on_click(lambda e: self._run_cancel())
-        self.run_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width")
+        self.run_prog = pn.indicators.Progress(value=0, max=100, sizing_mode="stretch_width", visible=False)
         self.run_status = pn.pane.Markdown(self.tr("state.idle"))
         self.run_summary = pn.Column(sizing_mode="stretch_width")
         self.run_ric = pn.Column(sizing_mode="stretch_width")
@@ -58,22 +68,28 @@ class RunTab(_TabBase):
 
         self.f_cell = _line_figure(self.tr("run.cell_tput"), self.tr("plot.slot"), "Mb/s")
         self.s_cell = ColumnDataSource({"x": [], "y": [], "ma": []})
-        self.f_cell.line("x", "y", source=self.s_cell, color="#8c959f", alpha=0.5, legend_label=self.tr("run.per_slot"))
+        self.f_cell.line("x", "y", source=self.s_cell, color=NEUTRAL, alpha=0.6, legend_label=self.tr("run.per_slot"))
         self.f_cell.line(
-            "x", "ma", source=self.s_cell, color="#0969da", line_width=2, legend_label=self.tr("run.moving_avg")
+            "x", "ma", source=self.s_cell, color=PALETTE[0], line_width=2, legend_label=self.tr("run.moving_avg")
         )
         self.f_bler = _line_figure(self.tr("run.bler"), self.tr("plot.slot"), "BLER")
         self.s_bler = ColumnDataSource({"x": [], "y": [], "ma": []})
-        self.f_bler.scatter("x", "y", source=self.s_bler, size=2, color="#8c959f", alpha=0.5)
-        self.f_bler.line("x", "ma", source=self.s_bler, color="#cf222e", line_width=2)
+        self.f_bler.scatter("x", "y", source=self.s_bler, size=2, color=NEUTRAL, alpha=0.6)
+        self.f_bler.line("x", "ma", source=self.s_bler, color=PALETTE[5], line_width=2)
         self.f_tput = _cdf_figure(self.tr("common.ue_tput_cdf"), "Mb/s")
         self.s_tput = ColumnDataSource({"x": [], "y": []})
-        self.f_tput.step("x", "y", source=self.s_tput, mode="after", line_width=2)
+        self.f_tput.step("x", "y", source=self.s_tput, mode="after", line_width=2, color=PALETTE[0])
         self.f_sinr = _cdf_figure(self.tr("common.sinr_cdf"), "dB")
         self.s_wb = ColumnDataSource({"x": [], "y": []})
         self.s_eff = ColumnDataSource({"x": [], "y": []})
         self.f_sinr.step(
-            "x", "y", source=self.s_wb, mode="after", line_width=2, legend_label=self.tr("run.wideband_geometry")
+            "x",
+            "y",
+            source=self.s_wb,
+            mode="after",
+            line_width=2,
+            color=PALETTE[0],
+            legend_label=self.tr("run.wideband_geometry"),
         )
         self.f_sinr.step(
             "x",
@@ -81,10 +97,12 @@ class RunTab(_TabBase):
             source=self.s_eff,
             mode="after",
             line_width=2,
-            color="#cf222e",
+            color=PALETTE[1],
             legend_label=self.tr("common.effective"),
         )
         self.f_sinr.legend.location = "top_left"
+        for f in (self.f_cell, self.f_sinr):
+            style_figure(f)  # style the legends added above / PT: aplica o estilo às legendas criadas acima
         self.f_lay, self.s_lay = _layout_figure(lang=self.lang)
         plots = pn.GridBox(
             pn.pane.Bokeh(self.f_tput),
@@ -94,16 +112,23 @@ class RunTab(_TabBase):
             ncols=2,
             sizing_mode="stretch_width",
         )
+        # plots stay hidden behind an empty state until the first run starts
+        # PT: os gráficos ficam ocultos atrás de um estado vazio até o início da primeira execução
+        self.run_empty = _empty(self.tr("empty.run"), self.tr("empty.run_hint"))
+        plots.visible = False
+        self.run_lay = pn.Column(
+            pn.pane.Bokeh(self.f_lay, sizing_mode="stretch_width"), sizing_mode="stretch_width", visible=False
+        )
+        self.run_plots = [plots, self.run_lay]
         return pn.Column(
             pn.Row(self.run_scn, self.run_slots, self.run_seed, self.run_sched, sizing_mode="stretch_width"),
-            pn.Row(self.b_run, self.b_cancel, self.run_save),
+            pn.Row(self.b_run, self.b_cancel, self.run_save, margin=(4, 0, 8, 0)),
             oran,
             self.run_prog,
             self.run_status,
+            self.run_empty,
             plots,
-            pn.Row(
-                pn.pane.Bokeh(self.f_lay, sizing_mode="stretch_width"), self.run_summary, sizing_mode="stretch_width"
-            ),
+            pn.Row(self.run_lay, self.run_summary, sizing_mode="stretch_width"),
             self.run_ric,
             sizing_mode="stretch_width",
         )
@@ -222,20 +247,40 @@ class RunTab(_TabBase):
         ]
         rows = be.ric_rows(log, self.tr)
         if rows:
-            objs.append(
-                pn.widgets.Tabulator(
-                    _df(rows),
-                    disabled=True,
-                    show_index=False,
-                    pagination="local",
-                    page_size=15,
-                    sizing_mode="stretch_width",
-                    titles=self.titles(*be.RIC_COLUMNS),
-                )
+            table = pn.widgets.Tabulator(
+                _df(rows),
+                disabled=True,
+                show_index=False,
+                max_height=240,
+                layout="fit_data_stretch",
+                sizing_mode="stretch_width",
+                titles=self.titles(*be.RIC_COLUMNS),
+                stylesheets=[RIC_TABLE_CSS],
             )
+            # coloured left stripe per event type (the event column holds translated labels)
+            # PT: faixa colorida à esquerda por tipo de evento (a coluna event traz rótulos traduzidos)
+            colors = {self.tr(f"oran.event.{k}"): c for k, c in RIC_EVENT_COLORS.items()}
+            first = be.RIC_COLUMNS[0]
+
+            def stripe(row: Any) -> list[str]:
+                c = colors.get(row.get("event"), "transparent")
+                return [f"border-left: 3px solid {c}" if col == first else "" for col in row.index]
+
+            table.style.apply(stripe, axis=1)
+            objs.append(table)
         if log["truncated"]:
             objs.append(_alert(self.tr("oran.truncated", n=be.RIC_MAX_ROWS), "warning"))
         self.run_ric.objects = objs
+
+    def _run_show_plots(self) -> None:
+        """Replace the empty state by the live plots (once a run exists).
+
+        PT-BR: Substitui o estado vazio pelos gráficos ao vivo (quando já existe uma execução).
+        """
+        self.run_empty.visible = False
+        self.run_prog.visible = True
+        for p in self.run_plots:
+            p.visible = True
 
     def _run_cancel(self) -> None:
         """Cancel the running job, if any. PT-BR: Cancela a execução em andamento, se houver."""
@@ -261,6 +306,7 @@ class RunTab(_TabBase):
             record=self.run_save.value,
         ).start()
         self.b_run.disabled, self.b_cancel.disabled = True, False
+        self._run_show_plots()
         self.run_summary.objects = []
         self.run_ric.objects = []
         self._layout_drawn = False
@@ -274,6 +320,7 @@ class RunTab(_TabBase):
         if job is None:
             return
         snap = job.snapshot()
+        self._run_show_plots()
         self.run_prog.value = int(100 * job.fraction)
         self.run_status.object = self.tr(
             "run.status", state=self.tr(f"state.{job.state}"), slot=snap["slot"], n_slots=snap["n_slots"]
@@ -305,7 +352,12 @@ class RunTab(_TabBase):
         objs: list[Any] = [
             pn.pane.Markdown(self.tr("run.finished", state=self.tr(f"state.{job.state}"), wall=job.wall_s)),
             pn.widgets.Tabulator(
-                _df(rows), disabled=True, show_index=False, width=380, titles=self.titles("metric", "value")
+                _df(rows),
+                disabled=True,
+                show_index=False,
+                width=380,
+                layout="fit_columns",
+                titles=self.titles("metric", "value"),
             ),
         ]
         if self.run_save.value and job.results is not None and job.results.dataset is not None:

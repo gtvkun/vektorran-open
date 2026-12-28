@@ -40,8 +40,8 @@ class EditorTab(_TabBase):
         self.ed_yaml = pn.widgets.CodeEditor(
             value="", language="yaml", readonly=True, height=420, sizing_mode="stretch_width"
         )
-        b_prev = _w(pn.widgets.Button, self.tr("ed.preview"), button_type="primary")
-        b_save = _w(pn.widgets.Button, self.tr("ed.save"), button_type="success")
+        b_prev = _w(pn.widgets.Button, self.tr("ed.preview"))
+        b_save = _w(pn.widgets.Button, self.tr("ed.save"), button_type="primary")
         b_run = _w(pn.widgets.Button, self.tr("ed.save_run"))
         b_prev.on_click(lambda e: self._editor_preview())
         b_save.on_click(lambda e: self._editor_save())
@@ -50,14 +50,16 @@ class EditorTab(_TabBase):
         self._ed_comp: dict[str, dict[str, Any]] = {}
         self._ed_scalar: dict[str, ParamsForm] = {}
         self._editor_load()
-        left = pn.Column(
+        # inputs and actions on top, then sections (left) and messages + YAML (right)
+        # PT: campos e ações no topo; abaixo, as seções (à esquerda) e as mensagens + YAML (à direita)
+        left = pn.Column(pn.pane.Markdown(self.tr("ed.help")), self.ed_sections, sizing_mode="stretch_width")
+        right = pn.Column(self.ed_msgs, self.ed_yaml, sizing_mode="stretch_width")
+        return pn.Column(
             pn.Row(self.ed_base, self.ed_name, self.ed_desc, sizing_mode="stretch_width"),
-            pn.pane.Markdown(self.tr("ed.help")),
-            self.ed_sections,
+            pn.FlexBox(b_prev, b_save, b_run, flex_wrap="wrap", sizing_mode="stretch_width"),
+            pn.Row(left, right, sizing_mode="stretch_width"),
             sizing_mode="stretch_width",
         )
-        right = pn.Column(pn.Row(b_prev, b_save, b_run), self.ed_msgs, self.ed_yaml, sizing_mode="stretch_width")
-        return pn.Row(left, right, sizing_mode="stretch_width")
 
     def _editor_load(self) -> None:
         try:

@@ -11,7 +11,8 @@ Portuguese (:mod:`vektorran.gui.i18n`): the URL query ``?lang=pt|en`` wins over 
 which wins over ``$VEKTOR_LANG``; the default is English. The ``EN | PT-BR`` selector in the header reloads the page
 with ``?lang=``.
 
-Package layout: :mod:`~vektorran.gui.app.common` (styles and widget helpers), one mixin per tab
+Package layout: :mod:`~vektorran.gui.app.theme` (light theme: tokens and per-widget stylesheets),
+:mod:`~vektorran.gui.app.common` (card styles and widget helpers), one mixin per tab
 (:mod:`~vektorran.gui.app.tab_catalog`, ``tab_editor``, ``tab_new``, ``tab_run``, ``tab_compare``,
 ``tab_results``) and :mod:`~vektorran.gui.app.session` (:class:`VektorApp`, which combines them).
 
@@ -27,7 +28,8 @@ ou em português do Brasil (:mod:`vektorran.gui.i18n`): a query de URL ``?lang=p
 (``vektor gui --lang``), que por sua vez tem prioridade sobre ``$VEKTOR_LANG``; o padrão é o inglês. O seletor
 ``EN | PT-BR`` no cabeçalho recarrega a página com ``?lang=``.
 
-Organização do pacote: :mod:`~vektorran.gui.app.common` (estilos e auxiliares de widgets), um mixin por aba
+Organização do pacote: :mod:`~vektorran.gui.app.theme` (tema claro: tokens e folhas de estilo por widget),
+:mod:`~vektorran.gui.app.common` (estilos das fichas e auxiliares de widgets), um mixin por aba
 (:mod:`~vektorran.gui.app.tab_catalog`, ``tab_editor``, ``tab_new``, ``tab_run``, ``tab_compare``, ``tab_results``)
 e :mod:`~vektorran.gui.app.session` (:class:`VektorApp`, que os combina).
 """
@@ -46,6 +48,7 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 
 from vektorran.gui.app.common import CSS, LABEL, PALETTE, STATUS_COLORS, ParamsForm, card_html, tree_html
 from vektorran.gui.app.session import VektorApp
+from vektorran.gui.app.theme import GLOBAL_CSS, VektorDesign
 from vektorran.gui.i18n import normalize_lang, resolve_lang
 
 
@@ -70,7 +73,14 @@ def build_app(workspace: str | Path | None = None, lang: str | None = None) -> A
     PT-BR: Monta a GUI de uma sessão e devolve o seu objeto Panel raiz. O idioma é dado pelo ``?lang=`` da URL; na
     falta dele, por ``lang``; depois, por ``$VEKTOR_LANG``; por fim, adota-se o inglês.
     """
-    pn.extension("tabulator", "codeeditor", notifications=True, sizing_mode="stretch_width")
+    pn.extension(
+        "tabulator",
+        "codeeditor",
+        notifications=True,
+        sizing_mode="stretch_width",
+        global_css=[GLOBAL_CSS],
+        design=VektorDesign,
+    )
     app = VektorApp(workspace, lang=resolve_lang(_query_lang(), lang))
     root: Any = app.root  # access from tests / notebooks / PT: acesso por testes / notebooks
     root.vektor_app = app  # access from tests / notebooks / PT: acesso por testes / notebooks
@@ -106,6 +116,7 @@ __all__ = [
     "STATUS_COLORS",
     "ParamsForm",
     "VektorApp",
+    "VektorDesign",
     "build_app",
     "card_html",
     "serve",

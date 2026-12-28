@@ -16,7 +16,6 @@ import numpy as np
 try:
     import panel as pn
     from bokeh.models import ColumnDataSource, HoverTool
-    from bokeh.palettes import Category10_10
     from bokeh.plotting import figure
 except ImportError as exc:  # pragma: no cover - exercised only without the extra
     from vektorran.core.registry import MissingExtraError
@@ -24,20 +23,63 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
     raise MissingExtraError("gui", "panel") from exc
 
 from vektorran.gui import backend as be
+from vektorran.gui.app.theme import STATUS_STYLE
 from vektorran.gui.i18n import t as _t
+from vektorran.gui.plotstyle import NEUTRAL, PALETTE, style_figure
 
-STATUS_COLORS = {"validated": "#1a7f37", "tested": "#0969da", "experimental": "#9a6700"}
-PALETTE = list(Category10_10)
+#: Text colour of each status badge (the soft background is in :data:`~vektorran.gui.app.theme.STATUS_STYLE`).
+# PT: cor do texto de cada selo de status (o fundo suave está em :data:`~vektorran.gui.app.theme.STATUS_STYLE`).
+STATUS_COLORS = {k: fg for k, (fg, _bg) in STATUS_STYLE.items() if k != "error"}
 CSS = """
-.vk-card {border:1px solid #d0d7de;border-radius:8px;padding:8px 12px;margin:6px 0;background:#fff}
-.vk-card h4 {margin:2px 0 4px 0;font-size:15px}
-.vk-badge {display:inline-block;padding:1px 7px;border-radius:10px;color:#fff;font-size:11px;margin-left:6px}
-.vk-kind {display:inline-block;padding:1px 7px;border-radius:10px;background:#eaeef2;font-size:11px;margin-left:6px}
-.vk-muted {color:#57606a;font-size:12px}
-.vk-card table {border-collapse:collapse;font-size:12px;margin-top:4px}
-.vk-card td,.vk-card th {border:1px solid #e1e4e8;padding:2px 6px;text-align:left;vertical-align:top}
-.vk-tree ul {margin:0 0 0 18px;padding:0}
-.vk-err {color:#cf222e}
+:host {font-family:var(--vk-font, Inter, "Segoe UI", system-ui, sans-serif); color:var(--vk-text, #1B2430);
+  font-size:14px;}
+.vk-card {border:1px solid var(--vk-border, #E3E8EF); border-radius:10px; padding:16px; margin:0 0 12px 0;
+  background:var(--vk-surface, #fff); box-shadow:0 1px 2px rgba(16,24,40,.06); transition:box-shadow .15s;}
+.vk-card:hover {box-shadow:0 2px 6px rgba(16,24,40,.08);}
+.vk-card h4 {margin:0 0 6px 0; font-size:15px; font-weight:600; display:flex; align-items:center; flex-wrap:wrap;
+  gap:6px;}
+.vk-card > div {line-height:1.5;}
+.vk-badge {display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:500;
+  line-height:18px; background:#EAEEF2; color:#1B2430;}
+.vk-st-validated {color:#1A7F37; background:#DAFBE1;}
+.vk-st-tested {color:#0969DA; background:#DDF4FF;}
+.vk-st-experimental {color:#9A6700; background:#FFF8C5;}
+.vk-st-error {color:#CF222E; background:#FFEBE9;}
+.vk-kind {display:inline-block; padding:1px 8px; border-radius:999px; background:#F6F8FA; border:1px solid #E3E8EF;
+  font-size:12px; font-weight:500; line-height:16px; color:#5B6675;}
+.vk-ver {font-size:12px; font-weight:400; color:#5B6675;}
+.vk-muted {color:#5B6675; font-size:12px; line-height:1.5;}
+.vk-meta {color:#5B6675; font-size:12px; margin-top:6px;}
+.vk-mono {font-family:var(--vk-mono, "JetBrains Mono", Consolas, monospace); font-size:12px; color:#1B2430;}
+.vk-card details {margin-top:8px;}
+.vk-card summary {cursor:pointer; color:var(--vk-primary, #1F5FBF); font-size:13px; font-weight:500;}
+.vk-card table {border-collapse:collapse; font-size:12px; margin-top:8px; width:100%;}
+.vk-card th {background:#F6F8FA; font-weight:600; border-bottom:1px solid #E3E8EF;}
+.vk-card td, .vk-card th {padding:4px 8px; text-align:left; vertical-align:top;}
+.vk-card tr:nth-child(even) td {background:#FAFBFC;}
+.vk-tree ul {margin:0 0 0 18px; padding:0; line-height:1.7;}
+.vk-tree > ul {margin-left:0; list-style:none;}
+.vk-err {color:#CF222E;}
+.vk-empty {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  min-height:160px; border:1px dashed #CBD3DD; border-radius:10px; background:#FFFFFF; color:#5B6675;
+  font-size:14px; text-align:center; padding:24px;}
+.vk-empty .vk-empty-icon {font-size:22px; color:#9AA4B2;}
+.vk-empty .vk-empty-hint {font-size:12px; color:#8C959F;}
+.vk-head {display:flex; align-items:baseline; gap:12px; height:100%;}
+.vk-brand {font-size:20px; font-weight:600; color:#1B2430; letter-spacing:-.01em;}
+.vk-brand b {color:var(--vk-primary, #1F5FBF); font-weight:600;}
+.vk-sub {font-size:13px; color:#5B6675;}
+.vk-right {display:flex; align-items:center; gap:12px; justify-content:flex-end;}
+.vk-chip {display:inline-flex; align-items:center; gap:6px; max-width:280px; height:28px; padding:0 10px;
+  border:1px solid #E3E8EF; border-radius:999px; background:#F6F8FA; font-size:12px; color:#1B2430; cursor:default;}
+.vk-chip .vk-chip-label {color:#5B6675;}
+.vk-chip .vk-chip-name {font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.vk-seg {display:inline-flex; border:1px solid #CBD3DD; border-radius:999px; overflow:hidden; height:28px;}
+.vk-seg a, .vk-seg b {display:inline-flex; align-items:center; padding:0 12px; font-size:12px; font-weight:500;
+  text-decoration:none;}
+.vk-seg a {color:#5B6675; background:#fff;}
+.vk-seg a:hover {background:#F3F7FD; color:var(--vk-primary, #1F5FBF);}
+.vk-seg b {background:var(--vk-primary, #1F5FBF); color:#fff;}
 """
 
 
@@ -56,12 +98,48 @@ def _w(cls: Any, label: str | None, **kw: Any) -> Any:
         kw["color"] = kw.pop("button_type")
     if label is not None:
         kw[LABEL] = label
+    if _is_button(cls) and "width" not in kw and "sizing_mode" not in kw:
+        # natural size instead of stretched: at least 140 px, wider for long labels
+        # PT: tamanho natural em vez de esticado: no mínimo 140 px, mais largo para rótulos longos
+        kw["width"] = button_width(label or "")
+        kw["sizing_mode"] = "fixed"
+        kw.setdefault("height", 36)
     return cls(**kw)
 
 
+def _is_button(cls: Any) -> bool:
+    return isinstance(cls, type) and issubclass(cls, pn.widgets.Button | pn.widgets.FileDownload)
+
+
+def button_width(label: str) -> int:
+    """Width in px of a button with ``label`` (14px/500 text, 16px side padding, at least 140 px).
+
+    PT-BR: Largura em px de um botão com o rótulo ``label`` (texto 14px/500, margem interna lateral de 16 px, no
+    mínimo 140 px).
+    """
+    return max(140, int(7.2 * len(label)) + 36)
+
+
 def _badge(status: str, lang: str | None = None) -> str:
+    """Soft status badge (dark text on a light background of the status colour).
+
+    PT-BR: Selo de status suave (texto escuro sobre fundo claro na cor do status).
+    """
     label = _t(f"status.{status}", lang) if status in STATUS_COLORS else status
-    return f'<span class="vk-badge" style="background:{STATUS_COLORS.get(status, "#666")}">{_esc(label)}</span>'
+    cls = f" vk-st-{status}" if status in STATUS_STYLE else ""
+    return f'<span class="vk-badge{cls}">{_esc(label)}</span>'
+
+
+def _empty(text: str, hint: str = "", icon: str = "&#9636;") -> Any:
+    """Centred muted placeholder shown where plots or results will appear (empty state).
+
+    PT-BR: Marcador centralizado e discreto, exibido onde aparecerão gráficos ou resultados (estado vazio).
+    """
+    h = f'<div class="vk-empty-hint">{_esc(hint)}</div>' if hint else ""
+    return _html(
+        f'<div class="vk-empty"><div class="vk-empty-icon">{icon}</div><div>{_esc(text)}</div>{h}</div>',
+        sizing_mode="stretch_width",
+    )
 
 
 def _esc(x: Any) -> str:
@@ -102,14 +180,18 @@ def card_html(c: dict[str, Any], lang: str | None = None) -> str:
         )
         extra = " &middot; " + _t("card.needs_extra", lang, extra=_esc(c["requires_extra"]), status=ok)
     author = " &middot; " + _esc(_t("card.author", lang, author=c["author"])) if c.get("author") else ""
+    cpath = (
+        f'<div class="vk-meta">{_esc(_t("card.class_path", lang))} '
+        f'<span class="vk-mono">{_esc(c.get("class_path"))}</span></div>'
+    )
     return (
         f'<div class="vk-card"><h4>{_esc(c["name"])}<span class="vk-kind">{_esc(c["kind"])}</span>'
-        f'{_badge(c["status"], lang)}<span class="vk-muted"> v{_esc(c["version"])}</span></h4>'
+        f'{_badge(c["status"], lang)}<span class="vk-ver">v{_esc(c["version"])}</span></h4>'
         f"<div>{_esc(c['summary'])}</div>"
-        f'<div class="vk-muted">{_t("common.lineage", lang, lineage=lineage)}{extra}{author}</div>'
+        f'<div class="vk-meta">{_t("common.lineage", lang, lineage=lineage)}{extra}{author}</div>'
         f"<details><summary>{_esc(_t('card.params_and_refs', lang, n=len(c['params'])))}</summary>{table}"
         f"<div><b>{_esc(_t('card.references', lang))}</b><ul>{refs}</ul></div>"
-        f'<div class="vk-muted">{_esc(c.get("class_path"))}</div></details></div>'
+        f"{cpath}</details></div>"
     )
 
 
@@ -126,11 +208,13 @@ def _cdf_figure(title: str, xlabel: str, height: int = 300) -> Any:
     f = figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=xlabel, y_axis_label="CDF")
     y_range: Any = f.y_range  # a DataRange1d at run time / PT: um DataRange1d em tempo de execução
     y_range.start, y_range.end = 0, 1.02
-    return f
+    return style_figure(f)
 
 
 def _line_figure(title: str, xlabel: str, ylabel: str, height: int = 260) -> Any:
-    return figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=xlabel, y_axis_label=ylabel)
+    return style_figure(
+        figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=xlabel, y_axis_label=ylabel)
+    )
 
 
 def _cdf_data(values: Any) -> dict[str, Any]:
@@ -146,16 +230,16 @@ def _layout_figure(height: int = 420, lang: str | None = None) -> tuple[Any, dic
         "cells": ColumnDataSource({"x": [], "y": [], "id": []}),
         "ues": ColumnDataSource({"x": [], "y": [], "id": [], "serving": []}),
     }
-    f.multi_line("xs", "ys", source=src["serv"], color="#8c959f", alpha=0.35, line_width=1)
-    f.multi_line("xs", "ys", source=src["bore"], color="#cf222e", line_width=2)
-    f.scatter("x", "y", source=src["ues"], size=5, color="#0969da", alpha=0.8, legend_label=_t("layout.ue", lang))
+    f.multi_line("xs", "ys", source=src["serv"], color=NEUTRAL, alpha=0.35, line_width=1)
+    f.multi_line("xs", "ys", source=src["bore"], color=PALETTE[5], line_width=2)
+    f.scatter("x", "y", source=src["ues"], size=5, color=PALETTE[0], alpha=0.7, legend_label=_t("layout.ue", lang))
     f.scatter(
-        "x", "y", source=src["cells"], size=10, marker="triangle", color="#cf222e", legend_label=_t("layout.cell", lang)
+        "x", "y", source=src["cells"], size=10, marker="triangle", color="#1B2430", legend_label=_t("layout.cell", lang)
     )
     f.add_tools(HoverTool(tooltips=[("id", "@id"), (_t("layout.serving", lang), "@serving")]))
     f.legend.location = "top_left"
     f.xaxis.axis_label, f.yaxis.axis_label = "x [m]", "y [m]"
-    return f, src
+    return style_figure(f), src
 
 
 def _update_layout(src: dict[str, ColumnDataSource], lay: dict[str, Any] | None) -> None:

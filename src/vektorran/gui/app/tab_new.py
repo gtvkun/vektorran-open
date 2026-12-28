@@ -41,7 +41,7 @@ class NewComponentTab(_TabBase):
         self.new_kind.param.watch(lambda e: setattr(self.new_base, "options", be.component_names(e.new)), "value")
         b_create = _w(pn.widgets.Button, self.tr("new.create"), button_type="primary")
         b_save = _w(pn.widgets.Button, self.tr("new.save"))
-        b_test = _w(pn.widgets.Button, self.tr("new.test"), button_type="success")
+        b_test = _w(pn.widgets.Button, self.tr("new.test"))
         b_pytest = _w(pn.widgets.Button, self.tr("new.pytest"))
         b_create.on_click(lambda e: self._new_create())
         b_save.on_click(lambda e: self._new_save())
@@ -54,7 +54,8 @@ class NewComponentTab(_TabBase):
         return pn.Column(
             pn.pane.Markdown(self.tr("new.help")),
             pn.Row(self.new_kind, self.new_base, self.new_name, self.new_dir, sizing_mode="stretch_width"),
-            pn.Row(b_create, b_save, b_test, b_pytest),
+            # wraps on narrow windows (the PT labels are long) / PT: quebra em janelas estreitas (rótulos longos)
+            pn.FlexBox(b_create, b_save, b_test, b_pytest, flex_wrap="wrap", sizing_mode="stretch_width"),
             self.new_msgs,
             self.new_files,
             self.new_results,

@@ -42,12 +42,16 @@ class CatalogTab(_TabBase):
             self.tr("cat.status"),
             options={self.tr(f"status.{s}"): s for s in ("validated", "tested", "experimental")},
             value=["validated", "tested", "experimental"],
+            align="end",
+            sizing_mode="fixed",
+            width=380,
+            margin=(5, 10, 8, 10),
         )
         self.cat_query = _w(pn.widgets.TextInput, self.tr("cat.search"), placeholder=self.tr("cat.search_ph"))
         self.cat_count = pn.pane.Markdown("")
         self.cat_cards = _html("", sizing_mode="stretch_width")
         self.cat_pick = _w(pn.widgets.Select, self.tr("cat.component"), options=[], width=320)
-        derive = _w(pn.widgets.Button, self.tr("cat.derive"), button_type="primary")
+        derive = _w(pn.widgets.Button, self.tr("cat.derive"), align="end")
         derive.on_click(self._catalog_derive)
         for w in (self.cat_kind, self.cat_status):
             w.param.watch(lambda e: self._render_catalog(), "value")
@@ -57,7 +61,7 @@ class CatalogTab(_TabBase):
         self.scn_html = _html("", sizing_mode="stretch_width")
         self.scn_tree = _html("", sizing_mode="stretch_width")
         self.scn_pick = _w(pn.widgets.Select, self.tr("common.scenario"), options={}, width=320)
-        use = _w(pn.widgets.Button, self.tr("cat.use_scenario"), button_type="primary")
+        use = _w(pn.widgets.Button, self.tr("cat.use_scenario"), button_type="primary", align="end")
         use.on_click(self._catalog_use_scenario)
         self._render_scenarios()
 

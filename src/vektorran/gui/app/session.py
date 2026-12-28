@@ -13,6 +13,7 @@ import panel as pn
 from vektorran.gui import backend as be
 from vektorran.gui import i18n
 from vektorran.gui.app.common import (
+    _esc,
     _html,
     _scenario_options,
 )
@@ -54,21 +55,64 @@ class VektorApp(CatalogTab, EditorTab, NewComponentTab, RunTab, CompareTab, Resu
             dynamic=False,
             sizing_mode="stretch_width",
         )
-        header = pn.pane.Markdown(
-            f"## VektorRAN &nbsp;<small>{self.tr('app.subtitle')}</small>\n" + self.tr("app.workspace", path=self.ws),
+        brand = _html(
+            f'<div class="vk-head"><span class="vk-brand">VektorRAN</span>'
+            f'<span class="vk-sub">{_esc(self.tr("app.subtitle"))}</span></div>',
             sizing_mode="stretch_width",
+            align="center",
+            margin=0,
         )
-        self.lang_selector = _html(self._lang_selector_html(), width=200, align="end")
-        self.root = pn.Column(
-            pn.Row(header, self.lang_selector, sizing_mode="stretch_width"),
+        self.ws_chip = _html(self._workspace_chip_html(), align="center", width=300, margin=(0, 12, 0, 0))
+        self.lang_selector = _html(self._lang_selector_html(), align="center", width=118, margin=0)
+        # header: white bar, 56 px, bottom border; content: centred, at most 1440 px wide
+        # PT: cabeçalho: barra branca de 56 px com borda inferior; conteúdo: centralizado, com no máximo 1440 px
+        header = pn.Row(
+            brand,
+            self.ws_chip,
+            self.lang_selector,
+            height=56,
+            sizing_mode="stretch_width",
+            margin=0,
+            styles={
+                "background": "#FFFFFF",
+                "border-bottom": "1px solid #E3E8EF",
+                "padding": "0 24px",
+                "box-sizing": "border-box",
+                "align-items": "center",
+            },
+        )
+        body = pn.Column(
             self.tabs,
             sizing_mode="stretch_width",
+            margin=0,
+            styles={
+                "width": "100%",
+                "max-width": "1440px",
+                "margin": "0 auto",
+                "padding": "16px 24px 32px 24px",
+                "box-sizing": "border-box",
+            },
+        )
+        self.root = pn.Column(header, body, sizing_mode="stretch_width", margin=0)
+
+    def _workspace_chip_html(self) -> str:
+        """Chip with the workspace folder name; the full path is the tooltip.
+
+        PT-BR: Chip com o nome da pasta da área de trabalho; o caminho completo aparece na dica de contexto.
+        """
+        tip = _esc(self.tr("app.workspace_title", path=self.ws))
+        name = _esc(self.ws.name or str(self.ws))
+        return (
+            f'<div class="vk-right"><span class="vk-chip" title="{tip}"><span class="vk-chip-label">'
+            f'{_esc(self.tr("app.workspace_chip"))}</span><span class="vk-chip-name">{name}</span></span></div>'
         )
 
     def _lang_selector_html(self) -> str:
-        """``EN | PT-BR`` links that reload the page with ``?lang=``; the current language is in bold.
+        """Segmented ``EN | PT-BR`` pill whose links reload the page with ``?lang=``; the current language is the
+        filled segment (in bold).
 
-        PT-BR: Links ``EN | PT-BR`` que recarregam a página com ``?lang=``; o idioma atual aparece em negrito.
+        PT-BR: Pílula segmentada ``EN | PT-BR`` cujos links recarregam a página com ``?lang=``; o idioma atual é o
+        segmento preenchido (em negrito).
         """
         links = []
         for code in i18n.LANGS:
@@ -77,7 +121,8 @@ class VektorApp(CatalogTab, EditorTab, NewComponentTab, RunTab, CompareTab, Resu
                 links.append(f"<b>{label}</b>")
             else:
                 links.append(f'<a href="?lang={code}" target="_self">{label}</a>')
-        return f'<span class="vk-muted">{self.tr("app.language")}</span> ' + " | ".join(links)
+        title = _esc(self.tr("app.language").rstrip(":"))
+        return f'<span class="vk-seg" role="group" title="{title}" aria-label="{title}">' + "".join(links) + "</span>"
 
     def _training_tab(self) -> Any:
         """DRL training monitor (:mod:`vektorran.gui.rl_monitor`).

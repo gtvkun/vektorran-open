@@ -20,21 +20,27 @@ from typing import Any
 import numpy as np
 import panel as pn
 from bokeh.models import ColumnDataSource
-from bokeh.palettes import Category10_10, Turbo256
+from bokeh.palettes import Turbo256
 from bokeh.plotting import figure
 
 from vektorran.gui import i18n
+from vektorran.gui.plotstyle import PALETTE, series_style, style_figure
 from vektorran.rl import monitor as mon
 
 LABEL = "label" if "label" in pn.widgets.Select.param else "name"
 
 
 def _w(cls: Any, label: str, **kw: Any) -> Any:
+    if isinstance(cls, type) and issubclass(cls, pn.widgets.Button) and "width" not in kw:
+        # natural size instead of stretched / PT: tamanho natural em vez de esticado
+        kw.update(width=max(140, int(7.2 * len(label)) + 36), height=36, sizing_mode="fixed")
+    if "button_type" in kw and "color" in cls.param:
+        kw["color"] = kw.pop("button_type")
     return cls(**{LABEL: label}, **kw)
 
 
 def _fig(title: str, x: str, y: str, height: int = 260) -> Any:
-    return figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=x, y_axis_label=y)
+    return style_figure(figure(title=title, height=height, sizing_mode="stretch_width", x_axis_label=x, y_axis_label=y))
 
 
 class TrainingMonitor:
@@ -57,16 +63,16 @@ class TrainingMonitor:
         self.s_ep = ColumnDataSource({"step": [], "ret": []})
         self.f_val = _fig(self.tr("rl.val_title"), self.tr("rl.training_step"), self.tr("rl.episode_return"))
         self.f_val.line(
-            "step", "ret", source=self.s_val, color=Category10_10[0], legend_label=self.tr("rl.policy"), line_width=2
+            "step", "ret", source=self.s_val, color=PALETTE[0], legend_label=self.tr("rl.policy"), line_width=2
         )
-        self.f_val.scatter("step", "ret", source=self.s_val, color=Category10_10[0], size=5)
-        self.f_val.line("step", "pf", source=self.s_val, color=Category10_10[1], legend_label="PF", line_dash="dashed")
+        self.f_val.scatter("step", "ret", source=self.s_val, color=PALETTE[0], size=5)
+        self.f_val.line("step", "pf", source=self.s_val, color=PALETTE[1], legend_label="PF", line_dash="dashed")
         self.f_val.legend.location = "bottom_right"
         self.f_diff = _fig(self.tr("rl.diff_title"), self.tr("rl.training_step"), self.tr("rl.delta_return"))
-        self.f_diff.line("step", "diff", source=self.s_val, color=Category10_10[2], line_width=2)
-        self.f_diff.scatter("step", "diff", source=self.s_val, color=Category10_10[2], size=5)
+        self.f_diff.line("step", "diff", source=self.s_val, color=PALETTE[2], line_width=2)
+        self.f_diff.scatter("step", "diff", source=self.s_val, color=PALETTE[2], size=5)
         self.f_ep = _fig(self.tr("rl.ep_title"), self.tr("rl.training_step"), self.tr("rl.episode_return"))
-        self.f_ep.scatter("step", "ret", source=self.s_ep, color=Category10_10[3], size=3, alpha=0.6)
+        self.f_ep.scatter("step", "ret", source=self.s_ep, color=PALETTE[3], size=3, alpha=0.6)
         self.loss_sel = _w(pn.widgets.MultiChoice, self.tr("rl.progress_cols"), options=[], value=[])
         self.f_loss = _fig(self.tr("rl.stats_title"), self.tr("rl.row"), self.tr("rl.value"))
         self.loss_pane = pn.pane.Bokeh(self.f_loss, sizing_mode="stretch_width")
@@ -78,7 +84,7 @@ class TrainingMonitor:
         # decision inspection / PT-BR: inspeção de decisões
         self.seed = _w(pn.widgets.IntInput, self.tr("rl.seed"), value=900)
         self.slots = _w(pn.widgets.IntInput, "Slots", value=40, start=2, end=1000)
-        self.btn_insp = _w(pn.widgets.Button, self.tr("rl.inspect"), button_type="primary")
+        self.btn_insp = _w(pn.widgets.Button, self.tr("rl.inspect"))
         self.slot = _w(pn.widgets.IntSlider, self.tr("rl.slot"), start=0, end=1, value=0)
         self.f_heat = _fig(self.tr("rl.heat_title"), "RB", self.tr("plot.slot"), height=320)
         self.s_heat = ColumnDataSource({"rb": [], "t": [], "ue": [], "color": []})
@@ -86,14 +92,14 @@ class TrainingMonitor:
         self.f_scores = _fig(self.tr("rl.scores_title"), self.tr("rl.ue_slot"), self.tr("rl.value"), height=260)
         self.s_scores = ColumnDataSource({"u": [], "a": [], "pf_x": [], "pf": [], "rb_x": [], "rbs": []})
         self.f_scores.vbar(
-            x="u", top="a", width=0.28, source=self.s_scores, color=Category10_10[0], legend_label=self.tr("rl.action")
+            x="u", top="a", width=0.28, source=self.s_scores, color=PALETTE[0], legend_label=self.tr("rl.action")
         )
         self.f_scores.vbar(
             x="pf_x",
             top="pf",
             width=0.28,
             source=self.s_scores,
-            color=Category10_10[1],
+            color=PALETTE[1],
             legend_label=self.tr("rl.pf_metric"),
         )
         self.f_scores.vbar(
@@ -101,9 +107,11 @@ class TrainingMonitor:
             top="rbs",
             width=0.28,
             source=self.s_scores,
-            color=Category10_10[2],
+            color=PALETTE[2],
             legend_label=self.tr("rl.rb_share"),
         )
+        for f in (self.f_val, self.f_scores):
+            style_figure(f)  # style the legends added above / PT: aplica o estilo às legendas criadas acima
         self.insp_msg = pn.pane.Markdown("", sizing_mode="stretch_width")
         self._decisions: dict[str, Any] | None = None
         self._cb: Any = None
@@ -214,10 +222,10 @@ class TrainingMonitor:
                 continue
             x = self._progress.get(x_key, np.arange(len(y)))
             ok = np.isfinite(y) & np.isfinite(x)
-            f.line(x[ok], y[ok], color=Category10_10[i % 10], legend_label=c)
+            f.line(x[ok], y[ok], legend_label=c, **series_style(i))
         if x_key in self._progress:
             f.xaxis.axis_label = self.tr("rl.training_step")
-        self.loss_pane.object = f
+        self.loss_pane.object = style_figure(f)
 
     # ------------------------------------------------------------------ policy vs PF / política vs PF
     def evaluate(self) -> None:

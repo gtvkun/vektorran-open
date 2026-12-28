@@ -9,6 +9,20 @@ release is in the release notes page of the documentation.
 
 ## [Unreleased]
 
+### Changed
+- GUI: new light theme (no dark theme). Design tokens as CSS variables (`vektorran.gui.app.theme`, applied with
+  `pn.extension(global_css=..., design=VektorDesign)`), a 56 px header with the workspace chip (folder name, full path
+  as tooltip) and a segmented `EN | PT-BR` pill (still `?lang=` links), content centred up to 1440 px, tabs with an
+  underline, buttons at their natural size (one primary action per tab, the others outlined; Cancel neutral while
+  disabled), coloured status chips in the catalog filter, softer status badges and cards (class path labelled),
+  cleaner tables (zebra rows, no vertical borders), a compact accordion in the scenario editor, a monospaced RIC
+  log with a coloured stripe per event and at most 240 px tall, and empty states in Run, Compare and Results (new
+  i18n keys in EN and PT-BR).
+- GUI plots: `vektorran.gui.plotstyle.style_figure` (UI font, light grid, no outline, transparent legend that hides
+  a series on click, toolbar on hover) and an Okabe-Ito based categorical `PALETTE` in a fixed order;
+  `series_style(i)` changes the line dash instead of silently repeating a colour. The layout plot draws cells in
+  dark grey, boresights in vermillion and UEs in blue. No change to the simulation results.
+
 ## [0.2.0] — 2026-12-27
 
 ### Added
