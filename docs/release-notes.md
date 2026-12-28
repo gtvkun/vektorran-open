@@ -50,6 +50,10 @@ pip install "vektorran==0.2.0"
 
 (or `pip install "vektorran @ git+https://github.com/gtvkun/vektorran-open@v0.2.0"`)
 
+### Cite
+
+Zenodo DOI of this release: [10.5281/zenodo.25702549](https://doi.org/10.5281/zenodo.25702549).
+
 ## 0.1.0 — 2026-12-23
 
 First public release.

@@ -168,7 +168,8 @@ A documentação é bilíngue (inglês e português do Brasil, com seletor de id
 
 Se você usar o VektorRAN em trabalhos acadêmicos, cite-o. Os metadados estão em
 [CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), e o GitHub mostra um botão "Cite this repository". Cada versão é arquivada no Zenodo:
-[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599).
+[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599) (todas as versões; versão 0.2.0:
+[doi:10.5281/zenodo.25702549](https://doi.org/10.5281/zenodo.25702549)).
 
 ```bibtex
 @software{vektorran,

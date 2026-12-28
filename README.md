@@ -165,7 +165,8 @@ site). `pip install -e ".[dev]" && mkdocs serve`, then open <http://127.0.0.1:80
 
 If you use VektorRAN in academic work, please cite it. The metadata is in
 [CITATION.cff](https://github.com/gtvkun/vektorran-open/blob/main/CITATION.cff), and GitHub shows a "Cite this repository" button. Each release is archived on Zenodo:
-[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599).
+[doi:10.5281/zenodo.25565599](https://doi.org/10.5281/zenodo.25565599) (all versions; version 0.2.0:
+[doi:10.5281/zenodo.25702549](https://doi.org/10.5281/zenodo.25702549)).
 
 ```bibtex
 @software{vektorran,

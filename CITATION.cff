@@ -21,6 +21,13 @@ authors:
 version: "0.2.0"
 date-released: "2026-12-27"
 doi: "10.5281/zenodo.25565599"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25565599"
+    description: "Concept DOI (all versions, resolves to the latest)"
+  - type: doi
+    value: "10.5281/zenodo.25702549"
+    description: "DOI of version 0.2.0"
 license: Apache-2.0
 repository-code: "https://github.com/gtvkun/vektorran-open"
 url: "https://github.com/gtvkun/vektorran-open"
