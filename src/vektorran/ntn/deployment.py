@@ -137,7 +137,7 @@ class NtnBeams(Component):
         orbit: Literal["leo600", "leo1200", "geo"] = Field(
             "leo600",
             description="Orbit (altitude) preset.",
-            json_schema_extra={"description_pt": "Preset de órbita (altitude)."},
+            json_schema_extra={"description_pt": "Predefinição de órbita (preset) (altitude)."},
         )
         param_set: Literal["set1", "set2"] = Field(
             "set1",
@@ -147,13 +147,13 @@ class NtnBeams(Component):
         band: Literal["s", "ka"] = Field(
             "s",
             description="Band of the satellite preset (S 2 GHz, Ka 20 GHz).",
-            json_schema_extra={"description_pt": "Banda do preset de satélite (S 2 GHz, Ka 20 GHz)."},
+            json_schema_extra={"description_pt": "Banda da predefinição de satélite (S 2 GHz, Ka 20 GHz)."},
         )
         altitude_km: float | None = Field(
             None,
             gt=0,
             description="Override of the orbit altitude.",
-            json_schema_extra={"unit": "km", "description_pt": "Sobrescreve a altitude da órbita."},
+            json_schema_extra={"unit": "km", "description_pt": "Substitui a altitude da órbita."},
         )
         elevation_deg: float = Field(
             90.0, ge=10.0, le=90.0, description="Satellite elevation at the reference point (90 = nadir).",
@@ -173,7 +173,7 @@ class NtnBeams(Component):
             lt=1,
             description="UV spacing of adjacent beams (None: Table 6.1.1.1-6 / sin(HPBW)·√3/2).",
             json_schema_extra={
-                "description_pt": "Espaçamento UV entre feixes adjacentes (None: Table 6.1.1.1-6 / sin(HPBW)·√3/2)."
+                "description_pt": "Espaçamento UV entre feixes adjacentes (None: Tabela 6.1.1.1-6 / sin(HPBW)·√3/2)."
             },
         )
         beam_spacing_km: float | None = Field(
@@ -215,21 +215,21 @@ class NtnBeams(Component):
         eirp_dbw_per_mhz: float | None = Field(
             None,
             description="Override of the EIRP density.",
-            json_schema_extra={"unit": "dBW/MHz", "description_pt": "Sobrescreve a densidade de EIRP."},
+            json_schema_extra={"unit": "dBW/MHz", "description_pt": "Substitui a densidade de EIRP."},
         )
         g_max_dbi: float | None = Field(
             None,
             description="Override of the maximum antenna gain (EIRP → power).",
             json_schema_extra={
                 "unit": "dBi",
-                "description_pt": "Sobrescreve o ganho máximo da antena (EIRP → potência).",
+                "description_pt": "Substitui o ganho máximo da antena (EIRP → potência).",
             },
         )
         tx_power_dbm: float | None = Field(
             None, description="Conducted power per beam (overrides the EIRP conversion).",
             json_schema_extra={
                 "unit": "dBm",
-                "description_pt": "Potência conduzida por feixe (sobrescreve a conversão de EIRP).",
+                "description_pt": "Potência conduzida por feixe (substitui a conversão de EIRP).",
             },
         )  # fmt: skip
 

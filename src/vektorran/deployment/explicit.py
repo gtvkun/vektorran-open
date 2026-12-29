@@ -52,7 +52,7 @@ class Explicit(Component):
         cell_downtilt_deg: list[float] | None = Field(
             None,
             description="[C] mechanical downtilt.",
-            json_schema_extra={"unit": "deg", "description_pt": "[C] inclinação mecânica (downtilt)."},
+            json_schema_extra={"unit": "deg", "description_pt": "[C] Inclinação mecânica (downtilt)."},
         )
         ue_pos_m: list[list[float]] = Field(
             default_factory=lambda: [[100.0, 50.0, 1.5], [-80.0, 60.0, 1.5], [10.0, -120.0, 1.5]],

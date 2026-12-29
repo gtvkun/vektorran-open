@@ -57,7 +57,7 @@ BEAM_FEATURES: tuple[str, ...] = ("active", "ues", "ues_with_data")
     summary="Beam-management state of the agent cell: per-UE serving beam/reports/recovery, per-beam load.",
     summary_pt=(
         "Estado de gerenciamento de feixes da célula do agente: feixe "
-        "servidor/relatos/recuperação por UE, carga por feixe."
+        "servidor/relatórios/recuperação por UE, carga por feixe."
     ),
     description=(
         f"Dict(ue [U_max, {len(BEAM_UE_FEATURES)} + 2N]: {', '.join(BEAM_UE_FEATURES)}, then (beam+1)/NB and "

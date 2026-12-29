@@ -79,7 +79,7 @@ def _elevation(d2d_m: np.ndarray, h_bs_m: np.ndarray, h_ut_m: np.ndarray) -> tup
     summary="NTN LOS probability per satellite elevation (TR 38.811 Table 6.6.1-1: dense urban, urban, "
     "suburban/rural).",
     summary_pt=(
-        "Probabilidade de LOS em NTN por elevação do satélite (TR 38.811 Table 6.6.1-1: "
+        "Probabilidade de LOS em NTN por elevação do satélite (TR 38.811 Tabela 6.6.1-1: "
         "urbano denso, urbano, suburbano/rural)."
     ),
     description=(
@@ -103,7 +103,7 @@ class NtnLos(Component):
         scenario: Scenario = Field(
             "suburban_rural",
             description="TR 38.811 scenario of Table 6.6.1-1.",
-            json_schema_extra={"description_pt": "Cenário do TR 38.811 da Table 6.6.1-1."},
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 da Tabela 6.6.1-1."},
         )
         interp: tables.Interp = Field(
             "linear",
@@ -180,7 +180,7 @@ class NtnPathloss(Component):
         scenario: Scenario = Field(
             "suburban_rural",
             description="TR 38.811 scenario of Tables 6.6.2-1..3.",
-            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tables 6.6.2-1..3."},
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tabelas 6.6.2-1..3."},
         )
         band: BandChoice = Field(
             "auto",
@@ -256,7 +256,7 @@ class NtnPathloss(Component):
     "i.i.d. per (satellite, UE, state).",
     summary_pt=(
         "Sombreamento log-normal em NTN com σ_SF por elevação e estado LOS (TR 38.811 "
-        "Tables 6.6.2-1..3), i.i.d. por (satélite, UE, estado)."
+        "Tabelas 6.6.2-1..3), i.i.d. por (satélite, UE, estado)."
     ),
     description=(
         "sf = σ_SF(ε, LOS/NLOS)·z, z ~ N(0,1) from a counter-based generator per (satellite = cell site, UE "
@@ -279,7 +279,7 @@ class NtnShadowing(Component):
         scenario: Scenario = Field(
             "suburban_rural",
             description="TR 38.811 scenario of Tables 6.6.2-1..3.",
-            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tables 6.6.2-1..3."},
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tabelas 6.6.2-1..3."},
         )
         band: BandChoice = Field(
             "auto",

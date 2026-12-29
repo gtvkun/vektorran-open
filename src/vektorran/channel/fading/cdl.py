@@ -73,7 +73,7 @@ _REFS = [
     "per-ray Doppler; delay/angle/K scaling; SISO gain per RB (channel) and MIMO H (matrix, v1.2).",
     summary_pt=(
         "CDL-A..E (TR 38.901 §7.7.1) com ângulos de cluster, acoplamento de raios, XPR, "
-        "padrões de campo das antenas e Doppler por raio; escalonamento de "
+        "padrões de campo das antenas e Doppler por raio; reescala de "
         "atraso/ângulo/K; ganho SISO por RB (channel) e H MIMO (matrix, v1.2)."
     ),
     description=(
@@ -107,7 +107,7 @@ class CdlFading(RayFadingBase):
             description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma).",
             json_schema_extra={
                 "description_pt": (
-                    "Cenário para as estatísticas de DS (Tab. 7.5-6); None = SystemInfo.scenario (senão uma)."
+                    "Cenário para as estatísticas de DS (Tabela 7.5-6); None = SystemInfo.scenario (senão uma)."
                 )
             },
         )
@@ -142,7 +142,7 @@ class CdlFading(RayFadingBase):
             gt=0,
             le=10000,
             description="DS for ds_source=fixed (Tab. 7.7.3-1).",
-            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tab. 7.7.3-1)."},
+            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tabela 7.7.3-1)."},
         )
         k_desired_db: float | None = Field(
             None,

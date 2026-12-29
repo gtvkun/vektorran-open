@@ -107,7 +107,8 @@ class InnerTraffic(BaseModel):
     "rlc_am",
     summary="RLC AM (ARQ) wrapper: HARQ-failed data is retransmitted after t-Reassembly, up to maxRetxThreshold.",
     summary_pt=(
-        "Envoltório RLC AM (ARQ): dados com falha de HARQ são retransmitidos após o t-Reassembly, até maxRetxThreshold."
+        "Camada RLC AM (ARQ) (wrapper): dados com falha de HARQ são "
+        "retransmitidos após o t-Reassembly, até maxRetxThreshold."
     ),
     description=__doc__ or "",
     references=[

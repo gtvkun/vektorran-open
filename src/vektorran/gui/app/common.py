@@ -259,14 +259,16 @@ def _update_layout(src: dict[str, ColumnDataSource], lay: dict[str, Any] | None)
 
 
 def _param_widget(spec: be.WidgetSpec, value: Any, lang: str | None = None) -> Any:
-    """Panel widget for a :class:`~vektorran.gui.backend.WidgetSpec` (tooltip = description; labels in ``lang``).
+    """Panel widget for a :class:`~vektorran.gui.backend.WidgetSpec` (tooltip = description; tooltip and labels
+    in ``lang``).
 
-    PT-BR: Widget Panel para um :class:`~vektorran.gui.backend.WidgetSpec` (dica de contexto = descrição; rótulos no
-    idioma ``lang``).
+    PT-BR: Widget Panel para um :class:`~vektorran.gui.backend.WidgetSpec` (dica de contexto = descrição; dica e
+    rótulos no idioma ``lang``).
     """
     unit = f" [{spec.unit}]" if spec.unit else ""
     label = f"{spec.name}{unit}"
-    desc = (spec.description + (f" ({spec.range_text})" if spec.range_text else "")).strip() or None
+    text = localized(spec.description, spec.description_pt, lang)
+    desc = (text + (f" ({spec.range_text})" if spec.range_text else "")).strip() or None
     kw: dict[str, Any] = {LABEL: label, "description": desc, "sizing_mode": "stretch_width"}
     v = spec.format(value)
     if spec.widget == "bool":

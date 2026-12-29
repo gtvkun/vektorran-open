@@ -231,7 +231,7 @@ class LspCoupledShadowing(_LogNormalBase):
             description="Margin around the drop area (grid methods).",
             json_schema_extra={
                 "unit": "m",
-                "description_pt": "Margem em torno da área da realização (métodos com grade).",
+                "description_pt": "Margem em torno da área de sorteio dos UEs (métodos com grade).",
             },
         )
         table_version: Literal["v17", "2016"] = Field(
@@ -241,7 +241,7 @@ class LspCoupledShadowing(_LogNormalBase):
             "Calibration only.",
             json_schema_extra={
                 "description_pt": (
-                    "Versão da Tab. 7.5-6: v17 (TR 38.901 V17.0.0) ou 2016 (TR 38.900 V14.0.0, o "
+                    "Versão da Tabela 7.5-6: v17 (TR 38.901 V17.0.0) ou 2016 (TR 38.900 V14.0.0, o "
                     "conjunto de parâmetros das campanhas de calibração de 2016; difere nas colunas "
                     "UMa/UMi O2I e InH-Office). Apenas para calibração."
                 )

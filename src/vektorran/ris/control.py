@@ -83,7 +83,7 @@ class RisControlBase(Component):
     "ris_control",
     "random",
     summary="I.i.d. uniform phases per panel (non-configured / diffuse surface); optionally re-drawn.",
-    summary_pt=("Fases uniformes i.i.d. por painel (superfície não configurada / difusa); opcionalmente re-sorteadas."),
+    summary_pt=("Fases uniformes i.i.d. por painel (superfície não configurada / difusa); opcionalmente ressorteadas."),
     references=["docs/specs/ris.md §4", _TANG],
     status="tested",
     author="VektorRAN contributors",
@@ -101,7 +101,7 @@ class RandomRis(RisControlBase):
             0,
             ge=0,
             description="Re-draw the phases every n slots (0 = never).",
-            json_schema_extra={"description_pt": "Re-sorteia as fases a cada n slots (0 = nunca)."},
+            json_schema_extra={"description_pt": "Ressorteia as fases a cada n slots (0 = nunca)."},
         )
 
     params: Params
@@ -144,7 +144,7 @@ class AlignedRis(RisControlBase):
         others: Literal["random", "zero"] = Field(
             "random",
             description="Configuration seen by non-target UEs.",
-            json_schema_extra={"description_pt": "Configuração vista pelos UEs não-alvo."},
+            json_schema_extra={"description_pt": "Configuração vista pelos UEs não alvo."},
         )
 
     params: Params
@@ -247,7 +247,7 @@ class CodebookRis(RisControlBase):
         others: Literal["random", "zero"] = Field(
             "random",
             description="Configuration of non-target UEs (best).",
-            json_schema_extra={"description_pt": "Configuração dos UEs não-alvo (best)."},
+            json_schema_extra={"description_pt": "Configuração dos UEs não alvo (best)."},
         )
 
     params: Params

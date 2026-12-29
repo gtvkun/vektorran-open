@@ -26,7 +26,7 @@ from vektorran.core.registry import register
     "antenna",
     "sector_simple",
     summary="Horizontal-only parabolic sector pattern (TR 38.901 Table 7.3-1 horizontal cut).",
-    summary_pt=("Padrão setorial parabólico apenas horizontal (corte horizontal da Table 7.3-1 do TR 38.901)."),
+    summary_pt=("Padrão setorial parabólico apenas horizontal (corte horizontal da Tabela 7.3-1 do TR 38.901)."),
     references=["3GPP TR 38.901 V17.0.0 §7.3, Table 7.3-1"],
     status="experimental",
     author="VektorRAN contributors",

@@ -65,6 +65,9 @@ class PfMinRate(ProportionalFair):
         return super().metric(ctx) * (1.0 + p.k * deficit)[:, None]
 ```
 
+Add `summary_pt=` and `json_schema_extra={"description_pt": ...}` for Portuguese texts in the GUI
+(optional; see [add a component](add-component.md#inheritance-rules-for-cards)).
+
 Choose distinctive names. A plugin cannot reuse the name or alias of an existing component of
 the same kind; the built-in names and aliases are reserved even before their module is loaded.
 

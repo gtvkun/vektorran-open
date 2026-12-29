@@ -130,7 +130,10 @@ class _HexParams(UeAttributeParams):
         ge=0,
         le=30,
         description="Mechanical downtilt β (positive = down).",
-        json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (positiva = para baixo)."},
+        json_schema_extra={
+            "unit": "deg",
+            "description_pt": "Inclinação mecânica (downtilt) β (positiva = para baixo).",
+        },
     )
     h_bs_m: float = Field(
         25.0,
@@ -172,9 +175,9 @@ class _HexParams(UeAttributeParams):
         json_schema_extra={
             "unit": "deg",
             "description_pt": (
-                "Gira a rede de sites (e os deslocamentos de wrap-around) em torno do site "
+                "Gira o reticulado de sites (e os deslocamentos de wrap-around) em torno do site "
                 "central mantendo os apontamentos; 30° coloca os sites do anel 1 em 30/90/…/330°, "
-                "a rede 'cloverleaf' em que as células sector_hexagon de todos os sites ladrilham "
+                "o reticulado 'cloverleaf' em que as células sector_hexagon de todos os sites ladrilham "
                 "o plano."
             ),
         },
@@ -209,7 +212,7 @@ class _HexParams(UeAttributeParams):
                 "cada setor sorteia esses valores de forma independente, como fazem simuladores "
                 "que os sorteiam por nó gNB, p. ex. ns-3 / 5G-LENA; para comparações entre "
                 "simuladores). A profundidade O2I d2D-in e o σ_P de O2I continuam por UE. "
-                "Layout.cell_site, as posições e a rede de sites não mudam (cell_site continua "
+                "Layout.cell_site, as posições e o reticulado de sites não mudam (cell_site continua "
                 "sendo o gNB físico)."
             )
         },
@@ -508,14 +511,14 @@ class _RmaParams(_HexParams):
         ge=0,
         le=1,
         description="Fraction of indoor UEs (Tab. 7.2-3: 50 %).",
-        json_schema_extra={"description_pt": "Fração de UEs indoor (Tab. 7.2-3: 50 %)."},
+        json_schema_extra={"description_pt": "Fração de UEs indoor (Tabela 7.2-3: 50 %)."},
     )
     in_car_ratio: float = Field(
         0.5,
         ge=0,
         le=1,
         description="Fraction of in-car UEs (Tab. 7.2-3: 50 %).",
-        json_schema_extra={"description_pt": "Fração de UEs em veículo (Tab. 7.2-3: 50 %)."},
+        json_schema_extra={"description_pt": "Fração de UEs em veículo (Tabela 7.2-3: 50 %)."},
     )
     o2i_high_loss_ratio: float = Field(
         0.0,
@@ -531,7 +534,7 @@ class _RmaParams(_HexParams):
         10.0,
         ge=0,
         description="d2D-in upper bound (Tab. 7.4.3-2, RMa).",
-        json_schema_extra={"unit": "m", "description_pt": "Limite superior de d2D-in (Tab. 7.4.3-2, RMa)."},
+        json_schema_extra={"unit": "m", "description_pt": "Limite superior de d2D-in (Tabela 7.4.3-2, RMa)."},
     )
 
 
@@ -606,7 +609,7 @@ class Imt2020DenseUrban(Hex38901):
             le=1,
             description="Fraction of indoor UEs in high-loss buildings (M.2412-0 Tab. 5b: 20 %).",
             json_schema_extra={
-                "description_pt": "Fração de UEs indoor em edifícios de alta perda (M.2412-0 Tab. 5b: 20 %)."
+                "description_pt": "Fração de UEs indoor em edifícios de alta perda (M.2412-0 Tabela 5b: 20 %)."
             },
         )
 
@@ -666,7 +669,7 @@ class InhOffice(Component):
         n_sectors: Literal[1, 3] = Field(
             3,
             description="Sectors per site (Tab. 7.8-1 calibration uses 3).",
-            json_schema_extra={"description_pt": "Setores por site (a calibração da Tab. 7.8-1 usa 3)."},
+            json_schema_extra={"description_pt": "Setores por site (a calibração da Tabela 7.8-1 usa 3)."},
         )
         sector_azimuths_deg: list[float] | None = Field(
             None,
@@ -688,7 +691,7 @@ class InhOffice(Component):
             ge=0,
             le=90,
             description="Mechanical downtilt β.",
-            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (downtilt)."},
+            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica (downtilt) β."},
         )
         ue_per_cell: int = Field(
             10,
@@ -724,7 +727,7 @@ class InhOffice(Component):
             gt=0,
             le=3.0,
             description="UE height (Tab. 7.2-2: 1 m).",
-            json_schema_extra={"unit": "m", "description_pt": "Altura do UE (Tab. 7.2-2: 1 m)."},
+            json_schema_extra={"unit": "m", "description_pt": "Altura do UE (Tabela 7.2-2: 1 m)."},
         )
         d2d_in_max_m: float = Field(
             0.0,

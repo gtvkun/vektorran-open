@@ -33,6 +33,8 @@ class WidgetSpec:
     default: Any = None
     label: str = ""
     description: str = ""
+    description_pt: str = ""  # Brazilian Portuguese tooltip (``json_schema_extra["description_pt"]``)
+    # PT: dica de contexto em português do Brasil (``json_schema_extra["description_pt"]``)
     unit: str = ""
     start: float | None = None
     end: float | None = None
@@ -160,6 +162,7 @@ def widget_specs(model: type[BaseModel], skip_models: bool = False) -> list[Widg
             default=default,
             label=prop.get("title", name),
             description=fld.description or "",
+            description_pt=str(extra.get("description_pt") or ""),
             unit=str(extra.get("unit", prop.get("unit", "")) or ""),
             options=options,
             nullable=nullable,

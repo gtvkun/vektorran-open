@@ -175,7 +175,7 @@ class NrHarq(Component):
             description="UL only: re-grant DCI → PUSCH retx delay K2 (None: j of TS 38.214 Tab. 6.1.2.1.1-4).",
             json_schema_extra={
                 "description_pt": (
-                    "Só UL: atraso K2 entre a DCI de nova concessão e a retx no PUSCH (None: j da TS 38.214 Tab. "
+                    "Só UL: atraso K2 entre a DCI de nova concessão e a retx no PUSCH (None: j da TS 38.214 Tabela "
                     "6.1.2.1.1-4)."
                 ),
                 "unit": "slot",
@@ -208,7 +208,7 @@ class NrHarq(Component):
             description="MCS table giving Qm for IR (TS 38.214 Tab. 5.1.3.1-1/2/3); gaussian = capacity.",
             json_schema_extra={
                 "description_pt": (
-                    "Tabela de MCS que fornece Qm para IR (TS 38.214 Tab. 5.1.3.1-1/2/3); gaussian = capacidade."
+                    "Tabela de MCS que fornece Qm para IR (TS 38.214 Tabela 5.1.3.1-1/2/3); gaussian = capacidade."
                 )
             },
         )

@@ -116,14 +116,14 @@ class _TimingFields(ParamsModel):
         "transparent",
         description="Satellite payload (transparent adds the feeder link).",
         json_schema_extra={
-            "description_pt": "Payload do satélite (o transparente acrescenta o enlace de alimentação)."
+            "description_pt": "Carga útil (payload) do satélite (o transparente acrescenta o enlace de alimentação)."
         },
     )
     feeder_elevation_deg: float = Field(
         10.0, ge=0.0, le=90.0, description="Gateway elevation of the feeder link (transparent payload).",
         json_schema_extra={
             "unit": "deg",
-            "description_pt": "Elevação do gateway do enlace de alimentação (payload transparente).",
+            "description_pt": "Elevação do gateway do enlace de alimentação (carga útil transparente).",
         },
     )  # fmt: skip
     feeder_length_km: float | None = Field(
@@ -132,7 +132,7 @@ class _TimingFields(ParamsModel):
         description="Feeder-link length override (transparent payload).",
         json_schema_extra={
             "unit": "km",
-            "description_pt": "Sobrescreve o comprimento do enlace de alimentação (payload transparente).",
+            "description_pt": "Substitui o comprimento do enlace de alimentação (carga útil transparente).",
         },
     )
 

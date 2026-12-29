@@ -15,6 +15,8 @@ built-in catalog ``vektorran/catalog/<name>.yaml`` — and deep-merges the child
 * a component section whose ``name`` changes is replaced *entirely* (the parameters of
   the old component are not inherited);
 * ``plugins`` paths are resolved relative to the file that declares them;
+* ``description`` and ``description_pt`` always come from the same layer: a layer that sets
+  ``description`` but not ``description_pt`` drops the inherited ``description_pt``;
 * the chain is recorded in ``ScenarioConfig.lineage`` (base first).
 
 Plugins and trust
@@ -39,6 +41,8 @@ embutido ``vektorran/catalog/<name>.yaml`` — e mescla profundamente o filho po
 * uma seção de componente cujo ``name`` muda é substituída *inteiramente* (os parâmetros do componente antigo
   não são herdados);
 * caminhos de ``plugins`` são resolvidos em relação ao arquivo que os declara;
+* ``description`` e ``description_pt`` vêm sempre da mesma camada: uma camada que define ``description`` mas não
+  ``description_pt`` descarta o ``description_pt`` herdado;
 * a cadeia é registrada em ``ScenarioConfig.lineage`` (base primeiro).
 
 Plugins e confiança: validar um :class:`ScenarioConfig` nunca importa nem executa código. :func:`load_scenario`
@@ -1346,6 +1350,37 @@ def _validate_spec(spec: ComponentSpec, kind: str, where: str) -> None:
     spec.params = p.model_dump(mode="json")
 
 
+def params_json_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """JSON Schema of a ``Params`` model without the ``description_pt`` of each property.
+
+    Card outputs (MCP ``show_component``, ``vektor show --json``) already carry the Portuguese text
+    once, in the ``params`` table (:meth:`ComponentCard.param_rows`); repeating it in the schema
+    only doubles the payload.
+
+    PT-BR: JSON Schema de um modelo ``Params`` sem o ``description_pt`` de cada propriedade.
+
+    As saídas de fichas (``show_component`` do MCP, ``vektor show --json``) já trazem o texto em português uma
+    vez, na tabela ``params`` (:meth:`ComponentCard.param_rows`); repeti-lo no schema apenas duplica o volume.
+    """
+
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            out = {k: strip(v) for k, v in node.items()}
+            props = out.get("properties")
+            if isinstance(props, dict):
+                out["properties"] = {
+                    k: {kk: vv for kk, vv in v.items() if kk != "description_pt"} if isinstance(v, dict) else v
+                    for k, v in props.items()
+                }
+            return out
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+
+    schema: dict[str, Any] = strip(model.model_json_schema())
+    return schema
+
+
 # ============================================================================ loading / carregamento
 def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
     """Merge ``override`` into ``base`` (see module docstring for the rules).
@@ -1362,6 +1397,23 @@ def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str
                 out[k] = deep_merge(b, v)
         else:
             out[k] = copy.deepcopy(v)
+    return out
+
+
+def merge_layer(base: Mapping[str, Any], layer: Mapping[str, Any]) -> dict[str, Any]:
+    """:func:`deep_merge` of one ``extends`` layer, keeping ``description``/``description_pt`` paired.
+
+    If ``layer`` sets ``description`` but not ``description_pt``, the inherited ``description_pt``
+    is dropped, so a child with its own English text never shows the parent's Portuguese text.
+
+    PT-BR: :func:`deep_merge` de uma camada de ``extends``, mantendo ``description``/``description_pt`` pareados.
+
+    Se ``layer`` define ``description`` mas não ``description_pt``, o ``description_pt`` herdado é descartado, de
+    modo que um filho com texto próprio em inglês nunca exibe o texto em português do pai.
+    """
+    out = deep_merge(base, layer)
+    if "description" in layer and "description_pt" not in layer:
+        out.pop("description_pt", None)
     return out
 
 
@@ -1393,7 +1445,7 @@ def apply_overrides(raw: Mapping[str, Any], overrides: Mapping[str, Any]) -> dic
         nested: Any = value
         for p in reversed(parts):
             nested = {p: nested}
-        out = deep_merge(out, nested)
+        out = merge_layer(out, nested)
     return out
 
 
@@ -1506,11 +1558,11 @@ def load_raw(
     lineage: list[str] = []
     for parent in [parents] if isinstance(parents, str) else (parents or []):
         praw, plin = load_raw(parent, path.parent, search_paths, (*_stack, path), _origins)
-        merged = deep_merge(merged, praw)
+        merged = merge_layer(merged, praw)
         lineage += [x for x in plin if x not in lineage]
     plugins = list(merged.get("plugins", []))
     plugins += [p for p in data.get("plugins", []) if p not in plugins]
-    merged = deep_merge(merged, data)
+    merged = merge_layer(merged, data)
     if plugins:
         merged["plugins"] = plugins
     merged.pop("lineage", None)
@@ -1692,11 +1744,11 @@ def load_scenario(
             ext = raw["extends"]
             for parent in [ext] if isinstance(ext, str) else ext:
                 praw, plin = load_raw(parent, None, search_paths, (), origins)
-                base_raw = deep_merge(base_raw, praw)
+                base_raw = merge_layer(base_raw, praw)
                 lineage += plin
             plugins = list(base_raw.get("plugins", []))
             plugins += [str(p) for p in raw.get("plugins") or [] if str(p) not in plugins]
-            raw = deep_merge(base_raw, raw)
+            raw = merge_layer(base_raw, raw)
             if plugins:
                 raw["plugins"] = plugins
         if not given:

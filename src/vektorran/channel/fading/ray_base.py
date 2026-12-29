@@ -127,7 +127,7 @@ class RayFadingParams(ParamsModel):
         ge=1,
         le=12,
         description="Frequency points averaged per RB (channel()).",
-        json_schema_extra={"description_pt": "Pontos de frequência promediados por RB (channel())."},
+        json_schema_extra={"description_pt": "Pontos de frequência usados na média por RB (channel())."},
     )
     output: Literal["auto", "dense", "sparse"] = Field(
         "auto",
@@ -142,7 +142,7 @@ class RayFadingParams(ParamsModel):
         "tr38901",
         description="BS element field pattern inside H (Tab. 7.3-1) or isotropic.",
         json_schema_extra={
-            "description_pt": "Padrão de campo do elemento da BS dentro de H (Tab. 7.3-1) ou isotrópico."
+            "description_pt": "Padrão de campo do elemento da BS dentro de H (Tabela 7.3-1) ou isotrópico."
         },
     )
     bs_theta_3db_deg: float = Field(
@@ -171,7 +171,7 @@ class RayFadingParams(ParamsModel):
         ge=-90,
         le=90,
         description="Mechanical downtilt added to the layout's β.",
-        json_schema_extra={"unit": "deg", "description_pt": "Downtilt mecânico somado ao β do layout."},
+        json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica (downtilt) somada ao β do layout."},
     )
     bs_spacing_h: float = Field(
         0.5,
@@ -198,7 +198,7 @@ class RayFadingParams(ParamsModel):
         "random",
         description="UE array bearing Ω_UT,α: uniform [0,360) per UE (Tab. 7.8-2) or 0.",
         json_schema_extra={
-            "description_pt": ("Orientação do arranjo do UE Ω_UT,α: uniforme em [0,360) por UE (Tab. 7.8-2) ou 0.")
+            "description_pt": ("Orientação do arranjo do UE Ω_UT,α: uniforme em [0,360) por UE (Tabela 7.8-2) ou 0.")
         },
     )
     antenna_normalization: Literal["mean", "los", "none"] = Field(

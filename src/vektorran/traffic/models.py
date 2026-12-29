@@ -72,7 +72,9 @@ class _QueueParams(ParamsModel):
     discard: Literal["auto", "on", "off"] = Field(
         "auto",
         description="Deadline discard: auto = only GBR/delay-critical GBR 5QIs.",
-        json_schema_extra={"description_pt": "Descarte por prazo: auto = apenas 5QIs GBR/GBR críticos em atraso."},
+        json_schema_extra={
+            "description_pt": "Descarte por prazo: auto = apenas 5QIs GBR/GBR de atraso crítico (delay-critical GBR)."
+        },
     )
     discard_factor: float = Field(
         1.0,
@@ -448,7 +450,7 @@ class CbrTraffic(PacketTraffic):
         five_qi: int = Field(
             9,
             description="5QI (TS 23.501 Table 5.7.4-1).",
-            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Tabela 5.7.4-1)."},
         )
         gbr_bps: float | None = Field(
             None,
@@ -460,7 +462,7 @@ class CbrTraffic(PacketTraffic):
             None,
             gt=0,
             description="Override of the 5QI PDB.",
-            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
+            json_schema_extra={"unit": "ms", "description_pt": "Substitui o PDB do 5QI."},
         )
 
     params: Params
@@ -511,7 +513,7 @@ class Ftp3Traffic(PacketTraffic):
         five_qi: int = Field(
             9,
             description="5QI (TS 23.501 Table 5.7.4-1).",
-            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Tabela 5.7.4-1)."},
         )
         gbr_bps: float | None = Field(
             None,
@@ -523,7 +525,7 @@ class Ftp3Traffic(PacketTraffic):
             None,
             gt=0,
             description="Override of the 5QI PDB.",
-            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
+            json_schema_extra={"unit": "ms", "description_pt": "Substitui o PDB do 5QI."},
         )
 
     params: Params
@@ -594,7 +596,7 @@ class VoipTraffic(PacketTraffic):
         five_qi: int = Field(
             1,
             description="5QI (TS 23.501 Table 5.7.4-1).",
-            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Tabela 5.7.4-1)."},
         )
         gbr_bps: float | None = Field(
             None,
@@ -606,7 +608,7 @@ class VoipTraffic(PacketTraffic):
             None,
             gt=0,
             description="Override of the 5QI PDB.",
-            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
+            json_schema_extra={"unit": "ms", "description_pt": "Substitui o PDB do 5QI."},
         )
 
     params: Params
@@ -616,7 +618,7 @@ class VoipTraffic(PacketTraffic):
     "traffic",
     "video_ngmn",
     summary="NGMN video streaming: 8 truncated-Pareto slices per 100 ms frame (~64 kbit/s).",
-    summary_pt=("Streaming de vídeo NGMN: 8 fatias Pareto truncadas por quadro de 100 ms (~64 kbit/s)."),
+    summary_pt=("Streaming de vídeo NGMN: 8 fatias de vídeo (Pareto truncada) por quadro de 100 ms (~64 kbit/s)."),
     description=__doc__ or "",
     references=["NGMN Alliance, 'NGMN Radio Access Performance Evaluation Methodology', v1.0, 2008", *_COMMON_REFS],
     status="tested",
@@ -646,37 +648,37 @@ class NgmnVideoTraffic(PacketTraffic):
             40.0,
             gt=0,
             description="Pareto scale of slice size.",
-            json_schema_extra={"unit": "B", "description_pt": "Escala de Pareto do tamanho da fatia."},
+            json_schema_extra={"unit": "B", "description_pt": "Escala de Pareto do tamanho da fatia de vídeo."},
         )
         size_alpha: float = Field(
             1.2,
             gt=1,
             description="Pareto shape of slice size.",
-            json_schema_extra={"description_pt": "Forma de Pareto do tamanho da fatia."},
+            json_schema_extra={"description_pt": "Forma de Pareto do tamanho da fatia de vídeo."},
         )
         size_max_bytes: float = Field(
             250.0,
             gt=0,
             description="Slice size cap.",
-            json_schema_extra={"unit": "B", "description_pt": "Teto do tamanho da fatia."},
+            json_schema_extra={"unit": "B", "description_pt": "Teto do tamanho da fatia de vídeo."},
         )
         gap_k_ms: float = Field(
             2.5,
             gt=0,
             description="Pareto scale of inter-slice gap.",
-            json_schema_extra={"unit": "ms", "description_pt": "Escala de Pareto do intervalo entre fatias."},
+            json_schema_extra={"unit": "ms", "description_pt": "Escala de Pareto do intervalo entre fatias de vídeo."},
         )
         gap_alpha: float = Field(
             1.2,
             gt=1,
             description="Pareto shape of inter-slice gap.",
-            json_schema_extra={"description_pt": "Forma de Pareto do intervalo entre fatias."},
+            json_schema_extra={"description_pt": "Forma de Pareto do intervalo entre fatias de vídeo."},
         )
         gap_max_ms: float = Field(
             12.5,
             gt=0,
             description="Inter-slice gap cap.",
-            json_schema_extra={"unit": "ms", "description_pt": "Teto do intervalo entre fatias."},
+            json_schema_extra={"unit": "ms", "description_pt": "Teto do intervalo entre fatias de vídeo."},
         )
         phase: Literal["random", "zero"] = Field(
             "random", description="Per-UE frame phase.", json_schema_extra={"description_pt": "Fase de quadro por UE."}
@@ -684,7 +686,7 @@ class NgmnVideoTraffic(PacketTraffic):
         five_qi: int = Field(
             6,
             description="5QI (TS 23.501 Table 5.7.4-1; 6 = buffered streaming).",
-            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1; 6 = streaming com buffer)."},
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Tabela 5.7.4-1; 6 = streaming com buffer)."},
         )
         gbr_bps: float | None = Field(
             None,
@@ -696,7 +698,7 @@ class NgmnVideoTraffic(PacketTraffic):
             None,
             gt=0,
             description="Override of the 5QI PDB.",
-            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
+            json_schema_extra={"unit": "ms", "description_pt": "Substitui o PDB do 5QI."},
         )
 
     params: Params
@@ -771,7 +773,7 @@ class XrTraffic(PacketTraffic):
         five_qi: int = Field(
             89,
             description="5QI (TS 23.501 Table 5.7.4-1).",
-            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Tabela 5.7.4-1)."},
         )
         gbr_bps: float | None = Field(
             None, ge=0, description="GBR (default: R).", json_schema_extra={"description_pt": "GBR (padrão: R)."}

@@ -182,42 +182,42 @@ class _ElementParams(ParamsModel):
         ge=10,
         le=180,
         description="Vertical HPBW θ_3dB (Tab. 7.3-1).",
-        json_schema_extra={"unit": "deg", "description_pt": "HPBW vertical θ_3dB (Tab. 7.3-1)."},
+        json_schema_extra={"unit": "deg", "description_pt": "HPBW vertical θ_3dB (Tabela 7.3-1)."},
     )
     phi_3db_deg: float = Field(
         65.0,
         ge=10,
         le=360,
         description="Horizontal HPBW φ_3dB (Tab. 7.3-1).",
-        json_schema_extra={"unit": "deg", "description_pt": "HPBW horizontal φ_3dB (Tab. 7.3-1)."},
+        json_schema_extra={"unit": "deg", "description_pt": "HPBW horizontal φ_3dB (Tabela 7.3-1)."},
     )
     sla_v_db: float = Field(
         30.0,
         ge=0,
         le=100,
         description="Side-lobe level limit SLA_V (Tab. 7.3-1).",
-        json_schema_extra={"unit": "dB", "description_pt": "Limite do nível de lóbulo lateral SLA_V (Tab. 7.3-1)."},
+        json_schema_extra={"unit": "dB", "description_pt": "Limite do nível de lóbulo lateral SLA_V (Tabela 7.3-1)."},
     )
     a_max_db: float = Field(
         30.0,
         ge=0,
         le=100,
         description="Front-back ratio A_max (Tab. 7.3-1).",
-        json_schema_extra={"unit": "dB", "description_pt": "Razão frente-costas A_max (Tab. 7.3-1)."},
+        json_schema_extra={"unit": "dB", "description_pt": "Razão frente-costas A_max (Tabela 7.3-1)."},
     )
     g_max_dbi: float = Field(
         8.0,
         ge=-10,
         le=30,
         description="Max element gain G_E,max (Tab. 7.3-1).",
-        json_schema_extra={"unit": "dBi", "description_pt": "Ganho máximo do elemento G_E,max (Tab. 7.3-1)."},
+        json_schema_extra={"unit": "dBi", "description_pt": "Ganho máximo do elemento G_E,max (Tabela 7.3-1)."},
     )
     extra_downtilt_deg: float = Field(
         0.0,
         ge=-90,
         le=90,
         description="Mechanical downtilt added to the layout's β.",
-        json_schema_extra={"unit": "deg", "description_pt": "Downtilt mecânico somado ao β do layout."},
+        json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica (downtilt) somada ao β do layout."},
     )
 
 
@@ -250,8 +250,8 @@ class _ElementBase(Component):
     "tr38901_element",
     summary="TR 38.901 3D element pattern (Tab. 7.3-1, 8 dBi, 65° HPBW) with bearing/mechanical downtilt/slant.",
     summary_pt=(
-        "Padrão 3D de elemento do TR 38.901 (Tab. 7.3-1, 8 dBi, HPBW de 65°) com "
-        "orientação/downtilt mecânico/inclinação de polarização."
+        "Padrão 3D de elemento do TR 38.901 (Tabela 7.3-1, 8 dBi, HPBW de 65°) com "
+        "orientação/inclinação mecânica (downtilt)/inclinação de polarização."
     ),
     description=(
         "Single BS element. The GCS direction is converted to the LCS of the cell orientation (α, β, γ) "
@@ -284,7 +284,7 @@ class Tr38901Element(_ElementBase):
     summary="TR 38.901 uniform planar panel (Mg x Ng panels of M x N x P elements) with column tilt or fixed beam.",
     summary_pt=(
         "Painel planar uniforme do TR 38.901 (Mg x Ng painéis de M x N x P elementos) com "
-        "tilt por coluna ou feixe fixo."
+        "inclinação por coluna ou feixe fixo."
     ),
     description=(
         "Element pattern of Tab. 7.3-1 (or isotropic, e.g. UE panels) plus array factor. weighting='column_tilt': "
@@ -398,7 +398,7 @@ class Tr38901Panel(_ElementBase):
             description="Electrical tilt θ_etilt (Tab. 7.8-1: 102° UMa/UMi, 110° InH).",
             json_schema_extra={
                 "unit": "deg",
-                "description_pt": "Tilt elétrico θ_etilt (Tab. 7.8-1: 102° UMa/UMi, 110° InH).",
+                "description_pt": "Inclinação elétrica (tilt) θ_etilt (Tabela 7.8-1: 102° UMa/UMi, 110° InH).",
             },
         )
         beam_theta_deg: float | None = Field(

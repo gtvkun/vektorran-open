@@ -244,7 +244,7 @@ class A3Handover(Component):
             description="Sample period of the filter coefficient (TS 38.331 §5.5.3.2, TS 38.133 Tab. 9.2.5.2-1).",
             json_schema_extra={
                 "description_pt": (
-                    "Período de amostragem do coeficiente do filtro (TS 38.331 §5.5.3.2, TS 38.133 Tab. 9.2.5.2-1)."
+                    "Período de amostragem do coeficiente do filtro (TS 38.331 §5.5.3.2, TS 38.133 Tabela 9.2.5.2-1)."
                 ),
                 "unit": "ms",
             },
@@ -284,7 +284,10 @@ class A3Handover(Component):
             ge=0,
             le=50,
             description="MeasurementReport delay (TR 36.839 Tab. 5.2.4.1).",
-            json_schema_extra={"description_pt": "Atraso do MeasurementReport (TR 36.839 Tab. 5.2.4.1).", "unit": "ms"},
+            json_schema_extra={
+                "description_pt": "Atraso do MeasurementReport (TR 36.839 Tabela 5.2.4.1).",
+                "unit": "ms",
+            },
         )
         prep_delay_ms: float = Field(
             40.0,
@@ -292,7 +295,7 @@ class A3Handover(Component):
             le=200,
             description="Xn HO preparation delay (TR 36.839 V11.1.0 Tab. 5.2.4.1).",
             json_schema_extra={
-                "description_pt": "Atraso de preparação do HO via Xn (TR 36.839 V11.1.0 Tab. 5.2.4.1).",
+                "description_pt": "Atraso de preparação do HO via Xn (TR 36.839 V11.1.0 Tabela 5.2.4.1).",
                 "unit": "ms",
             },
         )
@@ -303,7 +306,7 @@ class A3Handover(Component):
             description="HO interruption (TS 38.133 §6.1.1.2.2; TR 36.839 Tab. 5.2.4.1; 0 = DAPS idealization).",
             json_schema_extra={
                 "description_pt": (
-                    "Interrupção do HO (TS 38.133 §6.1.1.2.2; TR 36.839 Tab. 5.2.4.1; 0 = idealização DAPS)."
+                    "Interrupção do HO (TS 38.133 §6.1.1.2.2; TR 36.839 Tabela 5.2.4.1; 0 = idealização DAPS)."
                 ),
                 "unit": "ms",
             },
@@ -323,7 +326,7 @@ class A3Handover(Component):
             -8.0,
             description="Qout SINR threshold (~10 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
             json_schema_extra={
-                "description_pt": "Limiar de SINR Qout (~10 % de BLER do PDCCH, TS 38.133 Tab. 8.1.1-1).",
+                "description_pt": "Limiar de SINR Qout (~10 % de BLER do PDCCH, TS 38.133 Tabela 8.1.1-1).",
                 "unit": "dB",
             },
         )
@@ -331,7 +334,7 @@ class A3Handover(Component):
             -6.0,
             description="Qin SINR threshold (~2 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
             json_schema_extra={
-                "description_pt": "Limiar de SINR Qin (~2 % de BLER do PDCCH, TS 38.133 Tab. 8.1.1-1).",
+                "description_pt": "Limiar de SINR Qin (~2 % de BLER do PDCCH, TS 38.133 Tabela 8.1.1-1).",
                 "unit": "dB",
             },
         )

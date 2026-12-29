@@ -81,7 +81,7 @@ def hpbw_deg(ka: float) -> float:
     summary_pt=(
         "Antena de feixe do satélite: diagrama de abertura circular de Bessel (TR 38.811 "
         "§6.4.1) na geometria esférica exata, mais ganho do UE portátil (0 dBi) ou VSAT "
-        "(39.7 dBi) (TR 38.821 Table 6.1.1.1-3)."
+        "(39.7 dBi) (TR 38.821 Tabela 6.1.1.1-3)."
     ),
     description=__doc__ or "",
     references=[
@@ -106,7 +106,7 @@ class NtnSatelliteAntenna(Component):
         orbit: Literal["leo600", "leo1200", "geo"] = Field(
             "leo600",
             description="Orbit preset (aperture, G_max).",
-            json_schema_extra={"description_pt": "Preset de órbita (abertura, G_max)."},
+            json_schema_extra={"description_pt": "Predefinição de órbita (preset) (abertura, G_max)."},
         )
         param_set: Literal["set1", "set2"] = Field(
             "set1",
@@ -116,24 +116,24 @@ class NtnSatelliteAntenna(Component):
         band: Literal["auto", "s", "ka"] = Field(
             "auto",
             description="Preset band (auto: from the carrier).",
-            json_schema_extra={"description_pt": "Banda do preset (auto: a partir da portadora)."},
+            json_schema_extra={"description_pt": "Banda da predefinição (auto: a partir da portadora)."},
         )
         aperture_m: float | None = Field(
             None,
             gt=0,
             description="Aperture diameter (None: preset).",
-            json_schema_extra={"unit": "m", "description_pt": "Diâmetro da abertura (None: preset)."},
+            json_schema_extra={"unit": "m", "description_pt": "Diâmetro da abertura (None: predefinição)."},
         )
         g_max_dbi: float | None = Field(
             None,
             description="Peak gain (None: preset).",
-            json_schema_extra={"unit": "dBi", "description_pt": "Ganho de pico (None: preset)."},
+            json_schema_extra={"unit": "dBi", "description_pt": "Ganho de pico (None: predefinição)."},
         )
         altitude_km: float | None = Field(
             None, gt=0, description="Altitude without a bound layout (None: orbit preset).",
             json_schema_extra={
                 "unit": "km",
-                "description_pt": "Altitude sem layout associado (None: preset de órbita).",
+                "description_pt": "Altitude sem layout associado (None: predefinição de órbita).",
             },
         )  # fmt: skip
         floor_db: float = Field(
@@ -148,7 +148,7 @@ class NtnSatelliteAntenna(Component):
         ue_gain_dbi: float | None = Field(
             None,
             description="Override of the UE antenna gain.",
-            json_schema_extra={"unit": "dBi", "description_pt": "Sobrescreve o ganho da antena do UE."},
+            json_schema_extra={"unit": "dBi", "description_pt": "Substitui o ganho da antena do UE."},
         )
         ue_height_m: float = Field(
             1.5,

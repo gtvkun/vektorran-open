@@ -200,7 +200,7 @@ class _Bank:
     summary="TDL-A..E (TR 38.901 §7.7.2) with DS scaling, per-RB SISO gain [C,U,B] and Zheng–Xiao Doppler; "
     "detailed channel only for the top-k cells of each UE.",
     summary_pt=(
-        "TDL-A..E (TR 38.901 §7.7.2) com escalonamento de DS, ganho SISO por RB [C,U,B] e "
+        "TDL-A..E (TR 38.901 §7.7.2) com reescala do DS, ganho SISO por RB [C,U,B] e "
         "Doppler de Zheng–Xiao; canal detalhado apenas para as top-k células de cada UE."
     ),
     description=(
@@ -234,7 +234,7 @@ class TdlFading(Component):
             description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma).",
             json_schema_extra={
                 "description_pt": (
-                    "Cenário para as estatísticas de DS (Tab. 7.5-6); None = SystemInfo.scenario (senão uma)."
+                    "Cenário para as estatísticas de DS (Tabela 7.5-6); None = SystemInfo.scenario (senão uma)."
                 )
             },
         )
@@ -269,7 +269,7 @@ class TdlFading(Component):
             gt=0,
             le=10000,
             description="DS for ds_source=fixed (Tab. 7.7.3-1).",
-            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tab. 7.7.3-1)."},
+            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tabela 7.7.3-1)."},
         )
         ds_quant_dex: float = Field(
             0.02,
@@ -302,7 +302,7 @@ class TdlFading(Component):
             ge=1,
             le=12,
             description="Frequency points averaged per RB.",
-            json_schema_extra={"description_pt": "Pontos de frequência promediados por RB."},
+            json_schema_extra={"description_pt": "Pontos de frequência usados na média por RB."},
         )
         top_k_cells: int | None = Field(
             10,

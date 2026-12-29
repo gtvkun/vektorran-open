@@ -55,11 +55,13 @@ from vektorran.core.registry import register
 
 @register("pathloss", "log_distance",
           summary="Log-distance pathloss PL0 + 10 n log10(d)",
+          summary_pt="Perda de percurso log-distância PL0 + 10 n log10(d)",
           references=["T. S. Rappaport, Wireless Communications, 2nd ed., eq. (4.68)"],
           examples=[{}, {"exponent": 2.0}])
 class LogDistance(Component):
     class Params(ParamsModel):
-        exponent: float = Field(3.5, gt=0, description="Pathloss exponent")
+        exponent: float = Field(3.5, gt=0, description="Pathloss exponent",
+                                json_schema_extra={"description_pt": "Expoente de perda de percurso"})
         pl0_db: float = Field(40.0, description="PL at 1 m", json_schema_extra={"unit": "dB"})
 
     def compute(self, d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, **kwargs):
@@ -84,6 +86,12 @@ Quando uma classe registrada herda de outra classe registrada, os campos da fich
 informa (`summary`, `references`, `author`, `description`) são copiados do pai. `status`
 recomeça em `experimental`, `version` recomeça em `0.1.0`, e a ficha registra o `parent`. O
 `vektor show` exibe a linhagem. `aliases` e `capabilities` não são herdados; `interface_version` é.
+
+Os textos em português são opcionais: `summary_pt=` na ficha, `json_schema_extra={"description_pt": ...}`
+em um parâmetro e `description_pt:` no YAML de um cenário são exibidos pela GUI (e pelas páginas geradas do
+catálogo) quando o idioma é pt-BR; o inglês é a alternativa padrão. Eles acompanham o seu texto em inglês: uma
+ficha filha que informa o próprio `summary` não herda o `summary_pt` do pai, e um cenário que define a própria
+`description` não herda o `description_pt` do pai.
 
 ## Níveis de status
 

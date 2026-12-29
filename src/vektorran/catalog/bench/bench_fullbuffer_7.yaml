@@ -25,7 +25,7 @@
 extends: drl_small
 name: bench_fullbuffer_7
 description: "DRL benchmark v1: 21 cells, 6 UEs/cell, full buffer; reward = throughput + 0.6·Jain; agent cell 0."
-description_pt: "Benchmark de DRL v1: 21 células, 6 UEs/célula, buffer cheio; recompensa = vazão + 0.6·Jain; célula do agente 0."
+description_pt: "Benchmark de DRL v1: 21 células, 6 UEs/célula, buffer cheio; recompensa = vazão + 0.6·Jain; agente na célula 0."
 deployment:
   params:
     ue_per_cell: 6

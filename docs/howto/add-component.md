@@ -54,11 +54,13 @@ from vektorran.core.registry import register
 
 @register("pathloss", "log_distance",
           summary="Log-distance pathloss PL0 + 10 n log10(d)",
+          summary_pt="Perda de percurso log-distância PL0 + 10 n log10(d)",
           references=["T. S. Rappaport, Wireless Communications, 2nd ed., eq. (4.68)"],
           examples=[{}, {"exponent": 2.0}])
 class LogDistance(Component):
     class Params(ParamsModel):
-        exponent: float = Field(3.5, gt=0, description="Pathloss exponent")
+        exponent: float = Field(3.5, gt=0, description="Pathloss exponent",
+                                json_schema_extra={"description_pt": "Expoente de perda de percurso"})
         pl0_db: float = Field(40.0, description="PL at 1 m", json_schema_extra={"unit": "dB"})
 
     def compute(self, d2d_m, d3d_m, h_bs_m, h_ut_m, fc_ghz, los, **kwargs):
@@ -85,6 +87,12 @@ give (`summary`, `references`, `author`, `description`) are copied from the pare
 restarts at `experimental`, `version` restarts at `0.1.0`, and the card records `parent`.
 `vektor show` displays the lineage. `aliases` and `capabilities` are not inherited;
 `interface_version` is.
+
+Portuguese texts are optional: `summary_pt=` on the card, `json_schema_extra={"description_pt": ...}`
+on a parameter and `description_pt:` in a scenario YAML are shown by the GUI (and the generated
+catalog pages) when the language is pt-BR; English is the fallback. They follow their English text:
+a child card that gives its own `summary` does not inherit the parent's `summary_pt`, and a scenario
+that sets its own `description` does not inherit the parent's `description_pt`.
 
 ## Status levels
 

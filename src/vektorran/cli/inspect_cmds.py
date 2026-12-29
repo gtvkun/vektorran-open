@@ -151,7 +151,10 @@ def show_cmd(
     if as_json:
         d = card.to_dict()
         d["lineage"] = lineage
-        d["params_schema"] = card.params.model_json_schema()
+        from vektorran.core.config import params_json_schema
+
+        d["params_schema"] = params_json_schema(card.params)  # PT-BR only in d["params"]
+        # PT: o PT-BR fica só em d["params"]
         typer.echo(json.dumps(d, indent=2, default=str))
         return
     from rich.console import Group

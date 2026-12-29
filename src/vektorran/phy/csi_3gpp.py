@@ -129,7 +129,7 @@ class CqiCsi(Component):
             ge=1,
             le=3,
             description="CQI table (TS 38.214 Tab. 5.2.2.1-2/-3/-4).",
-            json_schema_extra={"description_pt": "Tabela de CQI (TS 38.214 Tab. 5.2.2.1-2/-3/-4)."},
+            json_schema_extra={"description_pt": "Tabela de CQI (TS 38.214 Tabela 5.2.2.1-2/-3/-4)."},
         )
         bler_target: float | None = Field(
             None,
@@ -146,14 +146,14 @@ class CqiCsi(Component):
         subband_size_prb: int | None = Field(
             None, ge=1, le=64, description="Sub-band size (None: TS 38.214 Tab. 5.2.1.4-2 smaller value).",
             json_schema_extra={
-                "description_pt": "Tamanho da sub-banda (None: menor valor da TS 38.214 Tab. 5.2.1.4-2).",
+                "description_pt": "Tamanho da sub-banda (None: menor valor da TS 38.214 Tabela 5.2.1.4-2).",
                 "unit": "PRB",
             },
         )  # fmt: skip
         subband_differential: bool = Field(
             True,
             description="2-bit differential sub-band CQI (Tab. 5.2.2.1-1).",
-            json_schema_extra={"description_pt": "CQI de sub-banda diferencial de 2 bits (Tab. 5.2.2.1-1)."},
+            json_schema_extra={"description_pt": "CQI de sub-banda diferencial de 2 bits (Tabela 5.2.2.1-1)."},
         )
         esm: Literal["miesm", "eesm"] = Field(
             "miesm",

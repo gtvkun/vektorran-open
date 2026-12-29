@@ -13,7 +13,7 @@
 extends: 3gpp_uma
 name: 3gpp_uma_ul
 description: TR 38.901 UMa uplink (PUSCH), FDD, 57 sectors, 570 UEs, 20 MHz, P0=-87 dBm alpha=0.8, SRS CSI, OLLA+HARQ, PF, full buffer.
-description_pt: "TR 38.901 UMa enlace de subida (PUSCH), FDD, 57 setores, 570 UEs, 20 MHz, P0=-87 dBm alpha=0.8, CSI por SRS, OLLA+HARQ, PF, buffer cheio."
+description_pt: "TR 38.901 UMa UL (PUSCH), FDD, 57 setores, 570 UEs, 20 MHz, P0=-87 dBm alpha=0.8, CSI por SRS, OLLA+HARQ, PF, buffer cheio."
 link: ul
 uplink:
   duplex: fdd

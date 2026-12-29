@@ -114,7 +114,7 @@ class _MobilityParams(ParamsModel):
         ge=0,
         le=500,
         description="Speed (TR 38.901 Tab. 7.2-1: 3 km/h).",
-        json_schema_extra={"unit": "km/h", "description_pt": "Velocidade (TR 38.901 Tab. 7.2-1: 3 km/h)."},
+        json_schema_extra={"unit": "km/h", "description_pt": "Velocidade (TR 38.901 Tabela 7.2-1: 3 km/h)."},
     )
     speed_dist: Literal["fixed", "uniform", "per_class", "groups"] = Field(
         "fixed",
@@ -161,7 +161,7 @@ class _MobilityParams(ParamsModel):
         description="Indoor speed (per_class; M.2412-0 Tab. 5b Dense Urban: 3 km/h).",
         json_schema_extra={
             "unit": "km/h",
-            "description_pt": "Velocidade indoor (per_class; M.2412-0 Tab. 5b Dense Urban: 3 km/h).",
+            "description_pt": "Velocidade indoor (per_class; M.2412-0 Tabela 5b Dense Urban: 3 km/h).",
         },
     )
     speed_outdoor_kmh: float = Field(
@@ -171,14 +171,14 @@ class _MobilityParams(ParamsModel):
         description="Outdoor/in-car speed (per_class; M.2412-0 Tab. 5b Dense Urban: 30 km/h).",
         json_schema_extra={
             "unit": "km/h",
-            "description_pt": ("Velocidade outdoor/em veículo (per_class; M.2412-0 Tab. 5b Dense Urban: 30 km/h)."),
+            "description_pt": ("Velocidade outdoor/em veículo (per_class; M.2412-0 Tabela 5b Dense Urban: 30 km/h)."),
         },
     )
     direction_dist: Literal["uniform", "fixed"] = Field(
         "uniform",
         description="Direction φ ~ U[0,360°) or fixed (TR 38.901 Tab. 7.8-5: random direction).",
         json_schema_extra={
-            "description_pt": "Direção φ ~ U[0,360°) ou fixa (TR 38.901 Tab. 7.8-5: direção aleatória)."
+            "description_pt": "Direção φ ~ U[0,360°) ou fixa (TR 38.901 Tabela 7.8-5: direção aleatória)."
         },
     )
     direction_deg: float = Field(
@@ -518,7 +518,10 @@ class RandomWalk(_MobilityBase):
     "mobility",
     "random_direction",
     summary="Random direction (Royer 2001): straight to the area boundary, pause, new inward direction.",
-    summary_pt=("Random direction (Royer 2001): em linha reta até a borda da área, pausa, nova direção para dentro."),
+    summary_pt=(
+        "Direção aleatória (random direction; Royer 2001): em linha "
+        "reta até a borda da área, pausa, nova direção para dentro."
+    ),
     description=(
         "UEs travel straight until they reach the boundary of Layout.area_polygon_m, stop there for "
         "pause_time_s and leave with a new direction in the inward half-plane: uniform φ_n + U(-90°, 90°) "

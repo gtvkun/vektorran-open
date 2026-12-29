@@ -79,10 +79,10 @@ def list_components(
     status: str | Iterable[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Cards (as dicts) filtered by kind, status and a case-insensitive text query over
-    name, summary, description, references and parameter names.
+    name, summary (EN/PT), description, references and parameter names and descriptions (EN/PT).
 
     PT-BR: Fichas (como dicts) filtradas por tipo (kind), status e por uma busca textual, sem distinção entre maiúsculas
-    e minúsculas, em nome, resumo, descrição, referências e nomes de parâmetros.
+    e minúsculas, em nome, resumo (EN/PT), descrição, referências e nomes e descrições (EN/PT) de parâmetros.
     """
     cards = registry.catalog(kind or None)
     if isinstance(status, str):
@@ -95,11 +95,34 @@ def list_components(
             continue
         if q:
             hay = " ".join(
-                [c.name, c.kind, c.summary, c.summary_pt, c.description, *c.references, *c.params.model_fields.keys()]
+                [
+                    c.name,
+                    c.kind,
+                    c.summary,
+                    c.summary_pt,
+                    c.description,
+                    *c.references,
+                    *c.params.model_fields.keys(),
+                    *_param_texts(c),
+                ]
             ).lower()
             if not all(tok in hay for tok in q.split()):
                 continue
         out.append(card_dict(c))
+    return out
+
+
+def _param_texts(card: Any) -> list[str]:
+    """English and Portuguese descriptions of a card's parameters (for the text search).
+
+    PT-BR: Descrições em inglês e em português dos parâmetros de uma ficha (para a busca textual).
+    """
+    out: list[str] = []
+    for fld in card.params.model_fields.values():
+        out.append(fld.description or "")
+        extra = fld.json_schema_extra
+        if isinstance(extra, dict):
+            out.append(str(extra.get("description_pt") or ""))
     return out
 
 
@@ -162,9 +185,9 @@ def list_scenarios(workspace: str | Path | None = None) -> list[dict[str, Any]]:
                 "file": str(p.resolve()),
                 "origin": origin,
                 "description": merged.get("description", data.get("description", "")),
-                # The translation follows the file that gave the English text, never a parent's.
-                # PT: A tradução acompanha o arquivo que forneceu o texto em inglês, nunca o de um pai.
-                "description_pt": (data if "description" in data else merged).get("description_pt", ""),
+                # load_raw keeps description/description_pt from the same layer (core.config.merge_layer).
+                # PT: load_raw mantém description/description_pt da mesma camada (core.config.merge_layer).
+                "description_pt": merged.get("description_pt", ""),
                 "extends": ext,
                 "lineage": lineage,
                 "scheduler": _spec_name(get_path(merged, "mac.scheduler")),

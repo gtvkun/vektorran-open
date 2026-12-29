@@ -49,7 +49,7 @@ from vektorran.ntn import geometry as geo
     "(satellite-fixed frame), on top of their own mobility; wrap-around along the track.",
     summary_pt=(
         "Feixes de satélite móveis em relação à Terra: os UEs derivam à velocidade do "
-        "traço no solo, opostos ao rumo do satélite (referencial fixo no satélite), "
+        "traço no solo, em sentido oposto ao rumo do satélite (referencial fixo no satélite), "
         "somada à própria mobilidade; wrap-around ao longo do traço."
     ),
     description=__doc__ or "",
@@ -93,7 +93,7 @@ class NtnEarthMoving(Component):
             None, ge=0, description="Drift speed override (None: ground-track speed of a circular orbit).",
             json_schema_extra={
                 "unit": "m/s",
-                "description_pt": "Sobrescreve a velocidade de deriva (None: velocidade do traço no solo de uma "
+                "description_pt": "Substitui a velocidade de deriva (None: velocidade do traço no solo de uma "
                 "órbita circular).",
             },
         )  # fmt: skip

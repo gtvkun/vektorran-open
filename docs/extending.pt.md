@@ -41,10 +41,13 @@ metric` (+ `reward, observation, action` para o extra de RL).
 * **Ficha**: quando uma classe registrada herda de outra classe registrada, os campos não
   informados são copiados da ficha do pai (`summary`, `references`, `author`,
   `description`); `status` recomeça em `experimental`, `version` em `0.1.0`, e a ficha
-  registra o `parent`.
+  registra o `parent`. Os textos em português (`summary_pt=`, `json_schema_extra={"description_pt": ...}`
+  nos parâmetros) acompanham o seu texto em inglês: um filho que informa o próprio `summary` não herda o
+  `summary_pt` do pai.
 * **Cenários**: `extends: <nome ou caminho>` mescla profundamente o YAML filho sobre a base;
   mudar o `name` de um componente descarta os parâmetros antigos; a cadeia é guardada em
-  `lineage` e na proveniência dos resultados.
+  `lineage` e na proveniência dos resultados. `description_pt` vem da mesma camada que `description`: um
+  filho que define a própria `description` não herda o `description_pt` do pai.
 
 ## Escalonadores
 

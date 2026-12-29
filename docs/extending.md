@@ -41,10 +41,13 @@ metric` (+ `reward, observation, action` for the RL extra).
 * **Card**: when a registered class inherits from another registered class, fields not
   given are copied from the parent card (`summary`, `references`, `author`,
   `description`); `status` restarts at `experimental`, `version` at `0.1.0`, and the
-  card records `parent`.
+  card records `parent`. The Portuguese texts (`summary_pt=`, parameter
+  `json_schema_extra={"description_pt": ...}`) follow their English text: a child that gives its own
+  `summary` does not inherit the parent's `summary_pt`.
 * **Scenarios**: `extends: <name or path>` deep-merges the child YAML on top of the base;
   changing a component `name` drops the old parameters; the chain is stored in
-  `lineage` and in the results provenance.
+  `lineage` and in the results provenance. `description_pt` comes from the same layer as
+  `description`: a child that sets its own `description` does not inherit the parent's `description_pt`.
 
 ## Schedulers
 

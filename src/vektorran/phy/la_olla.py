@@ -107,7 +107,7 @@ class OllaLinkAdaptation(LinkAdaptationBase):
             le=4,
             description="MCS table: 1..3 = TS 38.214 Tab. 5.1.3.1-1/-2/-3; 4 = PUSCH Tab. 6.1.4.1-1.",
             json_schema_extra={
-                "description_pt": "Tabela de MCS: 1..3 = TS 38.214 Tab. 5.1.3.1-1/-2/-3; 4 = PUSCH Tab. 6.1.4.1-1."
+                "description_pt": "Tabela de MCS: 1..3 = TS 38.214 Tabela 5.1.3.1-1/-2/-3; 4 = PUSCH Tabela 6.1.4.1-1."
             },
         )
         cqi_table: int | None = Field(

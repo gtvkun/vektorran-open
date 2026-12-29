@@ -70,9 +70,7 @@ def csi_prediction_columns(ctx: SlotContext, u: np.ndarray, age_ref_slots: float
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"flatten": True}, {"relative": True}],
-    summary_pt=(
-        "ue_features + colunas de CSI prevista vs. reportada (CQI reportado, Δ previsto−reportado, horizonte)."
-    ),
+    summary_pt=("ue_features + colunas de CSI predita vs. reportada (CQI reportado, Δ predito−reportado, horizonte)."),
 )
 class UeFeaturesCsi(UeFeatures):
     """Per-UE features with CSI-prediction columns.

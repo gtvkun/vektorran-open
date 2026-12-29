@@ -75,7 +75,7 @@ __all__ = ["SusMuMimo"]
     author="VektorRAN contributors",
     examples=[{"max_users": 3, "epsilon": 0.3}],
     summary_pt=(
-        "Envoltório MU-MIMO: seleção semiortogonal de usuários sobre feixes PMI, sobre qualquer escalonador base."
+        "Camada MU-MIMO (wrapper): seleção semiortogonal de usuários sobre feixes PMI, sobre qualquer escalonador base."
     ),
 )
 class SusMuMimo(Component):
@@ -109,7 +109,7 @@ class SusMuMimo(Component):
             ge=0,
             le=20,
             description="Extra SINR back-off of paired UEs.",
-            json_schema_extra={"description_pt": "Redução adicional de SINR dos UEs pareados.", "unit": "dB"},
+            json_schema_extra={"description_pt": "Recuo (back-off) adicional de SINR dos UEs pareados.", "unit": "dB"},
         )
 
     params: Params

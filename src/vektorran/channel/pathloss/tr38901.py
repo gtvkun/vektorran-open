@@ -234,7 +234,7 @@ class _PathlossParams(ParamsModel):
         description="Building O2I: Tab. 7.4.3-2 low/high loss, or TR 36.873 compatible (Tab. 7.4.3-3).",
         json_schema_extra={
             "description_pt": (
-                "O2I de edificação: baixa/alta perda da Tab. 7.4.3-2, ou compatível com o TR 36.873 (Tab. 7.4.3-3)."
+                "O2I de edificação: baixa/alta perda da Tabela 7.4.3-2, ou compatível com o TR 36.873 (Tabela 7.4.3-3)."
             )
         },
     )
@@ -260,8 +260,8 @@ class _PathlossParams(ParamsModel):
         ),
         json_schema_extra={
             "description_pt": (
-                "sigma_sf_db para UEs O2I a partir da Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa), como "
-                "os tipos de sombreamento o sorteiam; False = Tab. 7.4.1-1 pelo estado LOS da "
+                "sigma_sf_db para UEs O2I a partir da Tabela 7.5-6 (7 dB UMa/UMi, 8 dB RMa), como "
+                "os tipos de sombreamento o sorteiam; False = Tabela 7.4.1-1 pelo estado LOS da "
                 "parte externa (docs/standards_check.md item 44)."
             )
         },
@@ -745,7 +745,7 @@ class PathlossTr38901(Component):
         o2i_sigma_from_lsp: bool = Field(
             True,
             description="O2I σ_SF from Tab. 7.5-6 (False: Tab. 7.4.1-1).",
-            json_schema_extra={"description_pt": "σ_SF de O2I a partir da Tab. 7.5-6 (False: Tab. 7.4.1-1)."},
+            json_schema_extra={"description_pt": "σ_SF de O2I a partir da Tabela 7.5-6 (False: Tabela 7.4.1-1)."},
         )
         h_building_m: float = Field(
             5.0,

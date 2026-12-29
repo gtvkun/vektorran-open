@@ -102,7 +102,7 @@ class Ppp(Component):
             ge=0,
             le=30,
             description="Mechanical downtilt β.",
-            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (downtilt)."},
+            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica (downtilt) β."},
         )
         ue_per_cell: int = Field(
             10,

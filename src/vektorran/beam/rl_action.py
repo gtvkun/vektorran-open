@@ -101,7 +101,7 @@ class BeamSelectAction(ActionBase):
             description="Beam part: MultiDiscrete beam per chain, or Box per-beam scores per chain (argmax).",
             json_schema_extra={
                 "description_pt": (
-                    "Parte de feixe: MultiDiscrete com um feixe por cadeia, ou Box com scores por "
+                    "Parte de feixe: MultiDiscrete com um feixe por cadeia, ou Box com escores por "
                     "feixe por cadeia (argmax)."
                 )
             },

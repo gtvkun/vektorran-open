@@ -124,7 +124,7 @@ class _LosBase(ConsistentLosMixin):
     "uma",
     summary="TR 38.901 UMa LOS probability (Tab. 7.4.2-1, with the h_UT term C'(h_UT)); site-shared draw.",
     summary_pt=(
-        "Probabilidade de LOS do TR 38.901 UMa (Tab. 7.4.2-1, com o termo de h_UT "
+        "Probabilidade de LOS do TR 38.901 UMa (Tabela 7.4.2-1, com o termo de h_UT "
         "C'(h_UT)); sorteio compartilhado por site."
     ),
     references=[_REF, _REF_DRAW, _REF_SC],
@@ -147,7 +147,9 @@ class LosUma(_LosBase):
     "los",
     "umi",
     summary="TR 38.901 UMi-Street Canyon LOS probability (Tab. 7.4.2-1); site-shared draw.",
-    summary_pt=("Probabilidade de LOS do TR 38.901 UMi-Street Canyon (Tab. 7.4.2-1); sorteio compartilhado por site."),
+    summary_pt=(
+        "Probabilidade de LOS do TR 38.901 UMi-Street Canyon (Tabela 7.4.2-1); sorteio compartilhado por site."
+    ),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -168,7 +170,7 @@ class LosUmi(_LosBase):
     "los",
     "rma",
     summary="TR 38.901 RMa LOS probability (Tab. 7.4.2-1); site-shared draw.",
-    summary_pt=("Probabilidade de LOS do TR 38.901 RMa (Tab. 7.4.2-1); sorteio compartilhado por site."),
+    summary_pt=("Probabilidade de LOS do TR 38.901 RMa (Tabela 7.4.2-1); sorteio compartilhado por site."),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -190,7 +192,7 @@ class LosRma(_LosBase):
     "inh_office",
     summary="TR 38.901 InH-Office LOS probability, mixed or open office (Tab. 7.4.2-1); site-shared draw.",
     summary_pt=(
-        "Probabilidade de LOS do TR 38.901 InH-Office, escritório misto ou aberto (Tab. "
+        "Probabilidade de LOS do TR 38.901 InH-Office, escritório misto ou aberto (Tabela "
         "7.4.2-1); sorteio compartilhado por site."
     ),
     references=[_REF, _REF_DRAW, _REF_SC],
@@ -210,7 +212,7 @@ class LosInhOffice(_LosBase):
         variant: Literal["mixed", "open"] = Field(
             "mixed",
             description="Office type (Tab. 7.4.2-1).",
-            json_schema_extra={"description_pt": "Tipo de escritório (Tab. 7.4.2-1)."},
+            json_schema_extra={"description_pt": "Tipo de escritório (Tabela 7.4.2-1)."},
         )
 
     params: Params
@@ -247,7 +249,7 @@ class LosTr38901(_LosBase):
         variant: Literal["mixed", "open"] = Field(
             "mixed",
             description="InH office type (Tab. 7.4.2-1).",
-            json_schema_extra={"description_pt": "Tipo de escritório InH (Tab. 7.4.2-1)."},
+            json_schema_extra={"description_pt": "Tipo de escritório InH (Tabela 7.4.2-1)."},
         )
 
     params: Params

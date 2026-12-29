@@ -73,7 +73,8 @@ def capacity_mean_sinr(sinr_lin: np.ndarray, mask: np.ndarray) -> np.ndarray:
     "shannon",
     summary="Capacity-averaged effective SINR; outage-only BLER (0/1) against Shannon capacity.",
     summary_pt=(
-        "SINR efetiva pela média de capacidade; BLER apenas de outage (0/1) em relação à capacidade de Shannon."
+        "SINR efetiva pela média de capacidade; BLER apenas de "
+        "indisponibilidade (outage) (0/1) em relação à capacidade de Shannon."
     ),
     references=_REFS,
     status="experimental",
@@ -90,7 +91,7 @@ class ShannonAbstraction(Component):
             1e-9,
             ge=0,
             description="Relative rate tolerance before outage.",
-            json_schema_extra={"description_pt": "Tolerância relativa de taxa antes do outage."},
+            json_schema_extra={"description_pt": "Tolerância relativa de taxa antes da indisponibilidade."},
         )
 
     params: Params
@@ -146,7 +147,7 @@ class ShannonLinkAdaptation(LinkAdaptationBase):
             gt=0,
             description="Max spectral efficiency per layer (64QAM, TS 38.214 Table 5.1.3.1-1).",
             json_schema_extra={
-                "description_pt": "Eficiência espectral máxima por camada (64QAM, TS 38.214 Table 5.1.3.1-1).",
+                "description_pt": "Eficiência espectral máxima por camada (64QAM, TS 38.214 Tabela 5.1.3.1-1).",
                 "unit": "bit/s/Hz",
             },
         )
@@ -161,7 +162,7 @@ class ShannonLinkAdaptation(LinkAdaptationBase):
             0.0,
             ge=0,
             description="SINR back-off.",
-            json_schema_extra={"description_pt": "Recuo (back-off) da SINR.", "unit": "dB"},
+            json_schema_extra={"description_pt": "Recuo (back-off) de SINR.", "unit": "dB"},
         )
 
     params: Params

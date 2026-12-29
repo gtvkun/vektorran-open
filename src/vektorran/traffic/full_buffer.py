@@ -16,7 +16,7 @@ from vektorran.core.registry import register
     "traffic",
     "full_buffer",
     summary="Infinite backlog for every UE (buffer = inf, HOL delay = 0, 5QI 9).",
-    summary_pt="Backlog infinito para todo UE (buffer = inf, atraso HOL = 0, 5QI 9).",
+    summary_pt="Fila infinita (backlog) para todo UE (buffer = inf, atraso HOL = 0, 5QI 9).",
     references=["3GPP TR 36.814 V9.2.0 Table A.2.1.1-1 (full buffer traffic model)"],
     status="experimental",
     author="VektorRAN contributors",

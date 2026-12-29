@@ -8,7 +8,7 @@
 # For Earth-moving beams: --set mobility.name=ntn_earth_moving simulation.ls_update_distance_m=50
 name: ntn_leo600
 description: NTN LEO-600 set-1 S-band, 19 beams, 95 handheld UEs, 2 GHz / 30 MHz / mu=0, K_offset HARQ/CSI, PF.
-description_pt: "NTN LEO-600 set-1 banda S, 19 feixes, 95 UEs handheld, 2 GHz / 30 MHz / mu=0, K_offset HARQ/CSI, PF."
+description_pt: "NTN LEO-600 set-1 banda S, 19 feixes, 95 UEs portáteis (handheld), 2 GHz / 30 MHz / mu=0, K_offset HARQ/CSI, PF."
 simulation:
   n_slots: 500
   numerology: 0

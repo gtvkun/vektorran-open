@@ -128,7 +128,10 @@ class Trajectory(Component):
         time_offset_s: float = Field(
             0.0,
             description="Trace time at simulation t = 0.",
-            json_schema_extra={"unit": "s", "description_pt": "Tempo do traço no instante de simulação t = 0."},
+            json_schema_extra={
+                "unit": "s",
+                "description_pt": "Instante do registro (trace) que corresponde a t = 0 da simulação.",
+            },
         )
         missing: Literal["static", "error"] = Field(
             "static",
@@ -144,7 +147,9 @@ class Trajectory(Component):
             "trajectory",
             description="Start position: the trace at t = 0 (init_position hook) or the deployment.",
             json_schema_extra={
-                "description_pt": "Posição inicial: o traço em t = 0 (gancho init_position) ou a implantação."
+                "description_pt": (
+                    "Posição inicial: a trajetória registrada em t = 0 (gancho init_position) ou a implantação."
+                )
             },
         )
 

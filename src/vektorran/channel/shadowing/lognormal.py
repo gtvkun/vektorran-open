@@ -103,7 +103,7 @@ class _LogNormalBase(Component):
         per_floor_independent: bool = Field(
             True,
             description="Independent fields per floor (Tab. 7.5-6 note 3).",
-            json_schema_extra={"description_pt": "Campos independentes por andar (Tab. 7.5-6, nota 3)."},
+            json_schema_extra={"description_pt": "Campos independentes por andar (Tabela 7.5-6, nota 3)."},
         )
 
     params: Params
@@ -331,7 +331,7 @@ class SpatialShadowing(_LogNormalBase):
             description="Margin added around the drop area (mobility).",
             json_schema_extra={
                 "unit": "m",
-                "description_pt": "Margem somada em torno da área da realização (mobilidade).",
+                "description_pt": "Margem somada em torno da área de sorteio dos UEs (mobilidade).",
             },
         )
         n_sinusoids: int = Field(

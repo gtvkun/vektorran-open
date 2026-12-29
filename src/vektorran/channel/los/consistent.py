@@ -111,7 +111,7 @@ class LosParams(ParamsModel):
         description="Correlation distance of the spatial draw (None = TR 38.901 Tab. 7.6.3.1-2).",
         json_schema_extra={
             "unit": "m",
-            "description_pt": "Distância de correlação do sorteio espacial (None = TR 38.901 Tab. 7.6.3.1-2).",
+            "description_pt": "Distância de correlação do sorteio espacial (None = TR 38.901 Tabela 7.6.3.1-2).",
         },
     )
     field_method: Literal["circulant", "sos", "auto"] = Field(
@@ -123,7 +123,10 @@ class LosParams(ParamsModel):
         100.0,
         ge=0,
         description="Margin around the drop area (spatial field).",
-        json_schema_extra={"unit": "m", "description_pt": "Margem em torno da área da realização (campo espacial)."},
+        json_schema_extra={
+            "unit": "m",
+            "description_pt": "Margem em torno da área de sorteio dos UEs (campo espacial).",
+        },
     )
     soft_los_c: float = Field(
         20.0,

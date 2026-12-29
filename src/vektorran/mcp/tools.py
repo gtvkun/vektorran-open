@@ -43,6 +43,7 @@ from vektorran.core.config import (
     catalog_dir,
     list_scenarios,
     load_scenario,
+    params_json_schema,
 )
 from vektorran.core.interfaces import KINDS, Deployment
 from vektorran.mcp.config import Limits, Workspace, check_name
@@ -568,7 +569,8 @@ class VektorTools:
         k, n = hits[0]
         card = registry.get_card(k, n)
         d = card.to_dict()
-        d["params_schema"] = card.params.model_json_schema()
+        d["params_schema"] = params_json_schema(card.params)  # PT-BR only in d["params"]
+        # PT: o PT-BR fica só em d["params"]
         d["untrusted"] = not card.class_path.startswith("vektorran.")
         d["message"] = f"{card.ref} v{card.version} [{card.status}]: {card.summary}"
         return _clean(json.loads(json.dumps(d, default=str)))

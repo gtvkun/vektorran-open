@@ -79,7 +79,7 @@ class XApp(Component):
             None,
             ge=1,
             description="Control period in slots (overrides period_ms).",
-            json_schema_extra={"description_pt": "Período de controle em slots (sobrepõe period_ms)."},
+            json_schema_extra={"description_pt": "Período de controle em slots (substitui period_ms)."},
         )
         granularity_slots: int | None = Field(
             None,
@@ -102,7 +102,7 @@ class XApp(Component):
             ),
             json_schema_extra={
                 "description_pt": (
-                    "Nó(s) E2 assinados: None = toda a RAN, um id ou uma lista de ids (com "
+                    "Nó(s) E2 da assinatura (subscription): None = toda a RAN, um id ou uma lista de ids (com "
                     "oran.node_scope: per_gnb, o id de um nó é o índice do seu gNB / site)."
                 )
             },
