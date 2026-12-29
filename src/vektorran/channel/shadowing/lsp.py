@@ -170,6 +170,11 @@ def find_generator(layout: Any, key: tuple[Any, ...]) -> LspGenerator | None:
     "lsp_coupled",
     summary="Log-normal SF taken from the cross-correlated LSP vector [SF,K,DS,ASD,ASA,ZSD,ZSA] of TR 38.901 "
     "§7.5 step 4 (shared with fading/stochastic_38901).",
+    summary_pt=(
+        "Sombreamento log-normal extraído do vetor de LSPs com correlação cruzada "
+        "[SF,K,DS,ASD,ASA,ZSD,ZSA] do TR 38.901 §7.5, passo 4 (compartilhado com "
+        "fading/stochastic_38901)."
+    ),
     description=(
         "sf = σ_SF·s̃_SF with s̃ = L ξ(x): ξ_k independent spatial N(0,1) fields per (site, LOS/NLOS/O2I state, "
         "floor) with the correlation distance of each LSP (Tab. 7.5-6), L the Cholesky factor of the Tab. 7.5-6 "
@@ -195,21 +200,52 @@ class LspCoupledShadowing(_LogNormalBase):
 
     class Params(_LogNormalBase.Params):
         inter_site_corr: float = Field(
-            0.0, ge=0.0, le=0.0, description="Not supported (LSPs of different sites are independent, §7.5)."
+            0.0,
+            ge=0.0,
+            le=0.0,
+            description="Not supported (LSPs of different sites are independent, §7.5).",
+            json_schema_extra={
+                "description_pt": "Não suportado (os LSPs de sites diferentes são independentes, §7.5)."
+            },
         )
-        spatial: bool = Field(True, description="Spatially correlated fields (False: i.i.d. per site and UE).")
+        spatial: bool = Field(
+            True,
+            description="Spatially correlated fields (False: i.i.d. per site and UE).",
+            json_schema_extra={"description_pt": "Campos espacialmente correlacionados (False: i.i.d. por site e UE)."},
+        )
         method: Literal["sos", "circulant", "auto"] = Field(
-            "sos", description="Field generator (sos: no grid; 7 fields per site/state/floor)."
+            "sos",
+            description="Field generator (sos: no grid; 7 fields per site/state/floor).",
+            json_schema_extra={"description_pt": "Gerador de campo (sos: sem grade; 7 campos por site/estado/andar)."},
         )
-        n_sinusoids: int = Field(400, ge=50, le=5000, description="Sinusoids per field (method sos).")
+        n_sinusoids: int = Field(
+            400,
+            ge=50,
+            le=5000,
+            description="Sinusoids per field (method sos).",
+            json_schema_extra={"description_pt": "Senoides por campo (método sos)."},
+        )
         margin_m: float = Field(
-            100.0, ge=0, description="Margin around the drop area (grid methods).", json_schema_extra={"unit": "m"}
+            100.0,
+            ge=0,
+            description="Margin around the drop area (grid methods).",
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": "Margem em torno da área da realização (métodos com grade).",
+            },
         )
         table_version: Literal["v17", "2016"] = Field(
             "v17",
             description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
             "of the 2016 calibration campaigns; differs in the UMa/UMi O2I and the InH-Office columns). "
             "Calibration only.",
+            json_schema_extra={
+                "description_pt": (
+                    "Versão da Tab. 7.5-6: v17 (TR 38.901 V17.0.0) ou 2016 (TR 38.900 V14.0.0, o "
+                    "conjunto de parâmetros das campanhas de calibração de 2016; difere nas colunas "
+                    "UMa/UMi O2I e InH-Office). Apenas para calibração."
+                )
+            },
         )
 
     params: Params

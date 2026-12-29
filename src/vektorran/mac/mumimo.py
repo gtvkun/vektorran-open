@@ -74,6 +74,9 @@ __all__ = ["SusMuMimo"]
     status="experimental",
     author="VektorRAN contributors",
     examples=[{"max_users": 3, "epsilon": 0.3}],
+    summary_pt=(
+        "Envoltório MU-MIMO: seleção semiortogonal de usuários sobre feixes PMI, sobre qualquer escalonador base."
+    ),
 )
 class SusMuMimo(Component):
     """SUS MU-MIMO pairing wrapper.
@@ -85,11 +88,28 @@ class SusMuMimo(Component):
         base: dict[str, Any] = Field(
             default_factory=lambda: {"name": "proportional_fair"},
             description="Base scheduler {name, params}.",
+            json_schema_extra={"description_pt": "Escalonador base {name, params}."},
         )
-        max_users: int = Field(2, ge=1, le=8, description="Max co-scheduled UEs per RB.")
-        epsilon: float = Field(0.4, ge=0, le=1, description="Semi-orthogonality threshold on |g_iᴴ g_j|.")
+        max_users: int = Field(
+            2,
+            ge=1,
+            le=8,
+            description="Max co-scheduled UEs per RB.",
+            json_schema_extra={"description_pt": "Máximo de UEs coescalonados por RB."},
+        )
+        epsilon: float = Field(
+            0.4,
+            ge=0,
+            le=1,
+            description="Semi-orthogonality threshold on |g_iᴴ g_j|.",
+            json_schema_extra={"description_pt": "Limiar de semiortogonalidade sobre |g_iᴴ g_j|."},
+        )
         backoff_db: float = Field(
-            1.0, ge=0, le=20, description="Extra SINR back-off of paired UEs.", json_schema_extra={"unit": "dB"}
+            1.0,
+            ge=0,
+            le=20,
+            description="Extra SINR back-off of paired UEs.",
+            json_schema_extra={"description_pt": "Redução adicional de SINR dos UEs pareados.", "unit": "dB"},
         )
 
     params: Params

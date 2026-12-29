@@ -99,6 +99,7 @@ def _accepts_rng(fn: Any) -> bool:
     "csi",
     "predictive",
     summary="Wraps a CSI model with a csi_predictor: the gNB uses the CSI predicted at the time of use.",
+    summary_pt="Envolve um modelo de CSI com um csi_predictor: o gNB usa a CSI predita para o instante de uso.",
     description=(
         "Base CSI model (`base`, default cqi) + `predictor` (csi_predictor kind, default none = bit-exact "
         "pass-through). Predicts sinr_eff_db / cqi_wb / cqi_sb / per-RB SINR (dB) at slot + extra_horizon_slots; "
@@ -124,20 +125,43 @@ class PredictiveCsi(Component):
 
     class Params(ParamsModel):
         base: dict[str, Any] = Field(
-            default_factory=lambda: {"name": "cqi", "params": {}}, description="Base CSI model {name, params}."
+            default_factory=lambda: {"name": "cqi", "params": {}},
+            description="Base CSI model {name, params}.",
+            json_schema_extra={"description_pt": "Modelo de CSI base {name, params}."},
         )
         predictor: dict[str, Any] = Field(
-            default_factory=lambda: {"name": "none", "params": {}}, description="csi_predictor {name, params}."
+            default_factory=lambda: {"name": "none", "params": {}},
+            description="csi_predictor {name, params}.",
+            json_schema_extra={"description_pt": "csi_predictor {name, params}."},
         )
         fields: list[Literal["sinr_eff_db", "cqi_wb", "cqi_sb", "sinr_rb_db"]] | None = Field(
-            None, description="Report fields to predict (None: every field the base model reports)."
+            None,
+            description="Report fields to predict (None: every field the base model reports).",
+            json_schema_extra={
+                "description_pt": "Campos do relatório a predizer (None: todos os campos que o modelo base reporta)."
+            },
         )
         extra_horizon_slots: int = Field(
             0, ge=0, le=64, description="Extra horizon beyond the use slot (scheduling-to-transmission delay).",
-            json_schema_extra={"unit": "slot"},
+            json_schema_extra={
+                "description_pt": "Horizonte adicional além do slot de uso (atraso entre escalonamento e transmissão).",
+                "unit": "slot",
+            },
         )  # fmt: skip
-        track_truth: bool = Field(False, description="Accumulate prediction-error statistics vs the fresh report.")
-        record: bool = Field(False, description="Keep delivered reports and per-slot truth (dataset generation).")
+        track_truth: bool = Field(
+            False,
+            description="Accumulate prediction-error statistics vs the fresh report.",
+            json_schema_extra={
+                "description_pt": "Acumula estatísticas do erro de predição em relação ao relatório atual."
+            },
+        )
+        record: bool = Field(
+            False,
+            description="Keep delivered reports and per-slot truth (dataset generation).",
+            json_schema_extra={
+                "description_pt": "Guarda os relatórios entregues e a verdade por slot (geração de datasets)."
+            },
+        )
 
     params: Params
 

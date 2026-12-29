@@ -38,35 +38,68 @@ class UeAttributeParams(ParamsModel):
         ge=0,
         le=1,
         description="Fraction of indoor UEs (TR 38.901 Tab. 7.2-1: 80 %).",
-        json_schema_extra={"unit": "-"},
+        json_schema_extra={"unit": "-", "description_pt": "Fração de UEs indoor (TR 38.901 Tab. 7.2-1: 80 %)."},
     )
     in_car_ratio: float = Field(
         0.0,
         ge=0,
         le=1,
         description="Fraction of in-car UEs (TR 38.901 Tab. 7.2-3, RMa: 50 %).",
-        json_schema_extra={"unit": "-"},
+        json_schema_extra={
+            "unit": "-",
+            "description_pt": "Fração de UEs em veículo (TR 38.901 Tab. 7.2-3, RMa: 50 %).",
+        },
     )
     o2i_high_loss_ratio: float = Field(
         0.5,
         ge=0,
         le=1,
         description="Fraction of indoor UEs in high-loss buildings (TR 38.901 Tab. 7.8-1).",
-        json_schema_extra={"unit": "-"},
+        json_schema_extra={
+            "unit": "-",
+            "description_pt": "Fração de UEs indoor em edifícios de alta perda (TR 38.901 Tab. 7.8-1).",
+        },
     )
     ue_height_model: Literal["fixed", "tr36873_floors"] = Field(
-        "tr36873_floors", description="Indoor UE height: fixed h_ut_m or floors per TR 36.873 Tab. 6-1 (eq. D-6)."
+        "tr36873_floors",
+        description="Indoor UE height: fixed h_ut_m or floors per TR 36.873 Tab. 6-1 (eq. D-6).",
+        json_schema_extra={
+            "description_pt": ("Altura do UE indoor: h_ut_m fixa ou por andares conforme TR 36.873 Tab. 6-1 (eq. D-6).")
+        },
     )
     h_ut_m: float = Field(
-        1.5, gt=0, le=300, description="Outdoor/in-car (and ground-floor) UE height.", json_schema_extra={"unit": "m"}
+        1.5,
+        gt=0,
+        le=300,
+        description="Outdoor/in-car (and ground-floor) UE height.",
+        json_schema_extra={"unit": "m", "description_pt": "Altura do UE outdoor/em veículo (e no térreo)."},
     )
-    n_fl_min: int = Field(4, ge=1, le=30, description="Minimum building floors N_fl (TR 36.873).")
-    n_fl_max: int = Field(8, ge=1, le=30, description="Maximum building floors N_fl (TR 36.873).")
+    n_fl_min: int = Field(
+        4,
+        ge=1,
+        le=30,
+        description="Minimum building floors N_fl (TR 36.873).",
+        json_schema_extra={"description_pt": "Número mínimo de andares do edifício N_fl (TR 36.873)."},
+    )
+    n_fl_max: int = Field(
+        8,
+        ge=1,
+        le=30,
+        description="Maximum building floors N_fl (TR 36.873).",
+        json_schema_extra={"description_pt": "Número máximo de andares do edifício N_fl (TR 36.873)."},
+    )
     d2d_in_max_m: float = Field(
-        25.0, ge=0, description="d2D-in upper bound (TR 38.901 Tab. 7.4.3-2).", json_schema_extra={"unit": "m"}
+        25.0,
+        ge=0,
+        description="d2D-in upper bound (TR 38.901 Tab. 7.4.3-2).",
+        json_schema_extra={"unit": "m", "description_pt": "Limite superior de d2D-in (TR 38.901 Tab. 7.4.3-2)."},
     )
     o2i_model: Literal["38901", "tr36873"] = Field(
-        "38901", description="d2D-in = min(U1,U2) (38901) or a single U(0,d_max) (tr36873, Tab. 7.4.3-3)."
+        "38901",
+        description="d2D-in = min(U1,U2) (38901) or a single U(0,d_max) (tr36873, Tab. 7.4.3-3).",
+        json_schema_extra={
+            "description_pt": "d2D-in = min(U1,U2) (38901) ou um único U(0,d_max) (tr36873, Tab. 7.4.3-3)."
+        },
     )
 
     ground_floor_outdoor: bool = Field(
@@ -76,6 +109,13 @@ class UeAttributeParams(ParamsModel):
             "height (O2I only above the ground floor), as in simulators that link the O2I condition to the "
             "antenna height."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "Trata como outdoor os UEs indoor sorteados no andar 1 (h_UT = h_ut_m), isto é, o "
+                "estado O2I segue a altura do UE (O2I só acima do térreo), como em simuladores "
+                "que vinculam a condição O2I à altura da antena."
+            )
+        },
     )
 
     @model_validator(mode="after")

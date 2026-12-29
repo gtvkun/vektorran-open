@@ -45,11 +45,35 @@ class DelayRule(MetricScheduler):
     """
 
     class Params(MetricScheduler.Params):
-        eps: float = Field(1e-9, gt=0, description="Added to R̄ and d̄ (bits/slot).", json_schema_extra={"unit": "bit"})
-        delay_signal: Literal["hol", "queue"] = Field("hol", description="W = HOL delay or queue length Q.")
-        queue_cap_bytes: float = Field(1e9, gt=0, description="Cap for infinite queues (delay_signal=queue).")
-        rate_tc_slots: float = Field(100.0, ge=1, description="EWMA constant of d̄ (mean expected rate).")
-        min_pdb_s: float = Field(1e-4, gt=0, description="Lower clip of τ (avoids division by zero).")
+        eps: float = Field(
+            1e-9,
+            gt=0,
+            description="Added to R̄ and d̄ (bits/slot).",
+            json_schema_extra={"description_pt": "Somado a R̄ e a d̄ (bits/slot).", "unit": "bit"},
+        )
+        delay_signal: Literal["hol", "queue"] = Field(
+            "hol",
+            description="W = HOL delay or queue length Q.",
+            json_schema_extra={"description_pt": "W = atraso HOL ou comprimento da fila Q."},
+        )
+        queue_cap_bytes: float = Field(
+            1e9,
+            gt=0,
+            description="Cap for infinite queues (delay_signal=queue).",
+            json_schema_extra={"description_pt": "Teto para filas infinitas (delay_signal=queue)."},
+        )
+        rate_tc_slots: float = Field(
+            100.0,
+            ge=1,
+            description="EWMA constant of d̄ (mean expected rate).",
+            json_schema_extra={"description_pt": "Constante da EWMA de d̄ (taxa média esperada)."},
+        )
+        min_pdb_s: float = Field(
+            1e-4,
+            gt=0,
+            description="Lower clip of τ (avoids division by zero).",
+            json_schema_extra={"description_pt": "Limite inferior de τ (evita divisão por zero)."},
+        )
 
     params: Params
     supports_ue_weight = True
@@ -112,6 +136,7 @@ class DelayRule(MetricScheduler):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"rt_only": False}, {"delay_signal": "queue", "rt_only": False}],
+    summary_pt="M-LWDF: UEs RT recebem a_u·W_u·r/R̄ com a_u = −ln(δ_u)/τ_u; UEs NRT recebem PF r/R̄.",
 )
 class MLWDF(DelayRule):
     """a·W·r/R̄ (RT), r/R̄ (NRT).
@@ -120,7 +145,11 @@ class MLWDF(DelayRule):
     """
 
     class Params(DelayRule.Params):
-        rt_only: bool = Field(True, description="Apply the delay weight only to RT UEs (others: PF).")
+        rt_only: bool = Field(
+            True,
+            description="Apply the delay weight only to RT UEs (others: PF).",
+            json_schema_extra={"description_pt": "Aplica o peso de atraso apenas aos UEs RT (demais: PF)."},
+        )
 
     params: Params
     runtime_params = DelayRule.runtime_params | {"rt_only"}
@@ -152,6 +181,9 @@ class MLWDF(DelayRule):
     ],
     status="tested",
     author="VektorRAN contributors",
+    summary_pt=(
+        "EXP/PF: UEs RT recebem exp((a_u W_u − χ)/(1+√χ))·r/R̄ (χ = média na célula de a W sobre os RT); NRT usam PF."
+    ),
 )
 class ExpPF(DelayRule):
     """exp((aW − χ)/(1+√χ))·r/R̄ for RT, r/R̄ for NRT.
@@ -194,6 +226,7 @@ class ExpPF(DelayRule):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"a_coeff": 10.0, "rt_only": True}, {"delay_signal": "queue"}],
+    summary_pt="Regra EXP: b_u·exp(a_u W_u / (c + mean(a W)^η))·r com b_u = 1/d̄_u.",
 )
 class ExpRule(DelayRule):
     """b·exp(aW/(c + χ̄^η))·r.
@@ -202,10 +235,29 @@ class ExpRule(DelayRule):
     """
 
     class Params(DelayRule.Params):
-        a_coeff: float = Field(6.0, ge=0, description="a_u = a_coeff / τ_u (range 5..10, Sadiq et al. 2009).")
-        c: float = Field(1.0, gt=0, description="Constant c in the denominator.")
-        eta: float = Field(0.5, ge=0, description="Exponent η of the mean weighted delay.")
-        rt_only: bool = Field(False, description="Apply the exponential weight only to RT UEs.")
+        a_coeff: float = Field(
+            6.0,
+            ge=0,
+            description="a_u = a_coeff / τ_u (range 5..10, Sadiq et al. 2009).",
+            json_schema_extra={"description_pt": "a_u = a_coeff / τ_u (faixa 5..10, Sadiq et al. 2009)."},
+        )
+        c: float = Field(
+            1.0,
+            gt=0,
+            description="Constant c in the denominator.",
+            json_schema_extra={"description_pt": "Constante c do denominador."},
+        )
+        eta: float = Field(
+            0.5,
+            ge=0,
+            description="Exponent η of the mean weighted delay.",
+            json_schema_extra={"description_pt": "Expoente η do atraso ponderado médio."},
+        )
+        rt_only: bool = Field(
+            False,
+            description="Apply the exponential weight only to RT UEs.",
+            json_schema_extra={"description_pt": "Aplica o peso exponencial apenas aos UEs RT."},
+        )
 
     params: Params
     runtime_params = DelayRule.runtime_params | {"a_coeff", "c", "eta", "rt_only"}
@@ -243,6 +295,7 @@ class ExpRule(DelayRule):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"rt_only": True}, {"delay_signal": "queue"}],
+    summary_pt="Regra LOG: b_u·ln(c + a_u W_u)·r com b_u = 1/d̄_u, a_u = 5/τ_u, c = 1.1.",
 )
 class LogRule(DelayRule):
     """b·ln(c + aW)·r.
@@ -251,9 +304,23 @@ class LogRule(DelayRule):
     """
 
     class Params(DelayRule.Params):
-        a_coeff: float = Field(5.0, ge=0, description="a_u = a_coeff / τ_u (Sadiq et al. 2009).")
-        c: float = Field(1.1, gt=1.0, description="Constant c (> 1 keeps the log positive).")
-        rt_only: bool = Field(False, description="Apply the log weight only to RT UEs.")
+        a_coeff: float = Field(
+            5.0,
+            ge=0,
+            description="a_u = a_coeff / τ_u (Sadiq et al. 2009).",
+            json_schema_extra={"description_pt": "a_u = a_coeff / τ_u (Sadiq et al. 2009)."},
+        )
+        c: float = Field(
+            1.1,
+            gt=1.0,
+            description="Constant c (> 1 keeps the log positive).",
+            json_schema_extra={"description_pt": "Constante c (> 1 mantém o log positivo)."},
+        )
+        rt_only: bool = Field(
+            False,
+            description="Apply the log weight only to RT UEs.",
+            json_schema_extra={"description_pt": "Aplica o peso logarítmico apenas aos UEs RT."},
+        )
 
     params: Params
     runtime_params = DelayRule.runtime_params | {"a_coeff", "c", "rt_only"}

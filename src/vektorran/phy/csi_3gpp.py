@@ -66,6 +66,10 @@ class _Pending:
     "csi",
     "cqi",
     summary="3GPP-like CQI reports (wideband + differential sub-band) chosen by BLER target, with period/offset/delay.",
+    summary_pt=(
+        "Relatórios de CQI no estilo 3GPP (banda larga + sub-banda diferencial) "
+        "escolhidos pela BLER alvo, com período/offset/atraso."
+    ),
     description=(
         "CQI = highest index whose modcod meets the BLER target (0.1 tables 1/2, 1e-5 table 3) on the CSI "
         "reference resource, using the MIESM/EESM effective SINR and the AWGN curves of the link abstraction. "
@@ -94,32 +98,90 @@ class CqiCsi(Component):
     class Params(ParamsModel):
         period_slots: int = Field(
             10, ge=1, le=320, description="Report periodicity (TS 38.331: 4,5,8,10,16,20,40,80,160,320).",
-            json_schema_extra={"unit": "slot"},
+            json_schema_extra={
+                "description_pt": "Periodicidade dos relatórios (TS 38.331: 4,5,8,10,16,20,40,80,160,320).",
+                "unit": "slot",
+            },
         )  # fmt: skip
         offset_mode: Literal["staggered", "zero"] = Field(
-            "staggered", description="Per-UE report offset: u mod period ('staggered') or 0."
+            "staggered",
+            description="Per-UE report offset: u mod period ('staggered') or 0.",
+            json_schema_extra={"description_pt": "Offset do relatório por UE: u mod período ('staggered') ou 0."},
         )
         delay_slots: int | None = Field(
             None, ge=0, le=256,
             description="Measurement-to-use delay (None: n_CSI_ref = 4·2^μ slots = 4 ms, TS 38.214 §5.2.2.5).",
-            json_schema_extra={"unit": "slot"},
+            json_schema_extra={
+                "description_pt": (
+                    "Atraso entre medição e uso (None: n_CSI_ref = 4·2^μ slots = 4 ms, TS 38.214 "
+                    "§5.2.2.5)."
+                ),
+                "unit": "slot",
+            },
         )  # fmt: skip
-        mode: Literal["3gpp", "ideal_sinr", "perfect"] = Field("3gpp", description="Report contents/timing.")
-        cqi_table: int = Field(1, ge=1, le=3, description="CQI table (TS 38.214 Tab. 5.2.2.1-2/-3/-4).")
-        bler_target: float | None = Field(None, gt=0, le=0.5, description="BLER target (None: 0.1 / 1e-5 tab. 3).")
-        report_subband: bool = Field(True, description="Report sub-band CQI (needs ≥ 24 RBs).")
+        mode: Literal["3gpp", "ideal_sinr", "perfect"] = Field(
+            "3gpp",
+            description="Report contents/timing.",
+            json_schema_extra={"description_pt": "Conteúdo/temporização do relatório."},
+        )
+        cqi_table: int = Field(
+            1,
+            ge=1,
+            le=3,
+            description="CQI table (TS 38.214 Tab. 5.2.2.1-2/-3/-4).",
+            json_schema_extra={"description_pt": "Tabela de CQI (TS 38.214 Tab. 5.2.2.1-2/-3/-4)."},
+        )
+        bler_target: float | None = Field(
+            None,
+            gt=0,
+            le=0.5,
+            description="BLER target (None: 0.1 / 1e-5 tab. 3).",
+            json_schema_extra={"description_pt": "BLER alvo (None: 0.1 / 1e-5 na tab. 3)."},
+        )
+        report_subband: bool = Field(
+            True,
+            description="Report sub-band CQI (needs ≥ 24 RBs).",
+            json_schema_extra={"description_pt": "Reporta CQI por sub-banda (exige ≥ 24 RBs)."},
+        )
         subband_size_prb: int | None = Field(
             None, ge=1, le=64, description="Sub-band size (None: TS 38.214 Tab. 5.2.1.4-2 smaller value).",
-            json_schema_extra={"unit": "PRB"},
+            json_schema_extra={
+                "description_pt": "Tamanho da sub-banda (None: menor valor da TS 38.214 Tab. 5.2.1.4-2).",
+                "unit": "PRB",
+            },
         )  # fmt: skip
-        subband_differential: bool = Field(True, description="2-bit differential sub-band CQI (Tab. 5.2.2.1-1).")
-        esm: Literal["miesm", "eesm"] = Field("miesm", description="Effective SINR mapping for the CQI choice.")
-        curveset: str = Field(DEFAULT_CURVESET, description="BLER curveset used for the CQI choice.")
-        bler_interp: Literal["log", "probit"] = Field(
-            "probit", description="Curve interpolation domain (probit or log10 BLER)."
+        subband_differential: bool = Field(
+            True,
+            description="2-bit differential sub-band CQI (Tab. 5.2.2.1-1).",
+            json_schema_extra={"description_pt": "CQI de sub-banda diferencial de 2 bits (Tab. 5.2.2.1-1)."},
         )
-        cqi_before_first_report: int = Field(1, ge=0, le=15, description="CQI assumed before the first report.")
-        include_sinr: bool = Field(False, description="Also deliver per-RB SINR (research; always on in 'perfect').")
+        esm: Literal["miesm", "eesm"] = Field(
+            "miesm",
+            description="Effective SINR mapping for the CQI choice.",
+            json_schema_extra={"description_pt": "Mapeamento de SINR efetiva usado na escolha do CQI."},
+        )
+        curveset: str = Field(
+            DEFAULT_CURVESET,
+            description="BLER curveset used for the CQI choice.",
+            json_schema_extra={"description_pt": "Curveset de BLER usado na escolha do CQI."},
+        )
+        bler_interp: Literal["log", "probit"] = Field(
+            "probit",
+            description="Curve interpolation domain (probit or log10 BLER).",
+            json_schema_extra={"description_pt": "Domínio de interpolação das curvas (probit ou log10 da BLER)."},
+        )
+        cqi_before_first_report: int = Field(
+            1,
+            ge=0,
+            le=15,
+            description="CQI assumed before the first report.",
+            json_schema_extra={"description_pt": "CQI assumido antes do primeiro relatório."},
+        )
+        include_sinr: bool = Field(
+            False,
+            description="Also deliver per-RB SINR (research; always on in 'perfect').",
+            json_schema_extra={"description_pt": "Entrega também a SINR por RB (pesquisa; sempre ativo em 'perfect')."},
+        )
 
     params: Params
 
@@ -332,6 +394,10 @@ class CqiCsi(Component):
     "csi",
     "beam_cqi",
     summary="cqi on the best-beam SINR (dft_grid or cellscan_grid beams) of the whitened channel (single-pol MIMO).",
+    summary_pt=(
+        "cqi sobre a SINR do melhor feixe (feixes dft_grid ou cellscan_grid) do "
+        "canal branqueado (MIMO com polarização única)."
+    ),
     description=(
         "Same reports as csi/cqi, but the per-RB measurement SINR is Σ_r |hw_b v*|² with v* the wideband-best "
         "oversampled DFT beam of the measured channel (the beam the dft_grid precoder would use), instead of the "
@@ -363,10 +429,33 @@ class BeamCqiCsi(CqiCsi):
 
     class Params(CqiCsi.Params):
         beams: Literal["dft", "cellscan"] = Field(
-            "dft", description="Beam set searched: oversampled DFT grid (dft_grid) or cell-scan grid (cellscan_grid)."
+            "dft",
+            description="Beam set searched: oversampled DFT grid (dft_grid) or cell-scan grid (cellscan_grid).",
+            json_schema_extra={
+                "description_pt": (
+                    "Conjunto de feixes buscado: grade DFT sobreamostrada (dft_grid) ou "
+                    "grade de varredura da célula (cellscan_grid)."
+                )
+            },
         )
-        d_h: float = Field(0.5, gt=0, le=10, description="cellscan: horizontal element spacing (wavelengths).")
-        d_v: float = Field(0.5, gt=0, le=10, description="cellscan: vertical element spacing (wavelengths).")
+        d_h: float = Field(
+            0.5,
+            gt=0,
+            le=10,
+            description="cellscan: horizontal element spacing (wavelengths).",
+            json_schema_extra={
+                "description_pt": "cellscan: espaçamento horizontal entre elementos (comprimentos de onda)."
+            },
+        )
+        d_v: float = Field(
+            0.5,
+            gt=0,
+            le=10,
+            description="cellscan: vertical element spacing (wavelengths).",
+            json_schema_extra={
+                "description_pt": "cellscan: espaçamento vertical entre elementos (comprimentos de onda)."
+            },
+        )
 
     params: Params
 

@@ -7,6 +7,7 @@
 extends: drl_small
 name: drl_fullbuffer
 description: DRL benchmark, drl_small with full-buffer traffic; rl section = DDPG scores example (cell 0, 300-slot episodes).
+description_pt: "Benchmark de DRL, drl_small com tráfego de buffer cheio; seção rl = exemplo de escores com DDPG (célula 0, episódios de 300 slots)."
 traffic: full_buffer
 rl:
   action: {name: scores, params: {score_map: pf_mult, kappa: 3.0}}

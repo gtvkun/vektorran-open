@@ -7,6 +7,7 @@
 extends: 3gpp_uma
 name: drl_small
 description: RL scenario, 21 cells, 84 UEs, 3.5 GHz / 10 MHz / mu=1, TDL, CQI+OLLA+HARQ, score scheduler, FTP3 over RLC AM.
+description_pt: "Cenário de RL, 21 células, 84 UEs, 3.5 GHz / 10 MHz / mu=1, TDL, CQI+OLLA+HARQ, escalonador score, FTP3 sobre RLC AM."
 simulation:
   n_slots: 1000
 carrier:

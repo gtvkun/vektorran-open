@@ -156,15 +156,41 @@ class MetricScheduler(Component):
     """
 
     class Params(ParamsModel):
-        buffer_aware: bool = Field(True, description="Stop giving RBs to a UE whose buffer is covered.")
-        trim: bool = Field(True, description="Release RBs beyond the buffer need and re-assign them.")
-        max_passes: int = Field(3, ge=1, le=16, description="Assignment passes (1 + re-assignment passes).")
-        retx_priority: bool = Field(True, description="Place HARQ retransmissions before new data.")
+        buffer_aware: bool = Field(
+            True,
+            description="Stop giving RBs to a UE whose buffer is covered.",
+            json_schema_extra={"description_pt": "Deixa de dar RBs a um UE cujo buffer já está coberto."},
+        )
+        trim: bool = Field(
+            True,
+            description="Release RBs beyond the buffer need and re-assign them.",
+            json_schema_extra={"description_pt": "Libera os RBs além da necessidade do buffer e os realoca."},
+        )
+        max_passes: int = Field(
+            3,
+            ge=1,
+            le=16,
+            description="Assignment passes (1 + re-assignment passes).",
+            json_schema_extra={"description_pt": "Passadas de alocação (1 + passadas de realocação)."},
+        )
+        retx_priority: bool = Field(
+            True,
+            description="Place HARQ retransmissions before new data.",
+            json_schema_extra={"description_pt": "Aloca as retransmissões HARQ antes dos dados novos."},
+        )
         retx_mode: Literal["adaptive", "non_adaptive"] = Field(
-            "adaptive", description="Retx RB choice (TS 38.214 §5.1.3.1 adaptive retx)."
+            "adaptive",
+            description="Retx RB choice (TS 38.214 §5.1.3.1 adaptive retx).",
+            json_schema_extra={"description_pt": "Escolha dos RBs de retx (retx adaptativa, TS 38.214 §5.1.3.1)."},
         )
         skip_zero_rate: bool = Field(
-            True, description="Never give a new-data RB to a UE whose estimate there is 0 bits (e.g. CQI 0)."
+            True,
+            description="Never give a new-data RB to a UE whose estimate there is 0 bits (e.g. CQI 0).",
+            json_schema_extra={
+                "description_pt": (
+                    "Nunca dá um RB de dados novos a um UE cuja estimativa nele é 0 bits (p. ex. CQI 0)."
+                )
+            },
         )
 
     params: Params

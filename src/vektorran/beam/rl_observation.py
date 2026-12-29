@@ -55,6 +55,10 @@ BEAM_FEATURES: tuple[str, ...] = ("active", "ues", "ues_with_data")
     "observation",
     "beam_features",
     summary="Beam-management state of the agent cell: per-UE serving beam/reports/recovery, per-beam load.",
+    summary_pt=(
+        "Estado de gerenciamento de feixes da célula do agente: feixe "
+        "servidor/relatos/recuperação por UE, carga por feixe."
+    ),
     description=(
         f"Dict(ue [U_max, {len(BEAM_UE_FEATURES)} + 2N]: {', '.join(BEAM_UE_FEATURES)}, then (beam+1)/NB and "
         f"(RSRP+140)/96 of the N reported beams; beam [NB, {len(BEAM_FEATURES)}]: {', '.join(BEAM_FEATURES)}); "
@@ -73,9 +77,24 @@ class BeamFeatures(RlComponent):
     """
 
     class Params(RlComponent.Params):
-        n_beams: int = Field(32, ge=1, description="Beams of the codebook when no simulator is attached.")
-        n_reported: int = Field(1, ge=1, le=4, description="Reported beams when no simulator is attached.")
-        flatten: bool = Field(False, description="Return one flat vector [U_max·F + NB·3].")
+        n_beams: int = Field(
+            32,
+            ge=1,
+            description="Beams of the codebook when no simulator is attached.",
+            json_schema_extra={"description_pt": "Feixes do codebook quando nenhum simulador está acoplado."},
+        )
+        n_reported: int = Field(
+            1,
+            ge=1,
+            le=4,
+            description="Reported beams when no simulator is attached.",
+            json_schema_extra={"description_pt": "Feixes relatados quando nenhum simulador está acoplado."},
+        )
+        flatten: bool = Field(
+            False,
+            description="Return one flat vector [U_max·F + NB·3].",
+            json_schema_extra={"description_pt": "Retorna um único vetor plano [U_max·F + NB·3]."},
+        )
 
     params: Params
 

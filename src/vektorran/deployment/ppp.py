@@ -44,6 +44,10 @@ def torus_offsets(lx: float, ly: float) -> np.ndarray:
     "deployment",
     "ppp",
     summary="Poisson point process of 1- or 3-sector sites in a rectangle, uniform UEs, optional torus wrap.",
+    summary_pt=(
+        "Processo pontual de Poisson de sites com 1 ou 3 setores em um retângulo, UEs "
+        "uniformes, wrap toroidal opcional."
+    ),
     references=[
         "M. Haenggi, Stochastic Geometry for Wireless Networks, Cambridge Univ. Press, 2012, ch. 2 (PPP)",
         "3GPP TR 38.901 V17.0.0 Table 7.8-1 (sector bearings 30/150/270°)",
@@ -60,24 +64,73 @@ class Ppp(Component):
 
     class Params(UeAttributeParams):
         site_density_per_km2: float = Field(
-            5.0, gt=0, le=1e5, description="Site density λ.", json_schema_extra={"unit": "sites/km^2"}
+            5.0,
+            gt=0,
+            le=1e5,
+            description="Site density λ.",
+            json_schema_extra={"unit": "sites/km^2", "description_pt": "Densidade de sites λ."},
         )
-        area_x_m: float = Field(2000.0, gt=0, description="Rectangle width Lx.", json_schema_extra={"unit": "m"})
-        area_y_m: float = Field(2000.0, gt=0, description="Rectangle height Ly.", json_schema_extra={"unit": "m"})
-        n_sectors: Literal[1, 3] = Field(3, description="Sectors per site.")
-        random_orientation: bool = Field(True, description="θ0 ~ U(0,360°) per site; else 30/150/270°.")
-        h_bs_m: float = Field(25.0, ge=1, le=150, description="BS antenna height.", json_schema_extra={"unit": "m"})
+        area_x_m: float = Field(
+            2000.0,
+            gt=0,
+            description="Rectangle width Lx.",
+            json_schema_extra={"unit": "m", "description_pt": "Largura Lx do retângulo."},
+        )
+        area_y_m: float = Field(
+            2000.0,
+            gt=0,
+            description="Rectangle height Ly.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura Ly do retângulo."},
+        )
+        n_sectors: Literal[1, 3] = Field(
+            3, description="Sectors per site.", json_schema_extra={"description_pt": "Setores por site."}
+        )
+        random_orientation: bool = Field(
+            True,
+            description="θ0 ~ U(0,360°) per site; else 30/150/270°.",
+            json_schema_extra={"description_pt": "θ0 ~ U(0,360°) por site; caso contrário, 30/150/270°."},
+        )
+        h_bs_m: float = Field(
+            25.0,
+            ge=1,
+            le=150,
+            description="BS antenna height.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura da antena da BS."},
+        )
         mech_downtilt_deg: float = Field(
-            0.0, ge=0, le=30, description="Mechanical downtilt β.", json_schema_extra={"unit": "deg"}
+            0.0,
+            ge=0,
+            le=30,
+            description="Mechanical downtilt β.",
+            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (downtilt)."},
         )
         ue_per_cell: int = Field(
-            10, ge=0, le=100000, description="UEs per cell (if no UE density).", json_schema_extra={"unit": "UE"}
+            10,
+            ge=0,
+            le=100000,
+            description="UEs per cell (if no UE density).",
+            json_schema_extra={"unit": "UE", "description_pt": "UEs por célula (se não houver densidade de UEs)."},
         )
         ue_density_per_km2: float | None = Field(
-            None, gt=0, description="If set: UEs are a PPP of this density.", json_schema_extra={"unit": "UE/km^2"}
+            None,
+            gt=0,
+            description="If set: UEs are a PPP of this density.",
+            json_schema_extra={
+                "unit": "UE/km^2",
+                "description_pt": "Se definida: os UEs formam um PPP com esta densidade.",
+            },
         )
-        min_d2d_m: float = Field(0.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
-        wrap_around: bool = Field(False, description="Toroidal wrap-around (9 offsets).")
+        min_d2d_m: float = Field(
+            0.0,
+            ge=0,
+            description="Minimum BS-UE 2D distance.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância 2D mínima BS-UE."},
+        )
+        wrap_around: bool = Field(
+            False,
+            description="Toroidal wrap-around (9 offsets).",
+            json_schema_extra={"description_pt": "Wrap-around toroidal (9 deslocamentos)."},
+        )
 
     params: Params
 

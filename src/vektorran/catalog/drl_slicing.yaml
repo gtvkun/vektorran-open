@@ -6,6 +6,7 @@
 extends: slicing_embb_urllc
 name: drl_slicing
 description: RL scenario, agent-controlled slice shares (eMBB / URLLC) in cell 0, reward = SLA + throughput.
+description_pt: "Cenário de RL, frações das fatias (eMBB / URLLC) controladas pelo agente na célula 0, recompensa = SLA + vazão."
 simulation:
   n_slots: 600
 slicing:

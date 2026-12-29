@@ -52,6 +52,7 @@ from vektorran.mac.proportional_fair import ProportionalFair
     status="tested",
     author="VektorRAN contributors",
     examples=[{"score_map": "raw"}, {"kappa": 1.0, "clip": False}],
+    summary_pt="Escores externos por UE ou por (UE,RB) (ação de DRL), mapeados na métrica; a=0 → exatamente PF.",
 )
 class ScoreScheduler(ProportionalFair):
     """PF modulated by external scores (or raw scores as the metric).
@@ -60,10 +61,27 @@ class ScoreScheduler(ProportionalFair):
     """
 
     class Params(ProportionalFair.Params):
-        score_map: Literal["pf_mult", "raw"] = Field("pf_mult", description="How scores become the metric.")
-        kappa: float = Field(3.0, ge=0, description="Gain κ of exp(κ·a) in pf_mult.")
-        clip: bool = Field(True, description="Clip scores to [-1, 1] (tanh actor domain).")
-        score_key: str = Field("scores", description="Key of the scores in ctx.extra.")
+        score_map: Literal["pf_mult", "raw"] = Field(
+            "pf_mult",
+            description="How scores become the metric.",
+            json_schema_extra={"description_pt": "Como os escores se tornam a métrica."},
+        )
+        kappa: float = Field(
+            3.0,
+            ge=0,
+            description="Gain κ of exp(κ·a) in pf_mult.",
+            json_schema_extra={"description_pt": "Ganho κ de exp(κ·a) em pf_mult."},
+        )
+        clip: bool = Field(
+            True,
+            description="Clip scores to [-1, 1] (tanh actor domain).",
+            json_schema_extra={"description_pt": "Limita os escores a [-1, 1] (domínio de um ator tanh)."},
+        )
+        score_key: str = Field(
+            "scores",
+            description="Key of the scores in ctx.extra.",
+            json_schema_extra={"description_pt": "Chave dos escores em ctx.extra."},
+        )
 
     params: Params
     #: ``score_map="raw"`` gives a signed metric, so a multiplicative UE weight is not a priority.
@@ -132,6 +150,7 @@ FEATURES: tuple[str, ...] = ("rate", "avg_tput", "hol", "buffer", "inv_pdb", "pr
     status="tested",
     author="VektorRAN contributors",
     examples=[{"weights": [1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0]}, {"weights": [0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}],
+    summary_pt="Métrica log-linear de features com pesos externos (ação de DRL/LLM); w=(1,−1,0,…) → PF.",
 )
 class WeightedRuleScheduler(ProportionalFair):
     """log M = Σ_k w_k log f_k.
@@ -141,16 +160,38 @@ class WeightedRuleScheduler(ProportionalFair):
 
     class Params(ProportionalFair.Params):
         weights: list[float] = Field(
-            [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0], description=f"Default weights over features {FEATURES}."
+            [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            description=f"Default weights over features {FEATURES}.",
+            json_schema_extra={
+                "description_pt": (
+                    "Pesos padrão sobre as features ('rate', 'avg_tput', 'hol', 'buffer', "
+                    "'inv_pdb', 'priority', 'neg_log_per')."
+                )
+            },
         )
         hol_offset_s: float = Field(
-            1e-3, gt=0, description="w0 added to the HOL delay.", json_schema_extra={"unit": "s"}
+            1e-3,
+            gt=0,
+            description="w0 added to the HOL delay.",
+            json_schema_extra={"description_pt": "w0 somado ao atraso HOL.", "unit": "s"},
         )
         buffer_offset_bits: float = Field(
-            1.0, gt=0, description="q0 added to the queue.", json_schema_extra={"unit": "bit"}
+            1.0,
+            gt=0,
+            description="q0 added to the queue.",
+            json_schema_extra={"description_pt": "q0 somado à fila.", "unit": "bit"},
         )
-        buffer_cap_bits: float = Field(1e12, gt=0, description="Cap of infinite (full-buffer) queues.")
-        weights_key: str = Field("weights", description="Key of the weights in ctx.extra.")
+        buffer_cap_bits: float = Field(
+            1e12,
+            gt=0,
+            description="Cap of infinite (full-buffer) queues.",
+            json_schema_extra={"description_pt": "Teto das filas infinitas (buffer cheio)."},
+        )
+        weights_key: str = Field(
+            "weights",
+            description="Key of the weights in ctx.extra.",
+            json_schema_extra={"description_pt": "Chave dos pesos em ctx.extra."},
+        )
 
     params: Params
     #: The log-linear metric is not a positive priority (NaN mapped to -1e100): no multiplicative UE weight.

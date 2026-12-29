@@ -100,20 +100,51 @@ def _rotate(xy: Array, deg: float) -> Array:
 
 
 class _HexParams(UeAttributeParams):
-    n_rings: int = Field(2, ge=0, le=4, description="Rings around the centre site (1 -> 7 sites, 2 -> 19 sites).")
-    isd_m: float = Field(500.0, ge=10, le=10000, description="Inter-site distance D.", json_schema_extra={"unit": "m"})
-    n_sectors: Literal[1, 3] = Field(3, description="Sectors (cells) per site.")
+    n_rings: int = Field(
+        2,
+        ge=0,
+        le=4,
+        description="Rings around the centre site (1 -> 7 sites, 2 -> 19 sites).",
+        json_schema_extra={"description_pt": "Anéis em torno do site central (1 -> 7 sites, 2 -> 19 sites)."},
+    )
+    isd_m: float = Field(
+        500.0,
+        ge=10,
+        le=10000,
+        description="Inter-site distance D.",
+        json_schema_extra={"unit": "m", "description_pt": "Distância entre sites D."},
+    )
+    n_sectors: Literal[1, 3] = Field(
+        3, description="Sectors (cells) per site.", json_schema_extra={"description_pt": "Setores (células) por site."}
+    )
     sector_azimuths_deg: list[float] | None = Field(
         None,
         description="Boresight bearing per sector; default [30,150,270] (3 sectors) or [0] (1 sector).",
-        json_schema_extra={"unit": "deg"},
+        json_schema_extra={
+            "unit": "deg",
+            "description_pt": ("Azimute de apontamento por setor; padrão [30,150,270] (3 setores) ou [0] (1 setor)."),
+        },
     )
     mech_downtilt_deg: float = Field(
-        0.0, ge=0, le=30, description="Mechanical downtilt β (positive = down).", json_schema_extra={"unit": "deg"}
+        0.0,
+        ge=0,
+        le=30,
+        description="Mechanical downtilt β (positive = down).",
+        json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (positiva = para baixo)."},
     )
-    h_bs_m: float = Field(25.0, ge=1, le=150, description="BS antenna height.", json_schema_extra={"unit": "m"})
+    h_bs_m: float = Field(
+        25.0,
+        ge=1,
+        le=150,
+        description="BS antenna height.",
+        json_schema_extra={"unit": "m", "description_pt": "Altura da antena da BS."},
+    )
     ue_per_cell: int = Field(
-        10, ge=0, le=100000, description="UEs per cell (sector).", json_schema_extra={"unit": "UE"}
+        10,
+        ge=0,
+        le=100000,
+        description="UEs per cell (sector).",
+        json_schema_extra={"unit": "UE", "description_pt": "UEs por célula (setor)."},
     )
     ue_drop: Literal["per_cell", "sector_hexagon", "uniform_area"] = Field(
         "per_cell",
@@ -121,6 +152,13 @@ class _HexParams(UeAttributeParams):
             "Drop UEs per sector rhombus, per sector-cell hexagon (radius ISD/3, centred ISD/3 along the "
             "boresight, the site at one vertex) or uniformly in the union of the hexagons."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "Sorteia os UEs por losango de setor, por hexágono de célula-setor (raio ISD/3, "
+                "centrado a ISD/3 ao longo do boresight, com o site em um vértice) ou "
+                "uniformemente na união dos hexágonos."
+            )
+        },
     )
     site_rotation_deg: float = Field(
         0.0,
@@ -131,10 +169,27 @@ class _HexParams(UeAttributeParams):
             "boresights; 30° puts ring-1 sites at 30/90/…/330°, the 'cloverleaf' lattice in which the "
             "sector_hexagon cells of all sites tile the plane."
         ),
-        json_schema_extra={"unit": "deg"},
+        json_schema_extra={
+            "unit": "deg",
+            "description_pt": (
+                "Gira a rede de sites (e os deslocamentos de wrap-around) em torno do site "
+                "central mantendo os apontamentos; 30° coloca os sites do anel 1 em 30/90/…/330°, "
+                "a rede 'cloverleaf' em que as células sector_hexagon de todos os sites ladrilham "
+                "o plano."
+            ),
+        },
     )
-    min_d2d_m: float = Field(35.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
-    wrap_around: bool = Field(True, description="Expose wrap-around offsets (eq. D-3; needs n_rings >= 1).")
+    min_d2d_m: float = Field(
+        35.0,
+        ge=0,
+        description="Minimum BS-UE 2D distance.",
+        json_schema_extra={"unit": "m", "description_pt": "Distância 2D mínima BS-UE."},
+    )
+    wrap_around: bool = Field(
+        True,
+        description="Expose wrap-around offsets (eq. D-3; needs n_rings >= 1).",
+        json_schema_extra={"description_pt": "Expõe os deslocamentos de wrap-around (eq. D-3; exige n_rings >= 1)."},
+    )
     channel_site: Literal["site", "sector"] = Field(
         "site",
         description=(
@@ -145,6 +200,19 @@ class _HexParams(UeAttributeParams):
             "cross-simulator comparisons). The O2I depth d2D-in and the O2I σ_P stay per UE. Layout.cell_site, "
             "positions and the site lattice are unchanged (cell_site stays the physical gNB)."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "Chave dos sorteios de canal de uma célula (Layout.cell_channel_site): 'site' (TR "
+                "38.901: setores co-localizados compartilham o estado LOS, o sombreamento / "
+                "parâmetros de larga escala, o sorteio de h_E da perda de percurso, os clusters e "
+                "o espalhamento de atraso do TDL) ou 'sector' (opcional, diverge do TR 38.901: "
+                "cada setor sorteia esses valores de forma independente, como fazem simuladores "
+                "que os sorteiam por nó gNB, p. ex. ns-3 / 5G-LENA; para comparações entre "
+                "simuladores). A profundidade O2I d2D-in e o σ_P de O2I continuam por UE. "
+                "Layout.cell_site, as posições e a rede de sites não mudam (cell_site continua "
+                "sendo o gNB físico)."
+            )
+        },
     )
     o2i_draw: Literal["ue", "link"] = Field(
         "ue",
@@ -155,6 +223,17 @@ class _HexParams(UeAttributeParams):
             "cross-simulator comparisons). Sets Layout.link_d2d_in_m [C,U]; the O2I state, the building type and "
             "the O2I σ_P stay per UE. The extra numbers are drawn after every other draw of the deployment."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "Granularidade da profundidade O2I d2D-in: 'ue' (TR 38.901 §7.4.3: um d2D-in por "
+                "UE, padrão) ou 'link' (opcional, diverge do TR 38.901: um d2D-in por chave de "
+                "sorteio de canal da célula (Layout.channel_site(), ou seja, por setor com "
+                "channel_site 'sector') e UE, como o ns-3 / 5G-LENA sorteia por enlace gNB-UE; "
+                "para comparações entre simuladores). Define Layout.link_d2d_in_m [C,U]; o estado "
+                "O2I, o tipo de edifício e o σ_P de O2I continuam por UE. Os números extras são "
+                "sorteados após todos os demais sorteios da implantação."
+            )
+        },
     )
 
     @model_validator(mode="after")
@@ -171,6 +250,9 @@ class _HexParams(UeAttributeParams):
     "deployment",
     "hex_38901",
     summary="TR 38.901 hexagonal grid (19/7 sites x 3 sectors, wrap-around) with indoor/floor/O2I UE drop.",
+    summary_pt=(
+        "Grade hexagonal do TR 38.901 (19/7 sites x 3 setores, wrap-around) com sorteio de UEs indoor/andar/O2I."
+    ),
     description=(
         "Hexagonal macro layout of TR 38.901 Tab. 7.2-1 (default values = UMa). Sites in canonical order "
         "(centre, ring 1 counter-clockwise from 0°, ring 2...), cells c = site*n_sectors + sector, boresights "
@@ -345,6 +427,7 @@ class Hex38901(Component):
     "deployment",
     "uma",
     summary="TR 38.901 UMa: 19 sites x 3 sectors, ISD 500 m, h_BS 25 m, 80 % indoor, min d2D 35 m.",
+    summary_pt=("TR 38.901 UMa: 19 sites x 3 setores, ISD 500 m, h_BS 25 m, 80 % indoor, d2D mínima de 35 m."),
     references=[_REF_LAYOUT, _REF_WRAP, _REF_O2I, _REF_H],
     status="tested",
     author="VektorRAN contributors",
@@ -366,6 +449,9 @@ class Uma(Hex38901):
     "deployment",
     "umi",
     summary="TR 38.901 UMi-Street Canyon: 19 sites x 3 sectors, ISD 200 m, h_BS 10 m, 80 % indoor, min d2D 10 m.",
+    summary_pt=(
+        "TR 38.901 UMi-Street Canyon: 19 sites x 3 setores, ISD 200 m, h_BS 10 m, 80 % indoor, d2D mínima de 10 m."
+    ),
     references=[_REF_LAYOUT, _REF_WRAP, _REF_O2I, _REF_H],
     status="tested",
     author="VektorRAN contributors",
@@ -379,27 +465,73 @@ class Umi(Hex38901):
 
     class Params(_HexParams):
         isd_m: float = Field(
-            200.0, ge=10, le=10000, description="Inter-site distance D.", json_schema_extra={"unit": "m"}
+            200.0,
+            ge=10,
+            le=10000,
+            description="Inter-site distance D.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância entre sites D."},
         )
-        h_bs_m: float = Field(10.0, ge=1, le=150, description="BS antenna height.", json_schema_extra={"unit": "m"})
-        min_d2d_m: float = Field(10.0, ge=0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"})
+        h_bs_m: float = Field(
+            10.0,
+            ge=1,
+            le=150,
+            description="BS antenna height.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura da antena da BS."},
+        )
+        min_d2d_m: float = Field(
+            10.0,
+            ge=0,
+            description="Minimum BS-UE 2D distance.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância 2D mínima BS-UE."},
+        )
 
     params: Params
 
 
 class _RmaParams(_HexParams):
     isd_m: float = Field(
-        1732.0, ge=10, le=10000, description="Inter-site distance D (1732 or 5000 m).", json_schema_extra={"unit": "m"}
+        1732.0,
+        ge=10,
+        le=10000,
+        description="Inter-site distance D (1732 or 5000 m).",
+        json_schema_extra={"unit": "m", "description_pt": "Distância entre sites D (1732 ou 5000 m)."},
     )
-    h_bs_m: float = Field(35.0, ge=10, le=150, description="BS antenna height.", json_schema_extra={"unit": "m"})
-    indoor_ratio: float = Field(0.5, ge=0, le=1, description="Fraction of indoor UEs (Tab. 7.2-3: 50 %).")
-    in_car_ratio: float = Field(0.5, ge=0, le=1, description="Fraction of in-car UEs (Tab. 7.2-3: 50 %).")
+    h_bs_m: float = Field(
+        35.0,
+        ge=10,
+        le=150,
+        description="BS antenna height.",
+        json_schema_extra={"unit": "m", "description_pt": "Altura da antena da BS."},
+    )
+    indoor_ratio: float = Field(
+        0.5,
+        ge=0,
+        le=1,
+        description="Fraction of indoor UEs (Tab. 7.2-3: 50 %).",
+        json_schema_extra={"description_pt": "Fração de UEs indoor (Tab. 7.2-3: 50 %)."},
+    )
+    in_car_ratio: float = Field(
+        0.5,
+        ge=0,
+        le=1,
+        description="Fraction of in-car UEs (Tab. 7.2-3: 50 %).",
+        json_schema_extra={"description_pt": "Fração de UEs em veículo (Tab. 7.2-3: 50 %)."},
+    )
     o2i_high_loss_ratio: float = Field(
-        0.0, ge=0, le=1, description="RMa: only the low-loss O2I model applies (TR 38.901 §7.4.3.1)."
+        0.0,
+        ge=0,
+        le=1,
+        description="RMa: only the low-loss O2I model applies (TR 38.901 §7.4.3.1).",
+        json_schema_extra={"description_pt": "RMa: aplica-se apenas o modelo O2I de baixa perda (TR 38.901 §7.4.3.1)."},
     )
-    ue_height_model: Literal["fixed", "tr36873_floors"] = Field("fixed", description="RMa: h_UT = 1.5 m.")
+    ue_height_model: Literal["fixed", "tr36873_floors"] = Field(
+        "fixed", description="RMa: h_UT = 1.5 m.", json_schema_extra={"description_pt": "RMa: h_UT = 1.5 m."}
+    )
     d2d_in_max_m: float = Field(
-        10.0, ge=0, description="d2D-in upper bound (Tab. 7.4.3-2, RMa).", json_schema_extra={"unit": "m"}
+        10.0,
+        ge=0,
+        description="d2D-in upper bound (Tab. 7.4.3-2, RMa).",
+        json_schema_extra={"unit": "m", "description_pt": "Limite superior de d2D-in (Tab. 7.4.3-2, RMa)."},
     )
 
 
@@ -407,6 +539,9 @@ class _RmaParams(_HexParams):
     "deployment",
     "rma",
     summary="TR 38.901 RMa: 19 sites x 3 sectors, ISD 1732 m, h_BS 35 m, 50 % indoor / 50 % in car, h_UT 1.5 m.",
+    summary_pt=(
+        "TR 38.901 RMa: 19 sites x 3 setores, ISD 1732 m, h_BS 35 m, 50 % indoor / 50 % em veículo, h_UT 1.5 m."
+    ),
     references=["3GPP TR 38.901 V17.0.0 §7.2, Table 7.2-3", _REF_WRAP, _REF_O2I],
     status="tested",
     author="VektorRAN contributors",
@@ -428,6 +563,10 @@ class Rma(Hex38901):
     "deployment",
     "imt2020_dense_urban",
     summary="ITU-R M.2412 Dense Urban-eMBB macro: UMa grid, ISD 200 m, 80 % indoor / 20 % in car, 20 % high-loss O2I.",
+    summary_pt=(
+        "ITU-R M.2412 Dense Urban-eMBB macro: grade UMa, ISD 200 m, 80 % indoor / 20 % em "
+        "veículo, 20 % O2I de alta perda."
+    ),
     references=["ITU-R Report M.2412-0 (10/2017) §8.4, Table 5b", _REF_LAYOUT, _REF_WRAP],
     status="experimental",
     author="VektorRAN contributors",
@@ -441,12 +580,34 @@ class Imt2020DenseUrban(Hex38901):
 
     class Params(_HexParams):
         isd_m: float = Field(
-            200.0, ge=10, le=10000, description="Inter-site distance D.", json_schema_extra={"unit": "m"}
+            200.0,
+            ge=10,
+            le=10000,
+            description="Inter-site distance D.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância entre sites D."},
         )
-        indoor_ratio: float = Field(0.8, ge=0, le=1, description="Fraction of indoor UEs (M.2412: 80 %).")
-        in_car_ratio: float = Field(0.2, ge=0, le=1, description="Fraction of in-car UEs (M.2412: 20 %).")
+        indoor_ratio: float = Field(
+            0.8,
+            ge=0,
+            le=1,
+            description="Fraction of indoor UEs (M.2412: 80 %).",
+            json_schema_extra={"description_pt": "Fração de UEs indoor (M.2412: 80 %)."},
+        )
+        in_car_ratio: float = Field(
+            0.2,
+            ge=0,
+            le=1,
+            description="Fraction of in-car UEs (M.2412: 20 %).",
+            json_schema_extra={"description_pt": "Fração de UEs em veículo (M.2412: 20 %)."},
+        )
         o2i_high_loss_ratio: float = Field(
-            0.2, ge=0, le=1, description="Fraction of indoor UEs in high-loss buildings (M.2412-0 Tab. 5b: 20 %)."
+            0.2,
+            ge=0,
+            le=1,
+            description="Fraction of indoor UEs in high-loss buildings (M.2412-0 Tab. 5b: 20 %).",
+            json_schema_extra={
+                "description_pt": "Fração de UEs indoor em edifícios de alta perda (M.2412-0 Tab. 5b: 20 %)."
+            },
         )
 
     params: Params
@@ -456,6 +617,7 @@ class Imt2020DenseUrban(Hex38901):
     "deployment",
     "imt2020_rural",
     summary="ITU-R M.2412 Rural-eMBB: RMa grid, ISD 1732 m (6000 m config C), 50 % indoor / 50 % in car.",
+    summary_pt=("ITU-R M.2412 Rural-eMBB: grade RMa, ISD 1732 m (6000 m na config. C), 50 % indoor / 50 % em veículo."),
     references=["ITU-R Report M.2412-0 (10/2017) §8.4, Table 5c", "3GPP TR 38.901 V17.0.0 Table 7.2-3"],
     status="experimental",
     author="VektorRAN contributors",
@@ -484,6 +646,7 @@ INH_SITE_Y_M = (-10.0, 10.0)
     "deployment",
     "inh_office",
     summary="TR 38.901 InH-Office: 120x50 m room, 12 sites (ISD 20 m, 3 m high), UEs uniform at 1 m.",
+    summary_pt=("TR 38.901 InH-Office: sala de 120x50 m, 12 sites (ISD 20 m, 3 m de altura), UEs uniformes a 1 m."),
     description=(
         "Sites on the 6x2 grid of eq. (D-8); UEs uniform in the room (default) or per sector (Voronoi "
         "rectangle of the site cut into angular sectors). UEs are not O2I (indoor=False), no wrap-around."
@@ -500,25 +663,75 @@ class InhOffice(Component):
     """
 
     class Params(UeAttributeParams):
-        n_sectors: Literal[1, 3] = Field(3, description="Sectors per site (Tab. 7.8-1 calibration uses 3).")
+        n_sectors: Literal[1, 3] = Field(
+            3,
+            description="Sectors per site (Tab. 7.8-1 calibration uses 3).",
+            json_schema_extra={"description_pt": "Setores por site (a calibração da Tab. 7.8-1 usa 3)."},
+        )
         sector_azimuths_deg: list[float] | None = Field(
-            None, description="Boresights; default [30,150,270] or [0].", json_schema_extra={"unit": "deg"}
+            None,
+            description="Boresights; default [30,150,270] or [0].",
+            json_schema_extra={
+                "unit": "deg",
+                "description_pt": "Apontamentos (boresights); padrão [30,150,270] ou [0].",
+            },
         )
-        h_bs_m: float = Field(3.0, gt=0, le=3.0, description="BS height (ceiling).", json_schema_extra={"unit": "m"})
+        h_bs_m: float = Field(
+            3.0,
+            gt=0,
+            le=3.0,
+            description="BS height (ceiling).",
+            json_schema_extra={"unit": "m", "description_pt": "Altura da BS (teto)."},
+        )
         mech_downtilt_deg: float = Field(
-            0.0, ge=0, le=90, description="Mechanical downtilt β.", json_schema_extra={"unit": "deg"}
+            0.0,
+            ge=0,
+            le=90,
+            description="Mechanical downtilt β.",
+            json_schema_extra={"unit": "deg", "description_pt": "Inclinação mecânica β (downtilt)."},
         )
-        ue_per_cell: int = Field(10, ge=0, le=100000, description="UEs per cell.", json_schema_extra={"unit": "UE"})
-        ue_drop: Literal["per_cell", "uniform_area"] = Field("uniform_area", description="UE drop mode.")
+        ue_per_cell: int = Field(
+            10,
+            ge=0,
+            le=100000,
+            description="UEs per cell.",
+            json_schema_extra={"unit": "UE", "description_pt": "UEs por célula."},
+        )
+        ue_drop: Literal["per_cell", "uniform_area"] = Field(
+            "uniform_area",
+            description="UE drop mode.",
+            json_schema_extra={"description_pt": "Modo de sorteio dos UEs."},
+        )
         min_d2d_m: float = Field(
-            0.0, ge=0, le=5.0, description="Minimum BS-UE 2D distance.", json_schema_extra={"unit": "m"}
+            0.0,
+            ge=0,
+            le=5.0,
+            description="Minimum BS-UE 2D distance.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância 2D mínima BS-UE."},
         )
-        indoor_ratio: float = Field(0.0, ge=0, le=1, description="O2I indoor flag (0: InH UEs are not O2I).")
-        ue_height_model: Literal["fixed", "tr36873_floors"] = Field("fixed", description="UE height model.")
+        indoor_ratio: float = Field(
+            0.0,
+            ge=0,
+            le=1,
+            description="O2I indoor flag (0: InH UEs are not O2I).",
+            json_schema_extra={"description_pt": "Indicador indoor de O2I (0: UEs InH não são O2I)."},
+        )
+        ue_height_model: Literal["fixed", "tr36873_floors"] = Field(
+            "fixed", description="UE height model.", json_schema_extra={"description_pt": "Modelo de altura do UE."}
+        )
         h_ut_m: float = Field(
-            1.0, gt=0, le=3.0, description="UE height (Tab. 7.2-2: 1 m).", json_schema_extra={"unit": "m"}
+            1.0,
+            gt=0,
+            le=3.0,
+            description="UE height (Tab. 7.2-2: 1 m).",
+            json_schema_extra={"unit": "m", "description_pt": "Altura do UE (Tab. 7.2-2: 1 m)."},
         )
-        d2d_in_max_m: float = Field(0.0, ge=0, description="Unused for InH.", json_schema_extra={"unit": "m"})
+        d2d_in_max_m: float = Field(
+            0.0,
+            ge=0,
+            description="Unused for InH.",
+            json_schema_extra={"unit": "m", "description_pt": "Não utilizado em InH."},
+        )
 
     params: Params
 

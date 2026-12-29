@@ -110,7 +110,11 @@ def first_crossing(old: Array, new: Array, poly: Array) -> tuple[Array, Array, A
 
 class _MobilityParams(ParamsModel):
     speed_kmh: float = Field(
-        3.0, ge=0, le=500, description="Speed (TR 38.901 Tab. 7.2-1: 3 km/h).", json_schema_extra={"unit": "km/h"}
+        3.0,
+        ge=0,
+        le=500,
+        description="Speed (TR 38.901 Tab. 7.2-1: 3 km/h).",
+        json_schema_extra={"unit": "km/h", "description_pt": "Velocidade (TR 38.901 Tab. 7.2-1: 3 km/h)."},
     )
     speed_dist: Literal["fixed", "uniform", "per_class", "groups"] = Field(
         "fixed",
@@ -118,42 +122,81 @@ class _MobilityParams(ParamsModel):
             "fixed: speed_kmh; uniform: U(speed_min, speed_max); per_class: indoor/outdoor speeds; "
             "groups: UE u gets speed_groups_kmh[u mod G]."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "fixed: speed_kmh; uniform: U(speed_min, speed_max); per_class: velocidades "
+                "indoor/outdoor; groups: o UE u recebe speed_groups_kmh[u mod G]."
+            )
+        },
     )
     speed_groups_kmh: list[float] = Field(
         [30.0, 60.0, 120.0],
         min_length=1,
         description="Speeds of the UE groups (speed_dist='groups'; UE u is in group u mod G).",
-        json_schema_extra={"unit": "km/h"},
+        json_schema_extra={
+            "unit": "km/h",
+            "description_pt": (
+                "Velocidades dos grupos de UEs (speed_dist='groups'; o UE u pertence ao grupo u mod G)."
+            ),
+        },
     )
     speed_min_kmh: float = Field(
-        0.0, ge=0, le=500, description="Lower bound (uniform).", json_schema_extra={"unit": "km/h"}
+        0.0,
+        ge=0,
+        le=500,
+        description="Lower bound (uniform).",
+        json_schema_extra={"unit": "km/h", "description_pt": "Limite inferior (uniform)."},
     )
     speed_max_kmh: float = Field(
-        3.0, ge=0, le=500, description="Upper bound (uniform).", json_schema_extra={"unit": "km/h"}
+        3.0,
+        ge=0,
+        le=500,
+        description="Upper bound (uniform).",
+        json_schema_extra={"unit": "km/h", "description_pt": "Limite superior (uniform)."},
     )
     speed_indoor_kmh: float = Field(
         3.0,
         ge=0,
         le=500,
         description="Indoor speed (per_class; M.2412-0 Tab. 5b Dense Urban: 3 km/h).",
-        json_schema_extra={"unit": "km/h"},
+        json_schema_extra={
+            "unit": "km/h",
+            "description_pt": "Velocidade indoor (per_class; M.2412-0 Tab. 5b Dense Urban: 3 km/h).",
+        },
     )
     speed_outdoor_kmh: float = Field(
         30.0,
         ge=0,
         le=500,
         description="Outdoor/in-car speed (per_class; M.2412-0 Tab. 5b Dense Urban: 30 km/h).",
-        json_schema_extra={"unit": "km/h"},
+        json_schema_extra={
+            "unit": "km/h",
+            "description_pt": ("Velocidade outdoor/em veículo (per_class; M.2412-0 Tab. 5b Dense Urban: 30 km/h)."),
+        },
     )
     direction_dist: Literal["uniform", "fixed"] = Field(
-        "uniform", description="Direction φ ~ U[0,360°) or fixed (TR 38.901 Tab. 7.8-5: random direction)."
+        "uniform",
+        description="Direction φ ~ U[0,360°) or fixed (TR 38.901 Tab. 7.8-5: random direction).",
+        json_schema_extra={
+            "description_pt": "Direção φ ~ U[0,360°) ou fixa (TR 38.901 Tab. 7.8-5: direção aleatória)."
+        },
     )
     direction_deg: float = Field(
-        0.0, description="Direction if fixed (GCS azimuth).", json_schema_extra={"unit": "deg"}
+        0.0,
+        description="Direction if fixed (GCS azimuth).",
+        json_schema_extra={"unit": "deg", "description_pt": "Direção, se fixa (azimute no GCS)."},
     )
-    boundary: Literal["auto", "none", "wrap", "reflect", "redrop"] = Field("auto", description="Boundary rule (§4.6).")
+    boundary: Literal["auto", "none", "wrap", "reflect", "redrop"] = Field(
+        "auto", description="Boundary rule (§4.6).", json_schema_extra={"description_pt": "Regra de borda (§4.6)."}
+    )
     min_d2d_m: float = Field(
-        0.0, ge=0, description="Keep UEs at least this far from sites (0 = off).", json_schema_extra={"unit": "m"}
+        0.0,
+        ge=0,
+        description="Keep UEs at least this far from sites (0 = off).",
+        json_schema_extra={
+            "unit": "m",
+            "description_pt": "Mantém os UEs pelo menos a esta distância dos sites (0 = desligado).",
+        },
     )
 
     @model_validator(mode="after")
@@ -384,6 +427,9 @@ class _MobilityBase(Component):
     "mobility",
     "linear",
     summary="Constant velocity (direction ~ U[0,360°), fixed/uniform/per-class speed), boundary wrap/reflect.",
+    summary_pt=(
+        "Velocidade constante (direção ~ U[0,360°), módulo fixo/uniforme/por classe), borda com wrap/reflexão."
+    ),
     description="p(t+dt) = p(t) + v dt (eq. M-2); v drawn once at init_velocity.",
     references=[_REF_TR, _REF_CAMP],
     status="tested",
@@ -411,6 +457,9 @@ class Linear(_MobilityBase):
     "mobility",
     "random_walk",
     summary="Random walk: legs of fixed or exponential duration, new uniform direction/speed per leg.",
+    summary_pt=(
+        "Passeio aleatório: trechos de duração fixa ou exponencial, nova direção/velocidade uniforme por trecho."
+    ),
     description=(
         "Per UE a leg timer τ; when τ <= 0 a new direction φ ~ U[0,2π), speed and duration are drawn "
         "(in that order). Without boundaries E|p(nT)-p(0)|^2 = n L^2 (eq. M-3)."
@@ -427,8 +476,17 @@ class RandomWalk(_MobilityBase):
     """
 
     class Params(_MobilityParams):
-        epoch_time_s: float = Field(1.0, gt=0, description="(Mean) leg duration.", json_schema_extra={"unit": "s"})
-        epoch_dist: Literal["fixed", "exponential"] = Field("fixed", description="Leg duration distribution.")
+        epoch_time_s: float = Field(
+            1.0,
+            gt=0,
+            description="(Mean) leg duration.",
+            json_schema_extra={"unit": "s", "description_pt": "Duração (média) dos trechos."},
+        )
+        epoch_dist: Literal["fixed", "exponential"] = Field(
+            "fixed",
+            description="Leg duration distribution.",
+            json_schema_extra={"description_pt": "Distribuição da duração dos trechos."},
+        )
 
     params: Params
 
@@ -460,6 +518,7 @@ class RandomWalk(_MobilityBase):
     "mobility",
     "random_direction",
     summary="Random direction (Royer 2001): straight to the area boundary, pause, new inward direction.",
+    summary_pt=("Random direction (Royer 2001): em linha reta até a borda da área, pausa, nova direção para dentro."),
     description=(
         "UEs travel straight until they reach the boundary of Layout.area_polygon_m, stop there for "
         "pause_time_s and leave with a new direction in the inward half-plane: uniform φ_n + U(-90°, 90°) "
@@ -478,9 +537,16 @@ class RandomDirection(_MobilityBase):
     """
 
     class Params(_MobilityParams):
-        pause_time_s: float = Field(0.0, ge=0, description="Pause at the boundary.", json_schema_extra={"unit": "s"})
+        pause_time_s: float = Field(
+            0.0,
+            ge=0,
+            description="Pause at the boundary.",
+            json_schema_extra={"unit": "s", "description_pt": "Pausa na borda."},
+        )
         reentry: Literal["cosine", "uniform"] = Field(
-            "cosine", description="Distribution of the new direction around the inward normal."
+            "cosine",
+            description="Distribution of the new direction around the inward normal.",
+            json_schema_extra={"description_pt": "Distribuição da nova direção em torno da normal para dentro."},
         )
 
     params: Params
@@ -538,6 +604,9 @@ _REF_GM = (
     "mobility",
     "gauss_markov",
     summary="Gauss-Markov (Liang & Haas 1999): speed and direction AR(1) around per-UE means, every gm_step_s.",
+    summary_pt=(
+        "Gauss-Markov (Liang & Haas 1999): velocidade e direção AR(1) em torno de médias por UE, a cada gm_step_s."
+    ),
     description=(
         "Every gm_step_s: s_n = α s_{n-1} + (1-α) s̄ + sqrt(1-α²) σ_s w, φ_n = φ̄ + α wrap(φ_{n-1} - φ̄) + "
         "sqrt(1-α²) σ_φ w' (eq. M-4; the angular difference is wrapped to (-π, π]), s_n = max(s_n, 0). "
@@ -557,22 +626,45 @@ class GaussMarkov(_MobilityBase):
     """
 
     class Params(_MobilityParams):
-        gm_alpha: float = Field(0.9, ge=0, le=1, description="Memory α per gm_step_s (eq. M-4).")
-        gm_step_s: float = Field(0.1, gt=0, description="Update period Δ.", json_schema_extra={"unit": "s"})
+        gm_alpha: float = Field(
+            0.9,
+            ge=0,
+            le=1,
+            description="Memory α per gm_step_s (eq. M-4).",
+            json_schema_extra={"description_pt": "Memória α por gm_step_s (eq. M-4)."},
+        )
+        gm_step_s: float = Field(
+            0.1,
+            gt=0,
+            description="Update period Δ.",
+            json_schema_extra={"unit": "s", "description_pt": "Período de atualização Δ."},
+        )
         gm_sigma_speed_kmh: float = Field(
-            1.0, ge=0, description="Stationary speed std σ_s (engineering default).", json_schema_extra={"unit": "km/h"}
+            1.0,
+            ge=0,
+            description="Stationary speed std σ_s (engineering default).",
+            json_schema_extra={
+                "unit": "km/h",
+                "description_pt": "Desvio-padrão estacionário da velocidade σ_s (valor de engenharia).",
+            },
         )
         gm_sigma_dir_deg: float = Field(
             20.0,
             ge=0,
             description="Stationary direction std σ_φ (engineering default).",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={
+                "unit": "deg",
+                "description_pt": "Desvio-padrão estacionário da direção σ_φ (valor de engenharia).",
+            },
         )
         gm_edge_m: float = Field(
             0.0,
             ge=0,
             description="Edge zone where φ̄ points to the centroid (0 = off).",
-            json_schema_extra={"unit": "m"},
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": "Zona de borda em que φ̄ aponta para o centroide (0 = desligado).",
+            },
         )
 
     params: Params

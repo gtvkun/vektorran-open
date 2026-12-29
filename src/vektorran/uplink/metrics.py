@@ -54,6 +54,9 @@ def _hist_percentile(h: np.ndarray, edges: np.ndarray, q: float) -> float:
     "metric",
     "uplink",
     summary="UL throughput and spectral efficiency, PUSCH SINR, UE Tx power and PHR distributions, UL BLER.",
+    summary_pt=(
+        "Distribuições de vazão e eficiência espectral UL, SINR do PUSCH, potência de Tx e PHR do UE, e BLER UL."
+    ),
     description=(
         "ul_mean/p5/p50/p95_ue_tput_mbps, ul_mean_cell_tput_mbps, ul_avg_se_bps_hz (per cell), "
         "ul_p5_user_se_bps_hz, ul_mean/p5/p50_sinr_eff_db (per-UE mean over its transmissions), "

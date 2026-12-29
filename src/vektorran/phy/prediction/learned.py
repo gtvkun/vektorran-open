@@ -166,6 +166,9 @@ def load_model(path: str | Path | None) -> tuple[Any, dict[str, Any]]:
     "csi_predictor",
     "nn",
     summary="Learned predictor (GRU / LSTM / Transformer from `vektor csi train`), NumPy .npz or ONNX inference.",
+    summary_pt=(
+        "Preditor aprendido (GRU / LSTM / Transformer gerado por `vektor csi train`), inferência em NumPy .npz ou ONNX."
+    ),
     description=(
         "Univariate sequence model over the last `window` reports of each UE and feature column (tokens: "
         "relative value, relative time, horizon, history mean), output = correction to the last report. "
@@ -188,9 +191,19 @@ class NnPredictor(CsiPredictorBase):
     """
 
     class Params(CsiPredictorBase.Params):
-        model: str | None = Field(None, description="Model file (.npz GRU or .onnx); None = packaged GRU.")
+        model: str | None = Field(
+            None,
+            description="Model file (.npz GRU or .onnx); None = packaged GRU.",
+            json_schema_extra={
+                "description_pt": "Arquivo do modelo (.npz GRU ou .onnx); None = GRU incluída no pacote."
+            },
+        )
         max_horizon_slots: int = Field(
-            64, ge=0, le=1024, description="Horizon clamp.", json_schema_extra={"unit": "slot"}
+            64,
+            ge=0,
+            le=1024,
+            description="Horizon clamp.",
+            json_schema_extra={"description_pt": "Limite do horizonte.", "unit": "slot"},
         )
 
     params: Params

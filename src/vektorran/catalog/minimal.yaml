@@ -2,6 +2,7 @@
 # Uses only the reference ("experimental") components; meant for smoke tests and examples.
 name: minimal
 description: 21-sector hexagonal layout, free-space pathloss, no fading, full buffer, PF.
+description_pt: "Leiaute hexagonal de 21 setores, perda de percurso de espaço livre, sem desvanecimento, buffer cheio, PF."
 simulation:
   n_slots: 200
   numerology: 0

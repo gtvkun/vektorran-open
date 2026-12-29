@@ -163,6 +163,11 @@ class _Pairs:
     "stochastic_38901",
     summary="TR 38.901 §7.5 cluster model (steps 4-11): correlated LSPs (coupled with lsp_coupled SF), "
     "clusters/rays, LOS K-factor, pruning, sub-clusters, XPR, antenna patterns, Doppler; procedure A mobility.",
+    summary_pt=(
+        "Modelo de clusters do TR 38.901 §7.5 (passos 4-11): LSPs correlacionados "
+        "(acoplados ao SF de lsp_coupled), clusters/raios, fator K LOS, poda, "
+        "subclusters, XPR, padrões de antena, Doppler; mobilidade pelo procedimento A."
+    ),
     description=(
         "Full stochastic channel per (site, UE) for the top_k_cells strongest cells of each UE (serving always). "
         "LSPs from the shared correlated LSP generator (shadowing/lsp_coupled publishes it; otherwise an own one "
@@ -189,30 +194,83 @@ class Stochastic38901Fading(RayFadingBase):
 
     class Params(RayFadingParams):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
-            None, description="TR 38.901 scenario; None = SystemInfo.scenario (else uma)."
+            None,
+            description="TR 38.901 scenario; None = SystemInfo.scenario (else uma).",
+            json_schema_extra={"description_pt": "Cenário do TR 38.901; None = SystemInfo.scenario (senão uma)."},
         )
         pruning_db: float = Field(-25.0, le=0, description="Remove clusters below max − |x| dB (step 6).",
-                                  json_schema_extra={"unit": "dB"})  # fmt: skip
-        renormalize_after_pruning: bool = Field(False, description="Rescale the kept cluster powers to sum 1.")
-        procedure_a: bool = Field(True, description="Spatially consistent mobility update (§7.6.3.2 procedure A).")
+                                  json_schema_extra={"unit": "dB",
+                                      "description_pt": "Remove clusters abaixo de max − |x| dB (passo 6)."},
+                                  )  # fmt: skip
+        renormalize_after_pruning: bool = Field(
+            False,
+            description="Rescale the kept cluster powers to sum 1.",
+            json_schema_extra={"description_pt": "Reescala as potências dos clusters mantidos para somarem 1."},
+        )
+        procedure_a: bool = Field(
+            True,
+            description="Spatially consistent mobility update (§7.6.3.2 procedure A).",
+            json_schema_extra={
+                "description_pt": "Atualização de mobilidade espacialmente consistente (§7.6.3.2, procedimento A)."
+            },
+        )
         update_distance_m: float = Field(
             1.0, gt=0, le=10, description="UE displacement that triggers a procedure-A update.",
-            json_schema_extra={"unit": "m"},
+            json_schema_extra={"unit": "m",
+                           "description_pt": "Deslocamento do UE que dispara uma atualização do procedimento A."},
         )  # fmt: skip
-        spatial_consistency: bool = Field(False, description="Cluster random variables from spatial fields (§7.6.3.1).")
-        ssp_sinusoids: int = Field(200, ge=50, le=2000, description="Sinusoids per cluster-variable field.")
-        lsp_spatial: bool = Field(True, description="Spatially correlated LSPs when no lsp_coupled generator exists.")
-        lsp_sinusoids: int = Field(400, ge=50, le=5000, description="Sinusoids per LSP field (own generator).")
+        spatial_consistency: bool = Field(
+            False,
+            description="Cluster random variables from spatial fields (§7.6.3.1).",
+            json_schema_extra={
+                "description_pt": "Variáveis aleatórias dos clusters a partir de campos espaciais (§7.6.3.1)."
+            },
+        )
+        ssp_sinusoids: int = Field(
+            200,
+            ge=50,
+            le=2000,
+            description="Sinusoids per cluster-variable field.",
+            json_schema_extra={"description_pt": "Senoides por campo de variável de cluster."},
+        )
+        lsp_spatial: bool = Field(
+            True,
+            description="Spatially correlated LSPs when no lsp_coupled generator exists.",
+            json_schema_extra={
+                "description_pt": "LSPs espacialmente correlacionados quando não há gerador lsp_coupled."
+            },
+        )
+        lsp_sinusoids: int = Field(
+            400,
+            ge=50,
+            le=5000,
+            description="Sinusoids per LSP field (own generator).",
+            json_schema_extra={"description_pt": "Senoides por campo de LSP (gerador próprio)."},
+        )
         table_version: Literal["v17", "2016"] = Field(
             "v17",
             description="Tab. 7.5-6 version: v17 (TR 38.901 V17.0.0) or 2016 (TR 38.900 V14.0.0, the parameter set "
             "of the 2016 calibration campaigns; UMa/UMi O2I and InH-Office). Must match shadowing/lsp_coupled. "
             "Calibration only.",
+            json_schema_extra={
+                "description_pt": (
+                    "Versão da Tab. 7.5-6: v17 (TR 38.901 V17.0.0) ou 2016 (TR 38.900 V14.0.0, o "
+                    "conjunto de parâmetros das campanhas de calibração de 2016; UMa/UMi O2I e "
+                    "InH-Office). Deve coincidir com shadowing/lsp_coupled. Apenas para calibração."
+                )
+            },
         )
         los_zenith_scaling: bool = Field(
             True,
             description="Apply the LOS K-factor correction of C_θ (eq. 7.5-15) to ZOA/ZOD. False = C_θ^NLOS also "
             "for LOS links (not the standard; probe reproducing the 2016 calibration campaigns). Calibration only.",
+            json_schema_extra={
+                "description_pt": (
+                    "Aplica a correção do fator K LOS de C_θ (eq. 7.5-15) a ZOA/ZOD. False = C_θ^NLOS "
+                    "também para enlaces LOS (fora da norma; teste que reproduz as campanhas de "
+                    "calibração de 2016). Apenas para calibração."
+                )
+            },
         )
 
     params: Params

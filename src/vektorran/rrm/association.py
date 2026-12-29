@@ -44,6 +44,7 @@ Array = np.ndarray
     references=["3GPP TS 38.304 §5.2.4 (cell selection on RSRP)", "3GPP TS 38.215 §5.1.1 (RSRP)"],
     status="experimental",
     author="VektorRAN contributors",
+    summary_pt="Célula servidora = argmax(RSRP + viés CRE); empates vão para o menor índice de célula.",
 )
 class MaxRxPower(Component):
     """argmax over cells of RSRP + bias.
@@ -90,6 +91,10 @@ def argmax_random_ties(score: Array, rng: np.random.Generator, tol: float = 1e-9
     status="tested",
     author="VektorRAN contributors",
     examples=[{"cre_bias_db": 6.0}, {"rule": "max_sinr", "max_ues_per_cell": 6}],
+    summary_pt=(
+        "Célula servidora = argmax(RSRP + viés CRE) ou máxima SINR de banda "
+        "larga; empates aleatórios; limite de admissão opcional."
+    ),
 )
 class MaxRsrp(Component):
     """Max-RSRP (or max-SINR) association with CRE bias.
@@ -98,26 +103,50 @@ class MaxRsrp(Component):
     """
 
     class Params(ParamsModel):
-        rule: Literal["max_rsrp", "max_sinr"] = Field("max_rsrp", description="Selection quantity (rrm.md §4).")
+        rule: Literal["max_rsrp", "max_sinr"] = Field(
+            "max_rsrp",
+            description="Selection quantity (rrm.md §4).",
+            json_schema_extra={"description_pt": "Grandeza de seleção (rrm.md §4)."},
+        )
         cre_bias_db: float = Field(
             0.0,
             ge=0,
             le=24,
             description="CRE bias of small cells (TR 36.839: 0–12 dB).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={"description_pt": "Viés CRE das small cells (TR 36.839: 0–12 dB).", "unit": "dB"},
         )
         small_cell_max_power_dbm: float = Field(
             40.0,
             description="Cells with layout.cell_tx_power_dbm at or below this get cre_bias_db.",
-            json_schema_extra={"unit": "dBm"},
+            json_schema_extra={
+                "description_pt": (
+                    "Células com layout.cell_tx_power_dbm menor ou igual a este valor recebem cre_bias_db."
+                ),
+                "unit": "dBm",
+            },
         )
         cell_bias_db: list[float] | None = Field(
             None,
             description="Explicit per-cell bias [C] added to the score (None = 0).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={
+                "description_pt": "Viés explícito por célula [C] somado ao escore (None = 0).",
+                "unit": "dB",
+            },
         )
-        max_ues_per_cell: int | None = Field(None, ge=1, description="Admission limit per cell (None = no limit).")
-        tie_tol_db: float = Field(1e-9, ge=0, description="Scores within this of the best are ties (random pick).")
+        max_ues_per_cell: int | None = Field(
+            None,
+            ge=1,
+            description="Admission limit per cell (None = no limit).",
+            json_schema_extra={"description_pt": "Limite de admissão por célula (None = sem limite)."},
+        )
+        tie_tol_db: float = Field(
+            1e-9,
+            ge=0,
+            description="Scores within this of the best are ties (random pick).",
+            json_schema_extra={
+                "description_pt": "Escores a até este valor do melhor contam como empate (escolha aleatória)."
+            },
+        )
 
     params: Params
 
@@ -185,6 +214,9 @@ class MaxRsrp(Component):
     references=["3GPP TR 38.901 V17.0.0 §7.2 (UEs dropped per cell)"],
     status="experimental",
     author="VektorRAN contributors",
+    summary_pt=(
+        "Célula servidora = a célula em que o UE foi sorteado (Layout.ue_cell_hint); geométrica, não baseada em RSRP."
+    ),
 )
 class DroppedCell(Component):
     """Geometric association to the cell of the drop (``Layout.ue_cell_hint``).

@@ -20,6 +20,7 @@ _ONE = np.ones((1, 1, 1))
     "fading",
     "flat",
     summary="No small-scale fading: unit power gain on every link and RB.",
+    summary_pt=("Sem desvanecimento de pequena escala: ganho de potência unitário em todo enlace e RB."),
     status="experimental",
     author="VektorRAN contributors",
 )

@@ -83,6 +83,7 @@ class RisControlBase(Component):
     "ris_control",
     "random",
     summary="I.i.d. uniform phases per panel (non-configured / diffuse surface); optionally re-drawn.",
+    summary_pt=("Fases uniformes i.i.d. por painel (superfície não configurada / difusa); opcionalmente re-sorteadas."),
     references=["docs/specs/ris.md §4", _TANG],
     status="tested",
     author="VektorRAN contributors",
@@ -96,7 +97,12 @@ class RandomRis(RisControlBase):
     """
 
     class Params(RisControlBase.Params):
-        redraw_slots: int = Field(0, ge=0, description="Re-draw the phases every n slots (0 = never).")
+        redraw_slots: int = Field(
+            0,
+            ge=0,
+            description="Re-draw the phases every n slots (0 = never).",
+            json_schema_extra={"description_pt": "Re-sorteia as fases a cada n slots (0 = nunca)."},
+        )
 
     params: Params
 
@@ -116,6 +122,7 @@ class RandomRis(RisControlBase):
     "ris_control",
     "aligned",
     summary="Coherent per-UE phase alignment θ = −arg(a·b) for the controller cell's UEs (|AF|² = N²).",
+    summary_pt=("Alinhamento coerente de fase por UE θ = −arg(a·b) para os UEs da célula controladora (|AF|² = N²)."),
     description=(
         "Upper bound with ideal CSI and ideal time sharing: whenever a UE of the controller cell is served, the "
         "panel is configured for it. UEs of other cells see a fixed random configuration (others: random) or the "
@@ -134,7 +141,11 @@ class AlignedRis(RisControlBase):
     """
 
     class Params(RisControlBase.Params):
-        others: Literal["random", "zero"] = Field("random", description="Configuration seen by non-target UEs.")
+        others: Literal["random", "zero"] = Field(
+            "random",
+            description="Configuration seen by non-target UEs.",
+            json_schema_extra={"description_pt": "Configuração vista pelos UEs não-alvo."},
+        )
 
     params: Params
 
@@ -194,6 +205,9 @@ def best_beams(view: RisView, p: int, ues: Array, oversampling: int = 1) -> Arra
     "ris_control",
     "codebook",
     summary="2-D DFT beam codebook: per-UE best beam (beam training) or a beam swept over time.",
+    summary_pt=(
+        "Codebook de feixes DFT 2-D: melhor feixe por UE (treinamento de feixes) ou um feixe varrido ao longo do tempo."
+    ),
     description=(
         "Codebook of O²·N_h·N_v DFT beams θ = −2π(m_h i_h/M_h + m_v i_v/M_v). mode 'best': each UE of the "
         "controller cell gets the beam with the largest |AF| (exhaustive beam training, ideal time sharing); "
@@ -212,10 +226,29 @@ class CodebookRis(RisControlBase):
     """
 
     class Params(RisControlBase.Params):
-        mode: Literal["best", "sweep"] = Field("best", description="Per-UE best beam or time sweep.")
-        oversampling: int = Field(1, ge=1, le=4, description="DFT oversampling O per axis.")
-        dwell_slots: int = Field(1, ge=1, description="Slots per beam in sweep mode.")
-        others: Literal["random", "zero"] = Field("random", description="Configuration of non-target UEs (best).")
+        mode: Literal["best", "sweep"] = Field(
+            "best",
+            description="Per-UE best beam or time sweep.",
+            json_schema_extra={"description_pt": "Melhor feixe por UE ou varredura temporal."},
+        )
+        oversampling: int = Field(
+            1,
+            ge=1,
+            le=4,
+            description="DFT oversampling O per axis.",
+            json_schema_extra={"description_pt": "Sobreamostragem DFT O por eixo."},
+        )
+        dwell_slots: int = Field(
+            1,
+            ge=1,
+            description="Slots per beam in sweep mode.",
+            json_schema_extra={"description_pt": "Slots por feixe no modo de varredura."},
+        )
+        others: Literal["random", "zero"] = Field(
+            "random",
+            description="Configuration of non-target UEs (best).",
+            json_schema_extra={"description_pt": "Configuração dos UEs não-alvo (best)."},
+        )
 
     params: Params
 
@@ -254,6 +287,9 @@ class CodebookRis(RisControlBase):
     "ris_control",
     "external",
     summary="Phases set from outside (DRL agent): set_phases(panel, θ) / set_beam(panel, index), next slot.",
+    summary_pt=(
+        "Fases definidas externamente (agente DRL): set_phases(panel, θ) / set_beam(panel, index), no próximo slot."
+    ),
     description=(
         "The hook for agent-controlled surfaces. The configuration is one phase vector per panel (seen by every "
         "UE); a new one takes effect at the start of the next slot (one-slot control latency). initial: the "
@@ -272,8 +308,18 @@ class ExternalRis(RisControlBase):
     """
 
     class Params(RisControlBase.Params):
-        initial: Literal["zero", "random"] = Field("zero", description="Phases before the first command.")
-        oversampling: int = Field(1, ge=1, le=4, description="DFT oversampling of set_beam.")
+        initial: Literal["zero", "random"] = Field(
+            "zero",
+            description="Phases before the first command.",
+            json_schema_extra={"description_pt": "Fases antes do primeiro comando."},
+        )
+        oversampling: int = Field(
+            1,
+            ge=1,
+            le=4,
+            description="DFT oversampling of set_beam.",
+            json_schema_extra={"description_pt": "Sobreamostragem DFT de set_beam."},
+        )
 
     params: Params
 

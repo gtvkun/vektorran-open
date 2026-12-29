@@ -26,6 +26,7 @@ from vektorran.core.registry import register
     "antenna",
     "sector_simple",
     summary="Horizontal-only parabolic sector pattern (TR 38.901 Table 7.3-1 horizontal cut).",
+    summary_pt=("Padrão setorial parabólico apenas horizontal (corte horizontal da Table 7.3-1 do TR 38.901)."),
     references=["3GPP TR 38.901 V17.0.0 §7.3, Table 7.3-1"],
     status="experimental",
     author="VektorRAN contributors",
@@ -37,12 +38,22 @@ class SectorSimple(Component):
     """
 
     class Params(ParamsModel):
-        hpbw_deg: float = Field(65.0, gt=0, description="Horizontal 3 dB beamwidth.", json_schema_extra={"unit": "deg"})
+        hpbw_deg: float = Field(
+            65.0,
+            gt=0,
+            description="Horizontal 3 dB beamwidth.",
+            json_schema_extra={"unit": "deg", "description_pt": "Largura de feixe horizontal de 3 dB."},
+        )
         max_attenuation_db: float = Field(
-            30.0, ge=0, description="Front-to-back ratio A_m.", json_schema_extra={"unit": "dB"}
+            30.0,
+            ge=0,
+            description="Front-to-back ratio A_m.",
+            json_schema_extra={"unit": "dB", "description_pt": "Razão frente-costas A_m."},
         )
         max_gain_dbi: float = Field(
-            8.0, description="Maximum directional gain G_max.", json_schema_extra={"unit": "dBi"}
+            8.0,
+            description="Maximum directional gain G_max.",
+            json_schema_extra={"unit": "dBi", "description_pt": "Ganho direcional máximo G_max."},
         )
 
     params: Params

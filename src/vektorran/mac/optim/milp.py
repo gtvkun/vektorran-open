@@ -198,6 +198,10 @@ def solve_milp_slot(
     author="VektorRAN contributors",
     requires_extra="optim",
     examples=[{"weights": "sum_rate", "n_levels": 4}],
+    summary_pt=(
+        "MILP por slot (um nível de taxa por UE, min-ESM, buffer) resolvido "
+        "pelo HiGHS: referência de limitante superior."
+    ),
 )
 class MilpSlotScheduler(MetricScheduler):
     """Optimal per-slot allocation (per cell) under the OPT-1 model.
@@ -206,15 +210,41 @@ class MilpSlotScheduler(MetricScheduler):
     """
 
     class Params(MetricScheduler.Params):
-        weights: Literal["pf", "sum_rate"] = Field("pf", description="w_u = 1/R̄_u (pf) or 1 (sum_rate).")
-        n_levels: int = Field(8, ge=1, le=64, description="Max rate levels (MCS candidates) per UE.")
-        relax: bool = Field(False, description="Solve the LP relaxation (bound; RB owner = largest fraction).")
-        time_limit_s: float = Field(
-            10.0, gt=0, description="Solver time limit per cell.", json_schema_extra={"unit": "s"}
+        weights: Literal["pf", "sum_rate"] = Field(
+            "pf",
+            description="w_u = 1/R̄_u (pf) or 1 (sum_rate).",
+            json_schema_extra={"description_pt": "w_u = 1/R̄_u (pf) ou 1 (sum_rate)."},
         )
-        mip_gap: float = Field(1e-4, ge=0, description="Relative MIP gap.")
-        solver: str = Field("HIGHS", description="CVXPY solver name.")
-        eps: float = Field(1e-9, gt=0, description="Added to R̄ (bit/s) in the PF weight.")
+        n_levels: int = Field(
+            8,
+            ge=1,
+            le=64,
+            description="Max rate levels (MCS candidates) per UE.",
+            json_schema_extra={"description_pt": "Máximo de níveis de taxa (candidatos de MCS) por UE."},
+        )
+        relax: bool = Field(
+            False,
+            description="Solve the LP relaxation (bound; RB owner = largest fraction).",
+            json_schema_extra={"description_pt": "Resolve a relaxação LP (limitante; dono do RB = maior fração)."},
+        )
+        time_limit_s: float = Field(
+            10.0,
+            gt=0,
+            description="Solver time limit per cell.",
+            json_schema_extra={"description_pt": "Tempo limite do solver por célula.", "unit": "s"},
+        )
+        mip_gap: float = Field(
+            1e-4, ge=0, description="Relative MIP gap.", json_schema_extra={"description_pt": "Gap relativo do MIP."}
+        )
+        solver: str = Field(
+            "HIGHS", description="CVXPY solver name.", json_schema_extra={"description_pt": "Nome do solver do CVXPY."}
+        )
+        eps: float = Field(
+            1e-9,
+            gt=0,
+            description="Added to R̄ (bit/s) in the PF weight.",
+            json_schema_extra={"description_pt": "Somado a R̄ (bit/s) no peso PF."},
+        )
 
     params: Params
 

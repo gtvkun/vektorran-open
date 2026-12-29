@@ -87,6 +87,9 @@ def resolve_modcod(modcod: np.ndarray, tbs_bits: np.ndarray | None, n_symbols: n
     "link_abstraction",
     "miesm",
     summary="MIESM (BICM mutual information) effective SINR + AWGN BLER curves (analytic curveset embedded).",
+    summary_pt=(
+        "SINR efetiva por MIESM (informação mútua BICM) + curvas de BLER em AWGN (curveset analítico embutido)."
+    ),
     description=(
         "Effective SINR by mutual-information ESM with exact BICM MI tables (Gauss-Hermite); BLER by "
         "log-linear interpolation of AWGN curves per modcod and block size (curveset 'analytic-v1': "
@@ -104,22 +107,77 @@ class EsmAbstraction(Component):
     """
 
     class Params(ParamsModel):
-        esm: Literal["miesm", "eesm", "mean", "min"] = Field("miesm", description="Effective SINR mapping.")
-        alpha1: float = Field(1.0, gt=0, le=5, description="MIESM calibration α₁ (γ/α₁ inside I_m).")
-        alpha2: float = Field(1.0, gt=0, le=5, description="MIESM calibration α₂ (scales γ_eff).")
-        curveset: str = Field(DEFAULT_CURVESET, description="Embedded curveset name or directory.")
-        beta_file: str | None = Field(None, description="JSON with 'eesm_beta' [M] overriding the curveset β.")
-        eesm_beta: float | None = Field(None, gt=0, description="Single EESM β for every modcod (overrides).")
-        bler_mode: Literal["table", "analytic", "threshold"] = Field("table", description="BLER model.")
+        esm: Literal["miesm", "eesm", "mean", "min"] = Field(
+            "miesm",
+            description="Effective SINR mapping.",
+            json_schema_extra={"description_pt": "Mapeamento de SINR efetiva."},
+        )
+        alpha1: float = Field(
+            1.0,
+            gt=0,
+            le=5,
+            description="MIESM calibration α₁ (γ/α₁ inside I_m).",
+            json_schema_extra={"description_pt": "Calibração α₁ do MIESM (γ/α₁ dentro de I_m)."},
+        )
+        alpha2: float = Field(
+            1.0,
+            gt=0,
+            le=5,
+            description="MIESM calibration α₂ (scales γ_eff).",
+            json_schema_extra={"description_pt": "Calibração α₂ do MIESM (escala γ_eff)."},
+        )
+        curveset: str = Field(
+            DEFAULT_CURVESET,
+            description="Embedded curveset name or directory.",
+            json_schema_extra={"description_pt": "Nome do curveset embutido ou diretório."},
+        )
+        beta_file: str | None = Field(
+            None,
+            description="JSON with 'eesm_beta' [M] overriding the curveset β.",
+            json_schema_extra={"description_pt": "JSON com 'eesm_beta' [M] que substitui o β do curveset."},
+        )
+        eesm_beta: float | None = Field(
+            None,
+            gt=0,
+            description="Single EESM β for every modcod (overrides).",
+            json_schema_extra={"description_pt": "β único do EESM para todos os modcods (tem precedência)."},
+        )
+        bler_mode: Literal["table", "analytic", "threshold"] = Field(
+            "table", description="BLER model.", json_schema_extra={"description_pt": "Modelo de BLER."}
+        )
         implementation_gap_db: float = Field(
-            1.0, ge=0, le=3, description="Gap Δ of the analytic mode.", json_schema_extra={"unit": "dB"}
+            1.0,
+            ge=0,
+            le=3,
+            description="Gap Δ of the analytic mode.",
+            json_schema_extra={"description_pt": "Gap Δ do modo analítico.", "unit": "dB"},
         )
-        threshold_bler: float = Field(0.1, gt=0, lt=1, description="BLER defining γ_th in 'threshold' mode.")
-        size_interp: bool = Field(False, description="Interpolate curves in log(N_RE) between reference sizes.")
+        threshold_bler: float = Field(
+            0.1,
+            gt=0,
+            lt=1,
+            description="BLER defining γ_th in 'threshold' mode.",
+            json_schema_extra={"description_pt": "BLER que define γ_th no modo 'threshold'."},
+        )
+        size_interp: bool = Field(
+            False,
+            description="Interpolate curves in log(N_RE) between reference sizes.",
+            json_schema_extra={"description_pt": "Interpola as curvas em log(N_RE) entre os tamanhos de referência."},
+        )
         bler_interp: Literal["log", "probit"] = Field(
-            "probit", description="SNR interpolation domain of the curves: probit (default) or log10(BLER) (spec)."
+            "probit",
+            description="SNR interpolation domain of the curves: probit (default) or log10(BLER) (spec).",
+            json_schema_extra={
+                "description_pt": "Domínio de interpolação das curvas em SNR: probit (padrão) ou log10(BLER) (spec)."
+            },
         )
-        zero_below: float = Field(1e-5, ge=0, lt=1e-2, description="BLER values below this are set to 0.")
+        zero_below: float = Field(
+            1e-5,
+            ge=0,
+            lt=1e-2,
+            description="BLER values below this are set to 0.",
+            json_schema_extra={"description_pt": "Valores de BLER abaixo deste limiar são zerados."},
+        )
 
     params: Params
 
@@ -223,6 +281,7 @@ class EsmAbstraction(Component):
     "link_abstraction",
     "eesm",
     summary="EESM effective SINR (β per modcod calibrated to MIESM) + AWGN BLER curves.",
+    summary_pt="SINR efetiva por EESM (β por modcod calibrado pelo MIESM) + curvas de BLER em AWGN.",
     references=_REFS,
     status="tested",
     author="VektorRAN contributors",
@@ -235,6 +294,10 @@ class EesmAbstraction(EsmAbstraction):
     """
 
     class Params(EsmAbstraction.Params):
-        esm: Literal["miesm", "eesm", "mean", "min"] = Field("eesm", description="Effective SINR mapping.")
+        esm: Literal["miesm", "eesm", "mean", "min"] = Field(
+            "eesm",
+            description="Effective SINR mapping.",
+            json_schema_extra={"description_pt": "Mapeamento de SINR efetiva."},
+        )
 
     params: Params

@@ -16,6 +16,7 @@ from vektorran.core.registry import register
     "antenna",
     "omni",
     summary="Isotropic/omni element with constant gain.",
+    summary_pt="Elemento isotrópico/omnidirecional com ganho constante.",
     status="experimental",
     author="VektorRAN contributors",
 )
@@ -26,7 +27,9 @@ class Omni(Component):
     """
 
     class Params(ParamsModel):
-        gain_dbi: float = Field(0.0, description="Constant gain.", json_schema_extra={"unit": "dBi"})
+        gain_dbi: float = Field(
+            0.0, description="Constant gain.", json_schema_extra={"unit": "dBi", "description_pt": "Ganho constante."}
+        )
 
     params: Params
 

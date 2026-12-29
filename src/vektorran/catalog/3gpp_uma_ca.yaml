@@ -17,6 +17,7 @@
 name: 3gpp_uma_ca
 extends: 3gpp_uma
 description: TR 38.901 UMa with carrier aggregation, PCell n78 3.5 GHz + SCell n41 2.6 GHz (20 MHz each, mu=1), independent PF, shared full buffer.
+description_pt: "TR 38.901 UMa com agregação de portadoras, PCell n78 3.5 GHz + SCell n41 2.6 GHz (20 MHz cada, mu=1), PF independente, buffer cheio compartilhado."
 carriers:
   secondary:
     - name: n41

@@ -186,6 +186,9 @@ class _Events:
         {"ttt_ms": 0, "l1_period_ms": 10, "interruption_ms": 0, "rlf_enabled": False},
         {"ttt_reset": "leave", "meas_error_std_db": 1.0, "cio_db": [0.0, 2.0, -2.0]},
     ],
+    summary_pt=(
+        "Handover A3 (filtro L3, offset/histerese/TTT, CIO) com atraso/interrupção de execução, RLM/RLF e MRO."
+    ),
 )
 class A3Handover(Component):
     """Event-A3 handover state machine (see module docstring).
@@ -195,97 +198,202 @@ class A3Handover(Component):
 
     class Params(ParamsModel):
         a3_offset_db: float = Field(
-            3.0, ge=-15, le=15, description="a3-Offset (TS 38.331, 0.5 dB steps).", json_schema_extra={"unit": "dB"}
+            3.0,
+            ge=-15,
+            le=15,
+            description="a3-Offset (TS 38.331, 0.5 dB steps).",
+            json_schema_extra={"description_pt": "a3-Offset (TS 38.331, passos de 0.5 dB).", "unit": "dB"},
         )
         hysteresis_db: float = Field(
-            1.0, ge=0, le=15, description="Hysteresis (TS 38.331, 0.5 dB steps).", json_schema_extra={"unit": "dB"}
+            1.0,
+            ge=0,
+            le=15,
+            description="Hysteresis (TS 38.331, 0.5 dB steps).",
+            json_schema_extra={"description_pt": "Histerese (TS 38.331, passos de 0.5 dB).", "unit": "dB"},
         )
         ttt_ms: int = Field(
-            160, description="timeToTrigger (TS 38.331 IE value set).", json_schema_extra={"unit": "ms"}
+            160,
+            description="timeToTrigger (TS 38.331 IE value set).",
+            json_schema_extra={
+                "description_pt": "timeToTrigger (conjunto de valores do IE da TS 38.331).",
+                "unit": "ms",
+            },
         )
         ttt_reset: Literal["entry_fail", "leave"] = Field(
-            "entry_fail", description="Reset the TTT when the entry condition fails, or only on the leave condition."
+            "entry_fail",
+            description="Reset the TTT when the entry condition fails, or only on the leave condition.",
+            json_schema_extra={
+                "description_pt": "Reinicia o TTT quando a condição de entrada falha, ou só na condição de saída."
+            },
         )
-        filter_k: int = Field(4, description="filterCoefficient k (TS 38.331 IE, default fc4).")
+        filter_k: int = Field(
+            4,
+            description="filterCoefficient k (TS 38.331 IE, default fc4).",
+            json_schema_extra={"description_pt": "filterCoefficient k (IE da TS 38.331, padrão fc4)."},
+        )
         l1_period_ms: float = Field(
-            40.0, gt=0, le=200, description="L1 measurement period (engineering).", json_schema_extra={"unit": "ms"}
+            40.0,
+            gt=0,
+            le=200,
+            description="L1 measurement period (engineering).",
+            json_schema_extra={"description_pt": "Período de medição L1 (valor de engenharia).", "unit": "ms"},
         )
         l3_ref_period_ms: float = Field(
             200.0,
             gt=0,
             description="Sample period of the filter coefficient (TS 38.331 §5.5.3.2, TS 38.133 Tab. 9.2.5.2-1).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "description_pt": (
+                    "Período de amostragem do coeficiente do filtro (TS 38.331 §5.5.3.2, TS 38.133 Tab. 9.2.5.2-1)."
+                ),
+                "unit": "ms",
+            },
         )
         l1_offset: Literal["staggered", "zero"] = Field(
-            "staggered", description="L1 sample phase: UE u at slots ≡ u (mod period), or all at slot ≡ 0."
+            "staggered",
+            description="L1 sample phase: UE u at slots ≡ u (mod period), or all at slot ≡ 0.",
+            json_schema_extra={
+                "description_pt": "Fase das amostras L1: UE u nos slots ≡ u (mod período), ou todos no slot ≡ 0."
+            },
         )
         meas_error_std_db: float = Field(
-            0.0, ge=0, description="i.i.d. Gaussian L1 measurement error.", json_schema_extra={"unit": "dB"}
+            0.0,
+            ge=0,
+            description="i.i.d. Gaussian L1 measurement error.",
+            json_schema_extra={"description_pt": "Erro gaussiano i.i.d. da medição L1.", "unit": "dB"},
         )
-        seed: int = Field(0, ge=0, description="Seed of the measurement-error generator (if no rng is given).")
+        seed: int = Field(
+            0,
+            ge=0,
+            description="Seed of the measurement-error generator (if no rng is given).",
+            json_schema_extra={
+                "description_pt": "Semente do gerador do erro de medição (se nenhum rng for fornecido)."
+            },
+        )
         cio_db: list[float] | None = Field(
-            None, description="cellIndividualOffset per cell [C] (Q-OffsetRange −24..24 dB, TS 38.331); None = 0."
+            None,
+            description="cellIndividualOffset per cell [C] (Q-OffsetRange −24..24 dB, TS 38.331); None = 0.",
+            json_schema_extra={
+                "description_pt": (
+                    "cellIndividualOffset por célula [C] (Q-OffsetRange −24..24 dB, TS 38.331); None = 0."
+                )
+            },
         )
         report_delay_ms: float = Field(
             10.0,
             ge=0,
             le=50,
             description="MeasurementReport delay (TR 36.839 Tab. 5.2.4.1).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={"description_pt": "Atraso do MeasurementReport (TR 36.839 Tab. 5.2.4.1).", "unit": "ms"},
         )
         prep_delay_ms: float = Field(
             40.0,
             ge=0,
             le=200,
             description="Xn HO preparation delay (TR 36.839 V11.1.0 Tab. 5.2.4.1).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "description_pt": "Atraso de preparação do HO via Xn (TR 36.839 V11.1.0 Tab. 5.2.4.1).",
+                "unit": "ms",
+            },
         )
         interruption_ms: float = Field(
             40.0,
             ge=0,
             le=200,
             description="HO interruption (TS 38.133 §6.1.1.2.2; TR 36.839 Tab. 5.2.4.1; 0 = DAPS idealization).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "description_pt": (
+                    "Interrupção do HO (TS 38.133 §6.1.1.2.2; TR 36.839 Tab. 5.2.4.1; 0 = idealização DAPS)."
+                ),
+                "unit": "ms",
+            },
         )
         pingpong_window_ms: float = Field(
-            1000.0, gt=0, description="Ping-pong window t_pp (TR 36.839 §5.2.2).", json_schema_extra={"unit": "ms"}
+            1000.0,
+            gt=0,
+            description="Ping-pong window t_pp (TR 36.839 §5.2.2).",
+            json_schema_extra={"description_pt": "Janela de ping-pong t_pp (TR 36.839 §5.2.2).", "unit": "ms"},
         )
-        rlf_enabled: bool = Field(True, description="Radio link monitoring / RLF / HO failure.")
+        rlf_enabled: bool = Field(
+            True,
+            description="Radio link monitoring / RLF / HO failure.",
+            json_schema_extra={"description_pt": "Monitoramento do enlace de rádio / RLF / falha de HO."},
+        )
         q_out_db: float = Field(
             -8.0,
             description="Qout SINR threshold (~10 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={
+                "description_pt": "Limiar de SINR Qout (~10 % de BLER do PDCCH, TS 38.133 Tab. 8.1.1-1).",
+                "unit": "dB",
+            },
         )
         q_in_db: float = Field(
             -6.0,
             description="Qin SINR threshold (~2 % PDCCH BLER, TS 38.133 Tab. 8.1.1-1).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={
+                "description_pt": "Limiar de SINR Qin (~2 % de BLER do PDCCH, TS 38.133 Tab. 8.1.1-1).",
+                "unit": "dB",
+            },
         )
         rlm_out_window_ms: float = Field(
-            200.0, gt=0, description="Out-of-sync evaluation window.", json_schema_extra={"unit": "ms"}
+            200.0,
+            gt=0,
+            description="Out-of-sync evaluation window.",
+            json_schema_extra={"description_pt": "Janela de avaliação de out-of-sync.", "unit": "ms"},
         )
         rlm_in_window_ms: float = Field(
-            100.0, gt=0, description="In-sync evaluation window.", json_schema_extra={"unit": "ms"}
+            100.0,
+            gt=0,
+            description="In-sync evaluation window.",
+            json_schema_extra={"description_pt": "Janela de avaliação de in-sync.", "unit": "ms"},
         )
         rlm_period_ms: float = Field(
             10.0,
             gt=0,
             description="Indication period to higher layers (CONFERIR, see docs/standards_check.md).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "description_pt": (
+                    "Período de indicação às camadas superiores (CONFERIR, ver docs/standards_check.md)."
+                ),
+                "unit": "ms",
+            },
         )
-        n310: int = Field(1, ge=1, le=20, description="N310 (TS 38.331 §9.2.3 default).")
-        n311: int = Field(1, ge=1, le=10, description="N311 (TS 38.331 §9.2.3 default).")
+        n310: int = Field(
+            1,
+            ge=1,
+            le=20,
+            description="N310 (TS 38.331 §9.2.3 default).",
+            json_schema_extra={"description_pt": "N310 (padrão da TS 38.331 §9.2.3)."},
+        )
+        n311: int = Field(
+            1,
+            ge=1,
+            le=10,
+            description="N311 (TS 38.331 §9.2.3 default).",
+            json_schema_extra={"description_pt": "N311 (padrão da TS 38.331 §9.2.3)."},
+        )
         t310_ms: float = Field(
-            1000.0, ge=0, description="T310 (TS 38.331 §9.2.3 default).", json_schema_extra={"unit": "ms"}
+            1000.0,
+            ge=0,
+            description="T310 (TS 38.331 §9.2.3 default).",
+            json_schema_extra={"description_pt": "T310 (padrão da TS 38.331 §9.2.3).", "unit": "ms"},
         )
         reestablish_ms: float = Field(
-            100.0, ge=0, description="Interruption after an RLF / HO failure.", json_schema_extra={"unit": "ms"}
+            100.0,
+            ge=0,
+            description="Interruption after an RLF / HO failure.",
+            json_schema_extra={"description_pt": "Interrupção após uma RLF / falha de HO.", "unit": "ms"},
         )
         mro_window_ms: float = Field(
             1000.0,
             gt=0,
             description="'Shortly after a HO' window for too-early / wrong cell (CONFERIR, docs/standards_check.md).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "description_pt": (
+                    "Janela de 'logo após um HO' para too-early / wrong cell (CONFERIR, docs/standards_check.md)."
+                ),
+                "unit": "ms",
+            },
         )
 
         @field_validator("a3_offset_db")

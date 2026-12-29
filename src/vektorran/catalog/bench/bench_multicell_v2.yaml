@@ -10,6 +10,7 @@
 extends: bench_fullbuffer_7_v2
 name: bench_multicell_v2
 description: "DRL benchmark v2: bench_fullbuffer_7_v2 with 3 agent cells (PettingZoo, shared policy, mixed reward)."
+description_pt: "Benchmark de DRL v2: bench_fullbuffer_7_v2 com 3 células de agente (PettingZoo, política compartilhada, recompensa mista)."
 rl:
   agent_cells: [0, 1, 2]
   benchmark:

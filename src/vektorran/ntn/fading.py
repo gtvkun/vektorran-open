@@ -70,6 +70,11 @@ def ntn_tdl_profile(name: str, k_desired_db: float | None = None) -> TdlProfile:
     "ntn_tdl",
     summary="NTN-TDL-A/B/C/D (TR 38.811 §6.9.2) with DS scaling and Zheng–Xiao Doppler from the UE speed plus an "
     "optional residual satellite Doppler; per-RB SISO gain, top-k detailed beams.",
+    summary_pt=(
+        "NTN-TDL-A/B/C/D (TR 38.811 §6.9.2) com reescala do DS e Doppler de "
+        "Zheng–Xiao a partir da velocidade do UE, mais Doppler residual do satélite "
+        "opcional; ganho SISO por RB, top-k feixes detalhados."
+    ),
     description=__doc__ or "",
     references=[
         "3GPP TR 38.811 V15.4.0 §6.9.2, Tables 6.9.2-1..4 (NTN-TDL-A..D)",
@@ -93,24 +98,59 @@ class NtnTdlFading(TdlFading):
 
     class Params(TdlFading.Params):
         tdl_profile: Literal["auto", "A", "B", "C", "D", "flat"] = Field(
-            "auto", description="NTN-TDL profile; auto = profile_los for LOS links, profile_nlos otherwise."
+            "auto",
+            description="NTN-TDL profile; auto = profile_los for LOS links, profile_nlos otherwise.",
+            json_schema_extra={
+                "description_pt": "Perfil NTN-TDL; auto = profile_los para enlaces LOS, profile_nlos nos demais."
+            },
         )
-        profile_nlos: Literal["A", "B"] = Field("A", description="NTN profile of NLOS links (auto).")
+        profile_nlos: Literal["A", "B"] = Field(
+            "A",
+            description="NTN profile of NLOS links (auto).",
+            json_schema_extra={"description_pt": "Perfil NTN dos enlaces NLOS (auto)."},
+        )
         profile_los: Literal["C", "D"] = Field(  # type: ignore[assignment]
-            "C", description="NTN profile of LOS links (auto)."
+            "C",
+            description="NTN profile of LOS links (auto).",
+            json_schema_extra={"description_pt": "Perfil NTN dos enlaces LOS (auto)."},
         )
-        ds_source: Literal["fixed"] = Field("fixed", description="DS: ds_desired_ns (NTN delay spreads are fixed).")
+        ds_source: Literal["fixed"] = Field(
+            "fixed",
+            description="DS: ds_desired_ns (NTN delay spreads are fixed).",
+            json_schema_extra={"description_pt": "DS: ds_desired_ns (os espalhamentos de atraso em NTN são fixos)."},
+        )
         ds_desired_ns: float = Field(
-            100.0, gt=0, le=10000, description="Delay spread of the scaled profile.", json_schema_extra={"unit": "ns"}
+            100.0,
+            gt=0,
+            le=10000,
+            description="Delay spread of the scaled profile.",
+            json_schema_extra={"unit": "ns", "description_pt": "Espalhamento de atraso do perfil reescalado."},
         )
-        top_k_cells: int | None = Field(4, ge=1, description="Detailed beams per UE (strongest); None = all.")
+        top_k_cells: int | None = Field(
+            4,
+            ge=1,
+            description="Detailed beams per UE (strongest); None = all.",
+            json_schema_extra={"description_pt": "Feixes detalhados por UE (os mais fortes); None = todos."},
+        )
         sat_doppler_residual: float = Field(
-            0.0, ge=0.0, le=1.0, description="Fraction of the satellite Doppler left after UE pre-compensation."
+            0.0,
+            ge=0.0,
+            le=1.0,
+            description="Fraction of the satellite Doppler left after UE pre-compensation.",
+            json_schema_extra={
+                "description_pt": "Fração do Doppler do satélite que resta após a pré-compensação no UE."
+            },
         )
         heading_deg: float = Field(
-            0.0, description="Direction of the satellite motion in the plane.", json_schema_extra={"unit": "deg"}
+            0.0,
+            description="Direction of the satellite motion in the plane.",
+            json_schema_extra={"unit": "deg", "description_pt": "Direção do movimento do satélite no plano."},
         )
-        geostationary: bool | None = Field(None, description="No satellite motion (None: altitude > 30000 km).")
+        geostationary: bool | None = Field(
+            None,
+            description="No satellite motion (None: altitude > 30000 km).",
+            json_schema_extra={"description_pt": "Sem movimento do satélite (None: altitude > 30000 km)."},
+        )
 
     params: Params
 

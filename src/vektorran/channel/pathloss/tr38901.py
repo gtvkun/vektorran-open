@@ -221,21 +221,50 @@ def optional_nlos_db(d3d: Array, fc_ghz: float, slope: float) -> Array:
 # ----------------------------------------------------------------------------- base class / classe base
 class _PathlossParams(ParamsModel):
     d2d_min_m: float = Field(
-        10.0, ge=0, description="d2D clamped to this minimum (validity range).", json_schema_extra={"unit": "m"}
+        10.0,
+        ge=0,
+        description="d2D clamped to this minimum (validity range).",
+        json_schema_extra={
+            "unit": "m",
+            "description_pt": "d2D limitado inferiormente a este mínimo (faixa de validade).",
+        },
     )
     o2i_model: Literal["38901", "tr36873"] = Field(
-        "38901", description="Building O2I: Tab. 7.4.3-2 low/high loss, or TR 36.873 compatible (Tab. 7.4.3-3)."
+        "38901",
+        description="Building O2I: Tab. 7.4.3-2 low/high loss, or TR 36.873 compatible (Tab. 7.4.3-3).",
+        json_schema_extra={
+            "description_pt": (
+                "O2I de edificação: baixa/alta perda da Tab. 7.4.3-2, ou compatível com o TR 36.873 (Tab. 7.4.3-3)."
+            )
+        },
     )
     car_mu_db: float = Field(
-        9.0, description="Car penetration loss mean (20 dB: metallized windows).", json_schema_extra={"unit": "dB"}
+        9.0,
+        description="Car penetration loss mean (20 dB: metallized windows).",
+        json_schema_extra={
+            "unit": "dB",
+            "description_pt": "Média da perda de penetração em veículo (20 dB: janelas metalizadas).",
+        },
     )
-    car_sigma_db: float = Field(5.0, ge=0, description="Car penetration loss std.", json_schema_extra={"unit": "dB"})
+    car_sigma_db: float = Field(
+        5.0,
+        ge=0,
+        description="Car penetration loss std.",
+        json_schema_extra={"unit": "dB", "description_pt": "Desvio-padrão da perda de penetração em veículo."},
+    )
     o2i_sigma_from_lsp: bool = Field(
         True,
         description=(
             "sigma_sf_db for O2I UEs from Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa), as the shadowing kinds draw it; "
             "False = Tab. 7.4.1-1 by the LOS state of the outdoor part (docs/standards_check.md item 44)."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "sigma_sf_db para UEs O2I a partir da Tab. 7.5-6 (7 dB UMa/UMi, 8 dB RMa), como "
+                "os tipos de sombreamento o sorteiam; False = Tab. 7.4.1-1 pelo estado LOS da "
+                "parte externa (docs/standards_check.md item 44)."
+            )
+        },
     )
 
 
@@ -382,6 +411,9 @@ class _Tr38901Pathloss(Component):
     "pathloss",
     "uma",
     summary="TR 38.901 UMa pathloss (LOS with breakpoint and random h_E, NLOS = max(LOS, NLOS')) + O2I.",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 UMa (LOS com breakpoint e h_E aleatório, NLOS = max(LOS, NLOS')) + O2I."
+    ),
     references=[_REF_PL, _REF_O2I, _REF_SF],
     status="tested",
     author="VektorRAN contributors",
@@ -435,6 +467,9 @@ class PathlossUma(_Tr38901Pathloss):
     "pathloss",
     "uma_optional",
     summary="TR 38.901 UMa pathloss with the optional NLOS formula (32.4 + 20log10 fc + 30log10 d3D, σ 7.8 dB).",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 UMa com a fórmula NLOS opcional (32.4 + 20log10 fc + 30log10 d3D, σ 7.8 dB)."
+    ),
     references=[_REF_PL, _REF_O2I],
     status="tested",
     author="VektorRAN contributors",
@@ -453,6 +488,9 @@ class PathlossUmaOptional(PathlossUma):
     "pathloss",
     "umi",
     summary="TR 38.901 UMi-Street Canyon pathloss (breakpoint with h_E = 1 m, NLOS = max(LOS, NLOS')) + O2I.",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 UMi-Street Canyon (breakpoint com h_E = 1 m, NLOS = max(LOS, NLOS')) + O2I."
+    ),
     references=[_REF_PL, _REF_O2I, _REF_SF],
     status="tested",
     author="VektorRAN contributors",
@@ -488,6 +526,9 @@ class PathlossUmi(_Tr38901Pathloss):
     "pathloss",
     "umi_optional",
     summary="TR 38.901 UMi pathloss with the optional NLOS formula (32.4 + 20log10 fc + 31.9log10 d3D, σ 8.2 dB).",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 UMi com a fórmula NLOS opcional (32.4 + 20log10 fc + 31.9log10 d3D, σ 8.2 dB)."
+    ),
     references=[_REF_PL, _REF_O2I],
     status="tested",
     author="VektorRAN contributors",
@@ -506,6 +547,10 @@ class PathlossUmiOptional(PathlossUmi):
     "pathloss",
     "rma",
     summary="TR 38.901 RMa pathloss (LOS with breakpoint 2π h_BS h_UT fc/c, NLOS = max(LOS, NLOS')) + low-loss O2I.",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 RMa (LOS com breakpoint 2π h_BS h_UT fc/c, NLOS = "
+        "max(LOS, NLOS')) + O2I de baixa perda."
+    ),
     references=[_REF_PL, _REF_O2I, _REF_SF],
     status="tested",
     author="VektorRAN contributors",
@@ -519,10 +564,18 @@ class PathlossRma(_Tr38901Pathloss):
 
     class Params(_PathlossParams):
         h_building_m: float = Field(
-            5.0, ge=5, le=50, description="Average building height h.", json_schema_extra={"unit": "m"}
+            5.0,
+            ge=5,
+            le=50,
+            description="Average building height h.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura média das edificações h."},
         )
         street_width_m: float = Field(
-            20.0, ge=5, le=50, description="Average street width W.", json_schema_extra={"unit": "m"}
+            20.0,
+            ge=5,
+            le=50,
+            description="Average street width W.",
+            json_schema_extra={"unit": "m", "description_pt": "Largura média das ruas W."},
         )
 
     params: Params
@@ -548,15 +601,26 @@ class PathlossRma(_Tr38901Pathloss):
 # ----------------------------------------------------------------------------- InH
 class _InhParams(_PathlossParams):
     d2d_min_m: float = Field(
-        0.0, ge=0, description="d2D clamp (InH uses d3D >= d3d_min_m).", json_schema_extra={"unit": "m"}
+        0.0,
+        ge=0,
+        description="d2D clamp (InH uses d3D >= d3d_min_m).",
+        json_schema_extra={"unit": "m", "description_pt": "Limite de d2D (o InH usa d3D >= d3d_min_m)."},
     )
-    d3d_min_m: float = Field(1.0, gt=0, description="d3D clamped to this minimum.", json_schema_extra={"unit": "m"})
+    d3d_min_m: float = Field(
+        1.0,
+        gt=0,
+        description="d3D clamped to this minimum.",
+        json_schema_extra={"unit": "m", "description_pt": "d3D limitado inferiormente a este mínimo."},
+    )
 
 
 @register(
     "pathloss",
     "inh_office",
     summary="TR 38.901 InH-Office pathloss (LOS 17.3log10 d3D, NLOS = max(LOS, NLOS')), 1 m <= d3D <= 150 m.",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 InH-Office (LOS 17.3log10 d3D, NLOS = max(LOS, NLOS')), 1 m <= d3D <= 150 m."
+    ),
     references=[_REF_PL],
     status="tested",
     author="VektorRAN contributors",
@@ -599,6 +663,7 @@ class PathlossInhOffice(_Tr38901Pathloss):
     "pathloss",
     "inh_office_optional",
     summary="TR 38.901 InH-Office pathloss with the optional NLOS formula (31.9log10 d3D, σ 8.29 dB).",
+    summary_pt=("Perda de percurso do TR 38.901 InH-Office com a fórmula NLOS opcional (31.9log10 d3D, σ 8.29 dB)."),
     references=[_REF_PL],
     status="tested",
     author="VektorRAN contributors",
@@ -625,6 +690,9 @@ _BY_SCENARIO: dict[str, tuple[type[_Tr38901Pathloss], type[_Tr38901Pathloss]]] =
     "pathloss",
     "tr38901",
     summary="TR 38.901 pathloss of the run's scenario (SystemInfo.scenario: uma/umi/rma/inh_office) + O2I.",
+    summary_pt=(
+        "Perda de percurso do TR 38.901 para o cenário da execução (SystemInfo.scenario: uma/umi/rma/inh_office) + O2I."
+    ),
     description=(
         "Dispatches to uma / umi / rma / inh_office (or their *_optional NLOS variants with optional_nlos) "
         "according to SystemInfo.scenario (config channel.scenario, inferred from the deployment); the "
@@ -642,22 +710,56 @@ class PathlossTr38901(Component):
     """
 
     class Params(ParamsModel):
-        scenario: _scn.Scenario | None = Field(None, description="Override SystemInfo.scenario (None = use it).")
-        optional_nlos: bool = Field(False, description="Use the optional NLOS formula (not for RMa).")
+        scenario: _scn.Scenario | None = Field(
+            None,
+            description="Override SystemInfo.scenario (None = use it).",
+            json_schema_extra={"description_pt": "Substitui SystemInfo.scenario (None = usá-lo)."},
+        )
+        optional_nlos: bool = Field(
+            False,
+            description="Use the optional NLOS formula (not for RMa).",
+            json_schema_extra={"description_pt": "Usa a fórmula NLOS opcional (não para RMa)."},
+        )
         d2d_min_m: float | None = Field(
-            None, ge=0, description="d2D clamp (None = model default).", json_schema_extra={"unit": "m"}
+            None,
+            ge=0,
+            description="d2D clamp (None = model default).",
+            json_schema_extra={"unit": "m", "description_pt": "Limite de d2D (None = padrão do modelo)."},
         )
-        o2i_model: Literal["38901", "tr36873"] = Field("38901", description="Building O2I model.")
-        car_mu_db: float = Field(9.0, description="Car penetration loss mean.", json_schema_extra={"unit": "dB"})
+        o2i_model: Literal["38901", "tr36873"] = Field(
+            "38901",
+            description="Building O2I model.",
+            json_schema_extra={"description_pt": "Modelo O2I de edificação."},
+        )
+        car_mu_db: float = Field(
+            9.0,
+            description="Car penetration loss mean.",
+            json_schema_extra={"unit": "dB", "description_pt": "Média da perda de penetração em veículo."},
+        )
         car_sigma_db: float = Field(
-            5.0, ge=0, description="Car penetration loss std.", json_schema_extra={"unit": "dB"}
+            5.0,
+            ge=0,
+            description="Car penetration loss std.",
+            json_schema_extra={"unit": "dB", "description_pt": "Desvio-padrão da perda de penetração em veículo."},
         )
-        o2i_sigma_from_lsp: bool = Field(True, description="O2I σ_SF from Tab. 7.5-6 (False: Tab. 7.4.1-1).")
+        o2i_sigma_from_lsp: bool = Field(
+            True,
+            description="O2I σ_SF from Tab. 7.5-6 (False: Tab. 7.4.1-1).",
+            json_schema_extra={"description_pt": "σ_SF de O2I a partir da Tab. 7.5-6 (False: Tab. 7.4.1-1)."},
+        )
         h_building_m: float = Field(
-            5.0, ge=5, le=50, description="RMa building height.", json_schema_extra={"unit": "m"}
+            5.0,
+            ge=5,
+            le=50,
+            description="RMa building height.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura das edificações no RMa."},
         )
         street_width_m: float = Field(
-            20.0, ge=5, le=50, description="RMa street width.", json_schema_extra={"unit": "m"}
+            20.0,
+            ge=5,
+            le=50,
+            description="RMa street width.",
+            json_schema_extra={"unit": "m", "description_pt": "Largura das ruas no RMa."},
         )
 
     params: Params

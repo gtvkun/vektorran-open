@@ -178,26 +178,46 @@ def steering_lcs(theta_lcs_deg: Array, phi_lcs_deg: Array, pos_lambda: Array) ->
 # ----------------------------------------------------------------------------- components / componentes
 class _ElementParams(ParamsModel):
     theta_3db_deg: float = Field(
-        65.0, ge=10, le=180, description="Vertical HPBW θ_3dB (Tab. 7.3-1).", json_schema_extra={"unit": "deg"}
+        65.0,
+        ge=10,
+        le=180,
+        description="Vertical HPBW θ_3dB (Tab. 7.3-1).",
+        json_schema_extra={"unit": "deg", "description_pt": "HPBW vertical θ_3dB (Tab. 7.3-1)."},
     )
     phi_3db_deg: float = Field(
-        65.0, ge=10, le=360, description="Horizontal HPBW φ_3dB (Tab. 7.3-1).", json_schema_extra={"unit": "deg"}
+        65.0,
+        ge=10,
+        le=360,
+        description="Horizontal HPBW φ_3dB (Tab. 7.3-1).",
+        json_schema_extra={"unit": "deg", "description_pt": "HPBW horizontal φ_3dB (Tab. 7.3-1)."},
     )
     sla_v_db: float = Field(
-        30.0, ge=0, le=100, description="Side-lobe level limit SLA_V (Tab. 7.3-1).", json_schema_extra={"unit": "dB"}
+        30.0,
+        ge=0,
+        le=100,
+        description="Side-lobe level limit SLA_V (Tab. 7.3-1).",
+        json_schema_extra={"unit": "dB", "description_pt": "Limite do nível de lóbulo lateral SLA_V (Tab. 7.3-1)."},
     )
     a_max_db: float = Field(
-        30.0, ge=0, le=100, description="Front-back ratio A_max (Tab. 7.3-1).", json_schema_extra={"unit": "dB"}
+        30.0,
+        ge=0,
+        le=100,
+        description="Front-back ratio A_max (Tab. 7.3-1).",
+        json_schema_extra={"unit": "dB", "description_pt": "Razão frente-costas A_max (Tab. 7.3-1)."},
     )
     g_max_dbi: float = Field(
-        8.0, ge=-10, le=30, description="Max element gain G_E,max (Tab. 7.3-1).", json_schema_extra={"unit": "dBi"}
+        8.0,
+        ge=-10,
+        le=30,
+        description="Max element gain G_E,max (Tab. 7.3-1).",
+        json_schema_extra={"unit": "dBi", "description_pt": "Ganho máximo do elemento G_E,max (Tab. 7.3-1)."},
     )
     extra_downtilt_deg: float = Field(
         0.0,
         ge=-90,
         le=90,
         description="Mechanical downtilt added to the layout's β.",
-        json_schema_extra={"unit": "deg"},
+        json_schema_extra={"unit": "deg", "description_pt": "Downtilt mecânico somado ao β do layout."},
     )
 
 
@@ -229,6 +249,10 @@ class _ElementBase(Component):
     "antenna",
     "tr38901_element",
     summary="TR 38.901 3D element pattern (Tab. 7.3-1, 8 dBi, 65° HPBW) with bearing/mechanical downtilt/slant.",
+    summary_pt=(
+        "Padrão 3D de elemento do TR 38.901 (Tab. 7.3-1, 8 dBi, HPBW de 65°) com "
+        "orientação/downtilt mecânico/inclinação de polarização."
+    ),
     description=(
         "Single BS element. The GCS direction is converted to the LCS of the cell orientation (α, β, γ) "
         "(β = layout downtilt + extra_downtilt_deg) and A'_dB(θ', φ') of Tab. 7.3-1 is returned in dBi."
@@ -258,6 +282,10 @@ class Tr38901Element(_ElementBase):
     "antenna",
     "tr38901_panel",
     summary="TR 38.901 uniform planar panel (Mg x Ng panels of M x N x P elements) with column tilt or fixed beam.",
+    summary_pt=(
+        "Painel planar uniforme do TR 38.901 (Mg x Ng painéis de M x N x P elementos) com "
+        "tilt por coluna ou feixe fixo."
+    ),
     description=(
         "Element pattern of Tab. 7.3-1 (or isotropic, e.g. UE panels) plus array factor. weighting='column_tilt': "
         "large-scale gain of one port = one vertical column of M elements with the electrical-tilt weights of "
@@ -281,49 +309,111 @@ class Tr38901Panel(_ElementBase):
     """
 
     class Params(_ElementParams):
-        element: Literal["tr38901", "isotropic"] = Field("tr38901", description="Element pattern (isotropic: UE).")
-        m_g: int = Field(1, ge=1, le=16, description="Panel rows Mg.")
-        n_g: int = Field(1, ge=1, le=16, description="Panel columns Ng.")
-        m: int = Field(4, ge=1, le=64, description="Element rows M (vertical) per panel.")
-        n: int = Field(8, ge=1, le=64, description="Element columns N (horizontal) per panel.")
-        p: Literal[1, 2] = Field(2, description="Polarizations P.")
+        element: Literal["tr38901", "isotropic"] = Field(
+            "tr38901",
+            description="Element pattern (isotropic: UE).",
+            json_schema_extra={"description_pt": "Padrão do elemento (isotrópico: UE)."},
+        )
+        m_g: int = Field(
+            1, ge=1, le=16, description="Panel rows Mg.", json_schema_extra={"description_pt": "Linhas de painéis Mg."}
+        )
+        n_g: int = Field(
+            1,
+            ge=1,
+            le=16,
+            description="Panel columns Ng.",
+            json_schema_extra={"description_pt": "Colunas de painéis Ng."},
+        )
+        m: int = Field(
+            4,
+            ge=1,
+            le=64,
+            description="Element rows M (vertical) per panel.",
+            json_schema_extra={"description_pt": "Linhas de elementos M (vertical) por painel."},
+        )
+        n: int = Field(
+            8,
+            ge=1,
+            le=64,
+            description="Element columns N (horizontal) per panel.",
+            json_schema_extra={"description_pt": "Colunas de elementos N (horizontal) por painel."},
+        )
+        p: Literal[1, 2] = Field(
+            2, description="Polarizations P.", json_schema_extra={"description_pt": "Polarizações P."}
+        )
         d_h: float = Field(
-            0.5, gt=0, le=10, description="Horizontal element spacing.", json_schema_extra={"unit": "lambda"}
+            0.5,
+            gt=0,
+            le=10,
+            description="Horizontal element spacing.",
+            json_schema_extra={"unit": "lambda", "description_pt": "Espaçamento horizontal entre elementos."},
         )
         d_v: float = Field(
-            0.5, gt=0, le=10, description="Vertical element spacing.", json_schema_extra={"unit": "lambda"}
+            0.5,
+            gt=0,
+            le=10,
+            description="Vertical element spacing.",
+            json_schema_extra={"unit": "lambda", "description_pt": "Espaçamento vertical entre elementos."},
         )
         d_gh: float | None = Field(
-            None, gt=0, description="Horizontal panel spacing (default N·d_h).", json_schema_extra={"unit": "lambda"}
+            None,
+            gt=0,
+            description="Horizontal panel spacing (default N·d_h).",
+            json_schema_extra={
+                "unit": "lambda",
+                "description_pt": "Espaçamento horizontal entre painéis (padrão N·d_h).",
+            },
         )
         d_gv: float | None = Field(
-            None, gt=0, description="Vertical panel spacing (default M·d_v).", json_schema_extra={"unit": "lambda"}
+            None,
+            gt=0,
+            description="Vertical panel spacing (default M·d_v).",
+            json_schema_extra={
+                "unit": "lambda",
+                "description_pt": "Espaçamento vertical entre painéis (padrão M·d_v).",
+            },
         )
         pol_slants_deg: list[float] | None = Field(
             None,
             description="Slant ζ per polarization (default P=1: [0], P=2: [+45, -45]).",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={
+                "unit": "deg",
+                "description_pt": "Inclinação ζ por polarização (padrão P=1: [0], P=2: [+45, -45]).",
+            },
         )
-        pol_model: Literal[1, 2] = Field(2, description="Polarization model of §7.3.2.")
+        pol_model: Literal[1, 2] = Field(
+            2,
+            description="Polarization model of §7.3.2.",
+            json_schema_extra={"description_pt": "Modelo de polarização do §7.3.2."},
+        )
         weighting: Literal["column_tilt", "fixed_beam", "element"] = Field(
-            "column_tilt", description="Weights used for the large-scale gain."
+            "column_tilt",
+            description="Weights used for the large-scale gain.",
+            json_schema_extra={"description_pt": "Pesos usados para o ganho de larga escala."},
         )
         elec_tilt_deg: float = Field(
             102.0,
             ge=0,
             le=180,
             description="Electrical tilt θ_etilt (Tab. 7.8-1: 102° UMa/UMi, 110° InH).",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={
+                "unit": "deg",
+                "description_pt": "Tilt elétrico θ_etilt (Tab. 7.8-1: 102° UMa/UMi, 110° InH).",
+            },
         )
         beam_theta_deg: float | None = Field(
             None,
             ge=0,
             le=180,
             description="LCS zenith of the fixed beam (default elec_tilt_deg).",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={"unit": "deg", "description_pt": "Zênite no LCS do feixe fixo (padrão elec_tilt_deg)."},
         )
         beam_phi_deg: float = Field(
-            0.0, ge=-180, le=180, description="LCS azimuth of the fixed beam.", json_schema_extra={"unit": "deg"}
+            0.0,
+            ge=-180,
+            le=180,
+            description="LCS azimuth of the fixed beam.",
+            json_schema_extra={"unit": "deg", "description_pt": "Azimute no LCS do feixe fixo."},
         )
 
         @model_validator(mode="after")

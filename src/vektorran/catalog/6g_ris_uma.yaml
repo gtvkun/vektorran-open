@@ -10,6 +10,7 @@
 extends: 3gpp_uma
 name: 6g_ris_uma
 description: RIS-assisted UMa, 21 cells, 210 UEs, 3.5 GHz / 20 MHz, one 32x32 RIS per sector, aligned phases, PF.
+description_pt: "UMa assistido por RIS, 21 células, 210 UEs, 3.5 GHz / 20 MHz, uma RIS 32x32 por setor, fases alinhadas, PF."
 simulation:
   n_slots: 1000
 deployment:

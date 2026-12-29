@@ -68,6 +68,10 @@ def _interp_steps(preds: list[np.ndarray], hs: np.ndarray) -> np.ndarray:
     "csi_predictor",
     "none",
     summary="No prediction: the aged report is used as is (default; bypassed by csi/predictive, bit-exact).",
+    summary_pt=(
+        "Sem predição: o relatório envelhecido é usado como está (padrão; "
+        "contornado por csi/predictive, bit a bit idêntico)."
+    ),
     references=["3GPP TS 38.214 V17 §5.2.2.5 (CSI reference resource timing)"],
     status="tested",
     author="VektorRAN contributors",
@@ -83,6 +87,7 @@ class NoPredictor(CsiPredictorBase):
     "csi_predictor",
     "last_value",
     summary="Last delivered report (zero-order hold) computed through the prediction pipeline (baseline).",
+    summary_pt="Último relatório entregue (retenção de ordem zero) calculado pelo pipeline de predição (referência).",
     references=["3GPP TR 38.843 V18 §6.2.2 (CSI prediction: 'sample-and-hold' baseline)"],
     status="tested",
     author="VektorRAN contributors",
@@ -98,6 +103,7 @@ class LastValuePredictor(NoPredictor):
     "csi_predictor",
     "linear",
     summary="Linear extrapolation from the last two reports (optionally damped / clamped).",
+    summary_pt="Extrapolação linear a partir dos dois últimos relatórios (opcionalmente amortecida / limitada).",
     references=["A. Duel-Hallen, Proc. IEEE 95(12), 2007 (extrapolation baselines)"],
     status="tested",
     author="VektorRAN contributors",
@@ -110,8 +116,20 @@ class LinearPredictor(CsiPredictorBase):
     """
 
     class Params(CsiPredictorBase.Params):
-        damping: float = Field(1.0, ge=0.0, le=1.0, description="Slope factor d.")
-        max_steps: float = Field(2.0, ge=0.0, le=16.0, description="Horizon clamp (report steps).")
+        damping: float = Field(
+            1.0,
+            ge=0.0,
+            le=1.0,
+            description="Slope factor d.",
+            json_schema_extra={"description_pt": "Fator de inclinação d."},
+        )
+        max_steps: float = Field(
+            2.0,
+            ge=0.0,
+            le=16.0,
+            description="Horizon clamp (report steps).",
+            json_schema_extra={"description_pt": "Limite do horizonte (em passos de relatório)."},
+        )
 
     params: Params
 
@@ -130,14 +148,44 @@ class _YwBase(CsiPredictorBase):
     """
 
     class Params(CsiPredictorBase.Params):
-        order: int = Field(4, ge=1, le=32, description="Model order p (reports).")
-        pooling: Literal["ue", "all"] = Field(
-            "ue", description="Autocovariance per UE ('ue', pooled fallback while short) or pooled over UEs."
+        order: int = Field(
+            4,
+            ge=1,
+            le=32,
+            description="Model order p (reports).",
+            json_schema_extra={"description_pt": "Ordem p do modelo (em relatórios)."},
         )
-        min_fit: int | None = Field(None, ge=2, le=1024, description="Reports before a per-UE fit (None: 2p+4).")
-        ridge: float = Field(1e-3, ge=0.0, le=1.0, description="Diagonal loading (fraction of r(0)).")
+        pooling: Literal["ue", "all"] = Field(
+            "ue",
+            description="Autocovariance per UE ('ue', pooled fallback while short) or pooled over UEs.",
+            json_schema_extra={
+                "description_pt": (
+                    "Autocovariância por UE ('ue', agregada enquanto o histórico é curto) ou agregada entre UEs."
+                )
+            },
+        )
+        min_fit: int | None = Field(
+            None,
+            ge=2,
+            le=1024,
+            description="Reports before a per-UE fit (None: 2p+4).",
+            json_schema_extra={"description_pt": "Relatórios antes de um ajuste por UE (None: 2p+4)."},
+        )
+        ridge: float = Field(
+            1e-3,
+            ge=0.0,
+            le=1.0,
+            description="Diagonal loading (fraction of r(0)).",
+            json_schema_extra={"description_pt": "Carregamento diagonal (fração de r(0))."},
+        )
         demean: Literal["auto", "window", "none"] = Field(
-            "auto", description="Remove the history mean ('auto': for real features, not for complex coefficients)."
+            "auto",
+            description="Remove the history mean ('auto': for real features, not for complex coefficients).",
+            json_schema_extra={
+                "description_pt": (
+                    "Remove a média do histórico ('auto': para atributos reais, não para coeficientes complexos)."
+                )
+            },
         )
 
     params: Params
@@ -176,6 +224,10 @@ class _YwBase(CsiPredictorBase):
     "csi_predictor",
     "ar",
     summary="AR(p) predictor: least-squares / Yule-Walker fit on the report history (per UE / pooled), iterated.",
+    summary_pt=(
+        "Preditor AR(p): ajuste por mínimos quadrados / Yule-Walker sobre o "
+        "histórico de relatórios (por UE / agregado), iterado."
+    ),
     description=(
         "z = x − window mean (real features); 'ls': a = (Σφᴴφ + λI)⁻¹ Σφᴴz(n+1) over the history window "
         "(covariance method), 'yw': a = R⁻¹ r with R[i,j] = r(i−j) (biased estimates, diagonal loading); "
@@ -195,9 +247,17 @@ class ArPredictor(_YwBase):
 
     class Params(_YwBase.Params):
         method: Literal["ls", "yw"] = Field(
-            "ls", description="Fit: least squares / covariance method ('ls') or Yule-Walker ('yw')."
+            "ls",
+            description="Fit: least squares / covariance method ('ls') or Yule-Walker ('yw').",
+            json_schema_extra={
+                "description_pt": "Ajuste: mínimos quadrados / método da covariância ('ls') ou Yule-Walker ('yw')."
+            },
         )
-        coeffs: list[float] | None = Field(None, description="Fixed AR coefficients a_1..a_p (None: fit online).")
+        coeffs: list[float] | None = Field(
+            None,
+            description="Fixed AR coefficients a_1..a_p (None: fit online).",
+            json_schema_extra={"description_pt": "Coeficientes AR fixos a_1..a_p (None: ajuste online)."},
+        )
 
     params: Params
 
@@ -247,6 +307,9 @@ class ArPredictor(_YwBase):
     "csi_predictor",
     "wiener",
     summary="Direct h-step Wiener (linear MMSE) predictor from the online autocovariances of the reports.",
+    summary_pt=(
+        "Preditor de Wiener (MMSE linear) direto de h passos a partir das autocovariâncias online dos relatórios."
+    ),
     description=(
         "For each integer horizon h: a_h = R⁻¹ [r(h) … r(h+p−1)]ᵀ, x̂(n+h) = mean + Σ a_h,k z(n−k); "
         "fractional horizons interpolate; h = 0 returns the last report."
@@ -284,6 +347,7 @@ class WienerPredictor(_YwBase):
     "csi_predictor",
     "kalman",
     summary="Kalman filter on a local-level + AR(1) model (time step = slot): x = m + z + v.",
+    summary_pt="Filtro de Kalman sobre um modelo de nível local + AR(1) (passo de tempo = slot): x = m + z + v.",
     description=(
         "State [m, z]: m(t+Δ) = m(t) + w_m (var q_level·Δ), z(t+Δ) = ρ^Δ z(t) + w_z (var σ_z²(1−ρ^2Δ)), "
         "report x = m + z + v (var r_meas). ρ (per slot) and σ_z² are estimated online from the lag-1 "
@@ -306,13 +370,42 @@ class KalmanPredictor(CsiPredictorBase):
 
     class Params(CsiPredictorBase.Params):
         rho: float | None = Field(
-            None, ge=0.0, lt=1.0, description="AR(1) coefficient per slot of z (None: estimate online)."
+            None,
+            ge=0.0,
+            lt=1.0,
+            description="AR(1) coefficient per slot of z (None: estimate online).",
+            json_schema_extra={"description_pt": "Coeficiente AR(1) de z por slot (None: estimado online)."},
         )
-        var_fast: float | None = Field(None, gt=0.0, description="Stationary variance σ_z² (None: estimate online).")
-        q_level: float = Field(1e-3, ge=0.0, description="Level random-walk variance per slot.")
-        r_meas: float = Field(0.1, ge=0.0, description="Report (measurement / quantization) noise variance.")
-        pooling: Literal["ue", "all"] = Field("ue", description="Online estimates per UE or pooled over UEs.")
-        min_fit: int = Field(12, ge=3, le=1024, description="Reports before a per-UE estimate.")
+        var_fast: float | None = Field(
+            None,
+            gt=0.0,
+            description="Stationary variance σ_z² (None: estimate online).",
+            json_schema_extra={"description_pt": "Variância estacionária σ_z² (None: estimada online)."},
+        )
+        q_level: float = Field(
+            1e-3,
+            ge=0.0,
+            description="Level random-walk variance per slot.",
+            json_schema_extra={"description_pt": "Variância do passeio aleatório do nível por slot."},
+        )
+        r_meas: float = Field(
+            0.1,
+            ge=0.0,
+            description="Report (measurement / quantization) noise variance.",
+            json_schema_extra={"description_pt": "Variância do ruído do relatório (medição / quantização)."},
+        )
+        pooling: Literal["ue", "all"] = Field(
+            "ue",
+            description="Online estimates per UE or pooled over UEs.",
+            json_schema_extra={"description_pt": "Estimativas online por UE ou agregadas entre UEs."},
+        )
+        min_fit: int = Field(
+            12,
+            ge=3,
+            le=1024,
+            description="Reports before a per-UE estimate.",
+            json_schema_extra={"description_pt": "Relatórios antes de uma estimativa por UE."},
+        )
 
     params: Params
 

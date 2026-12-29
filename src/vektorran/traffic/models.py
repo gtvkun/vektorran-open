@@ -61,22 +61,52 @@ _COMMON_REFS = [
 
 class _QueueParams(ParamsModel):
     cn_delay_ms: float = Field(
-        0.0, ge=0, description="Core-network share of the PDB (RAN PDB = PDB − this).", json_schema_extra={"unit": "ms"}
+        0.0,
+        ge=0,
+        description="Core-network share of the PDB (RAN PDB = PDB − this).",
+        json_schema_extra={
+            "unit": "ms",
+            "description_pt": "Parcela do PDB atribuída ao núcleo da rede (PDB da RAN = PDB − este valor).",
+        },
     )
     discard: Literal["auto", "on", "off"] = Field(
-        "auto", description="Deadline discard: auto = only GBR/delay-critical GBR 5QIs."
+        "auto",
+        description="Deadline discard: auto = only GBR/delay-critical GBR 5QIs.",
+        json_schema_extra={"description_pt": "Descarte por prazo: auto = apenas 5QIs GBR/GBR críticos em atraso."},
     )
-    discard_factor: float = Field(1.0, gt=0, description="Discard timer = factor × RAN PDB.")
+    discard_factor: float = Field(
+        1.0,
+        gt=0,
+        description="Discard timer = factor × RAN PDB.",
+        json_schema_extra={"description_pt": "Temporizador de descarte = fator × PDB da RAN."},
+    )
     max_queue_bytes: float | None = Field(
-        None, gt=0, description="Per-UE queue limit (tail drop); None = unlimited.", json_schema_extra={"unit": "B"}
+        None,
+        gt=0,
+        description="Per-UE queue limit (tail drop); None = unlimited.",
+        json_schema_extra={
+            "unit": "B",
+            "description_pt": "Limite da fila por UE (descarte de cauda); None = ilimitado.",
+        },
     )
     rt_pdb_threshold_ms: float = Field(
-        100.0, gt=0, description="is_rt = GBR or PDB ≤ this.", json_schema_extra={"unit": "ms"}
+        100.0,
+        gt=0,
+        description="is_rt = GBR or PDB ≤ this.",
+        json_schema_extra={"unit": "ms", "description_pt": "is_rt = GBR ou PDB ≤ este valor."},
     )
     lookahead_ms: float = Field(
-        100.0, gt=0, description="Arrival generation block (fixed time grid).", json_schema_extra={"unit": "ms"}
+        100.0,
+        gt=0,
+        description="Arrival generation block (fixed time grid).",
+        json_schema_extra={"unit": "ms", "description_pt": "Bloco de geração de chegadas (grade de tempo fixa)."},
     )
-    queue_capacity: int = Field(64, ge=4, description="Initial ring size per UE (grows ×2).")
+    queue_capacity: int = Field(
+        64,
+        ge=4,
+        description="Initial ring size per UE (grows ×2).",
+        json_schema_extra={"description_pt": "Tamanho inicial do buffer circular por UE (cresce ×2)."},
+    )
 
 
 class _GroupSpec:
@@ -374,6 +404,7 @@ _EX_DISCARD = {"discard": "on", "max_queue_bytes": 20000}
     "traffic",
     "cbr",
     summary="Constant bit rate: size_bytes every period_ms (+uniform jitter), random phase per UE.",
+    summary_pt=("Taxa de bits constante: size_bytes a cada period_ms (+jitter uniforme), fase aleatória por UE."),
     description=__doc__ or "",
     references=_COMMON_REFS,
     status="tested",
@@ -390,14 +421,46 @@ class CbrTraffic(PacketTraffic):
     MODEL = "cbr"
 
     class Params(_QueueParams):
-        size_bytes: float = Field(1500, ge=1, le=1e6, description="Packet size.", json_schema_extra={"unit": "B"})
-        period_ms: float = Field(10.0, gt=0, description="Inter-packet period.", json_schema_extra={"unit": "ms"})
-        jitter_ms: float = Field(0.0, ge=0, description="Uniform jitter ±j.", json_schema_extra={"unit": "ms"})
-        phase: Literal["random", "zero"] = Field("random", description="Per-UE phase of the first packet.")
-        five_qi: int = Field(9, description="5QI (TS 23.501 Table 5.7.4-1).")
-        gbr_bps: float | None = Field(None, ge=0, description="GBR (default: mean source rate).")
+        size_bytes: float = Field(
+            1500,
+            ge=1,
+            le=1e6,
+            description="Packet size.",
+            json_schema_extra={"unit": "B", "description_pt": "Tamanho do pacote."},
+        )
+        period_ms: float = Field(
+            10.0,
+            gt=0,
+            description="Inter-packet period.",
+            json_schema_extra={"unit": "ms", "description_pt": "Período entre pacotes."},
+        )
+        jitter_ms: float = Field(
+            0.0,
+            ge=0,
+            description="Uniform jitter ±j.",
+            json_schema_extra={"unit": "ms", "description_pt": "Jitter uniforme ±j."},
+        )
+        phase: Literal["random", "zero"] = Field(
+            "random",
+            description="Per-UE phase of the first packet.",
+            json_schema_extra={"description_pt": "Fase do primeiro pacote por UE."},
+        )
+        five_qi: int = Field(
+            9,
+            description="5QI (TS 23.501 Table 5.7.4-1).",
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+        )
+        gbr_bps: float | None = Field(
+            None,
+            ge=0,
+            description="GBR (default: mean source rate).",
+            json_schema_extra={"description_pt": "GBR (padrão: taxa média da fonte)."},
+        )
         pdb_ms: float | None = Field(
-            None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
+            None,
+            gt=0,
+            description="Override of the 5QI PDB.",
+            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
         )
 
     params: Params
@@ -407,6 +470,7 @@ class CbrTraffic(PacketTraffic):
     "traffic",
     "ftp3",
     summary="3GPP FTP model 3: fixed-size files with Poisson arrivals per UE.",
+    summary_pt="Modelo FTP 3 do 3GPP: arquivos de tamanho fixo com chegadas de Poisson por UE.",
     description=__doc__ or "",
     references=[
         "3GPP TR 36.872 V12.1.0 Annex A.2.1.3; 3GPP TR 36.889 V13.0.0 Annex A (FTP traffic model 3)",
@@ -427,18 +491,39 @@ class Ftp3Traffic(PacketTraffic):
 
     class Params(_QueueParams):
         file_size_bytes: float = Field(
-            500_000, gt=0, description="File size (0.5 MB = 5e5 B).", json_schema_extra={"unit": "B"}
+            500_000,
+            gt=0,
+            description="File size (0.5 MB = 5e5 B).",
+            json_schema_extra={"unit": "B", "description_pt": "Tamanho do arquivo (0.5 MB = 5e5 B)."},
         )
         lambda_per_s: float = Field(
-            1.0, gt=0, description="File arrival rate per UE.", json_schema_extra={"unit": "1/s"}
+            1.0,
+            gt=0,
+            description="File arrival rate per UE.",
+            json_schema_extra={"unit": "1/s", "description_pt": "Taxa de chegada de arquivos por UE."},
         )
         offered_load_bps: float | None = Field(
-            None, gt=0, description="Alternative to lambda: λ = load/(8·size).", json_schema_extra={"unit": "bit/s"}
+            None,
+            gt=0,
+            description="Alternative to lambda: λ = load/(8·size).",
+            json_schema_extra={"unit": "bit/s", "description_pt": "Alternativa a lambda: λ = load/(8·size)."},
         )
-        five_qi: int = Field(9, description="5QI (TS 23.501 Table 5.7.4-1).")
-        gbr_bps: float | None = Field(None, ge=0, description="GBR (default: mean source rate).")
+        five_qi: int = Field(
+            9,
+            description="5QI (TS 23.501 Table 5.7.4-1).",
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+        )
+        gbr_bps: float | None = Field(
+            None,
+            ge=0,
+            description="GBR (default: mean source rate).",
+            json_schema_extra={"description_pt": "GBR (padrão: taxa média da fonte)."},
+        )
         pdb_ms: float | None = Field(
-            None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
+            None,
+            gt=0,
+            description="Override of the 5QI PDB.",
+            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
         )
 
     params: Params
@@ -448,6 +533,10 @@ class Ftp3Traffic(PacketTraffic):
     "traffic",
     "voip",
     summary="VoIP on-off (talk/silence Markov per 20 ms frame): 40 B every 20 ms on, 15 B SID every 160 ms off.",
+    summary_pt=(
+        "VoIP on-off (Markov fala/silêncio por quadro de 20 ms): 40 B a cada 20 ms em "
+        "fala, SID de 15 B a cada 160 ms em silêncio."
+    ),
     description=__doc__ or "",
     references=[
         "ITU-R M.2135-1 (2009), VoIP traffic model",
@@ -468,20 +557,56 @@ class VoipTraffic(PacketTraffic):
     MODEL = "voip"
 
     class Params(_QueueParams):
-        frame_ms: float = Field(20.0, gt=0, description="Voice frame period.", json_schema_extra={"unit": "ms"})
-        p_switch: float = Field(0.01, gt=0, lt=1, description="State-change probability per frame.")
+        frame_ms: float = Field(
+            20.0,
+            gt=0,
+            description="Voice frame period.",
+            json_schema_extra={"unit": "ms", "description_pt": "Período do quadro de voz."},
+        )
+        p_switch: float = Field(
+            0.01,
+            gt=0,
+            lt=1,
+            description="State-change probability per frame.",
+            json_schema_extra={"description_pt": "Probabilidade de mudança de estado por quadro."},
+        )
         payload_on_bytes: float = Field(
-            40, gt=0, description="Talk-spurt packet size.", json_schema_extra={"unit": "B"}
+            40,
+            gt=0,
+            description="Talk-spurt packet size.",
+            json_schema_extra={"unit": "B", "description_pt": "Tamanho do pacote em surto de fala."},
         )
         sid_period_ms: float = Field(
-            160.0, gt=0, description="SID period while silent.", json_schema_extra={"unit": "ms"}
+            160.0,
+            gt=0,
+            description="SID period while silent.",
+            json_schema_extra={"unit": "ms", "description_pt": "Período de SID durante o silêncio."},
         )
-        payload_sid_bytes: float = Field(15, gt=0, description="SID packet size.", json_schema_extra={"unit": "B"})
-        phase: Literal["random", "zero"] = Field("random", description="Per-UE frame phase.")
-        five_qi: int = Field(1, description="5QI (TS 23.501 Table 5.7.4-1).")
-        gbr_bps: float | None = Field(None, ge=0, description="GBR (default: mean source rate).")
+        payload_sid_bytes: float = Field(
+            15,
+            gt=0,
+            description="SID packet size.",
+            json_schema_extra={"unit": "B", "description_pt": "Tamanho do pacote SID."},
+        )
+        phase: Literal["random", "zero"] = Field(
+            "random", description="Per-UE frame phase.", json_schema_extra={"description_pt": "Fase de quadro por UE."}
+        )
+        five_qi: int = Field(
+            1,
+            description="5QI (TS 23.501 Table 5.7.4-1).",
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+        )
+        gbr_bps: float | None = Field(
+            None,
+            ge=0,
+            description="GBR (default: mean source rate).",
+            json_schema_extra={"description_pt": "GBR (padrão: taxa média da fonte)."},
+        )
         pdb_ms: float | None = Field(
-            None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
+            None,
+            gt=0,
+            description="Override of the 5QI PDB.",
+            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
         )
 
     params: Params
@@ -491,6 +616,7 @@ class VoipTraffic(PacketTraffic):
     "traffic",
     "video_ngmn",
     summary="NGMN video streaming: 8 truncated-Pareto slices per 100 ms frame (~64 kbit/s).",
+    summary_pt=("Streaming de vídeo NGMN: 8 fatias Pareto truncadas por quadro de 100 ms (~64 kbit/s)."),
     description=__doc__ or "",
     references=["NGMN Alliance, 'NGMN Radio Access Performance Evaluation Methodology', v1.0, 2008", *_COMMON_REFS],
     status="tested",
@@ -507,23 +633,70 @@ class NgmnVideoTraffic(PacketTraffic):
     MODEL = "video_ngmn"
 
     class Params(_QueueParams):
-        frame_ms: float = Field(100.0, gt=0, description="Frame period.", json_schema_extra={"unit": "ms"})
-        slices_per_frame: int = Field(8, ge=1, description="Packets per frame.")
+        frame_ms: float = Field(
+            100.0,
+            gt=0,
+            description="Frame period.",
+            json_schema_extra={"unit": "ms", "description_pt": "Período de quadro."},
+        )
+        slices_per_frame: int = Field(
+            8, ge=1, description="Packets per frame.", json_schema_extra={"description_pt": "Pacotes por quadro."}
+        )
         size_k_bytes: float = Field(
-            40.0, gt=0, description="Pareto scale of slice size.", json_schema_extra={"unit": "B"}
+            40.0,
+            gt=0,
+            description="Pareto scale of slice size.",
+            json_schema_extra={"unit": "B", "description_pt": "Escala de Pareto do tamanho da fatia."},
         )
-        size_alpha: float = Field(1.2, gt=1, description="Pareto shape of slice size.")
-        size_max_bytes: float = Field(250.0, gt=0, description="Slice size cap.", json_schema_extra={"unit": "B"})
+        size_alpha: float = Field(
+            1.2,
+            gt=1,
+            description="Pareto shape of slice size.",
+            json_schema_extra={"description_pt": "Forma de Pareto do tamanho da fatia."},
+        )
+        size_max_bytes: float = Field(
+            250.0,
+            gt=0,
+            description="Slice size cap.",
+            json_schema_extra={"unit": "B", "description_pt": "Teto do tamanho da fatia."},
+        )
         gap_k_ms: float = Field(
-            2.5, gt=0, description="Pareto scale of inter-slice gap.", json_schema_extra={"unit": "ms"}
+            2.5,
+            gt=0,
+            description="Pareto scale of inter-slice gap.",
+            json_schema_extra={"unit": "ms", "description_pt": "Escala de Pareto do intervalo entre fatias."},
         )
-        gap_alpha: float = Field(1.2, gt=1, description="Pareto shape of inter-slice gap.")
-        gap_max_ms: float = Field(12.5, gt=0, description="Inter-slice gap cap.", json_schema_extra={"unit": "ms"})
-        phase: Literal["random", "zero"] = Field("random", description="Per-UE frame phase.")
-        five_qi: int = Field(6, description="5QI (TS 23.501 Table 5.7.4-1; 6 = buffered streaming).")
-        gbr_bps: float | None = Field(None, ge=0, description="GBR (default: mean source rate).")
+        gap_alpha: float = Field(
+            1.2,
+            gt=1,
+            description="Pareto shape of inter-slice gap.",
+            json_schema_extra={"description_pt": "Forma de Pareto do intervalo entre fatias."},
+        )
+        gap_max_ms: float = Field(
+            12.5,
+            gt=0,
+            description="Inter-slice gap cap.",
+            json_schema_extra={"unit": "ms", "description_pt": "Teto do intervalo entre fatias."},
+        )
+        phase: Literal["random", "zero"] = Field(
+            "random", description="Per-UE frame phase.", json_schema_extra={"description_pt": "Fase de quadro por UE."}
+        )
+        five_qi: int = Field(
+            6,
+            description="5QI (TS 23.501 Table 5.7.4-1; 6 = buffered streaming).",
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1; 6 = streaming com buffer)."},
+        )
+        gbr_bps: float | None = Field(
+            None,
+            ge=0,
+            description="GBR (default: mean source rate).",
+            json_schema_extra={"description_pt": "GBR (padrão: taxa média da fonte)."},
+        )
         pdb_ms: float | None = Field(
-            None, gt=0, description="Override of the 5QI PDB.", json_schema_extra={"unit": "ms"}
+            None,
+            gt=0,
+            description="Override of the 5QI PDB.",
+            json_schema_extra={"unit": "ms", "description_pt": "Sobrescreve o PDB do 5QI."},
         )
 
     params: Params
@@ -533,6 +706,7 @@ class NgmnVideoTraffic(PacketTraffic):
     "traffic",
     "xr",
     summary="3GPP TR 38.838 XR/cloud gaming DL: one truncated-Gaussian frame per 1/fps with ±4 ms jitter.",
+    summary_pt=("3GPP TR 38.838 XR/cloud gaming DL: um quadro gaussiano truncado a cada 1/fps com jitter de ±4 ms."),
     description=__doc__ or "",
     references=["3GPP TR 38.838 V17.0.0 §5.1 (XR DL traffic models)", *_COMMON_REFS],
     status="tested",
@@ -549,18 +723,64 @@ class XrTraffic(PacketTraffic):
     MODEL = "xr"
 
     class Params(_QueueParams):
-        rate_mbps: float = Field(30.0, gt=0, description="Mean source rate R.", json_schema_extra={"unit": "Mbit/s"})
-        fps: float = Field(60.0, gt=0, description="Frames per second.", json_schema_extra={"unit": "1/s"})
-        size_std_frac: float = Field(0.105, ge=0, description="Frame-size std / mean.")
-        size_min_frac: float = Field(0.5, gt=0, description="Lower truncation of the size / mean.")
-        size_max_frac: float = Field(1.5, gt=0, description="Upper truncation of the size / mean.")
-        jitter_std_ms: float = Field(2.0, ge=0, description="Arrival jitter std.", json_schema_extra={"unit": "ms"})
-        jitter_max_ms: float = Field(4.0, ge=0, description="Jitter truncation ±.", json_schema_extra={"unit": "ms"})
-        phase: Literal["random", "zero"] = Field("random", description="Per-UE frame phase.")
-        five_qi: int = Field(89, description="5QI (TS 23.501 Table 5.7.4-1).")
-        gbr_bps: float | None = Field(None, ge=0, description="GBR (default: R).")
+        rate_mbps: float = Field(
+            30.0,
+            gt=0,
+            description="Mean source rate R.",
+            json_schema_extra={"unit": "Mbit/s", "description_pt": "Taxa média da fonte R."},
+        )
+        fps: float = Field(
+            60.0,
+            gt=0,
+            description="Frames per second.",
+            json_schema_extra={"unit": "1/s", "description_pt": "Quadros por segundo."},
+        )
+        size_std_frac: float = Field(
+            0.105,
+            ge=0,
+            description="Frame-size std / mean.",
+            json_schema_extra={"description_pt": "Desvio-padrão do tamanho do quadro / média."},
+        )
+        size_min_frac: float = Field(
+            0.5,
+            gt=0,
+            description="Lower truncation of the size / mean.",
+            json_schema_extra={"description_pt": "Truncamento inferior do tamanho / média."},
+        )
+        size_max_frac: float = Field(
+            1.5,
+            gt=0,
+            description="Upper truncation of the size / mean.",
+            json_schema_extra={"description_pt": "Truncamento superior do tamanho / média."},
+        )
+        jitter_std_ms: float = Field(
+            2.0,
+            ge=0,
+            description="Arrival jitter std.",
+            json_schema_extra={"unit": "ms", "description_pt": "Desvio-padrão do jitter de chegada."},
+        )
+        jitter_max_ms: float = Field(
+            4.0,
+            ge=0,
+            description="Jitter truncation ±.",
+            json_schema_extra={"unit": "ms", "description_pt": "Truncamento do jitter ±."},
+        )
+        phase: Literal["random", "zero"] = Field(
+            "random", description="Per-UE frame phase.", json_schema_extra={"description_pt": "Fase de quadro por UE."}
+        )
+        five_qi: int = Field(
+            89,
+            description="5QI (TS 23.501 Table 5.7.4-1).",
+            json_schema_extra={"description_pt": "5QI (TS 23.501 Table 5.7.4-1)."},
+        )
+        gbr_bps: float | None = Field(
+            None, ge=0, description="GBR (default: R).", json_schema_extra={"description_pt": "GBR (padrão: R)."}
+        )
         pdb_ms: float | None = Field(
-            10.0, gt=0, description="RAN PDB (TR 38.838: 10 ms VR/AR, 15 ms CG).", json_schema_extra={"unit": "ms"}
+            10.0,
+            gt=0,
+            description="RAN PDB (TR 38.838: 10 ms VR/AR, 15 ms CG).",
+            json_schema_extra={"unit": "ms", "description_pt": "PDB da RAN (TR 38.838: 10 ms VR/AR, 15 ms CG)."},
         )
 
     params: Params
@@ -629,6 +849,9 @@ def largest_remainder(fractions: np.ndarray, n: int) -> np.ndarray:
     "traffic",
     "mix",
     summary="Mixture of traffic models by UE group (fraction/count/by_ue_index), each with its own 5QI.",
+    summary_pt=(
+        "Mistura de modelos de tráfego por grupo de UEs (fraction/count/by_ue_index), cada um com seu próprio 5QI."
+    ),
     description=__doc__ or "",
     references=_COMMON_REFS,
     status="tested",
@@ -664,10 +887,16 @@ class MixTraffic(PacketTraffic):
 
     class Params(_QueueParams):
         assignment: Literal["fraction", "count", "by_ue_index"] = Field(
-            "fraction", description="fraction/count: random UE permutation; by_ue_index: contiguous blocks."
+            "fraction",
+            description="fraction/count: random UE permutation; by_ue_index: contiguous blocks.",
+            json_schema_extra={
+                "description_pt": "fraction/count: permutação aleatória dos UEs; by_ue_index: blocos contíguos."
+            },
         )
         groups: tuple[TrafficGroup, ...] = Field(
-            (TrafficGroup(name="default", model="ftp3", fraction=1.0),), description="Traffic groups."
+            (TrafficGroup(name="default", model="ftp3", fraction=1.0),),
+            description="Traffic groups.",
+            json_schema_extra={"description_pt": "Grupos de tráfego."},
         )
 
         @model_validator(mode="after")

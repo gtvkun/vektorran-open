@@ -12,6 +12,7 @@
 extends: bench_fullbuffer_7_v2
 name: bench_mobility_v2
 description: "DRL benchmark v2: bench_fullbuffer_7_v2 with 30/60/120 km/h mobility, A3 handover (40/40 ms) and aged CSI."
+description_pt: "Benchmark de DRL v2: bench_fullbuffer_7_v2 com mobilidade de 30/60/120 km/h, handover A3 (40/40 ms) e CSI envelhecida."
 mobility:
   name: linear
   params:

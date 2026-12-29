@@ -20,6 +20,7 @@ from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
     references=["F. Capozzi et al., 'Downlink packet scheduling in LTE cellular networks', IEEE COMST 2013, §IV"],
     status="tested",
     author="VektorRAN contributors",
+    summary_pt="Round robin no tempo: em cada célula, o UE elegível que espera há mais tempo recebe os RBs.",
 )
 class RoundRobin(MetricScheduler):
     """metric[u,b] = slots since UE u was last scheduled (buffer-aware trimming hands the

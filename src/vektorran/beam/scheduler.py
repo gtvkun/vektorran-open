@@ -127,7 +127,11 @@ class BeamSchedulerBase(Component):
     starvation_free: bool = True
 
     class Params(ParamsModel):
-        retx_first: bool = Field(True, description="Beams with a pending retransmission are pointed first.")
+        retx_first: bool = Field(
+            True,
+            description="Beams with a pending retransmission are pointed first.",
+            json_schema_extra={"description_pt": "Feixes com retransmissão pendente são apontados primeiro."},
+        )
 
     params: Params
 
@@ -155,6 +159,9 @@ class BeamSchedulerBase(Component):
     "beam_scheduler",
     "round_robin",
     summary="Cycle over the beams of each cell that have UEs with data (K beams per slot, K = RF chains).",
+    summary_pt=(
+        "Percorre ciclicamente os feixes de cada célula que têm UEs com dados (K feixes por slot, K = cadeias de RF)."
+    ),
     references=["docs/specs/beam_management.md §6", _REF_213, _REF_BM],
     status="tested",
     author="VektorRAN contributors",
@@ -203,6 +210,9 @@ class RoundRobinBeams(BeamSchedulerBase):
     "beam_scheduler",
     "max_weight",
     summary="The K beams of each cell with the largest aggregate weight (UE count, PF sum 1/avg rate, or queue).",
+    summary_pt=(
+        "Os K feixes de cada célula com maior peso agregado (número de UEs, soma PF de 1/taxa média, ou fila)."
+    ),
     references=["docs/specs/beam_management.md §6", _REF_BM],
     status="tested",
     author="VektorRAN contributors",
@@ -218,7 +228,11 @@ class MaxWeightBeams(BeamSchedulerBase):
 
     class Params(BeamSchedulerBase.Params):
         metric: Literal["count", "pf", "queue"] = Field(
-            "pf", description="Per-UE weight: 1 (count), 1/avg_tput (pf) or min(buffer, 1e12) bits (queue)."
+            "pf",
+            description="Per-UE weight: 1 (count), 1/avg_tput (pf) or min(buffer, 1e12) bits (queue).",
+            json_schema_extra={
+                "description_pt": "Peso por UE: 1 (count), 1/avg_tput (pf) ou min(buffer, 1e12) bits (queue)."
+            },
         )
 
     params: Params
@@ -248,6 +262,7 @@ class MaxWeightBeams(BeamSchedulerBase):
     "beam_scheduler",
     "external",
     summary="Beams commanded from outside (set_beams, RL action beam_select), applied at the next slot.",
+    summary_pt=("Feixes comandados externamente (set_beams, ação RL beam_select), aplicados no próximo slot."),
     description=(
         "Cells without a command (or after clear()) use round robin over the beams with demand; chains a command "
         "leaves at -1 are filled by that round robin. A command is kept until replaced; invalid commands (cell, "

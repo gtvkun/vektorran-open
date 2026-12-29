@@ -8,6 +8,7 @@
 extends: drl_small
 name: slicing_embb_urllc
 description: Two RAN slices (eMBB FTP3 overload, URLLC 5 ms) with the SLA-aware dynamic allocator, PF / M-LWDF.
+description_pt: "Duas fatias da RAN (eMBB FTP3 em sobrecarga, URLLC 5 ms) com o alocador dinâmico ciente de SLA, PF / M-LWDF."
 mac:
   scheduler: proportional_fair
 traffic:

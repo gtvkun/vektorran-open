@@ -91,6 +91,9 @@ def read_trajectory_csv(path: str | Path) -> dict[int, Array]:
     "mobility",
     "trajectory",
     summary="UE trajectories from a CSV file (t_s, ue, x_m, y_m[, z_m]); linear interpolation or hold.",
+    summary_pt=(
+        "Trajetórias de UEs a partir de um arquivo CSV (t_s, ue, x_m, y_m[, z_m]); interpolação linear ou retenção."
+    ),
     description=(
         "Positions follow the waypoints of each UE (global index `ue`), linearly interpolated (velocity = "
         "segment slope) or held; loop or hold after the last waypoint. UEs absent from the file stay static. "
@@ -107,16 +110,42 @@ class Trajectory(Component):
     """
 
     class Params(ParamsModel):
-        path: str | None = Field(None, description="CSV file (None = every UE static; for tests/templates).")
-        interpolation: Literal["linear", "hold"] = Field("linear", description="Between waypoints.")
-        after_end: Literal["hold", "loop"] = Field("hold", description="After the last waypoint.")
-        time_offset_s: float = Field(
-            0.0, description="Trace time at simulation t = 0.", json_schema_extra={"unit": "s"}
+        path: str | None = Field(
+            None,
+            description="CSV file (None = every UE static; for tests/templates).",
+            json_schema_extra={"description_pt": "Arquivo CSV (None = todo UE estático; para testes/modelos)."},
         )
-        missing: Literal["static", "error"] = Field("static", description="UEs without rows in the file.")
-        use_z: bool = Field(False, description="Use the z_m column (motion is horizontal otherwise).")
+        interpolation: Literal["linear", "hold"] = Field(
+            "linear",
+            description="Between waypoints.",
+            json_schema_extra={"description_pt": "Entre pontos de passagem."},
+        )
+        after_end: Literal["hold", "loop"] = Field(
+            "hold",
+            description="After the last waypoint.",
+            json_schema_extra={"description_pt": "Após o último ponto de passagem."},
+        )
+        time_offset_s: float = Field(
+            0.0,
+            description="Trace time at simulation t = 0.",
+            json_schema_extra={"unit": "s", "description_pt": "Tempo do traço no instante de simulação t = 0."},
+        )
+        missing: Literal["static", "error"] = Field(
+            "static",
+            description="UEs without rows in the file.",
+            json_schema_extra={"description_pt": "UEs sem linhas no arquivo."},
+        )
+        use_z: bool = Field(
+            False,
+            description="Use the z_m column (motion is horizontal otherwise).",
+            json_schema_extra={"description_pt": "Usa a coluna z_m (caso contrário, o movimento é horizontal)."},
+        )
         initial: Literal["trajectory", "deployment"] = Field(
-            "trajectory", description="Start position: the trace at t = 0 (init_position hook) or the deployment."
+            "trajectory",
+            description="Start position: the trace at t = 0 (init_position hook) or the deployment.",
+            json_schema_extra={
+                "description_pt": "Posição inicial: o traço em t = 0 (gancho init_position) ou a implantação."
+            },
         )
 
     params: Params

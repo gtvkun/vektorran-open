@@ -199,6 +199,10 @@ class _Bank:
     "tdl",
     summary="TDL-A..E (TR 38.901 §7.7.2) with DS scaling, per-RB SISO gain [C,U,B] and Zheng–Xiao Doppler; "
     "detailed channel only for the top-k cells of each UE.",
+    summary_pt=(
+        "TDL-A..E (TR 38.901 §7.7.2) com escalonamento de DS, ganho SISO por RB [C,U,B] e "
+        "Doppler de Zheng–Xiao; canal detalhado apenas para as top-k células de cada UE."
+    ),
     description=(
         "Fast default small-scale model. Profiles: auto (LOS -> profile_los, NLOS/O2I -> profile_nlos) or a fixed "
         "TDL-A..E / flat. Delays scaled by DS (eq. 7.7-1): fixed ds_desired_ns, the scenario median 10^µlgDS "
@@ -226,49 +230,128 @@ class TdlFading(Component):
 
     class Params(ParamsModel):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
-            None, description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma)."
+            None,
+            description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma).",
+            json_schema_extra={
+                "description_pt": (
+                    "Cenário para as estatísticas de DS (Tab. 7.5-6); None = SystemInfo.scenario (senão uma)."
+                )
+            },
         )
         tdl_profile: Literal["auto", "A", "B", "C", "D", "E", "flat"] = Field(
-            "auto", description="TDL profile; auto = profile_los for LOS links, profile_nlos otherwise."
+            "auto",
+            description="TDL profile; auto = profile_los for LOS links, profile_nlos otherwise.",
+            json_schema_extra={
+                "description_pt": "Perfil TDL; auto = profile_los para enlaces LOS, profile_nlos caso contrário."
+            },
         )
-        profile_nlos: Literal["A", "B", "C"] = Field("A", description="Profile for NLOS/O2I links (auto).")
-        profile_los: Literal["D", "E"] = Field("D", description="Profile for LOS links (auto).")
+        profile_nlos: Literal["A", "B", "C"] = Field(
+            "A",
+            description="Profile for NLOS/O2I links (auto).",
+            json_schema_extra={"description_pt": "Perfil para enlaces NLOS/O2I (auto)."},
+        )
+        profile_los: Literal["D", "E"] = Field(
+            "D",
+            description="Profile for LOS links (auto).",
+            json_schema_extra={"description_pt": "Perfil para enlaces LOS (auto)."},
+        )
         ds_source: Literal["median", "lsp", "fixed"] = Field(
-            "median", description="DS: scenario median 10^µlgDS, per-(site,UE) log-normal draw, or ds_desired_ns."
+            "median",
+            description="DS: scenario median 10^µlgDS, per-(site,UE) log-normal draw, or ds_desired_ns.",
+            json_schema_extra={
+                "description_pt": (
+                    "DS: mediana do cenário 10^µlgDS, sorteio log-normal por (site,UE) ou ds_desired_ns."
+                )
+            },
         )
         ds_desired_ns: float = Field(
             100.0,
             gt=0,
             le=10000,
             description="DS for ds_source=fixed (Tab. 7.7.3-1).",
-            json_schema_extra={"unit": "ns"},
+            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tab. 7.7.3-1)."},
         )
         ds_quant_dex: float = Field(
-            0.02, gt=0, le=0.2, description="log10 quantization of per-link DS (lsp) to share frequency kernels."
+            0.02,
+            gt=0,
+            le=0.2,
+            description="log10 quantization of per-link DS (lsp) to share frequency kernels.",
+            json_schema_extra={
+                "description_pt": (
+                    "Quantização em log10 do DS por enlace (lsp) para compartilhar núcleos de frequência."
+                )
+            },
         )
         k_desired_db: float | None = Field(
-            None, description="K-factor for TDL-D/E (None = model value, §7.7.6).", json_schema_extra={"unit": "dB"}
+            None,
+            description="K-factor for TDL-D/E (None = model value, §7.7.6).",
+            json_schema_extra={
+                "unit": "dB",
+                "description_pt": "Fator K para TDL-D/E (None = valor do modelo, §7.7.6).",
+            },
         )
-        n_sinusoids: int = Field(16, ge=4, le=256, description="Sinusoids per tap and quadrature (Zheng–Xiao N).")
-        subcarriers_per_rb_eval: int = Field(1, ge=1, le=12, description="Frequency points averaged per RB.")
-        top_k_cells: int | None = Field(10, ge=1, description="Detailed links per UE (strongest cells); None = all.")
+        n_sinusoids: int = Field(
+            16,
+            ge=4,
+            le=256,
+            description="Sinusoids per tap and quadrature (Zheng–Xiao N).",
+            json_schema_extra={"description_pt": "Senoides por tap e por quadratura (N de Zheng–Xiao)."},
+        )
+        subcarriers_per_rb_eval: int = Field(
+            1,
+            ge=1,
+            le=12,
+            description="Frequency points averaged per RB.",
+            json_schema_extra={"description_pt": "Pontos de frequência promediados por RB."},
+        )
+        top_k_cells: int | None = Field(
+            10,
+            ge=1,
+            description="Detailed links per UE (strongest cells); None = all.",
+            json_schema_extra={"description_pt": "Enlaces detalhados por UE (células mais fortes); None = todos."},
+        )
         speed_kmh: float | None = Field(
             None,
             ge=0,
             description="Doppler speed override for every UE (None = UE velocity).",
-            json_schema_extra={"unit": "km/h"},
+            json_schema_extra={
+                "unit": "km/h",
+                "description_pt": "Velocidade Doppler imposta a todos os UEs (None = velocidade do UE).",
+            },
         )
-        los_doppler_ratio: float = Field(0.7, description="f_S / f_D of the LOS tap (§7.7.2).")
-        renormalize_every: int = Field(1000, ge=1, description="Slots between phasor re-normalizations.")
+        los_doppler_ratio: float = Field(
+            0.7,
+            description="f_S / f_D of the LOS tap (§7.7.2).",
+            json_schema_extra={"description_pt": "f_S / f_D do tap LOS (§7.7.2)."},
+        )
+        renormalize_every: int = Field(
+            1000,
+            ge=1,
+            description="Slots between phasor re-normalizations.",
+            json_schema_extra={"description_pt": "Slots entre renormalizações dos fasores."},
+        )
         update_period_slots: int = Field(
             1,
             ge=1,
             le=1000,
             description="Opt-in speed/accuracy trade-off: re-evaluate the fading every N slots and hold it in "
             "between (block fading; link re-selection also waits for the next update). 1 = every slot (exact).",
+            json_schema_extra={
+                "description_pt": (
+                    "Compromisso opcional velocidade/precisão: reavalia o desvanecimento a cada N "
+                    "slots e o mantém entre avaliações (desvanecimento em blocos; a reseleção de "
+                    "enlaces também aguarda a próxima atualização). 1 = todo slot (exato)."
+                )
+            },
         )
         output: Literal["auto", "dense", "sparse"] = Field(
-            "auto", description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U)."
+            "auto",
+            description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U).",
+            json_schema_extra={
+                "description_pt": (
+                    "Forma do FadingOutput: [K,B] esparso para os enlaces detalhados (auto: quando K < C·U)."
+                )
+            },
         )
 
     params: Params

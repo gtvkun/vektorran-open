@@ -26,6 +26,7 @@ from vektorran.core.registry import register
     "mobility",
     "static",
     summary="UEs never move; optional virtual velocity (uniform direction, fixed speed) for Doppler.",
+    summary_pt=("UEs nunca se movem; velocidade virtual opcional (direção uniforme, módulo fixo) para Doppler."),
     references=["3GPP TR 38.901 V17.0.0 §7.5 step 1f, Tab. 7.2-1 (UT speed 3 km/h)"],
     status="tested",
     author="VektorRAN contributors",
@@ -41,13 +42,18 @@ class Static(Component):
         virtual_velocity: bool = Field(
             True,
             description="Report a non-zero velocity (Doppler) although positions are fixed (TR 38.901 §7.5 step 1f).",
+            json_schema_extra={
+                "description_pt": (
+                    "Informa uma velocidade não nula (Doppler) embora as posições sejam fixas (TR 38.901 §7.5 step 1f)."
+                )
+            },
         )
         speed_kmh: float = Field(
             3.0,
             ge=0,
             le=500,
             description="Virtual speed (TR 38.901 Tab. 7.2-1: 3 km/h).",
-            json_schema_extra={"unit": "km/h"},
+            json_schema_extra={"unit": "km/h", "description_pt": "Velocidade virtual (TR 38.901 Tab. 7.2-1: 3 km/h)."},
         )
 
     params: Params

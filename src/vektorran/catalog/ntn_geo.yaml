@@ -5,6 +5,7 @@
 extends: ntn_leo600
 name: ntn_geo
 description: NTN GEO set-1 S-band, 7 beams at 45° elevation, 35 handheld UEs, HARQ feedback disabled, PF.
+description_pt: "NTN GEO set-1 banda S, 7 feixes a 45° de elevação, 35 UEs handheld, realimentação HARQ desativada, PF."
 deployment:
   params:
     orbit: geo

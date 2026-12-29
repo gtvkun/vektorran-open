@@ -73,6 +73,7 @@ def ul_feature_matrix(ctx: SlotContext, view: CellView) -> np.ndarray:
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"flatten": True}, {"columns": ["valid", "sinr_est_db", "avg_tput", "phr", "bsr"]}],
+    summary_pt="ue_features do contexto UL mais a margem de potência (PHR) e o buffer reportado (BSR) por UE.",
 )
 class UlUeFeatures(UeFeatures):
     """``ue_features`` + ``phr`` + ``bsr``.

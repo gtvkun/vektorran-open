@@ -140,6 +140,10 @@ def find_sliced(scheduler: Any) -> SlicedScheduler | None:
         },
         {"slices": [{"name": "a"}, {"name": "b", "ues": [1, 2]}], "allocator": {"name": "external"}},
     ],
+    summary_pt=(
+        "Fatiamento da RAN em dois níveis: um slice_allocator define os "
+        "orçamentos de PRB; um escalonador intrafatia por fatia."
+    ),
 )
 class SlicedScheduler(MetricScheduler):
     """Two-level slice scheduler (module docstring). The ``MetricScheduler`` parameters of this wrapper
@@ -155,22 +159,52 @@ class SlicedScheduler(MetricScheduler):
         slices: list[dict[str, Any]] = Field(
             default_factory=lambda: [{"name": "default"}],
             description="Slice definitions (keys of SliceConfig, docs/specs/slicing.md §2).",
+            json_schema_extra={
+                "description_pt": "Definições das fatias (chaves de SliceConfig, docs/specs/slicing.md §2)."
+            },
         )
         allocator: dict[str, Any] = Field(
-            default_factory=lambda: {"name": "static"}, description="Inter-slice allocator {name, params}."
+            default_factory=lambda: {"name": "static"},
+            description="Inter-slice allocator {name, params}.",
+            json_schema_extra={"description_pt": "Alocador entre fatias {name, params}."},
         )
-        period_slots: int = Field(1, ge=1, description="Slots between two allocator decisions.")
+        period_slots: int = Field(
+            1,
+            ge=1,
+            description="Slots between two allocator decisions.",
+            json_schema_extra={"description_pt": "Slots entre duas decisões do alocador."},
+        )
         default_slice: str | None = Field(
-            None, description="Slice of the unmapped UEs (None = the first slice without a mapping, else the first)."
+            None,
+            description="Slice of the unmapped UEs (None = the first slice without a mapping, else the first).",
+            json_schema_extra={
+                "description_pt": (
+                    "Fatia dos UEs sem mapeamento (None = a primeira fatia sem mapeamento; senão, a primeira)."
+                )
+            },
         )
         default_scheduler: dict[str, Any] = Field(
             default_factory=lambda: {"name": "proportional_fair"},
             description="Intra-slice scheduler of the slices without their own {name, params}.",
+            json_schema_extra={
+                "description_pt": "Escalonador intrafatia das fatias que não têm seu próprio {name, params}."
+            },
         )
         group_names: list[str] | None = Field(
-            None, description="Names of the traffic groups by index (filled by the engine from a mix traffic)."
+            None,
+            description="Names of the traffic groups by index (filled by the engine from a mix traffic).",
+            json_schema_extra={
+                "description_pt": (
+                    "Nomes dos grupos de tráfego por índice (preenchidos pelo motor a partir de um tráfego mix)."
+                )
+            },
         )
-        ewma_slots: float = Field(100.0, ge=1, description="Time constant of the slice EWMAs (share, served rate).")
+        ewma_slots: float = Field(
+            100.0,
+            ge=1,
+            description="Time constant of the slice EWMAs (share, served rate).",
+            json_schema_extra={"description_pt": "Constante de tempo das EWMAs das fatias (fração, taxa servida)."},
+        )
 
         @model_validator(mode="after")
         def _slicing(self) -> SlicedScheduler.Params:

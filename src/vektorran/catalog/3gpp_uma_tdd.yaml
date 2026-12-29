@@ -12,6 +12,7 @@
 extends: 3gpp_uma
 name: 3gpp_uma_tdd
 description: TR 38.901 UMa TDD DDDSU, DL + UL on one 20 MHz carrier, 570 UEs, CQI/OLLA/HARQ DL, P0=-87 dBm alpha=0.8 UL, PF both links.
+description_pt: "TR 38.901 UMa TDD DDDSU, DL + UL em uma portadora de 20 MHz, 570 UEs, CQI/OLLA/HARQ no DL, P0=-87 dBm alpha=0.8 no UL, PF nos dois enlaces."
 link: both
 uplink:
   duplex:

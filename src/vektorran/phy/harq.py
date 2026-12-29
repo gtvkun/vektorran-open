@@ -20,6 +20,7 @@ from vektorran.core.registry import register
     "harq",
     "none",
     summary="No HARQ: immediate ACK/NACK, no retransmission (NACKed data is requeued).",
+    summary_pt="Sem HARQ: ACK/NACK imediato, sem retransmissão (dados com NACK voltam para a fila).",
     status="experimental",
     author="VektorRAN contributors",
 )

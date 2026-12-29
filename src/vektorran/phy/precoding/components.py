@@ -74,6 +74,10 @@ def _ues_layers(H: np.ndarray, csi: Any, ues: Any, layers: Any) -> tuple[np.ndar
     "precoder",
     "type1",
     summary="Type I single-panel codebook precoder (TS 38.214 §5.2.2.2.1, mode 1, ranks 1-4) with the reported PMI.",
+    summary_pt=(
+        "Precodificador com codebook Type I de painel único (TS 38.214 "
+        "§5.2.2.2.1, modo 1, postos 1-4) com o PMI reportado."
+    ),
     description=(
         "W = codebook matrix of the PMI reported in the (delayed) CSI for the transmission rank; if the rank "
         "differs from the reported RI the beam (i11, i12) is kept. Sub-band PMI ([U,S]) is expanded to RBs. "
@@ -125,6 +129,9 @@ class TypeIPrecoder(Component):
     "precoder",
     "svd",
     summary="Eigen-beamforming: right singular vectors of the slot's channel (ideal CSIT upper bound).",
+    summary_pt=(
+        "Beamforming por autovetores: vetores singulares à direita do canal do slot (limite superior com CSIT ideal)."
+    ),
     references=["E. Telatar, 'Capacity of multi-antenna Gaussian channels', Eur. Trans. Telecom. 10(6), 1999"],
     status="tested",
     author="VektorRAN contributors",
@@ -138,7 +145,11 @@ class SvdPrecoder(Component):
 
     class Params(ParamsModel):
         granularity: Literal["rb", "wideband"] = Field(
-            "rb", description="One SVD per RB, or the eigenvectors of the wideband covariance Σ_b H_bᴴH_b."
+            "rb",
+            description="One SVD per RB, or the eigenvectors of the wideband covariance Σ_b H_bᴴH_b.",
+            json_schema_extra={
+                "description_pt": "Uma SVD por RB, ou os autovetores da covariância de banda larga Σ_b H_bᴴH_b."
+            },
         )
 
     params: Params
@@ -181,6 +192,10 @@ def best_dft_beam(H: np.ndarray, grid: np.ndarray) -> np.ndarray:
     "precoder",
     "dft_grid",
     summary="Rank-1 ideal beam search: best oversampled 2D DFT beam (wideband power), co-phased if dual-pol.",
+    summary_pt=(
+        "Busca ideal de feixe de posto 1: melhor feixe DFT 2D sobreamostrado "
+        "(potência em banda larga), com co-fase se dupla polarização."
+    ),
     description=(
         "W[k] = v_{l,m} of TS 38.214 §5.2.2.2.1 (N1O1 x N2O2 grid of phy.mimo; with phy.mimo.n_pol = 2 "
         "each beam on both polarizations with co-phasing j^p, p = 0..3) maximizing Σ_b ‖H_b v‖² on the "
@@ -218,6 +233,11 @@ class DftGridPrecoder(Component):
         "Ideal cell-scan beam search: best of N1·N2 directional beams (x4 co-phasings if dual-pol; zenith x azimuth "
         "grid), held per period."
     ),
+    summary_pt=(
+        "Busca ideal de feixe por varredura da célula: melhor de N1·N2 feixes "
+        "direcionais (x4 co-fases se dupla polarização; grade zênite x "
+        "azimute), mantido por período."
+    ),
     description=(
         "N1 x N2 array (phy.mimo.n_pol = 1; n_pol = 2: co-phased on both polarizations). Beam set of "
         "antenna.codebook.cellscan_grid: zenith "
@@ -252,12 +272,25 @@ class CellScanPrecoder(Component):
 
     class Params(ParamsModel):
         d_h: float = Field(
-            0.5, gt=0, le=10, description="Horizontal element spacing.", json_schema_extra={"unit": "lambda"}
+            0.5,
+            gt=0,
+            le=10,
+            description="Horizontal element spacing.",
+            json_schema_extra={"description_pt": "Espaçamento horizontal entre elementos.", "unit": "lambda"},
         )
         d_v: float = Field(
-            0.5, gt=0, le=10, description="Vertical element spacing.", json_schema_extra={"unit": "lambda"}
+            0.5,
+            gt=0,
+            le=10,
+            description="Vertical element spacing.",
+            json_schema_extra={"description_pt": "Espaçamento vertical entre elementos.", "unit": "lambda"},
         )
-        period_slots: int = Field(10, ge=1, description="Beam update period (first use in each period).")
+        period_slots: int = Field(
+            10,
+            ge=1,
+            description="Beam update period (first use in each period).",
+            json_schema_extra={"description_pt": "Período de atualização do feixe (primeiro uso em cada período)."},
+        )
 
     params: Params
 
@@ -305,6 +338,9 @@ class _MuBase(Component):
     "precoder",
     "zf",
     summary="Zero-forcing multi-user precoder on stacked effective channels (unit-norm columns).",
+    summary_pt=(
+        "Precodificador multiusuário zero-forcing sobre os canais efetivos empilhados (colunas de norma unitária)."
+    ),
     references=["C. B. Peel, B. M. Hochwald, A. L. Swindlehurst, IEEE Trans. Commun. 53(1), 2005"],
     status="tested",
     author="VektorRAN contributors",
@@ -325,6 +361,7 @@ class ZfPrecoder(_MuBase):
     "precoder",
     "rzf",
     summary="Regularized zero-forcing (MMSE-like) multi-user precoder, W = Hᴴ(HHᴴ + α·tr/N·I)⁻¹.",
+    summary_pt="Precodificador multiusuário zero-forcing regularizado (tipo MMSE), W = Hᴴ(HHᴴ + α·tr/N·I)⁻¹.",
     references=["C. B. Peel, B. M. Hochwald, A. L. Swindlehurst, IEEE Trans. Commun. 53(1), 2005"],
     status="tested",
     author="VektorRAN contributors",
@@ -337,7 +374,13 @@ class RzfPrecoder(_MuBase):
     """
 
     class Params(ParamsModel):
-        alpha: float = Field(0.1, ge=0, le=100, description="Regularization relative to the mean channel power.")
+        alpha: float = Field(
+            0.1,
+            ge=0,
+            le=100,
+            description="Regularization relative to the mean channel power.",
+            json_schema_extra={"description_pt": "Regularização relativa à potência média do canal."},
+        )
 
     params: Params
 

@@ -71,6 +71,11 @@ _REFS = [
     "cdl",
     summary="CDL-A..E (TR 38.901 §7.7.1) with cluster angles, ray coupling, XPR, antenna field patterns and "
     "per-ray Doppler; delay/angle/K scaling; SISO gain per RB (channel) and MIMO H (matrix, v1.2).",
+    summary_pt=(
+        "CDL-A..E (TR 38.901 §7.7.1) com ângulos de cluster, acoplamento de raios, XPR, "
+        "padrões de campo das antenas e Doppler por raio; escalonamento de "
+        "atraso/ângulo/K; ganho SISO por RB (channel) e H MIMO (matrix, v1.2)."
+    ),
     description=(
         "Each detailed link (top_k_cells strongest cells per UE + serving) gets a CDL realization: tabulated "
         "cluster delays scaled by DS (fixed, scenario median or per-(site,UE) log-normal draw), ray angles "
@@ -98,40 +103,91 @@ class CdlFading(RayFadingBase):
 
     class Params(RayFadingParams):
         scenario: Literal["uma", "umi", "rma", "inh_office"] | None = Field(
-            None, description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma)."
+            None,
+            description="Scenario for the DS statistics (Tab. 7.5-6); None = SystemInfo.scenario (else uma).",
+            json_schema_extra={
+                "description_pt": (
+                    "Cenário para as estatísticas de DS (Tab. 7.5-6); None = SystemInfo.scenario (senão uma)."
+                )
+            },
         )
         cdl_model: Literal["auto", "A", "B", "C", "D", "E"] = Field(
-            "auto", description="CDL model; auto = profile_los for LOS links, profile_nlos otherwise."
+            "auto",
+            description="CDL model; auto = profile_los for LOS links, profile_nlos otherwise.",
+            json_schema_extra={
+                "description_pt": "Modelo CDL; auto = profile_los para enlaces LOS, profile_nlos caso contrário."
+            },
         )
-        profile_nlos: Literal["A", "B", "C"] = Field("A", description="Model for NLOS/O2I links (auto).")
-        profile_los: Literal["D", "E"] = Field("D", description="Model for LOS links (auto).")
+        profile_nlos: Literal["A", "B", "C"] = Field(
+            "A",
+            description="Model for NLOS/O2I links (auto).",
+            json_schema_extra={"description_pt": "Modelo para enlaces NLOS/O2I (auto)."},
+        )
+        profile_los: Literal["D", "E"] = Field(
+            "D",
+            description="Model for LOS links (auto).",
+            json_schema_extra={"description_pt": "Modelo para enlaces LOS (auto)."},
+        )
         ds_source: Literal["median", "lsp", "fixed"] = Field(
-            "median", description="DS: scenario median 10^µlgDS, per-(site,UE) log-normal draw, or ds_desired_ns."
+            "median",
+            description="DS: scenario median 10^µlgDS, per-(site,UE) log-normal draw, or ds_desired_ns.",
+            json_schema_extra={
+                "description_pt": (
+                    "DS: mediana do cenário 10^µlgDS, sorteio log-normal por (site,UE) ou ds_desired_ns."
+                )
+            },
         )
         ds_desired_ns: float = Field(
             100.0,
             gt=0,
             le=10000,
             description="DS for ds_source=fixed (Tab. 7.7.3-1).",
-            json_schema_extra={"unit": "ns"},
+            json_schema_extra={"unit": "ns", "description_pt": "DS para ds_source=fixed (Tab. 7.7.3-1)."},
         )
         k_desired_db: float | None = Field(
-            None, description="K-factor for CDL-D/E (None = model value, §7.7.6).", json_schema_extra={"unit": "dB"}
+            None,
+            description="K-factor for CDL-D/E (None = model value, §7.7.6).",
+            json_schema_extra={
+                "unit": "dB",
+                "description_pt": "Fator K para CDL-D/E (None = valor do modelo, §7.7.6).",
+            },
         )
         asd_desired_deg: float | None = Field(
-            None, gt=0, le=180, description="Desired ASD (eq. 7.7-5); None = table.", json_schema_extra={"unit": "deg"}
+            None,
+            gt=0,
+            le=180,
+            description="Desired ASD (eq. 7.7-5); None = table.",
+            json_schema_extra={"unit": "deg", "description_pt": "ASD desejado (eq. 7.7-5); None = tabela."},
         )
         asa_desired_deg: float | None = Field(
-            None, gt=0, le=180, description="Desired ASA (eq. 7.7-5); None = table.", json_schema_extra={"unit": "deg"}
+            None,
+            gt=0,
+            le=180,
+            description="Desired ASA (eq. 7.7-5); None = table.",
+            json_schema_extra={"unit": "deg", "description_pt": "ASA desejado (eq. 7.7-5); None = tabela."},
         )
         zsd_desired_deg: float | None = Field(
-            None, gt=0, le=90, description="Desired ZSD (eq. 7.7-5); None = table.", json_schema_extra={"unit": "deg"}
+            None,
+            gt=0,
+            le=90,
+            description="Desired ZSD (eq. 7.7-5); None = table.",
+            json_schema_extra={"unit": "deg", "description_pt": "ZSD desejado (eq. 7.7-5); None = tabela."},
         )
         zsa_desired_deg: float | None = Field(
-            None, gt=0, le=90, description="Desired ZSA (eq. 7.7-5); None = table.", json_schema_extra={"unit": "deg"}
+            None,
+            gt=0,
+            le=90,
+            description="Desired ZSA (eq. 7.7-5); None = table.",
+            json_schema_extra={"unit": "deg", "description_pt": "ZSA desejado (eq. 7.7-5); None = tabela."},
         )
         angle_reference: Literal["los", "table"] = Field(
-            "los", description="Translate the mean angles to the link LOS directions, or use the table angles."
+            "los",
+            description="Translate the mean angles to the link LOS directions, or use the table angles.",
+            json_schema_extra={
+                "description_pt": (
+                    "Translada os ângulos médios para as direções LOS do enlace, ou usa os ângulos da tabela."
+                )
+            },
         )
 
     params: Params

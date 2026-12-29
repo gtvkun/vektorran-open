@@ -75,20 +75,58 @@ def sidecar_path(model_path: str | Path) -> Path:
     status="tested",
     author="VektorRAN contributors",
     requires_extra="onnx",
+    summary_pt="Política de RL treinada (ator ONNX) executada com ONNX Runtime como escalonador; PF sem modelo.",
 )
 class OnnxScheduler(ProportionalFair):
     class Params(ProportionalFair.Params):
-        model_path: str | None = Field(None, description="Path of the .onnx actor (None = PF).")
-        observation: Any = Field(None, description="Observation spec (name or {name, params}); default: sidecar.")
-        action: Any = Field(None, description="Action spec (name or {name, params}); default: sidecar.")
-        u_max: int | None = Field(None, ge=1, description="UE slots per cell; default: sidecar or 2·U/C.")
-        cells: list[int] | None = Field(None, description="Controlled cells (None = all).")
-        inference_budget_us: float | None = Field(
-            None, gt=0, description="Per-slot inference budget (None = 0.2·slot).", json_schema_extra={"unit": "us"}
+        model_path: str | None = Field(
+            None,
+            description="Path of the .onnx actor (None = PF).",
+            json_schema_extra={"description_pt": "Caminho do ator .onnx (None = PF)."},
         )
-        threads: int = Field(1, ge=1, description="ONNX Runtime intra-op threads.")
+        observation: Any = Field(
+            None,
+            description="Observation spec (name or {name, params}); default: sidecar.",
+            json_schema_extra={
+                "description_pt": "Especificação da observação (nome ou {name, params}); padrão: sidecar."
+            },
+        )
+        action: Any = Field(
+            None,
+            description="Action spec (name or {name, params}); default: sidecar.",
+            json_schema_extra={"description_pt": "Especificação da ação (nome ou {name, params}); padrão: sidecar."},
+        )
+        u_max: int | None = Field(
+            None,
+            ge=1,
+            description="UE slots per cell; default: sidecar or 2·U/C.",
+            json_schema_extra={"description_pt": "Slots de UE por célula; padrão: sidecar ou 2·U/C."},
+        )
+        cells: list[int] | None = Field(
+            None,
+            description="Controlled cells (None = all).",
+            json_schema_extra={"description_pt": "Células controladas (None = todas)."},
+        )
+        inference_budget_us: float | None = Field(
+            None,
+            gt=0,
+            description="Per-slot inference budget (None = 0.2·slot).",
+            json_schema_extra={"description_pt": "Orçamento de inferência por slot (None = 0.2·slot).", "unit": "us"},
+        )
+        threads: int = Field(
+            1,
+            ge=1,
+            description="ONNX Runtime intra-op threads.",
+            json_schema_extra={"description_pt": "Threads intra-op do ONNX Runtime."},
+        )
         ue_slots: str | None = Field(
-            None, description="UE slot assignment 'sorted' / 'persistent' (None = sidecar, else 'sorted')."
+            None,
+            description="UE slot assignment 'sorted' / 'persistent' (None = sidecar, else 'sorted').",
+            json_schema_extra={
+                "description_pt": (
+                    "Atribuição de slots de UE 'sorted' / 'persistent' (None = sidecar, senão 'sorted')."
+                )
+            },
         )
 
     params: Params

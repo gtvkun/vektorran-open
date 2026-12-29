@@ -196,14 +196,41 @@ def ue_feature_matrix(ctx: SlotContext, view: CellView, csi_age_ref_slots: float
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"flatten": True}, {"flatten": True, "relative": True}, {"columns": ["valid", "cqi_wb", "avg_tput"]}],
+    summary_pt="Features por UE [U_max, F] em [0,1] com normalização física fixa (coluna 0 = máscara de validade).",
 )
 class UeFeatures(RlComponent):
     class Params(RlComponent.Params):
-        flatten: bool = Field(False, description="Return a 1-D vector [U_max·F].")
-        csi_age_ref_slots: float = Field(10.0, gt=0, description="CSI age normalization (slots).")
-        relative: bool = Field(False, description=f"Append the within-cell relative columns {REL_FEATURES}.")
-        columns: list[str] | None = Field(None, description="Keep only these columns (None = all).")
-        slot_type: bool = Field(False, description="Append the duplex slot type column (D/F=1, S=0.5, U=0).")
+        flatten: bool = Field(
+            False,
+            description="Return a 1-D vector [U_max·F].",
+            json_schema_extra={"description_pt": "Retorna um vetor 1-D [U_max·F]."},
+        )
+        csi_age_ref_slots: float = Field(
+            10.0,
+            gt=0,
+            description="CSI age normalization (slots).",
+            json_schema_extra={"description_pt": "Normalização da idade da CSI (slots)."},
+        )
+        relative: bool = Field(
+            False,
+            description=f"Append the within-cell relative columns {REL_FEATURES}.",
+            json_schema_extra={
+                "description_pt": (
+                    "Acrescenta as colunas relativas dentro da célula ('rate_rel', "
+                    "'tput_rel', 'pf_rel', 'hol_rel', 'cell_load')."
+                )
+            },
+        )
+        columns: list[str] | None = Field(
+            None,
+            description="Keep only these columns (None = all).",
+            json_schema_extra={"description_pt": "Mantém apenas estas colunas (None = todas)."},
+        )
+        slot_type: bool = Field(
+            False,
+            description="Append the duplex slot type column (D/F=1, S=0.5, U=0).",
+            json_schema_extra={"description_pt": "Acrescenta a coluna do tipo de slot do duplex (D/F=1, S=0.5, U=0)."},
+        )
 
     params: Params
 
@@ -266,10 +293,17 @@ class UeFeatures(RlComponent):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"broadcast_ue": True}],
+    summary_pt=(
+        "Tensor UE×RB [U_max, B, F_rb] em [0,1]: estimativa de SINR por RB, taxa, CQI de sub-banda (+features do UE)."
+    ),
 )
 class UeRbTensor(RlComponent):
     class Params(RlComponent.Params):
-        broadcast_ue: bool = Field(False, description="Append the per-UE features to every RB.")
+        broadcast_ue: bool = Field(
+            False,
+            description="Append the per-UE features to every RB.",
+            json_schema_extra={"description_pt": "Acrescenta as features por UE a cada RB."},
+        )
 
     params: Params
 
@@ -329,10 +363,18 @@ def _cqi_rb(ctx: SlotContext, u: np.ndarray, nb: int) -> np.ndarray:
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"k": 2}],
+    summary_pt=(
+        "Grafo heterogêneo (nós UE / RB / célula, arestas UE–RB e de interferência célula→UE) como um Dict de arrays."
+    ),
 )
 class GraphObservation(RlComponent):
     class Params(RlComponent.Params):
-        k: int = Field(3, ge=1, description="Interfering cells per UE (graph_k).")
+        k: int = Field(
+            3,
+            ge=1,
+            description="Interfering cells per UE (graph_k).",
+            json_schema_extra={"description_pt": "Células interferentes por UE (graph_k)."},
+        )
 
     params: Params
 

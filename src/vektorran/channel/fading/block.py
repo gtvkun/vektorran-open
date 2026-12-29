@@ -43,6 +43,10 @@ SPEED_OF_LIGHT = 299_792_458.0
     "block",
     summary="Block fading: i.i.d. Rayleigh (or Rice for LOS) power gains constant over coherence-time × "
     "coherence-bandwidth blocks.",
+    summary_pt=(
+        "Desvanecimento em blocos: ganhos de potência Rayleigh i.i.d. (ou Rice para LOS) "
+        "constantes em blocos de tempo de coerência × banda de coerência."
+    ),
     description=(
         "Fastest frequency-selective model for large-scale DRL studies. Block time = 0.423/f_D per UE "
         "(Rappaport eq. 5.40.c, never shorter than a slot), block width = 1/(5 DS) in RBs (eq. 5.39), or "
@@ -72,22 +76,39 @@ class BlockFading(Component):
             None,
             gt=0,
             description="Block duration (None = coherence time 0.423/f_D per UE).",
-            json_schema_extra={"unit": "s"},
+            json_schema_extra={
+                "unit": "s",
+                "description_pt": "Duração do bloco (None = tempo de coerência 0.423/f_D por UE).",
+            },
         )
-        block_rbs: int | None = Field(None, ge=1, description="Block width in RBs (None = 1/(5 DS)).")
+        block_rbs: int | None = Field(
+            None,
+            ge=1,
+            description="Block width in RBs (None = 1/(5 DS)).",
+            json_schema_extra={"description_pt": "Largura do bloco em RBs (None = 1/(5 DS))."},
+        )
         ds_ns: float = Field(
-            100.0, gt=0, description="DS used for the automatic block width.", json_schema_extra={"unit": "ns"}
+            100.0,
+            gt=0,
+            description="DS used for the automatic block width.",
+            json_schema_extra={"unit": "ns", "description_pt": "DS usado para a largura automática do bloco."},
         )
         speed_kmh: float | None = Field(
             None,
             ge=0,
             description="Speed override for every UE (None = UE velocity).",
-            json_schema_extra={"unit": "km/h"},
+            json_schema_extra={
+                "unit": "km/h",
+                "description_pt": "Velocidade imposta a todos os UEs (None = velocidade do UE).",
+            },
         )
         los_k_db: float | None = Field(
             None,
             description="Rice K-factor for LOS links (None = Rayleigh everywhere).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={
+                "unit": "dB",
+                "description_pt": "Fator K de Rice para enlaces LOS (None = Rayleigh em todos os enlaces).",
+            },
         )
 
     params: Params

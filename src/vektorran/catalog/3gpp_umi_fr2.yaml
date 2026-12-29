@@ -18,6 +18,7 @@
 extends: 3gpp_umi
 name: 3gpp_umi_fr2
 description: TR 38.901 UMi at 28 GHz / 100 MHz / mu=3, 21 cells, analog beams (8x4 SSB grid), P1/P2/P3, BFR, blockage.
+description_pt: "TR 38.901 UMi em 28 GHz / 100 MHz / mu=3, 21 células, feixes analógicos (grade SSB 8x4), P1/P2/P3, BFR, bloqueio."
 simulation:
   n_slots: 2000
   numerology: 3

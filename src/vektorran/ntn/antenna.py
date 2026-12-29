@@ -78,6 +78,11 @@ def hpbw_deg(ka: float) -> float:
     "ntn_satellite",
     summary="Satellite beam antenna: Bessel circular-aperture pattern (TR 38.811 §6.4.1) on the exact spherical "
     "geometry, plus a handheld (0 dBi) or VSAT (39.7 dBi) UE gain (TR 38.821 Table 6.1.1.1-3).",
+    summary_pt=(
+        "Antena de feixe do satélite: diagrama de abertura circular de Bessel (TR 38.811 "
+        "§6.4.1) na geometria esférica exata, mais ganho do UE portátil (0 dBi) ou VSAT "
+        "(39.7 dBi) (TR 38.821 Table 6.1.1.1-3)."
+    ),
     description=__doc__ or "",
     references=[
         "3GPP TR 38.811 V15.4.0 §6.4.1 (satellite antenna pattern)",
@@ -98,26 +103,61 @@ class NtnSatelliteAntenna(Component):
     """
 
     class Params(ParamsModel):
-        orbit: Literal["leo600", "leo1200", "geo"] = Field("leo600", description="Orbit preset (aperture, G_max).")
-        param_set: Literal["set1", "set2"] = Field("set1", description="TR 38.821 satellite parameter set.")
-        band: Literal["auto", "s", "ka"] = Field("auto", description="Preset band (auto: from the carrier).")
+        orbit: Literal["leo600", "leo1200", "geo"] = Field(
+            "leo600",
+            description="Orbit preset (aperture, G_max).",
+            json_schema_extra={"description_pt": "Preset de órbita (abertura, G_max)."},
+        )
+        param_set: Literal["set1", "set2"] = Field(
+            "set1",
+            description="TR 38.821 satellite parameter set.",
+            json_schema_extra={"description_pt": "Conjunto de parâmetros de satélite do TR 38.821."},
+        )
+        band: Literal["auto", "s", "ka"] = Field(
+            "auto",
+            description="Preset band (auto: from the carrier).",
+            json_schema_extra={"description_pt": "Banda do preset (auto: a partir da portadora)."},
+        )
         aperture_m: float | None = Field(
-            None, gt=0, description="Aperture diameter (None: preset).", json_schema_extra={"unit": "m"}
+            None,
+            gt=0,
+            description="Aperture diameter (None: preset).",
+            json_schema_extra={"unit": "m", "description_pt": "Diâmetro da abertura (None: preset)."},
         )
         g_max_dbi: float | None = Field(
-            None, description="Peak gain (None: preset).", json_schema_extra={"unit": "dBi"}
+            None,
+            description="Peak gain (None: preset).",
+            json_schema_extra={"unit": "dBi", "description_pt": "Ganho de pico (None: preset)."},
         )
         altitude_km: float | None = Field(
             None, gt=0, description="Altitude without a bound layout (None: orbit preset).",
-            json_schema_extra={"unit": "km"},
+            json_schema_extra={
+                "unit": "km",
+                "description_pt": "Altitude sem layout associado (None: preset de órbita).",
+            },
         )  # fmt: skip
-        floor_db: float = Field(80.0, gt=0, description="Gain floor below the peak.", json_schema_extra={"unit": "dB"})
-        ue_antenna: Literal["handheld", "vsat"] = Field("handheld", description="UE antenna type.")
+        floor_db: float = Field(
+            80.0,
+            gt=0,
+            description="Gain floor below the peak.",
+            json_schema_extra={"unit": "dB", "description_pt": "Piso de ganho abaixo do pico."},
+        )
+        ue_antenna: Literal["handheld", "vsat"] = Field(
+            "handheld", description="UE antenna type.", json_schema_extra={"description_pt": "Tipo de antena do UE."}
+        )
         ue_gain_dbi: float | None = Field(
-            None, description="Override of the UE antenna gain.", json_schema_extra={"unit": "dBi"}
+            None,
+            description="Override of the UE antenna gain.",
+            json_schema_extra={"unit": "dBi", "description_pt": "Sobrescreve o ganho da antena do UE."},
         )
         ue_height_m: float = Field(
-            1.5, gt=0, description="UE height used to invert the flat zenith angle.", json_schema_extra={"unit": "m"}
+            1.5,
+            gt=0,
+            description="UE height used to invert the flat zenith angle.",
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": "Altura do UE usada para inverter o ângulo zenital plano.",
+            },
         )
 
     params: Params

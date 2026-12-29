@@ -30,6 +30,7 @@ from vektorran.mac.base import RUNTIME_BASE, MetricScheduler
     status="tested",
     author="VektorRAN contributors",
     examples=[{}, {"alpha": 1.0, "beta": 2.0}, {"buffer_aware": False}],
+    summary_pt="Proportional fair: taxa estimada por RB dividida pela vazão EWMA do framework.",
 )
 class ProportionalFair(MetricScheduler):
     """Generalized PF with exponents α (rate) and β (average).
@@ -38,9 +39,24 @@ class ProportionalFair(MetricScheduler):
     """
 
     class Params(MetricScheduler.Params):
-        alpha: float = Field(1.0, ge=0, description="Exponent of the instantaneous rate.")
-        beta: float = Field(1.0, ge=0, description="Exponent of the average throughput.")
-        eps_bps: float = Field(1e-9, gt=0, description="Added to R̄ to avoid division by zero.")
+        alpha: float = Field(
+            1.0,
+            ge=0,
+            description="Exponent of the instantaneous rate.",
+            json_schema_extra={"description_pt": "Expoente da taxa instantânea."},
+        )
+        beta: float = Field(
+            1.0,
+            ge=0,
+            description="Exponent of the average throughput.",
+            json_schema_extra={"description_pt": "Expoente da vazão média."},
+        )
+        eps_bps: float = Field(
+            1e-9,
+            gt=0,
+            description="Added to R̄ to avoid division by zero.",
+            json_schema_extra={"description_pt": "Somado a R̄ para evitar divisão por zero."},
+        )
 
     params: Params
     supports_ue_weight = True

@@ -9,6 +9,7 @@
 extends: 3gpp_uma_mobility
 name: 3gpp_uma_mobility_pred
 description: 3gpp_uma_mobility with CSI prediction at the time of use (AR(4) on the CQI reports).
+description_pt: "3gpp_uma_mobility com predição da CSI no instante de uso (AR(4) sobre os relatórios de CQI)."
 phy:
   csi:
     name: predictive

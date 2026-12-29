@@ -53,6 +53,10 @@ from vektorran.rl.view import CellView
     "action",
     "beam_select",
     summary="Dict(sched = inner scheduling action, beam = codebook beam per RF chain of the cell, or 'fallback').",
+    summary_pt=(
+        "Dict(sched = ação de escalonamento interna, beam = feixe do codebook por cadeia "
+        "de RF da célula, ou 'fallback')."
+    ),
     description=(
         "Joint scheduling + analog beam selection for DRL (needs beam_management.scheduler: external). The beam "
         "part commands the agent cell and takes effect at the next slot; index n_beams leaves a chain to the "
@@ -75,12 +79,32 @@ class BeamSelectAction(ActionBase):
     """
 
     class Params(ActionBase.Params):
-        inner: Any = Field("scores", description="Inner scheduling action (name or {name, params}).")
-        n_beams: int = Field(32, ge=1, description="Beams of the codebook when no simulator is attached.")
-        n_rf: int = Field(1, ge=1, description="RF chains when no simulator is attached.")
+        inner: Any = Field(
+            "scores",
+            description="Inner scheduling action (name or {name, params}).",
+            json_schema_extra={"description_pt": "Ação de escalonamento interna (nome ou {name, params})."},
+        )
+        n_beams: int = Field(
+            32,
+            ge=1,
+            description="Beams of the codebook when no simulator is attached.",
+            json_schema_extra={"description_pt": "Feixes do codebook quando nenhum simulador está acoplado."},
+        )
+        n_rf: int = Field(
+            1,
+            ge=1,
+            description="RF chains when no simulator is attached.",
+            json_schema_extra={"description_pt": "Cadeias de RF quando nenhum simulador está acoplado."},
+        )
         beam_space: Literal["discrete", "box"] = Field(
             "discrete",
             description="Beam part: MultiDiscrete beam per chain, or Box per-beam scores per chain (argmax).",
+            json_schema_extra={
+                "description_pt": (
+                    "Parte de feixe: MultiDiscrete com um feixe por cadeia, ou Box com scores por "
+                    "feixe por cadeia (argmax)."
+                )
+            },
         )
 
     params: Params

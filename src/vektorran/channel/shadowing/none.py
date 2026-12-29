@@ -15,6 +15,7 @@ from vektorran.core.registry import register
     "shadowing",
     "none",
     summary="No shadow fading (0 dB on every link).",
+    summary_pt="Sem sombreamento (0 dB em todo enlace).",
     status="experimental",
     author="VektorRAN contributors",
 )

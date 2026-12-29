@@ -124,6 +124,9 @@ def _layer_sinr_mmse2(hw: np.ndarray, wc: np.ndarray) -> np.ndarray:
     "csi",
     "mimo",
     summary="RI/PMI (Type I codebook) + CQI by capacity, with period/offset/delay and optional sub-band PMI.",
+    summary_pt=(
+        "RI/PMI (codebook Type I) + CQI por capacidade, com período/offset/atraso e PMI por sub-banda opcional."
+    ),
     description=(
         "Rank and PMI by truncated Shannon capacity of the per-layer post-receiver SINR (wideband covariance "
         "pre-selection, exact per-RB evaluation of the best candidates); CQI of the chosen (RI, PMI) from the "
@@ -144,12 +147,31 @@ class MimoCsi(CqiCsi):
     """
 
     class Params(CqiCsi.Params):
-        ri_max: int | None = Field(None, ge=1, le=4, description="Max rank (None: min(R, T, max_layers, 4)).")
-        pmi_subband: bool = Field(False, description="Report one PMI per CSI sub-band (rank = wideband RI).")
-        pmi_candidates: int = Field(4, ge=1, le=64, description="PMIs per rank evaluated exactly per RB.")
+        ri_max: int | None = Field(
+            None,
+            ge=1,
+            le=4,
+            description="Max rank (None: min(R, T, max_layers, 4)).",
+            json_schema_extra={"description_pt": "Posto máximo (None: min(R, T, max_layers, 4))."},
+        )
+        pmi_subband: bool = Field(
+            False,
+            description="Report one PMI per CSI sub-band (rank = wideband RI).",
+            json_schema_extra={"description_pt": "Reporta um PMI por sub-banda de CSI (posto = RI de banda larga)."},
+        )
+        pmi_candidates: int = Field(
+            4,
+            ge=1,
+            le=64,
+            description="PMIs per rank evaluated exactly per RB.",
+            json_schema_extra={"description_pt": "PMIs por posto avaliados de forma exata por RB."},
+        )
         max_se: float | None = Field(
             None, gt=0, description="Per-layer spectral-efficiency cap (None: max of the CQI table).",
-            json_schema_extra={"unit": "bit/s/Hz"},
+            json_schema_extra={
+                "description_pt": "Limite de eficiência espectral por camada (None: máximo da tabela de CQI).",
+                "unit": "bit/s/Hz",
+            },
         )  # fmt: skip
 
     params: Params

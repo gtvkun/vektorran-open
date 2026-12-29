@@ -123,6 +123,10 @@ class _LosBase(ConsistentLosMixin):
     "los",
     "uma",
     summary="TR 38.901 UMa LOS probability (Tab. 7.4.2-1, with the h_UT term C'(h_UT)); site-shared draw.",
+    summary_pt=(
+        "Probabilidade de LOS do TR 38.901 UMa (Tab. 7.4.2-1, com o termo de h_UT "
+        "C'(h_UT)); sorteio compartilhado por site."
+    ),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -143,6 +147,7 @@ class LosUma(_LosBase):
     "los",
     "umi",
     summary="TR 38.901 UMi-Street Canyon LOS probability (Tab. 7.4.2-1); site-shared draw.",
+    summary_pt=("Probabilidade de LOS do TR 38.901 UMi-Street Canyon (Tab. 7.4.2-1); sorteio compartilhado por site."),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -163,6 +168,7 @@ class LosUmi(_LosBase):
     "los",
     "rma",
     summary="TR 38.901 RMa LOS probability (Tab. 7.4.2-1); site-shared draw.",
+    summary_pt=("Probabilidade de LOS do TR 38.901 RMa (Tab. 7.4.2-1); sorteio compartilhado por site."),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -183,6 +189,10 @@ class LosRma(_LosBase):
     "los",
     "inh_office",
     summary="TR 38.901 InH-Office LOS probability, mixed or open office (Tab. 7.4.2-1); site-shared draw.",
+    summary_pt=(
+        "Probabilidade de LOS do TR 38.901 InH-Office, escritório misto ou aberto (Tab. "
+        "7.4.2-1); sorteio compartilhado por site."
+    ),
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
     author="VektorRAN contributors",
@@ -197,7 +207,11 @@ class LosInhOffice(_LosBase):
     _scenario = "inh_office"
 
     class Params(LosParams):
-        variant: Literal["mixed", "open"] = Field("mixed", description="Office type (Tab. 7.4.2-1).")
+        variant: Literal["mixed", "open"] = Field(
+            "mixed",
+            description="Office type (Tab. 7.4.2-1).",
+            json_schema_extra={"description_pt": "Tipo de escritório (Tab. 7.4.2-1)."},
+        )
 
     params: Params
 
@@ -209,6 +223,9 @@ class LosInhOffice(_LosBase):
     "los",
     "tr38901",
     summary="TR 38.901 LOS probability of the run's scenario (SystemInfo.scenario: uma/umi/rma/inh_office).",
+    summary_pt=(
+        "Probabilidade de LOS do TR 38.901 para o cenário da execução (SystemInfo.scenario: uma/umi/rma/inh_office)."
+    ),
     description="Dispatches to uma / umi / rma / inh_office; the `scenario` parameter overrides SystemInfo.scenario.",
     references=[_REF, _REF_DRAW, _REF_SC],
     status="tested",
@@ -222,8 +239,16 @@ class LosTr38901(_LosBase):
     """
 
     class Params(LosParams):
-        scenario: _scn.Scenario | None = Field(None, description="Override SystemInfo.scenario (None = use it).")
-        variant: Literal["mixed", "open"] = Field("mixed", description="InH office type (Tab. 7.4.2-1).")
+        scenario: _scn.Scenario | None = Field(
+            None,
+            description="Override SystemInfo.scenario (None = use it).",
+            json_schema_extra={"description_pt": "Substitui SystemInfo.scenario (None = usá-lo)."},
+        )
+        variant: Literal["mixed", "open"] = Field(
+            "mixed",
+            description="InH office type (Tab. 7.4.2-1).",
+            json_schema_extra={"description_pt": "Tipo de escritório InH (Tab. 7.4.2-1)."},
+        )
 
     params: Params
 

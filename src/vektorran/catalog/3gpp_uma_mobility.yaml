@@ -9,6 +9,7 @@
 extends: 3gpp_uma
 name: 3gpp_uma_mobility
 description: 3gpp_uma with 30/60/120 km/h linear mobility, A3 handover (RLF/MRO) and HO statistics.
+description_pt: "3gpp_uma com mobilidade linear de 30/60/120 km/h, handover A3 (RLF/MRO) e estatísticas de HO."
 simulation:
   n_slots: 10000
 mobility:

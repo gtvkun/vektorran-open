@@ -52,6 +52,9 @@ _REF = "docs/specs/oran.md §6 (O-RAN-style xApp, rule-based baseline)"
     status="tested",
     author="VektorRAN contributors",
     examples=[{"period_ms": 20.0, "step": 0.1}, {"period_slots": 40, "granularity_slots": 10, "target": 0.5}],
+    summary_pt=(
+        "xApp baseada em regras: desloca frações de PRB para a fatia cujo atraso HOL se aproxima do seu orçamento."
+    ),
 )
 class SliceDelayBalancer(XApp):
     """Delay-driven slice-share rebalancing (module docstring).
@@ -64,12 +67,32 @@ class SliceDelayBalancer(XApp):
             default_factory=lambda: report_levels("slice"),
             min_length=1,
             description="Report levels.",
+            json_schema_extra={"description_pt": "Níveis de relatório."},
         )
-        step: float = Field(0.05, gt=0, le=0.5, description="Share moved per control period.")
-        target: float = Field(0.8, gt=0, description="Pressure (delay / budget) above which a slice is served.")
-        min_share: float = Field(0.05, ge=0, lt=0.5, description="No slice share goes below this value.")
+        step: float = Field(
+            0.05,
+            gt=0,
+            le=0.5,
+            description="Share moved per control period.",
+            json_schema_extra={"description_pt": "Fração deslocada por período de controle."},
+        )
+        target: float = Field(
+            0.8,
+            gt=0,
+            description="Pressure (delay / budget) above which a slice is served.",
+            json_schema_extra={"description_pt": "Pressão (atraso / orçamento) acima da qual uma fatia é atendida."},
+        )
+        min_share: float = Field(
+            0.05,
+            ge=0,
+            lt=0.5,
+            description="No slice share goes below this value.",
+            json_schema_extra={"description_pt": "Nenhuma fração de fatia fica abaixo deste valor."},
+        )
         delay: Literal["hol_delay_max_s", "hol_delay_s"] = Field(
-            "hol_delay_max_s", description="Delay measurement of the pressure (maximum or mean HOL delay)."
+            "hol_delay_max_s",
+            description="Delay measurement of the pressure (maximum or mean HOL delay).",
+            json_schema_extra={"description_pt": "Medida de atraso da pressão (atraso HOL máximo ou médio)."},
         )
 
     params: Params
@@ -129,6 +152,10 @@ class SliceDelayBalancer(XApp):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"period_ms": 50.0, "target_jain": 0.7}],
+    summary_pt=(
+        "xApp baseada em regras: ajusta o expoente beta do PF para manter o "
+        "índice de Jain das vazões dos UEs perto de um alvo."
+    ),
 )
 class PfFairnessTuner(XApp):
     """Fairness-driven tuning of the PF exponent β (module docstring).
@@ -141,12 +168,33 @@ class PfFairnessTuner(XApp):
             default_factory=lambda: report_levels("ue"),
             min_length=1,
             description="Report levels.",
+            json_schema_extra={"description_pt": "Níveis de relatório."},
         )
-        target_jain: float = Field(0.6, gt=0, le=1, description="Target Jain index of the UE throughputs.")
-        band: float = Field(0.05, ge=0, description="Dead band around the target.")
-        step: float = Field(0.25, gt=0, description="Change of beta per control period.")
-        beta_min: float = Field(0.5, ge=0, description="Lowest beta.")
-        beta_max: float = Field(4.0, gt=0, description="Highest beta.")
+        target_jain: float = Field(
+            0.6,
+            gt=0,
+            le=1,
+            description="Target Jain index of the UE throughputs.",
+            json_schema_extra={"description_pt": "Índice de Jain alvo das vazões dos UEs."},
+        )
+        band: float = Field(
+            0.05,
+            ge=0,
+            description="Dead band around the target.",
+            json_schema_extra={"description_pt": "Banda morta em torno do alvo."},
+        )
+        step: float = Field(
+            0.25,
+            gt=0,
+            description="Change of beta per control period.",
+            json_schema_extra={"description_pt": "Variação de beta por período de controle."},
+        )
+        beta_min: float = Field(
+            0.5, ge=0, description="Lowest beta.", json_schema_extra={"description_pt": "Menor beta."}
+        )
+        beta_max: float = Field(
+            4.0, gt=0, description="Highest beta.", json_schema_extra={"description_pt": "Maior beta."}
+        )
 
         @model_validator(mode="after")
         def _beta_range(self) -> PfFairnessTuner.Params:

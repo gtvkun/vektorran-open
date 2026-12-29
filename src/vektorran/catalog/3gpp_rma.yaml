@@ -3,6 +3,7 @@
 extends: 3gpp_uma
 name: 3gpp_rma
 description: TR 38.901 RMa, 57 sectors, ISD 1732 m, 0.7 GHz / 10 MHz / mu=0, PF, full buffer.
+description_pt: "TR 38.901 RMa, 57 setores, ISD 1732 m, 0.7 GHz / 10 MHz / mu=0, PF, buffer cheio."
 simulation:
   numerology: 0
 carrier:

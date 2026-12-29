@@ -78,7 +78,13 @@ class _SliceRl(RlComponent):
     """
 
     class Params(RlComponent.Params):
-        n_slices: int = Field(2, ge=1, le=16, description="Slices of the stand-in scheduler (no simulator attached).")
+        n_slices: int = Field(
+            2,
+            ge=1,
+            le=16,
+            description="Slices of the stand-in scheduler (no simulator attached).",
+            json_schema_extra={"description_pt": "Fatias do escalonador substituto (sem simulador acoplado)."},
+        )
 
     params: Params
 
@@ -135,6 +141,9 @@ class _SliceRl(RlComponent):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"mapping": "linear"}, {"n_slices": 3, "kappa": 1.0}],
+    summary_pt=(
+        "Frações contínuas de PRB por fatia da célula do agente (softmax(κa) ou ∝ a+1); a = 0 ⇒ frações iguais."
+    ),
 )
 class SliceSharesAction(ActionBase, _SliceRl):
     """Slice shares of the agent cell (module docstring).
@@ -143,7 +152,9 @@ class SliceSharesAction(ActionBase, _SliceRl):
     """
 
     class Params(_SliceRl.Params):
-        mapping: Literal["softmax", "linear"] = Field("softmax", description="Action → shares map.")
+        mapping: Literal["softmax", "linear"] = Field(
+            "softmax", description="Action → shares map.", json_schema_extra={"description_pt": "Mapa ação → frações."}
+        )
         kappa: float = Field(
             2.0,
             gt=0,
@@ -151,6 +162,13 @@ class SliceSharesAction(ActionBase, _SliceRl):
                 "Gain κ of softmax(κ·a); with a ∈ [−1, 1] a share is at least 1 / (1 + (S − 1)·e^{2κ}) "
                 "(S = 2, κ = 2: 1.8 %) and at most 1 / (1 + (S − 1)·e^{−2κ})."
             ),
+            json_schema_extra={
+                "description_pt": (
+                    "Ganho κ de softmax(κ·a); com a ∈ [−1, 1], uma fração é no mínimo 1 / "
+                    "(1 + (S − 1)·e^{2κ}) (S = 2, κ = 2: 1.8 %) e no máximo 1 / (1 + (S − "
+                    "1)·e^{−2κ})."
+                )
+            },
         )
 
     params: Params
@@ -283,6 +301,10 @@ class _CellsRule:
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"n_slices": 3}],
+    summary_pt=(
+        "Estado por fatia da célula do agente: carga, buffer, taxa, "
+        "HOL/orçamento, frações de PRB e de cota, SLA, vazão."
+    ),
 )
 class SliceFeatures(_SliceRl):
     """Per-slice features (module docstring).
@@ -350,6 +372,7 @@ class SliceFeatures(_SliceRl):
     status="experimental",
     author="VektorRAN contributors",
     examples=[{"mode": "violation"}],
+    summary_pt="Fração ponderada das fatias ativas da célula que cumpriram seu SLA no slot (∈[0,1]).",
 )
 class SliceSlaReward(RewardTerm):
     """SLA satisfaction of the cell (module docstring).
@@ -358,8 +381,14 @@ class SliceSlaReward(RewardTerm):
     """
 
     class Params(RewardTerm.Params):
-        mode: Literal["satisfaction", "violation"] = Field("satisfaction", description="Reward form.")
-        weights: list[float] | None = Field(None, description="Weights [S] ≥ 0 (None = SliceConfig.weight).")
+        mode: Literal["satisfaction", "violation"] = Field(
+            "satisfaction", description="Reward form.", json_schema_extra={"description_pt": "Forma da recompensa."}
+        )
+        weights: list[float] | None = Field(
+            None,
+            description="Weights [S] ≥ 0 (None = SliceConfig.weight).",
+            json_schema_extra={"description_pt": "Pesos [S] ≥ 0 (None = SliceConfig.weight)."},
+        )
 
         @field_validator("weights")
         @classmethod

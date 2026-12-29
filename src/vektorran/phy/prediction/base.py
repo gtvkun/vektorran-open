@@ -58,7 +58,13 @@ class CsiPredictorBase(Component):
     """
 
     class Params(ParamsModel):
-        history: int = Field(32, ge=2, le=1024, description="Reports kept per UE (ring buffer).")
+        history: int = Field(
+            32,
+            ge=2,
+            le=1024,
+            description="Reports kept per UE (ring buffer).",
+            json_schema_extra={"description_pt": "Relatórios mantidos por UE (buffer circular)."},
+        )
 
     params: Params
 

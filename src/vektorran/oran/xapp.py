@@ -70,11 +70,24 @@ class XApp(Component):
 
     class Params(ParamsModel):
         period_ms: float = Field(
-            100.0, gt=0, description="Control (= report) period.", json_schema_extra={"unit": "ms"}
+            100.0,
+            gt=0,
+            description="Control (= report) period.",
+            json_schema_extra={"description_pt": "Período de controle (= de relatório).", "unit": "ms"},
         )
-        period_slots: int | None = Field(None, ge=1, description="Control period in slots (overrides period_ms).")
+        period_slots: int | None = Field(
+            None,
+            ge=1,
+            description="Control period in slots (overrides period_ms).",
+            json_schema_extra={"description_pt": "Período de controle em slots (sobrepõe period_ms)."},
+        )
         granularity_slots: int | None = Field(
-            None, ge=1, description="Granularity period in slots (None = the control period); must divide it."
+            None,
+            ge=1,
+            description="Granularity period in slots (None = the control period); must divide it.",
+            json_schema_extra={
+                "description_pt": "Período de granularidade em slots (None = o período de controle); deve dividi-lo."
+            },
         )
         levels: list[Literal["cell", "slice", "ue"]] = Field(
             default_factory=lambda: report_levels("cell", "slice", "ue"),
@@ -87,8 +100,18 @@ class XApp(Component):
                 "E2 node(s) subscribed to: None = the whole RAN, an id or a list of ids "
                 "(with oran.node_scope: per_gnb the id of a node is its gNB / site index)."
             ),
+            json_schema_extra={
+                "description_pt": (
+                    "Nó(s) E2 assinados: None = toda a RAN, um id ou uma lista de ids (com "
+                    "oran.node_scope: per_gnb, o id de um nó é o índice do seu gNB / site)."
+                )
+            },
         )
-        priority: int = Field(0, description="Priority in conflicts with other xApps (oran.conflict: priority).")
+        priority: int = Field(
+            0,
+            description="Priority in conflicts with other xApps (oran.conflict: priority).",
+            json_schema_extra={"description_pt": "Prioridade em conflitos com outras xApps (oran.conflict: priority)."},
+        )
 
         @field_validator("nodes", mode="before")
         @classmethod

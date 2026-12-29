@@ -6,6 +6,7 @@
 extends: drl_small
 name: 6g_ris_drl
 description: RL scenario with an agent-controlled 16x16 RIS in cell 0 (action ris_phase = scores + RIS phases).
+description_pt: "Cenário de RL com uma RIS 16x16 controlada pelo agente na célula 0 (ação ris_phase = escores + fases da RIS)."
 deployment:
   params:
     indoor_ratio: 0.2

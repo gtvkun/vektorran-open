@@ -52,6 +52,11 @@ TPC_ACCUMULATED_DB: tuple[float, ...] = (-1.0, 0.0, 1.0, 3.0)
     "fractional",
     summary="TS 38.213 §7.1.1 PUSCH power: open loop P0 + α·PL (fractional pathloss compensation), P_CMAX cap, "
     "optional TPC accumulation; type-1 power headroom.",
+    summary_pt=(
+        "Potência do PUSCH conforme TS 38.213 §7.1.1: malha aberta P0 + α·PL "
+        "(compensação fracionária da perda de percurso), limite P_CMAX, "
+        "acumulação TPC opcional; power headroom tipo 1."
+    ),
     description=(
         "PSD per PRB = P0 + 10log10(2^mu) + alpha*PL + f; P = min(P_CMAX, PSD + 10log10(M_RB)), floored at p_min_dbm. "
         "Closed loop 'accumulated': delta in {-1,0,+1,+3} dB from the PUSCH SINR error vs sinr_target_db; no "
@@ -80,24 +85,50 @@ class FractionalPowerControl(Component):
             ge=-202.0,
             le=24.0,
             description="P_O_PUSCH (nominal + UE-specific).",
-            json_schema_extra={"unit": "dBm"},
+            json_schema_extra={"description_pt": "P_O_PUSCH (nominal + específico do UE).", "unit": "dBm"},
         )
         alpha: float = Field(
-            0.8, ge=0.0, le=1.0, description="Pathloss compensation factor α (TS 38.213: 0, 0.4, 0.5, ..., 1)."
+            0.8,
+            ge=0.0,
+            le=1.0,
+            description="Pathloss compensation factor α (TS 38.213: 0, 0.4, 0.5, ..., 1).",
+            json_schema_extra={
+                "description_pt": "Fator α de compensação da perda de percurso (TS 38.213: 0, 0.4, 0.5, ..., 1)."
+            },
         )
         p_cmax_dbm: float = Field(
-            23.0, le=40.0, description="Configured maximum UE power.", json_schema_extra={"unit": "dBm"}
+            23.0,
+            le=40.0,
+            description="Configured maximum UE power.",
+            json_schema_extra={"description_pt": "Potência máxima configurada do UE.", "unit": "dBm"},
         )
-        p_min_dbm: float = Field(-40.0, description="Minimum UE output power.", json_schema_extra={"unit": "dBm"})
-        closed_loop: Literal["off", "accumulated"] = Field("off", description="TPC accumulation f(i).")
+        p_min_dbm: float = Field(
+            -40.0,
+            description="Minimum UE output power.",
+            json_schema_extra={"description_pt": "Potência mínima de saída do UE.", "unit": "dBm"},
+        )
+        closed_loop: Literal["off", "accumulated"] = Field(
+            "off", description="TPC accumulation f(i).", json_schema_extra={"description_pt": "Acumulação TPC f(i)."}
+        )
         sinr_target_db: float = Field(
-            10.0, description="Closed loop: target PUSCH SINR of the gNB rule.", json_schema_extra={"unit": "dB"}
+            10.0,
+            description="Closed loop: target PUSCH SINR of the gNB rule.",
+            json_schema_extra={"description_pt": "Malha fechada: SINR alvo do PUSCH na regra do gNB.", "unit": "dB"},
         )
         hysteresis_db: float = Field(
-            1.0, ge=0.0, description="Closed loop: no command while |error| ≤ this.", json_schema_extra={"unit": "dB"}
+            1.0,
+            ge=0.0,
+            description="Closed loop: no command while |error| ≤ this.",
+            json_schema_extra={
+                "description_pt": "Malha fechada: nenhum comando enquanto |erro| ≤ este valor.",
+                "unit": "dB",
+            },
         )
         big_step_db: float = Field(
-            3.0, ge=0.0, description="Closed loop: error above this gives +3 dB.", json_schema_extra={"unit": "dB"}
+            3.0,
+            ge=0.0,
+            description="Closed loop: error above this gives +3 dB.",
+            json_schema_extra={"description_pt": "Malha fechada: erro acima deste valor gera +3 dB.", "unit": "dB"},
         )
 
     params: Params

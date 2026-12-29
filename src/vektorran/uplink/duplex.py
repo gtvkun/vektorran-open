@@ -45,6 +45,7 @@ from vektorran.core.registry import register
     "duplex",
     "fdd",
     summary="FDD: separate DL and UL carriers, both links active in every slot.",
+    summary_pt="FDD: portadoras DL e UL separadas, ambos os enlaces ativos em todo slot.",
     references=["3GPP TS 38.104 §5.4 (FDD operating bands)", "3GPP TR 38.913 §7 (UL/DL evaluation)"],
     status="tested",
     author="VektorRAN contributors",
@@ -81,6 +82,7 @@ class Fdd(Component):
     "duplex",
     "tdd",
     summary="TDD slot pattern (e.g. DDDSU): each slot is DL, UL or special; S counted as DL, UL or guard.",
+    summary_pt="Padrão de slots TDD (ex.: DDDSU): cada slot é DL, UL ou especial; S contado como DL, UL ou guarda.",
     description=(
         "pattern: string of D/U/S repeated with period len(pattern) slots, aligned at slot 0. special: link that "
         "uses an S slot (slot-level approximation of the DL:GP:UL symbol split)."
@@ -103,8 +105,16 @@ class Tdd(Component):
     is_fdd = False
 
     class Params(ParamsModel):
-        pattern: str = Field("DDDSU", min_length=1, max_length=80, description="Slot pattern of D, U and S.")
-        special: Literal["dl", "ul", "guard"] = Field("dl", description="Link of an S slot.")
+        pattern: str = Field(
+            "DDDSU",
+            min_length=1,
+            max_length=80,
+            description="Slot pattern of D, U and S.",
+            json_schema_extra={"description_pt": "Padrão de slots com D, U e S."},
+        )
+        special: Literal["dl", "ul", "guard"] = Field(
+            "dl", description="Link of an S slot.", json_schema_extra={"description_pt": "Enlace de um slot S."}
+        )
 
         @field_validator("pattern")
         @classmethod

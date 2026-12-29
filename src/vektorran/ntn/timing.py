@@ -107,15 +107,33 @@ def _k_offset(
 class _TimingFields(ParamsModel):
     k_offset_slots: int | None = Field(
         None, ge=0, le=2048, description="K_offset (None: ⌈RTT_max / T_slot⌉ from the bound layout).",
-        json_schema_extra={"unit": "slot"},
+        json_schema_extra={
+            "unit": "slot",
+            "description_pt": "K_offset (None: ⌈RTT_max / T_slot⌉ a partir do layout associado).",
+        },
     )  # fmt: skip
-    payload: Payload = Field("transparent", description="Satellite payload (transparent adds the feeder link).")
+    payload: Payload = Field(
+        "transparent",
+        description="Satellite payload (transparent adds the feeder link).",
+        json_schema_extra={
+            "description_pt": "Payload do satélite (o transparente acrescenta o enlace de alimentação)."
+        },
+    )
     feeder_elevation_deg: float = Field(
         10.0, ge=0.0, le=90.0, description="Gateway elevation of the feeder link (transparent payload).",
-        json_schema_extra={"unit": "deg"},
+        json_schema_extra={
+            "unit": "deg",
+            "description_pt": "Elevação do gateway do enlace de alimentação (payload transparente).",
+        },
     )  # fmt: skip
     feeder_length_km: float | None = Field(
-        None, ge=0, description="Feeder-link length override (transparent payload).", json_schema_extra={"unit": "km"}
+        None,
+        ge=0,
+        description="Feeder-link length override (transparent payload).",
+        json_schema_extra={
+            "unit": "km",
+            "description_pt": "Sobrescreve o comprimento do enlace de alimentação (payload transparente).",
+        },
     )
 
 
@@ -125,6 +143,11 @@ class _TimingFields(ParamsModel):
     "nr_ntn",
     summary="NR HARQ for NTN: HARQ-ACK delay K1 + K_offset (auto from the satellite RTT), PUSCH retx K2 + K_offset, "
     "HARQ feedback disabled per process (TR 38.821 §6.2/§7.2).",
+    summary_pt=(
+        "HARQ do NR para NTN: atraso do HARQ-ACK K1 + K_offset (automático a partir do "
+        "RTT do satélite), retx PUSCH K2 + K_offset, realimentação HARQ desabilitada por "
+        "processo (TR 38.821 §6.2/§7.2)."
+    ),
     description=__doc__ or "",
     references=_REFS,
     status="tested",
@@ -144,7 +167,11 @@ class NrNtnHarq(NrHarq):
 
     class Params(NrHarq.Params, _TimingFields):
         feedback_disabled: Literal["none", "all"] | list[int] = Field(
-            "none", description="HARQ processes without HARQ feedback: none, all or a list of process ids."
+            "none",
+            description="HARQ processes without HARQ feedback: none, all or a list of process ids.",
+            json_schema_extra={
+                "description_pt": ("Processos HARQ sem realimentação HARQ: none, all ou uma lista de ids de processo.")
+            },
         )
 
     params: Params
@@ -226,6 +253,11 @@ class NrNtnHarq(NrHarq):
     "ntn_delayed",
     summary="Wraps a CSI model and delays its reports by K_offset (auto from the satellite RTT): the CSI age grows "
     "with the NTN round trip (TS 38.300 §16.14.2).",
+    summary_pt=(
+        "Envolve um modelo de CSI e atrasa seus relatórios em K_offset (automático a "
+        "partir do RTT do satélite): a idade da CSI cresce com o tempo de ida e volta em "
+        "NTN (TS 38.300 §16.14.2)."
+    ),
     description=__doc__ or "",
     references=_REFS[:2],
     status="tested",
@@ -243,10 +275,16 @@ class NtnDelayedCsi(Component):
 
     class Params(_TimingFields):
         base: dict[str, Any] = Field(
-            default_factory=lambda: {"name": "cqi", "params": {}}, description="Base CSI model {name, params}."
+            default_factory=lambda: {"name": "cqi", "params": {}},
+            description="Base CSI model {name, params}.",
+            json_schema_extra={"description_pt": "Modelo de CSI base {name, params}."},
         )
         extra_delay_slots: int = Field(
-            0, ge=0, le=64, description="Delay added on top of K_offset.", json_schema_extra={"unit": "slot"}
+            0,
+            ge=0,
+            le=64,
+            description="Delay added on top of K_offset.",
+            json_schema_extra={"unit": "slot", "description_pt": "Atraso somado ao K_offset."},
         )
 
     params: Params

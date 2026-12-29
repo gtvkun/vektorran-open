@@ -62,22 +62,49 @@ _REFS = [
 class _LogNormalBase(Component):
     class Params(ParamsModel):
         scenario: Scenario | None = Field(
-            None, description="TR 38.901 scenario (σ_SF and d_cor tables); None = SystemInfo.scenario (else uma)."
+            None,
+            description="TR 38.901 scenario (σ_SF and d_cor tables); None = SystemInfo.scenario (else uma).",
+            json_schema_extra={
+                "description_pt": (
+                    "Cenário do TR 38.901 (tabelas de σ_SF e d_cor); None = SystemInfo.scenario (senão uma)."
+                )
+            },
         )
-        optional_nlos: bool = Field(False, description="Use the σ_SF of the optional NLOS pathloss model.")
+        optional_nlos: bool = Field(
+            False,
+            description="Use the σ_SF of the optional NLOS pathloss model.",
+            json_schema_extra={"description_pt": "Usa o σ_SF do modelo opcional de perda de percurso NLOS."},
+        )
         sigma_los_db: float | None = Field(
-            None, ge=0, description="Override σ_SF for LOS links.", json_schema_extra={"unit": "dB"}
+            None,
+            ge=0,
+            description="Override σ_SF for LOS links.",
+            json_schema_extra={"unit": "dB", "description_pt": "Substitui σ_SF para enlaces LOS."},
         )
         sigma_nlos_db: float | None = Field(
-            None, ge=0, description="Override σ_SF for NLOS links.", json_schema_extra={"unit": "dB"}
+            None,
+            ge=0,
+            description="Override σ_SF for NLOS links.",
+            json_schema_extra={"unit": "dB", "description_pt": "Substitui σ_SF para enlaces NLOS."},
         )
         sigma_o2i_db: float | None = Field(
-            None, ge=0, description="Override σ_SF for indoor (O2I) UEs.", json_schema_extra={"unit": "dB"}
+            None,
+            ge=0,
+            description="Override σ_SF for indoor (O2I) UEs.",
+            json_schema_extra={"unit": "dB", "description_pt": "Substitui σ_SF para UEs indoor (O2I)."},
         )
         inter_site_corr: float = Field(
-            0.0, ge=0.0, le=1.0, description="Correlation of the SF of different sites at the same UE."
+            0.0,
+            ge=0.0,
+            le=1.0,
+            description="Correlation of the SF of different sites at the same UE.",
+            json_schema_extra={"description_pt": "Correlação entre os sombreamentos de sites diferentes no mesmo UE."},
         )
-        per_floor_independent: bool = Field(True, description="Independent fields per floor (Tab. 7.5-6 note 3).")
+        per_floor_independent: bool = Field(
+            True,
+            description="Independent fields per floor (Tab. 7.5-6 note 3).",
+            json_schema_extra={"description_pt": "Campos independentes por andar (Tab. 7.5-6, nota 3)."},
+        )
 
     params: Params
 
@@ -223,6 +250,10 @@ class _LogNormalBase(Component):
     "spatial",
     summary="Log-normal SF (TR 38.901 σ per scenario/LOS/O2I) with exponential spatial correlation "
     "(circulant-embedding fields per site/state/floor).",
+    summary_pt=(
+        "Sombreamento log-normal (σ do TR 38.901 por cenário/LOS/O2I) com correlação "
+        "espacial exponencial (campos por embedding circulante por site/estado/andar)."
+    ),
     description=(
         "sf = σ_SF·z, z read at the UE position from a N(0,1) field with autocorrelation exp(-Δx/d_cor) "
         "(eq. 7.4-5; d_cor of Tab. 7.5-6). Fields are created lazily per (site, LOS/NLOS/O2I, floor) by "
@@ -249,26 +280,66 @@ class SpatialShadowing(_LogNormalBase):
 
     class Params(_LogNormalBase.Params):
         dcor_los_m: float | None = Field(
-            None, gt=0, description="Override d_cor for LOS.", json_schema_extra={"unit": "m"}
+            None,
+            gt=0,
+            description="Override d_cor for LOS.",
+            json_schema_extra={"unit": "m", "description_pt": "Substitui d_cor para LOS."},
         )
         dcor_nlos_m: float | None = Field(
-            None, gt=0, description="Override d_cor for NLOS.", json_schema_extra={"unit": "m"}
+            None,
+            gt=0,
+            description="Override d_cor for NLOS.",
+            json_schema_extra={"unit": "m", "description_pt": "Substitui d_cor para NLOS."},
         )
         dcor_o2i_m: float | None = Field(
-            None, gt=0, description="Override d_cor for O2I.", json_schema_extra={"unit": "m"}
+            None,
+            gt=0,
+            description="Override d_cor for O2I.",
+            json_schema_extra={"unit": "m", "description_pt": "Substitui d_cor para O2I."},
         )
         method: Literal["auto", "circulant", "sos"] = Field(
-            "auto", description="Field generator (shadowing.md §4); auto = circulant if the grid fits, else sos."
+            "auto",
+            description="Field generator (shadowing.md §4); auto = circulant if the grid fits, else sos.",
+            json_schema_extra={
+                "description_pt": ("Gerador de campo (shadowing.md §4); auto = circulant se a grade couber, senão sos.")
+            },
         )
-        resolution_factor: float = Field(20.0, ge=2, le=50, description="Grid step = d_cor / resolution_factor.")
+        resolution_factor: float = Field(
+            20.0,
+            ge=2,
+            le=50,
+            description="Grid step = d_cor / resolution_factor.",
+            json_schema_extra={"description_pt": "Passo da grade = d_cor / resolution_factor."},
+        )
         max_grid_points: int = Field(
-            1_000_000, ge=1000, description="Max grid points per circulant field (auto switches to sos above)."
+            1_000_000,
+            ge=1000,
+            description="Max grid points per circulant field (auto switches to sos above).",
+            json_schema_extra={
+                "description_pt": ("Máximo de pontos de grade por campo circulante (auto passa para sos acima disso).")
+            },
         )
-        padding_factor: float = Field(4.0, ge=3, description="Torus margin in units of d_cor (circulant).")
+        padding_factor: float = Field(
+            4.0,
+            ge=3,
+            description="Torus margin in units of d_cor (circulant).",
+            json_schema_extra={"description_pt": "Margem do toro em unidades de d_cor (circulant)."},
+        )
         margin_m: float = Field(
-            100.0, ge=0, description="Margin added around the drop area (mobility).", json_schema_extra={"unit": "m"}
+            100.0,
+            ge=0,
+            description="Margin added around the drop area (mobility).",
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": "Margem somada em torno da área da realização (mobilidade).",
+            },
         )
-        n_sinusoids: int = Field(1000, ge=100, description="Sinusoids per field (method sos).")
+        n_sinusoids: int = Field(
+            1000,
+            ge=100,
+            description="Sinusoids per field (method sos).",
+            json_schema_extra={"description_pt": "Senoides por campo (método sos)."},
+        )
 
     params: Params
 
@@ -314,6 +385,9 @@ class SpatialShadowing(_LogNormalBase):
     "shadowing",
     "iid",
     summary="Log-normal SF (TR 38.901 σ per scenario/LOS/O2I), i.i.d. per (site, UE), fixed in the drop.",
+    summary_pt=(
+        "Sombreamento log-normal (σ do TR 38.901 por cenário/LOS/O2I), i.i.d. por (site, UE), fixo na realização."
+    ),
     description=(
         "sf = σ_SF·z with z ~ N(0,1) drawn per (site, UE index, state, floor) from a counter-based "
         "generator (independent of call order); no spatial correlation, constant while the UE moves."

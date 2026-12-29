@@ -78,6 +78,10 @@ def _elevation(d2d_m: np.ndarray, h_bs_m: np.ndarray, h_ut_m: np.ndarray) -> tup
     "ntn_38811",
     summary="NTN LOS probability per satellite elevation (TR 38.811 Table 6.6.1-1: dense urban, urban, "
     "suburban/rural).",
+    summary_pt=(
+        "Probabilidade de LOS em NTN por elevação do satélite (TR 38.811 Table 6.6.1-1: "
+        "urbano denso, urbano, suburbano/rural)."
+    ),
     description=(
         "p_LOS(ε) from Table 6.6.1-1, linearly interpolated (or nearest) between 10° and 90°; elevations below "
         "10° use the 10° value. The elevation is the exact spherical-Earth one (vektorran.ntn.geometry). One "
@@ -96,10 +100,20 @@ class NtnLos(Component):
     """
 
     class Params(ParamsModel):
-        scenario: Scenario = Field("suburban_rural", description="TR 38.811 scenario of Table 6.6.1-1.")
-        interp: tables.Interp = Field("linear", description="Interpolation between tabulated elevations.")
+        scenario: Scenario = Field(
+            "suburban_rural",
+            description="TR 38.811 scenario of Table 6.6.1-1.",
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 da Table 6.6.1-1."},
+        )
+        interp: tables.Interp = Field(
+            "linear",
+            description="Interpolation between tabulated elevations.",
+            json_schema_extra={"description_pt": "Interpolação entre as elevações tabeladas."},
+        )
         force: Literal["none", "los", "nlos"] = Field(
-            "none", description="Force every link LOS (calibration: TR 38.821 §6.1.1) or NLOS."
+            "none",
+            description="Force every link LOS (calibration: TR 38.821 §6.1.1) or NLOS.",
+            json_schema_extra={"description_pt": "Força todo enlace a LOS (calibração: TR 38.821 §6.1.1) ou a NLOS."},
         )
 
     params: Params
@@ -137,6 +151,10 @@ class NtnLos(Component):
     "ntn_38811",
     summary="NTN basic loss (TR 38.811 §6.6): FSPL on the slant range + NLOS clutter loss + gaseous absorption + "
     "scintillation and fixed margins, per elevation.",
+    summary_pt=(
+        "Perda básica em NTN (TR 38.811 §6.6): FSPL na distância oblíqua + perda por "
+        "clutter em NLOS + absorção gasosa + cintilação e margens fixas, por elevação."
+    ),
     description=(
         "PL = FSPL(d) + CL(ε)·NLOS + A_zenith/sin ε + scintillation_db + extra_loss_db. d and ε are the exact "
         "spherical-Earth slant range and elevation recovered from the ground distance to the nadir and the "
@@ -159,19 +177,46 @@ class NtnPathloss(Component):
     """
 
     class Params(ParamsModel):
-        scenario: Scenario = Field("suburban_rural", description="TR 38.811 scenario of Tables 6.6.2-1..3.")
-        band: BandChoice = Field("auto", description="Clutter-loss band: auto (S below 6 GHz, else Ka), s or ka.")
-        interp: tables.Interp = Field("linear", description="Interpolation between tabulated elevations.")
-        clutter: bool = Field(True, description="Add the clutter loss of NLOS links.")
+        scenario: Scenario = Field(
+            "suburban_rural",
+            description="TR 38.811 scenario of Tables 6.6.2-1..3.",
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tables 6.6.2-1..3."},
+        )
+        band: BandChoice = Field(
+            "auto",
+            description="Clutter-loss band: auto (S below 6 GHz, else Ka), s or ka.",
+            json_schema_extra={
+                "description_pt": "Banda da perda por clutter: auto (S abaixo de 6 GHz, senão Ka), s ou ka."
+            },
+        )
+        interp: tables.Interp = Field(
+            "linear",
+            description="Interpolation between tabulated elevations.",
+            json_schema_extra={"description_pt": "Interpolação entre as elevações tabeladas."},
+        )
+        clutter: bool = Field(
+            True,
+            description="Add the clutter loss of NLOS links.",
+            json_schema_extra={"description_pt": "Soma a perda por clutter dos enlaces NLOS."},
+        )
         gas_zenith_db: float | None = Field(
             None, ge=0, description="Zenith gaseous attenuation (None: coarse ITU-R P.676 reading).",
-            json_schema_extra={"unit": "dB"},
+            json_schema_extra={
+                "unit": "dB",
+                "description_pt": "Atenuação gasosa no zênite (None: leitura aproximada da ITU-R P.676).",
+            },
         )  # fmt: skip
         scintillation_db: float = Field(
-            0.0, ge=0, description="Scintillation margin (TR 38.811 §6.6.6).", json_schema_extra={"unit": "dB"}
+            0.0,
+            ge=0,
+            description="Scintillation margin (TR 38.811 §6.6.6).",
+            json_schema_extra={"unit": "dB", "description_pt": "Margem de cintilação (TR 38.811 §6.6.6)."},
         )
         extra_loss_db: float = Field(
-            0.0, ge=0, description="Other fixed losses (polarisation, body).", json_schema_extra={"unit": "dB"}
+            0.0,
+            ge=0,
+            description="Other fixed losses (polarisation, body).",
+            json_schema_extra={"unit": "dB", "description_pt": "Outras perdas fixas (polarização, corpo)."},
         )
 
     params: Params
@@ -209,6 +254,10 @@ class NtnPathloss(Component):
     "ntn_38811",
     summary="NTN log-normal shadow fading with σ_SF per elevation and LOS state (TR 38.811 Tables 6.6.2-1..3), "
     "i.i.d. per (satellite, UE, state).",
+    summary_pt=(
+        "Sombreamento log-normal em NTN com σ_SF por elevação e estado LOS (TR 38.811 "
+        "Tables 6.6.2-1..3), i.i.d. por (satélite, UE, estado)."
+    ),
     description=(
         "sf = σ_SF(ε, LOS/NLOS)·z, z ~ N(0,1) from a counter-based generator per (satellite = cell site, UE "
         "index, state): fixed in the drop and shared by every beam of a satellite (same propagation path). The "
@@ -227,10 +276,29 @@ class NtnShadowing(Component):
     """
 
     class Params(ParamsModel):
-        scenario: Scenario = Field("suburban_rural", description="TR 38.811 scenario of Tables 6.6.2-1..3.")
-        band: BandChoice = Field("auto", description="σ_SF band: auto (S below 6 GHz, else Ka), s or ka.")
-        interp: tables.Interp = Field("linear", description="Interpolation between tabulated elevations.")
-        scale: float = Field(1.0, ge=0, description="Multiplier of σ_SF (0 = no shadowing, sensitivity studies).")
+        scenario: Scenario = Field(
+            "suburban_rural",
+            description="TR 38.811 scenario of Tables 6.6.2-1..3.",
+            json_schema_extra={"description_pt": "Cenário do TR 38.811 das Tables 6.6.2-1..3."},
+        )
+        band: BandChoice = Field(
+            "auto",
+            description="σ_SF band: auto (S below 6 GHz, else Ka), s or ka.",
+            json_schema_extra={"description_pt": "Banda de σ_SF: auto (S abaixo de 6 GHz, senão Ka), s ou ka."},
+        )
+        interp: tables.Interp = Field(
+            "linear",
+            description="Interpolation between tabulated elevations.",
+            json_schema_extra={"description_pt": "Interpolação entre as elevações tabeladas."},
+        )
+        scale: float = Field(
+            1.0,
+            ge=0,
+            description="Multiplier of σ_SF (0 = no shadowing, sensitivity studies).",
+            json_schema_extra={
+                "description_pt": "Multiplicador de σ_SF (0 = sem sombreamento, estudos de sensibilidade)."
+            },
+        )
 
     params: Params
 

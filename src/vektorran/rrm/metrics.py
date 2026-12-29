@@ -35,6 +35,10 @@ _KINDS = ("ho", "pingpong", "rlf", "ho_failure", "reestablish", "too_late", "too
     status="tested",
     author="VektorRAN contributors",
     examples=[{"n_ue_groups": 3}],
+    summary_pt=(
+        "Estatísticas de HO: contagens de HO / ping-pong / RLF / falha de HO / "
+        "MRO, taxa de HO, interrupção, tempo de permanência."
+    ),
 )
 class HandoverMetric(Component):
     """Accumulates handover events.
@@ -43,7 +47,13 @@ class HandoverMetric(Component):
     """
 
     class Params(ParamsModel):
-        n_ue_groups: int = Field(1, ge=1, le=64, description="Report the HO rate per UE group u mod n_ue_groups.")
+        n_ue_groups: int = Field(
+            1,
+            ge=1,
+            le=64,
+            description="Report the HO rate per UE group u mod n_ue_groups.",
+            json_schema_extra={"description_pt": "Reporta a taxa de HO por grupo de UEs u mod n_ue_groups."},
+        )
 
     params: Params
 

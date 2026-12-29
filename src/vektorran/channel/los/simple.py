@@ -15,6 +15,7 @@ from vektorran.core.registry import register
     "los",
     "always_los",
     summary="Every link is LOS (probability 1).",
+    summary_pt="Todo enlace é LOS (probabilidade 1).",
     status="experimental",
     author="VektorRAN contributors",
 )

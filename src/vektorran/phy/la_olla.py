@@ -76,6 +76,9 @@ _CQI0_BACKOFF_DB = 10.0
     "link_adaptation",
     "olla",
     summary="MCS by BLER target on the ESM of the CSI estimate (CQI or SINR) + OLLA offset; TBS per TS 38.214.",
+    summary_pt=(
+        "MCS pela BLER alvo sobre a ESM da estimativa de CSI (CQI ou SINR) + offset OLLA; TBS conforme TS 38.214."
+    ),
     description=(
         "γ_adj = γ_est(CSI) + Δ_OLLA per RB; MCS = largest-TBS MCS with BLER(ESM(γ_adj), modcod, N_RE) ≤ BLER_T "
         "and code rate ≤ 0.95; OLLA updates Δ with first-transmission ACK/NACK (s_up = s_down·T/(1−T))."
@@ -99,35 +102,113 @@ class OllaLinkAdaptation(LinkAdaptationBase):
 
     class Params(ParamsModel):
         mcs_table: int = Field(
-            1, ge=1, le=4, description="MCS table: 1..3 = TS 38.214 Tab. 5.1.3.1-1/-2/-3; 4 = PUSCH Tab. 6.1.4.1-1."
+            1,
+            ge=1,
+            le=4,
+            description="MCS table: 1..3 = TS 38.214 Tab. 5.1.3.1-1/-2/-3; 4 = PUSCH Tab. 6.1.4.1-1.",
+            json_schema_extra={
+                "description_pt": "Tabela de MCS: 1..3 = TS 38.214 Tab. 5.1.3.1-1/-2/-3; 4 = PUSCH Tab. 6.1.4.1-1."
+            },
         )
-        cqi_table: int | None = Field(None, ge=1, le=3, description="CQI table of the reports (None: = mcs_table).")
+        cqi_table: int | None = Field(
+            None,
+            ge=1,
+            le=3,
+            description="CQI table of the reports (None: = mcs_table).",
+            json_schema_extra={"description_pt": "Tabela de CQI dos relatórios (None: = mcs_table)."},
+        )
         cqi_bler_target: float | None = Field(
-            None, gt=0, le=0.5, description="BLER target of the CQI (None: 0.1/1e-5)."
+            None,
+            gt=0,
+            le=0.5,
+            description="BLER target of the CQI (None: 0.1/1e-5).",
+            json_schema_extra={"description_pt": "BLER alvo do CQI (None: 0.1/1e-5)."},
         )
         estimate: Literal["auto", "cqi", "sinr"] = Field(
-            "auto", description="SINR estimate source: per-RB SINR > sinr_eff_db > CQI ('auto')."
+            "auto",
+            description="SINR estimate source: per-RB SINR > sinr_eff_db > CQI ('auto').",
+            json_schema_extra={
+                "description_pt": "Fonte da estimativa de SINR: SINR por RB > sinr_eff_db > CQI ('auto')."
+            },
         )
-        olla_enabled: bool = Field(True, description="Apply the outer loop.")
-        bler_target: float = Field(0.1, gt=0, lt=0.5, description="First-transmission BLER target BLER_T.")
-        s_down_db: float = Field(0.5, ge=0.01, le=2, description="OLLA step on NACK.", json_schema_extra={"unit": "dB"})
-        offset_max_db: float = Field(10.0, ge=0, le=20, description="|Δ| limit.", json_schema_extra={"unit": "dB"})
-        offset_init_db: float = Field(0.0, ge=-20, le=20, description="Initial Δ.", json_schema_extra={"unit": "dB"})
-        esm: Literal["miesm", "eesm"] = Field("miesm", description="ESM over the allocated RBs.")
-        curveset: str = Field(DEFAULT_CURVESET, description="BLER curveset.")
+        olla_enabled: bool = Field(
+            True,
+            description="Apply the outer loop.",
+            json_schema_extra={"description_pt": "Aplica a malha externa (outer loop)."},
+        )
+        bler_target: float = Field(
+            0.1,
+            gt=0,
+            lt=0.5,
+            description="First-transmission BLER target BLER_T.",
+            json_schema_extra={"description_pt": "BLER alvo BLER_T da primeira transmissão."},
+        )
+        s_down_db: float = Field(
+            0.5,
+            ge=0.01,
+            le=2,
+            description="OLLA step on NACK.",
+            json_schema_extra={"description_pt": "Passo do OLLA a cada NACK.", "unit": "dB"},
+        )
+        offset_max_db: float = Field(
+            10.0,
+            ge=0,
+            le=20,
+            description="|Δ| limit.",
+            json_schema_extra={"description_pt": "Limite de |Δ|.", "unit": "dB"},
+        )
+        offset_init_db: float = Field(
+            0.0,
+            ge=-20,
+            le=20,
+            description="Initial Δ.",
+            json_schema_extra={"description_pt": "Δ inicial.", "unit": "dB"},
+        )
+        esm: Literal["miesm", "eesm"] = Field(
+            "miesm",
+            description="ESM over the allocated RBs.",
+            json_schema_extra={"description_pt": "ESM sobre os RBs alocados."},
+        )
+        curveset: str = Field(
+            DEFAULT_CURVESET, description="BLER curveset.", json_schema_extra={"description_pt": "Curveset de BLER."}
+        )
         selection: Literal["bler", "threshold"] = Field(
-            "bler", description="'bler': BLER(γ_eff) ≤ T; 'threshold': γ_eff ≥ γ_th(MCS) (same curves)."
+            "bler",
+            description="'bler': BLER(γ_eff) ≤ T; 'threshold': γ_eff ≥ γ_th(MCS) (same curves).",
+            json_schema_extra={
+                "description_pt": "'bler': BLER(γ_eff) ≤ T; 'threshold': γ_eff ≥ γ_th(MCS) (mesmas curvas)."
+            },
         )
-        max_code_rate: float = Field(0.95, gt=0, le=1, description="Max effective code rate of a first transmission.")
+        max_code_rate: float = Field(
+            0.95,
+            gt=0,
+            le=1,
+            description="Max effective code rate of a first transmission.",
+            json_schema_extra={"description_pt": "Taxa de código efetiva máxima de uma primeira transmissão."},
+        )
         cqi0_policy: Literal["ineligible", "lowest_mcs"] = Field(
-            "ineligible", description="Wideband CQI 0: no new data (TBS 0) or MCS 0."
+            "ineligible",
+            description="Wideband CQI 0: no new data (TBS 0) or MCS 0.",
+            json_schema_extra={"description_pt": "CQI 0 de banda larga: sem dados novos (TBS 0) ou MCS 0."},
         )
-        size_interp: bool = Field(False, description="Interpolate BLER curves in log(N_RE).")
+        size_interp: bool = Field(
+            False,
+            description="Interpolate BLER curves in log(N_RE).",
+            json_schema_extra={"description_pt": "Interpola as curvas de BLER em log(N_RE)."},
+        )
         bler_interp: Literal["log", "probit"] = Field(
-            "probit", description="Curve interpolation domain (probit or log10 BLER)."
+            "probit",
+            description="Curve interpolation domain (probit or log10 BLER).",
+            json_schema_extra={"description_pt": "Domínio de interpolação das curvas (probit ou log10 da BLER)."},
         )
         anti_windup: bool = Field(
-            True, description="No OLLA up-step at the top MCS and no down-step at MCS 0 (last MCS of decide)."
+            True,
+            description="No OLLA up-step at the top MCS and no down-step at MCS 0 (last MCS of decide).",
+            json_schema_extra={
+                "description_pt": (
+                    "Sem passo de subida do OLLA no MCS máximo nem de descida no MCS 0 (último MCS de decide)."
+                )
+            },
         )
 
     params: Params

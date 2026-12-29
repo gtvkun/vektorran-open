@@ -40,6 +40,7 @@ from vektorran.mac.rules import avg_slot, rate_slot
     status="tested",
     author="VektorRAN contributors",
     examples=[{"buffer_aware": False}],
+    summary_pt="Max C/I (taxa máxima): cada RB vai para o UE com a maior taxa estimada.",
 )
 class MaxCI(MetricScheduler):
     """M[u,b] = r_{u,b}.
@@ -70,6 +71,7 @@ class MaxCI(MetricScheduler):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"alpha": 1.0, "beta": 0.0}, {"alpha": 2.0, "beta": 1.0}],
+    summary_pt="Proportional fair generalizado: r^α / R̄^β (α=β=1 → PF, β=0 → Max C/I).",
 )
 class GeneralizedPF(ProportionalFair):
     """r^α / (R̄+ε)^β.
@@ -94,6 +96,7 @@ class GeneralizedPF(ProportionalFair):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"alpha": 0.0}, {"alpha": 2.0}],
+    summary_pt="Regra de gradiente α-fair: r · R̄^(−α) (α=0 Max C/I, α=1 PF, α→∞ max-min).",
 )
 class AlphaFair(MetricScheduler):
     """r · (R̄+ε)^(−α).
@@ -102,8 +105,19 @@ class AlphaFair(MetricScheduler):
     """
 
     class Params(MetricScheduler.Params):
-        alpha: float = Field(1.0, ge=0, le=100, description="Fairness exponent α of the utility.")
-        eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
+        alpha: float = Field(
+            1.0,
+            ge=0,
+            le=100,
+            description="Fairness exponent α of the utility.",
+            json_schema_extra={"description_pt": "Expoente de justiça α da utilidade."},
+        )
+        eps: float = Field(
+            1e-9,
+            gt=0,
+            description="Added to R̄ (bits/slot).",
+            json_schema_extra={"description_pt": "Somado a R̄ (bits/slot).", "unit": "bit"},
+        )
 
     params: Params
     supports_ue_weight = True
@@ -126,6 +140,7 @@ class AlphaFair(MetricScheduler):
     ],
     status="tested",
     author="VektorRAN contributors",
+    summary_pt="Blind Equal Throughput: o UE com a menor vazão média recebe os RBs.",
 )
 class BlindEqualThroughput(MetricScheduler):
     """1 / (R̄+ε).
@@ -134,7 +149,12 @@ class BlindEqualThroughput(MetricScheduler):
     """
 
     class Params(MetricScheduler.Params):
-        eps: float = Field(1e-9, gt=0, description="Added to R̄ (bits/slot).", json_schema_extra={"unit": "bit"})
+        eps: float = Field(
+            1e-9,
+            gt=0,
+            description="Added to R̄ (bits/slot).",
+            json_schema_extra={"description_pt": "Somado a R̄ (bits/slot).", "unit": "bit"},
+        )
 
     params: Params
     supports_ue_weight = True

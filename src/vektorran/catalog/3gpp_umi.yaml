@@ -3,6 +3,7 @@
 extends: 3gpp_uma
 name: 3gpp_umi
 description: TR 38.901 UMi-Street Canyon, 57 sectors, ISD 200 m, 3.5 GHz / 20 MHz / mu=1, PF, full buffer.
+description_pt: "TR 38.901 UMi-Street Canyon, 57 setores, ISD 200 m, 3.5 GHz / 20 MHz / mu=1, PF, buffer cheio."
 carrier:
   bs_tx_power_dbm: 44
 deployment:

@@ -18,6 +18,7 @@ from vektorran.core.registry import register
     "carrier_aggregation",
     aliases=["ca"],
     summary="Per-CC and aggregated throughput, RB utilization and first-transmission BLER of a CA run.",
+    summary_pt="Vazão por CC e agregada, utilização de RBs e BLER da primeira transmissão de uma execução com CA.",
     description=(
         "Reads the per-CC reports report.extra['cc_reports'] (index 0 = PCell) of a scenario with a carriers: "
         "section; a single-carrier report counts as one CC. Per CC k: cc<k>_mean_ue_tput_mbps, cc<k>_sum_tput_mbps, "
@@ -41,7 +42,11 @@ class CarrierAggregationMetric(Component):
     class Params(ParamsModel):
         """Parameters of the metric. PT-BR: Parâmetros da métrica."""
 
-        percentiles: list[float] = Field([5.0, 50.0], description="Percentiles of the aggregated UE throughput.")
+        percentiles: list[float] = Field(
+            [5.0, 50.0],
+            description="Percentiles of the aggregated UE throughput.",
+            json_schema_extra={"description_pt": "Percentis da vazão agregada por UE."},
+        )
 
     params: Params
 

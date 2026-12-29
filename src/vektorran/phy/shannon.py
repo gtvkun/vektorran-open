@@ -72,6 +72,9 @@ def capacity_mean_sinr(sinr_lin: np.ndarray, mask: np.ndarray) -> np.ndarray:
     "link_abstraction",
     "shannon",
     summary="Capacity-averaged effective SINR; outage-only BLER (0/1) against Shannon capacity.",
+    summary_pt=(
+        "SINR efetiva pela média de capacidade; BLER apenas de outage (0/1) em relação à capacidade de Shannon."
+    ),
     references=_REFS,
     status="experimental",
     author="VektorRAN contributors",
@@ -83,7 +86,12 @@ class ShannonAbstraction(Component):
     """
 
     class Params(ParamsModel):
-        tolerance: float = Field(1e-9, ge=0, description="Relative rate tolerance before outage.")
+        tolerance: float = Field(
+            1e-9,
+            ge=0,
+            description="Relative rate tolerance before outage.",
+            json_schema_extra={"description_pt": "Tolerância relativa de taxa antes do outage."},
+        )
 
     params: Params
 
@@ -121,6 +129,7 @@ class ShannonAbstraction(Component):
     "link_adaptation",
     "shannon",
     summary="TBS from the truncated/attenuated Shannon bound of the CSI SINR (no MCS, no OLLA).",
+    summary_pt="TBS a partir do limite de Shannon truncado/atenuado da SINR da CSI (sem MCS, sem OLLA).",
     references=_REFS,
     status="experimental",
     author="VektorRAN contributors",
@@ -136,10 +145,24 @@ class ShannonLinkAdaptation(LinkAdaptationBase):
             5.5547,
             gt=0,
             description="Max spectral efficiency per layer (64QAM, TS 38.214 Table 5.1.3.1-1).",
-            json_schema_extra={"unit": "bit/s/Hz"},
+            json_schema_extra={
+                "description_pt": "Eficiência espectral máxima por camada (64QAM, TS 38.214 Table 5.1.3.1-1).",
+                "unit": "bit/s/Hz",
+            },
         )
-        overhead: float = Field(0.0, ge=0, lt=1, description="Fraction of REs lost to overhead.")
-        backoff_db: float = Field(0.0, ge=0, description="SINR back-off.", json_schema_extra={"unit": "dB"})
+        overhead: float = Field(
+            0.0,
+            ge=0,
+            lt=1,
+            description="Fraction of REs lost to overhead.",
+            json_schema_extra={"description_pt": "Fração de REs perdida com overhead."},
+        )
+        backoff_db: float = Field(
+            0.0,
+            ge=0,
+            description="SINR back-off.",
+            json_schema_extra={"description_pt": "Recuo (back-off) da SINR.", "unit": "dB"},
+        )
 
     params: Params
 

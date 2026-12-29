@@ -76,6 +76,7 @@ def short_bsr_bits(buffer_bits: np.ndarray) -> np.ndarray:
     "bsr",
     "ideal",
     summary="The gNB knows every UE buffer exactly and without delay (upper bound of BSR modelling).",
+    summary_pt="O gNB conhece o buffer de cada UE com exatidão e sem atraso (limite superior da modelagem de BSR).",
     references=["3GPP TS 38.321 V17 §5.4.5 (buffer status reporting)"],
     status="tested",
     author="VektorRAN contributors",
@@ -107,6 +108,7 @@ class IdealBsr(Component):
     "bsr",
     "periodic",
     summary="Periodic + SR-triggered regular BSR with delay and Short-BSR quantization (TS 38.321).",
+    summary_pt="BSR regular periódico + disparado por SR, com atraso e quantização de Short BSR (TS 38.321).",
     description=(
         "Periodic BSR every period_slots (UE u at slots with (slot - u) mod period = 0); regular BSR when data "
         "arrives with a known buffer of 0: next SR opportunity (period sr_period_slots, offset u) + "
@@ -131,18 +133,41 @@ class PeriodicBsr(Component):
 
     class Params(ParamsModel):
         period_slots: int = Field(
-            10, ge=1, le=20480, description="periodicBSR-Timer.", json_schema_extra={"unit": "slot"}
+            10,
+            ge=1,
+            le=20480,
+            description="periodicBSR-Timer.",
+            json_schema_extra={"description_pt": "periodicBSR-Timer.", "unit": "slot"},
         )
         delay_slots: int = Field(
-            4, ge=0, le=64, description="Report sent → usable by the scheduler.", json_schema_extra={"unit": "slot"}
+            4,
+            ge=0,
+            le=64,
+            description="Report sent → usable by the scheduler.",
+            json_schema_extra={
+                "description_pt": "Do envio do relatório até poder ser usado pelo escalonador.",
+                "unit": "slot",
+            },
         )
         sr_period_slots: int = Field(
-            10, ge=1, le=640, description="SR opportunity periodicity.", json_schema_extra={"unit": "slot"}
+            10,
+            ge=1,
+            le=640,
+            description="SR opportunity periodicity.",
+            json_schema_extra={"description_pt": "Periodicidade das oportunidades de SR.", "unit": "slot"},
         )
         sr_grant_delay_slots: int = Field(
-            4, ge=0, le=64, description="SR received → grant for the BSR.", json_schema_extra={"unit": "slot"}
+            4,
+            ge=0,
+            le=64,
+            description="SR received → grant for the BSR.",
+            json_schema_extra={"description_pt": "Da recepção do SR até a concessão para o BSR.", "unit": "slot"},
         )
-        quantization: Literal["short", "none"] = Field("short", description="Short BSR table or exact value.")
+        quantization: Literal["short", "none"] = Field(
+            "short",
+            description="Short BSR table or exact value.",
+            json_schema_extra={"description_pt": "Tabela de Short BSR ou valor exato."},
+        )
 
     params: Params
 

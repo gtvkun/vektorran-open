@@ -7,6 +7,7 @@
 name: 3gpp_uma_cdl
 extends: 3gpp_uma
 description: 3gpp_uma with the 38.901 §7.5 stochastic cluster channel and coupled LSPs (SF + DS/AS/ZS/K).
+description_pt: "3gpp_uma com o canal estocástico de clusters da 38.901 §7.5 e LSPs acoplados (SF + DS/AS/ZS/K)."
 channel:
   shadowing: lsp_coupled
   fading:

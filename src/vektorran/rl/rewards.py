@@ -86,6 +86,7 @@ _CARD: dict[str, Any] = {"status": "tested", "author": "VektorRAN contributors"}
     summary="ACKed bits of the cell's UEs over the slot capacity B·n_RE·SE_max·L_max (∈[0,1]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="Bits com ACK dos UEs da célula divididos pela capacidade do slot B·n_RE·SE_max·L_max (∈[0,1]).",
 )
 class ThroughputReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -109,10 +110,18 @@ class ThroughputReward(RewardTerm):
         "F. Kelly, 'Charging and rate control for elastic traffic', Eur. Trans. Telecommun. 8, 1997",
     ],
     **_CARD,
+    summary_pt=(
+        "Δ Σ_u log(R̄_u + ε) no slot (utilidade PF baseada em potencial; soma telescópica até a utilidade final)."
+    ),
 )
 class PfUtilityReward(RewardTerm):
     class Params(RewardTerm.Params):
-        eps_bps: float = Field(1e4, gt=0, description="ε added to R̄.", json_schema_extra={"unit": "bit/s"})
+        eps_bps: float = Field(
+            1e4,
+            gt=0,
+            description="ε added to R̄.",
+            json_schema_extra={"description_pt": "ε somado a R̄.", "unit": "bit/s"},
+        )
 
     params: Params
 
@@ -132,11 +141,22 @@ class PfUtilityReward(RewardTerm):
     summary="Δ Σ_u U_α(R̄_u) with the α-fair utility U_α(x) = x^(1−α)/(1−α) (x in Mbit/s; α=1 → log).",
     references=["J. Mo, J. Walrand, 'Fair end-to-end window-based congestion control', IEEE/ACM ToN 8(5), 2000"],
     **_CARD,
+    summary_pt="Δ Σ_u U_α(R̄_u) com a utilidade α-fair U_α(x) = x^(1−α)/(1−α) (x em Mbit/s; α=1 → log).",
 )
 class AlphaUtilityReward(RewardTerm):
     class Params(RewardTerm.Params):
-        alpha: float = Field(2.0, ge=0, description="Fairness exponent α.")
-        eps_mbps: float = Field(1e-2, gt=0, description="ε added to R̄ (Mbit/s).")
+        alpha: float = Field(
+            2.0,
+            ge=0,
+            description="Fairness exponent α.",
+            json_schema_extra={"description_pt": "Expoente de justiça α."},
+        )
+        eps_mbps: float = Field(
+            1e-2,
+            gt=0,
+            description="ε added to R̄ (Mbit/s).",
+            json_schema_extra={"description_pt": "ε somado a R̄ (Mbit/s)."},
+        )
 
     params: Params
 
@@ -160,6 +180,7 @@ class AlphaUtilityReward(RewardTerm):
     summary="Jain index (ΣR̄)²/(n·ΣR̄²) of the cell's UEs after the slot (∈[0,1]).",
     references=["R. Jain, D. Chiu, W. Hawe, DEC-TR-301, 1984"],
     **_CARD,
+    summary_pt="Índice de Jain (ΣR̄)²/(n·ΣR̄²) dos UEs da célula após o slot (∈[0,1]).",
 )
 class JainReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -184,6 +205,7 @@ def _violation(report: SlotReport, ctx: SlotContext | None, data: StepData | Non
     summary="−(1/n) Σ_u 1[W_u > τ_u]: fraction of the cell's UEs whose HOL delay exceeds the PDB (∈[−1,0]).",
     references=["docs/specs/rl.md §6", "3GPP TS 23.501 §5.7.3.4 (PDB)"],
     **_CARD,
+    summary_pt="−(1/n) Σ_u 1[W_u > τ_u]: fração dos UEs da célula cujo atraso HOL excede o PDB (∈[−1,0]).",
 )
 class DelayViolationReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -197,6 +219,7 @@ class DelayViolationReward(RewardTerm):
     summary="−(1/n) Σ_u min(W_u/τ_u, 2)/2 (∈[−1,0]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="−(1/n) Σ_u min(W_u/τ_u, 2)/2 (∈[−1,0]).",
 )
 class DelayNormReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -218,6 +241,7 @@ def _lost_bits(report: SlotReport, u: np.ndarray) -> float:
     summary="−lost/(served + lost + 1) bits of the cell in the slot (HARQ failures) (∈[−1,0]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="−bits perdidos/(servidos + perdidos + 1) da célula no slot (falhas de HARQ) (∈[−1,0]).",
 )
 class DropsReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -233,6 +257,7 @@ class DropsReward(RewardTerm):
     summary="−(1/n_gbr) Σ_{u∈GBR} max(0, 1 − R̄_u/GBR_u) (∈[−1,0]; 0 without GBR UEs).",
     references=["docs/specs/rl.md §6", "3GPP TS 23.501 §5.7.2.5 (GFBR)"],
     **_CARD,
+    summary_pt="−(1/n_gbr) Σ_{u∈GBR} max(0, 1 − R̄_u/GBR_u) (∈[−1,0]; 0 sem UEs GBR).",
 )
 class GbrDeficitReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -253,6 +278,7 @@ class GbrDeficitReward(RewardTerm):
     summary="−fraction of the cell's transmitted TBs that were NACKed in the slot (∈[−1,0]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="−fração dos TBs transmitidos pela célula que receberam NACK no slot (∈[−1,0]).",
 )
 class BlerReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -272,6 +298,7 @@ class BlerReward(RewardTerm):
     summary="−RBs used / B in the cell (energy / spectrum cost) (∈[−1,0]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="−RBs usados / B na célula (custo de energia / espectro) (∈[−1,0]).",
 )
 class RbUsageReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:
@@ -286,6 +313,7 @@ class RbUsageReward(RewardTerm):
     summary="−invalid actions / B of the cell's decision (∈[−1,0]).",
     references=["docs/specs/rl.md §6"],
     **_CARD,
+    summary_pt="−ações inválidas / B da decisão da célula (∈[−1,0]).",
 )
 class InvalidReward(RewardTerm):
     def reward(self, report, prev, ctx, *, view=None, data=None) -> float:

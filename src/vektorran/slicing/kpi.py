@@ -40,6 +40,7 @@ __all__ = ["SlicingMetric"]
     references=["docs/specs/slicing.md §7", "3GPP TS 28.541 V17, SliceProfile (throughput, latency targets)"],
     status="tested",
     author="VektorRAN contributors",
+    summary_pt="Vazão por fatia, utilização de PRBs, atraso HOL, taxa de violação de SLA e razão de isolamento.",
 )
 class SlicingMetric(Component):
     """Accumulates :class:`~vektorran.slicing.model.SliceSlotStats`.

@@ -63,6 +63,9 @@ from vektorran.mac.proportional_fair import ProportionalFair
     status="tested",
     author="VektorRAN contributors",
     examples=[{"frame_s": 0.005}, {"fls_coeffs": [0.5, 0.25, 0.25]}],
+    summary_pt=(
+        "Frame Level Scheduler: cotas de dados RT por quadro (nível superior) servidas primeiro por PF, depois PF."
+    ),
 )
 class FLS(ProportionalFair):
     """PF lower level with RT frame quotas from the upper level.
@@ -72,10 +75,23 @@ class FLS(ProportionalFair):
 
     class Params(ProportionalFair.Params):
         frame_s: float = Field(
-            0.01, gt=0, description="Frame duration T_f of the upper level.", json_schema_extra={"unit": "s"}
+            0.01,
+            gt=0,
+            description="Frame duration T_f of the upper level.",
+            json_schema_extra={"description_pt": "Duração do quadro T_f do nível superior.", "unit": "s"},
         )
-        fls_coeffs: list[float] | None = Field(None, description="Filter taps h(0..N) (None = fls-deadline).")
-        max_frames: int = Field(64, ge=1, le=4096, description="Max cohort depth (frames) tracked per UE.")
+        fls_coeffs: list[float] | None = Field(
+            None,
+            description="Filter taps h(0..N) (None = fls-deadline).",
+            json_schema_extra={"description_pt": "Coeficientes do filtro h(0..N) (None = fls-deadline)."},
+        )
+        max_frames: int = Field(
+            64,
+            ge=1,
+            le=4096,
+            description="Max cohort depth (frames) tracked per UE.",
+            json_schema_extra={"description_pt": "Profundidade máxima de coortes (quadros) acompanhada por UE."},
+        )
 
     params: Params
     #: ``frame_s``, ``fls_coeffs`` and ``max_frames`` shape the cohort state built in ``reset``: not runtime.

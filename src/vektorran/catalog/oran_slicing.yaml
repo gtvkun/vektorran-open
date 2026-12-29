@@ -6,6 +6,7 @@
 extends: drl_slicing
 name: oran_slicing
 description: Near-RT RIC with the slice_delay_balancer xApp (20 ms period, 2-slot control delay) on drl_slicing.
+description_pt: "Near-RT RIC com a xApp slice_delay_balancer (período de 20 ms, atraso de controle de 2 slots) sobre drl_slicing."
 oran:
   control_delay_slots: 2
   xapps:

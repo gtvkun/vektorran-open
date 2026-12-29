@@ -97,21 +97,45 @@ class LosParams(ParamsModel):
     """
 
     draw: DrawMode = Field(
-        "hash", description="LOS-state draw: hash (fixed per site/UE), spatial (§7.6.3.3 field) or rng (legacy)."
+        "hash",
+        description="LOS-state draw: hash (fixed per site/UE), spatial (§7.6.3.3 field) or rng (legacy).",
+        json_schema_extra={
+            "description_pt": (
+                "Sorteio do estado LOS: hash (fixo por site/UE), spatial (campo do §7.6.3.3) ou rng (legado)."
+            )
+        },
     )
     dcor_m: float | None = Field(
         None,
         gt=0,
         description="Correlation distance of the spatial draw (None = TR 38.901 Tab. 7.6.3.1-2).",
-        json_schema_extra={"unit": "m"},
+        json_schema_extra={
+            "unit": "m",
+            "description_pt": "Distância de correlação do sorteio espacial (None = TR 38.901 Tab. 7.6.3.1-2).",
+        },
     )
-    field_method: Literal["circulant", "sos", "auto"] = Field("auto", description="Field generator (spatial draw).")
+    field_method: Literal["circulant", "sos", "auto"] = Field(
+        "auto",
+        description="Field generator (spatial draw).",
+        json_schema_extra={"description_pt": "Gerador de campo (sorteio espacial)."},
+    )
     margin_m: float = Field(
-        100.0, ge=0, description="Margin around the drop area (spatial field).", json_schema_extra={"unit": "m"}
+        100.0,
+        ge=0,
+        description="Margin around the drop area (spatial field).",
+        json_schema_extra={"unit": "m", "description_pt": "Margem em torno da área da realização (campo espacial)."},
     )
-    soft_los_c: float = Field(20.0, gt=0, description="Soft-LOS constant c (TR 38.901 eq. 7.6-18).")
+    soft_los_c: float = Field(
+        20.0,
+        gt=0,
+        description="Soft-LOS constant c (TR 38.901 eq. 7.6-18).",
+        json_schema_extra={"description_pt": "Constante c do LOS suave (TR 38.901 eq. 7.6-18)."},
+    )
     soft_los_lambda_power: float = Field(
-        1.0, ge=0, description="Soft-LOS wavelength exponent q (TR 38.901 eq. 7.6-18)."
+        1.0,
+        ge=0,
+        description="Soft-LOS wavelength exponent q (TR 38.901 eq. 7.6-18).",
+        json_schema_extra={"description_pt": "Expoente q do comprimento de onda do LOS suave (TR 38.901 eq. 7.6-18)."},
     )
     indoor_plos_distance: Literal["d2d_out", "d2d"] = Field(
         "d2d_out",
@@ -121,6 +145,15 @@ class LosParams(ParamsModel):
             "ThreeGppUmaChannelConditionModel::ComputePlos evaluates it; for cross-simulator comparisons). Applied "
             "by the engine, which computes the distance passed to p_los."
         ),
+        json_schema_extra={
+            "description_pt": (
+                "Distância 2D da probabilidade de LOS de UEs indoor (O2I): 'd2d_out' = d2D - "
+                "d2D-in (TR 38.901 §7.4.2, padrão) ou 'd2d' (opcional, diverge do TR 38.901: a "
+                "distância 2D completa BS-UT, como o ns-3 / 5G-LENA "
+                "ThreeGppUmaChannelConditionModel::ComputePlos a avalia; para comparações entre "
+                "simuladores). Aplicada pelo motor, que calcula a distância passada a p_los."
+            )
+        },
     )
 
 

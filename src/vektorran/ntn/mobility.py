@@ -47,6 +47,11 @@ from vektorran.ntn import geometry as geo
     "ntn_earth_moving",
     summary="Earth-moving satellite beams: UEs drift at the ground-track speed opposite to the satellite heading "
     "(satellite-fixed frame), on top of their own mobility; wrap-around along the track.",
+    summary_pt=(
+        "Feixes de satélite móveis em relação à Terra: os UEs derivam à velocidade do "
+        "traço no solo, opostos ao rumo do satélite (referencial fixo no satélite), "
+        "somada à própria mobilidade; wrap-around ao longo do traço."
+    ),
     description=__doc__ or "",
     references=[
         "3GPP TR 38.821 V16.2.0 §4.1, §7.3 (Earth-fixed / Earth-moving beams)",
@@ -68,20 +73,35 @@ class NtnEarthMoving(Component):
 
     class Params(ParamsModel):
         inner: dict[str, Any] = Field(
-            default_factory=lambda: {"name": "static", "params": {}}, description="UE own mobility {name, params}."
+            default_factory=lambda: {"name": "static", "params": {}},
+            description="UE own mobility {name, params}.",
+            json_schema_extra={"description_pt": "Mobilidade própria do UE {name, params}."},
         )
         altitude_km: float | None = Field(
             None, gt=0, description="Satellite altitude (None: highest cell of the bound layout).",
-            json_schema_extra={"unit": "km"},
+            json_schema_extra={
+                "unit": "km",
+                "description_pt": "Altitude do satélite (None: célula mais alta do layout associado).",
+            },
         )  # fmt: skip
         heading_deg: float = Field(
-            0.0, description="Direction of the satellite motion in the plane.", json_schema_extra={"unit": "deg"}
+            0.0,
+            description="Direction of the satellite motion in the plane.",
+            json_schema_extra={"unit": "deg", "description_pt": "Direção do movimento do satélite no plano."},
         )
         speed_mps: float | None = Field(
             None, ge=0, description="Drift speed override (None: ground-track speed of a circular orbit).",
-            json_schema_extra={"unit": "m/s"},
+            json_schema_extra={
+                "unit": "m/s",
+                "description_pt": "Sobrescreve a velocidade de deriva (None: velocidade do traço no solo de uma "
+                "órbita circular).",
+            },
         )  # fmt: skip
-        wrap: bool = Field(True, description="Re-enter UEs leaving the dropped area along the track.")
+        wrap: bool = Field(
+            True,
+            description="Re-enter UEs leaving the dropped area along the track.",
+            json_schema_extra={"description_pt": "Reinsere ao longo do traço os UEs que saem da área de sorteio."},
+        )
 
     params: Params
 

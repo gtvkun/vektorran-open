@@ -45,8 +45,18 @@ class RlComponent(Component):
     """
 
     class Params(ParamsModel):
-        u_max: int | None = Field(None, ge=1, description="UE slots per agent cell (None = 2·U/C, at least 4).")
-        cell: int = Field(0, ge=0, description="Cell used when no view is given.")
+        u_max: int | None = Field(
+            None,
+            ge=1,
+            description="UE slots per agent cell (None = 2·U/C, at least 4).",
+            json_schema_extra={"description_pt": "Slots de UE por célula do agente (None = 2·U/C, no mínimo 4)."},
+        )
+        cell: int = Field(
+            0,
+            ge=0,
+            description="Cell used when no view is given.",
+            json_schema_extra={"description_pt": "Célula usada quando nenhuma visão é fornecida."},
+        )
 
     params: Params
 

@@ -46,6 +46,9 @@ from vektorran.rl.view import CellView
     "action",
     "ris_phase",
     summary="Dict(sched = inner scheduling action, ris = RIS phases θ = π·a or DFT beam per panel of the cell).",
+    summary_pt=(
+        "Dict(sched = ação de escalonamento interna, ris = fases da RIS θ = π·a ou feixe DFT por painel da célula)."
+    ),
     description=(
         "Joint scheduling + RIS control for DRL (needs ris.control: external in the scenario). The RIS part "
         "commands the panels controlled by the agent cell and takes effect at the next slot."
@@ -68,11 +71,36 @@ class RisPhaseAction(ActionBase):
     """
 
     class Params(ActionBase.Params):
-        inner: Any = Field("scores", description="Inner scheduling action (name or {name, params}).")
-        mode: Literal["phases", "beam"] = Field("phases", description="Continuous phases or a DFT beam per panel.")
-        n_panels: int = Field(1, ge=1, description="Panels per cell when no simulator is attached.")
-        n_elements: int = Field(16, ge=1, description="Elements per panel when no simulator is attached.")
-        n_beams: int = Field(16, ge=1, description="Beams per panel when no simulator is attached (beam mode).")
+        inner: Any = Field(
+            "scores",
+            description="Inner scheduling action (name or {name, params}).",
+            json_schema_extra={"description_pt": "Ação de escalonamento interna (nome ou {name, params})."},
+        )
+        mode: Literal["phases", "beam"] = Field(
+            "phases",
+            description="Continuous phases or a DFT beam per panel.",
+            json_schema_extra={"description_pt": "Fases contínuas ou um feixe DFT por painel."},
+        )
+        n_panels: int = Field(
+            1,
+            ge=1,
+            description="Panels per cell when no simulator is attached.",
+            json_schema_extra={"description_pt": "Painéis por célula quando nenhum simulador está acoplado."},
+        )
+        n_elements: int = Field(
+            16,
+            ge=1,
+            description="Elements per panel when no simulator is attached.",
+            json_schema_extra={"description_pt": "Elementos por painel quando nenhum simulador está acoplado."},
+        )
+        n_beams: int = Field(
+            16,
+            ge=1,
+            description="Beams per panel when no simulator is attached (beam mode).",
+            json_schema_extra={
+                "description_pt": "Feixes por painel quando nenhum simulador está acoplado (modo beam)."
+            },
+        )
 
     params: Params
 

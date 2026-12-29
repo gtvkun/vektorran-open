@@ -106,6 +106,9 @@ class InnerTraffic(BaseModel):
     "traffic",
     "rlc_am",
     summary="RLC AM (ARQ) wrapper: HARQ-failed data is retransmitted after t-Reassembly, up to maxRetxThreshold.",
+    summary_pt=(
+        "Envoltório RLC AM (ARQ): dados com falha de HARQ são retransmitidos após o t-Reassembly, até maxRetxThreshold."
+    ),
     description=__doc__ or "",
     references=[
         "3GPP TS 38.322 V16 §5.2.3 (AM receive/t-Reassembly), §5.3.1–5.3.4 (ARQ, RETX_COUNT, STATUS)",
@@ -127,27 +130,45 @@ class RlcAmTraffic(Component):
     """
 
     class Params(ParamsModel):
-        inner: InnerTraffic = Field(default_factory=InnerTraffic, description="Wrapped traffic component.")
+        inner: InnerTraffic = Field(
+            default_factory=InnerTraffic,
+            description="Wrapped traffic component.",
+            json_schema_extra={"description_pt": "Componente de tráfego envolvido."},
+        )
         t_reassembly_ms: float = Field(
             35.0,
             ge=0,
             description="Receiver t-Reassembly (TS 38.331 RLC-Config; 35 ms = default RLC config, §9.2.1).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "unit": "ms",
+                "description_pt": (
+                    "t-Reassembly do receptor (TS 38.331 RLC-Config; 35 ms = configuração RLC padrão, §9.2.1)."
+                ),
+            },
         )
         status_delay_ms: float = Field(
             0.0,
             ge=0,
             description="Extra delay of the STATUS PDU (UL transmission/processing).",
-            json_schema_extra={"unit": "ms"},
+            json_schema_extra={
+                "unit": "ms",
+                "description_pt": "Atraso extra da STATUS PDU (transmissão/processamento no UL).",
+            },
         )
         max_retx_threshold: int = Field(
             8,
             ge=0,
             description="maxRetxThreshold (TS 38.331: 1,2,3,4,6,8,16,32; 0 = no ARQ). Default t8.",
+            json_schema_extra={
+                "description_pt": "maxRetxThreshold (TS 38.331: 1,2,3,4,6,8,16,32; 0 = sem ARQ). Padrão t8."
+            },
         )
         groups: tuple[str, ...] | None = Field(
             None,
             description="Traffic groups of a 'mix' inner model that use RLC AM (None: every UE).",
+            json_schema_extra={
+                "description_pt": ("Grupos de tráfego de um modelo interno 'mix' que usam RLC AM (None: todos os UEs).")
+            },
         )
 
     params: Params

@@ -98,12 +98,24 @@ class ActionBase(RlComponent):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"score_shape": "ue_rb"}, {"score_map": "raw"}, {"score_map": "softmax_share", "kappa": 1.0}],
+    summary_pt="Escores contínuos em [-1,1] por UE (ou UE×RB) que modulam o PF (pf_mult: a=0 ⇒ exatamente PF).",
 )
 class ScoresAction(ActionBase):
     class Params(ActionBase.Params):
-        score_shape: Literal["ue", "ue_rb"] = Field("ue", description="Scores per UE [U_max] or per UE×RB.")
-        score_map: Literal["pf_mult", "raw", "softmax_share"] = Field("pf_mult", description="Score → metric map.")
-        kappa: float = Field(3.0, ge=0, description="Gain κ of exp(κ·a) / softmax(κ·a).")
+        score_shape: Literal["ue", "ue_rb"] = Field(
+            "ue",
+            description="Scores per UE [U_max] or per UE×RB.",
+            json_schema_extra={"description_pt": "Escores por UE [U_max] ou por UE×RB."},
+        )
+        score_map: Literal["pf_mult", "raw", "softmax_share"] = Field(
+            "pf_mult", description="Score → metric map.", json_schema_extra={"description_pt": "Mapa escore → métrica."}
+        )
+        kappa: float = Field(
+            3.0,
+            ge=0,
+            description="Gain κ of exp(κ·a) / softmax(κ·a).",
+            json_schema_extra={"description_pt": "Ganho κ de exp(κ·a) / softmax(κ·a)."},
+        )
 
     params: Params
 
@@ -184,10 +196,17 @@ class ScoresAction(ActionBase):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"invalid_policy": "empty"}],
+    summary_pt=(
+        "Escolha do dono de cada RB MultiDiscrete([U_max+1]·B) com máscara de validade (U_max = deixar vazio)."
+    ),
 )
 class RbDiscreteAction(ActionBase):
     class Params(ActionBase.Params):
-        invalid_policy: Literal["fallback", "empty"] = Field("fallback", description="Treatment of invalid choices.")
+        invalid_policy: Literal["fallback", "empty"] = Field(
+            "fallback",
+            description="Treatment of invalid choices.",
+            json_schema_extra={"description_pt": "Tratamento das escolhas inválidas."},
+        )
 
     params: Params
 
@@ -265,12 +284,16 @@ def _make_rules(names: list[Any], info: SystemInfo, layout: Any) -> tuple[list[s
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"rules": ["proportional_fair", "max_ci"]}],
+    summary_pt="Escolha discreta de uma regra clássica de escalonamento por slot/período (DQN/PPO).",
 )
 class RuleChoiceAction(ActionBase):
     class Params(ActionBase.Params):
         rules: list[Any] = Field(
             ["round_robin", "proportional_fair", "max_ci", "mlwdf", "exp_rule", "log_rule"],
             description="Scheduler names (or {name, params}) to choose from.",
+            json_schema_extra={
+                "description_pt": "Nomes dos escalonadores (ou {name, params}) entre os quais escolher."
+            },
         )
 
     params: Params
@@ -317,14 +340,27 @@ class RuleChoiceAction(ActionBase):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"per_ue": True}],
+    summary_pt="Pesos w de uma métrica log-linear log M = Σ w_k log f_k (w = (1,−1,0,…) ⇒ decisões PF).",
 )
 class MetricWeightsAction(ActionBase):
     class Params(ActionBase.Params):
-        low: float = Field(-2.0, description="Lower weight bound.")
-        high: float = Field(2.0, description="Upper weight bound.")
-        per_ue: bool = Field(False, description="One weight vector per UE slot.")
+        low: float = Field(
+            -2.0, description="Lower weight bound.", json_schema_extra={"description_pt": "Limite inferior dos pesos."}
+        )
+        high: float = Field(
+            2.0, description="Upper weight bound.", json_schema_extra={"description_pt": "Limite superior dos pesos."}
+        )
+        per_ue: bool = Field(
+            False,
+            description="One weight vector per UE slot.",
+            json_schema_extra={"description_pt": "Um vetor de pesos por slot de UE."},
+        )
         normalized: bool = Field(
-            True, description="Symmetric Box(-1, 1) remapped to [low, high] (False: Box(low, high), w = a)."
+            True,
+            description="Symmetric Box(-1, 1) remapped to [low, high] (False: Box(low, high), w = a).",
+            json_schema_extra={
+                "description_pt": "Box(-1, 1) simétrico remapeado para [low, high] (False: Box(low, high), w = a)."
+            },
         )
 
     params: Params
@@ -407,10 +443,18 @@ class MetricWeightsAction(ActionBase):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"max_offset_db": 6.0}],
+    summary_pt=(
+        "Offset de adaptação de enlace por UE em [-1,1]·Δ dB somado ao offset do OLLA (RL para adaptação de enlace)."
+    ),
 )
 class LaOffsetAction(ActionBase):
     class Params(ActionBase.Params):
-        max_offset_db: float = Field(3.0, gt=0, description="Δ: offset for a = ±1.", json_schema_extra={"unit": "dB"})
+        max_offset_db: float = Field(
+            3.0,
+            gt=0,
+            description="Δ: offset for a = ±1.",
+            json_schema_extra={"description_pt": "Δ: offset para a = ±1.", "unit": "dB"},
+        )
 
     params: Params
 
@@ -448,14 +492,29 @@ class LaOffsetAction(ActionBase):
     author="VektorRAN contributors",
     requires_extra="rl",
     examples=[{"n_high": 1}],
+    summary_pt=(
+        "Dict(high = índice da regra a cada n_high slots, low = escores por UE que modulam a métrica dessa regra)."
+    ),
 )
 class HierarchicalAction(ActionBase):
     class Params(ActionBase.Params):
         rules: list[Any] = Field(
-            ["proportional_fair", "max_ci", "mlwdf", "exp_rule"], description="Metric rules of the high level."
+            ["proportional_fair", "max_ci", "mlwdf", "exp_rule"],
+            description="Metric rules of the high level.",
+            json_schema_extra={"description_pt": "Regras de métrica do nível superior."},
         )
-        n_high: int = Field(10, ge=1, description="Slots between high-level decisions.")
-        kappa: float = Field(3.0, ge=0, description="Gain κ of the low-level modulation.")
+        n_high: int = Field(
+            10,
+            ge=1,
+            description="Slots between high-level decisions.",
+            json_schema_extra={"description_pt": "Slots entre decisões do nível superior."},
+        )
+        kappa: float = Field(
+            3.0,
+            ge=0,
+            description="Gain κ of the low-level modulation.",
+            json_schema_extra={"description_pt": "Ganho κ da modulação do nível inferior."},
+        )
 
     params: Params
 

@@ -22,6 +22,7 @@ from vektorran.core.registry import register
     "pathloss",
     "free_space",
     summary="Free-space (Friis) pathloss on the 3D distance; LOS/NLOS ignored.",
+    summary_pt=("Perda de percurso em espaço livre (Friis) sobre a distância 3D; LOS/NLOS ignorado."),
     references=["ITU-R P.525-4 (2019), eq. (4)"],
     status="experimental",
     author="VektorRAN contributors",
@@ -34,7 +35,13 @@ class FreeSpace(Component):
 
     class Params(ParamsModel):
         min_distance_m: float = Field(
-            1.0, gt=0, description="Distances are clamped to this value.", json_schema_extra={"unit": "m"}
+            1.0,
+            gt=0,
+            description="Distances are clamped to this value.",
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": "As distâncias são limitadas inferiormente a este valor.",
+            },
         )
 
     params: Params

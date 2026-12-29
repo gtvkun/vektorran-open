@@ -45,6 +45,7 @@ def hex_site_positions(n_rings: int, isd_m: float) -> np.ndarray:
     "deployment",
     "hex_simple",
     summary="Hexagonal grid, N rings, 3 sectors/site, uniform UE drop per sector (no wrap-around).",
+    summary_pt=("Grade hexagonal, N anéis, 3 setores/site, sorteio uniforme de UEs por setor (sem wrap-around)."),
     references=["3GPP TR 38.901 V17.0.0 §7.2, Table 7.2-1 (layout, sector boresights)"],
     status="experimental",
     author="VektorRAN contributors",
@@ -57,15 +58,47 @@ class HexSimple(Component):
     """
 
     class Params(ParamsModel):
-        n_rings: int = Field(1, ge=0, le=6, description="Rings around the centre site (1 -> 7 sites).")
-        isd_m: float = Field(500.0, gt=0, description="Inter-site distance.", json_schema_extra={"unit": "m"})
-        sectors_per_site: int = Field(3, ge=1, le=6, description="Sectors per site.")
-        first_azimuth_deg: float = Field(30.0, description="Boresight of sector 0.", json_schema_extra={"unit": "deg"})
-        bs_height_m: float = Field(25.0, gt=0, description="BS antenna height.", json_schema_extra={"unit": "m"})
-        ue_per_cell: int = Field(10, ge=0, description="UEs dropped per sector.")
-        ue_height_m: float = Field(1.5, gt=0, description="UE height.", json_schema_extra={"unit": "m"})
+        n_rings: int = Field(
+            1,
+            ge=0,
+            le=6,
+            description="Rings around the centre site (1 -> 7 sites).",
+            json_schema_extra={"description_pt": "Anéis em torno do site central (1 -> 7 sites)."},
+        )
+        isd_m: float = Field(
+            500.0,
+            gt=0,
+            description="Inter-site distance.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância entre sites."},
+        )
+        sectors_per_site: int = Field(
+            3, ge=1, le=6, description="Sectors per site.", json_schema_extra={"description_pt": "Setores por site."}
+        )
+        first_azimuth_deg: float = Field(
+            30.0,
+            description="Boresight of sector 0.",
+            json_schema_extra={"unit": "deg", "description_pt": "Apontamento (boresight) do setor 0."},
+        )
+        bs_height_m: float = Field(
+            25.0,
+            gt=0,
+            description="BS antenna height.",
+            json_schema_extra={"unit": "m", "description_pt": "Altura da antena da BS."},
+        )
+        ue_per_cell: int = Field(
+            10,
+            ge=0,
+            description="UEs dropped per sector.",
+            json_schema_extra={"description_pt": "UEs sorteados por setor."},
+        )
+        ue_height_m: float = Field(
+            1.5, gt=0, description="UE height.", json_schema_extra={"unit": "m", "description_pt": "Altura do UE."}
+        )
         min_distance_m: float = Field(
-            35.0, ge=0, description="Minimum 2D BS-UE distance.", json_schema_extra={"unit": "m"}
+            35.0,
+            ge=0,
+            description="Minimum 2D BS-UE distance.",
+            json_schema_extra={"unit": "m", "description_pt": "Distância 2D mínima BS-UE."},
         )
 
     params: Params

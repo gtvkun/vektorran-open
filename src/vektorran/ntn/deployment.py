@@ -108,6 +108,10 @@ def beam_colors(n_tiers: int, reuse: int) -> np.ndarray:
     "ntn_beams",
     summary="One LEO-600/LEO-1200/GEO satellite with a hexagonal beam grid (UV plane or ground) and UEs dropped "
     "uniformly per beam footprint (TR 38.821 §6.1.1.1).",
+    summary_pt=(
+        "Um satélite LEO-600/LEO-1200/GEO com grade hexagonal de feixes (plano UV ou "
+        "solo) e UEs sorteados uniformemente por pegada de feixe (TR 38.821 §6.1.1.1)."
+    ),
     description=__doc__ or "",
     references=[
         "3GPP TR 38.821 V16.2.0 §6.1.1.1, Tables 6.1.1.1-1/-2 (satellite parameters), 6.1.1.1-3 (UE), "
@@ -130,41 +134,103 @@ class NtnBeams(Component):
     """
 
     class Params(ParamsModel):
-        orbit: Literal["leo600", "leo1200", "geo"] = Field("leo600", description="Orbit (altitude) preset.")
-        param_set: Literal["set1", "set2"] = Field("set1", description="TR 38.821 satellite parameter set.")
-        band: Literal["s", "ka"] = Field("s", description="Band of the satellite preset (S 2 GHz, Ka 20 GHz).")
+        orbit: Literal["leo600", "leo1200", "geo"] = Field(
+            "leo600",
+            description="Orbit (altitude) preset.",
+            json_schema_extra={"description_pt": "Preset de órbita (altitude)."},
+        )
+        param_set: Literal["set1", "set2"] = Field(
+            "set1",
+            description="TR 38.821 satellite parameter set.",
+            json_schema_extra={"description_pt": "Conjunto de parâmetros de satélite do TR 38.821."},
+        )
+        band: Literal["s", "ka"] = Field(
+            "s",
+            description="Band of the satellite preset (S 2 GHz, Ka 20 GHz).",
+            json_schema_extra={"description_pt": "Banda do preset de satélite (S 2 GHz, Ka 20 GHz)."},
+        )
         altitude_km: float | None = Field(
-            None, gt=0, description="Override of the orbit altitude.", json_schema_extra={"unit": "km"}
+            None,
+            gt=0,
+            description="Override of the orbit altitude.",
+            json_schema_extra={"unit": "km", "description_pt": "Sobrescreve a altitude da órbita."},
         )
         elevation_deg: float = Field(
             90.0, ge=10.0, le=90.0, description="Satellite elevation at the reference point (90 = nadir).",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={
+                "unit": "deg",
+                "description_pt": "Elevação do satélite no ponto de referência (90 = nadir).",
+            },
         )  # fmt: skip
-        grid: Literal["uv", "ground"] = Field("uv", description="Plane of the hexagonal beam grid.")
+        grid: Literal["uv", "ground"] = Field(
+            "uv",
+            description="Plane of the hexagonal beam grid.",
+            json_schema_extra={"description_pt": "Plano da grade hexagonal de feixes."},
+        )
         beam_spacing_uv: float | None = Field(
-            None, gt=0, lt=1, description="UV spacing of adjacent beams (None: Table 6.1.1.1-6 / sin(HPBW)·√3/2)."
+            None,
+            gt=0,
+            lt=1,
+            description="UV spacing of adjacent beams (None: Table 6.1.1.1-6 / sin(HPBW)·√3/2).",
+            json_schema_extra={
+                "description_pt": "Espaçamento UV entre feixes adjacentes (None: Table 6.1.1.1-6 / sin(HPBW)·√3/2)."
+            },
         )
         beam_spacing_km: float | None = Field(
             None, gt=0, description="Ground spacing (grid=ground; None: diameter·√3/2).",
-            json_schema_extra={"unit": "km"},
+            json_schema_extra={
+                "unit": "km",
+                "description_pt": "Espaçamento no solo (grid=ground; None: diâmetro·√3/2).",
+            },
         )  # fmt: skip
-        n_tiers: int = Field(2, ge=0, le=8, description="Tiers of beams around the central beam (2 -> 19 beams).")
-        ue_tiers: int | None = Field(None, ge=0, description="Tiers whose beams get UEs (None: every beam).")
-        ue_per_beam: int = Field(10, ge=0, description="UEs dropped per beam with UEs.")
-        ue_height_m: float = Field(1.5, gt=0, description="UE height.", json_schema_extra={"unit": "m"})
+        n_tiers: int = Field(
+            2,
+            ge=0,
+            le=8,
+            description="Tiers of beams around the central beam (2 -> 19 beams).",
+            json_schema_extra={"description_pt": "Camadas de feixes em torno do feixe central (2 -> 19 feixes)."},
+        )
+        ue_tiers: int | None = Field(
+            None,
+            ge=0,
+            description="Tiers whose beams get UEs (None: every beam).",
+            json_schema_extra={"description_pt": "Camadas cujos feixes recebem UEs (None: todos os feixes)."},
+        )
+        ue_per_beam: int = Field(
+            10,
+            ge=0,
+            description="UEs dropped per beam with UEs.",
+            json_schema_extra={"description_pt": "UEs sorteados por feixe com UEs."},
+        )
+        ue_height_m: float = Field(
+            1.5, gt=0, description="UE height.", json_schema_extra={"unit": "m", "description_pt": "Altura do UE."}
+        )
         bandwidth_mhz: float = Field(
             30.0, gt=0, description="Channel bandwidth of the EIRP → power conversion (= carrier.bandwidth_mhz).",
-            json_schema_extra={"unit": "MHz"},
+            json_schema_extra={
+                "unit": "MHz",
+                "description_pt": "Largura de banda do canal na conversão EIRP → potência (= carrier.bandwidth_mhz).",
+            },
         )  # fmt: skip
         eirp_dbw_per_mhz: float | None = Field(
-            None, description="Override of the EIRP density.", json_schema_extra={"unit": "dBW/MHz"}
+            None,
+            description="Override of the EIRP density.",
+            json_schema_extra={"unit": "dBW/MHz", "description_pt": "Sobrescreve a densidade de EIRP."},
         )
         g_max_dbi: float | None = Field(
-            None, description="Override of the maximum antenna gain (EIRP → power).", json_schema_extra={"unit": "dBi"}
+            None,
+            description="Override of the maximum antenna gain (EIRP → power).",
+            json_schema_extra={
+                "unit": "dBi",
+                "description_pt": "Sobrescreve o ganho máximo da antena (EIRP → potência).",
+            },
         )
         tx_power_dbm: float | None = Field(
             None, description="Conducted power per beam (overrides the EIRP conversion).",
-            json_schema_extra={"unit": "dBm"},
+            json_schema_extra={
+                "unit": "dBm",
+                "description_pt": "Potência conduzida por feixe (sobrescreve a conversão de EIRP).",
+            },
         )  # fmt: skip
 
     params: Params

@@ -19,6 +19,7 @@ from vektorran.core.registry import register
     "deployment",
     "explicit",
     summary="Cells and UEs at user-given positions (no randomness).",
+    summary_pt="Células e UEs em posições dadas pelo usuário (sem aleatoriedade).",
     references=["3GPP TR 38.901 V17.0.0 §7.1 (GCS conventions: bearing from +x, counter-clockwise)"],
     status="tested",
     author="VektorRAN contributors",
@@ -34,32 +35,50 @@ class Explicit(Component):
         cell_pos_m: list[list[float]] = Field(
             default_factory=lambda: [[0.0, 0.0, 25.0]] * 3,
             description="[C][3] cell antenna positions (x, y, h_BS).",
-            json_schema_extra={"unit": "m"},
+            json_schema_extra={"unit": "m", "description_pt": "[C][3] posições das antenas das células (x, y, h_BS)."},
         )
         cell_azimuth_deg: list[float] = Field(
             default_factory=lambda: [30.0, 150.0, 270.0],
             description="[C] boresight bearings.",
-            json_schema_extra={"unit": "deg"},
+            json_schema_extra={"unit": "deg", "description_pt": "[C] azimutes de apontamento (boresight)."},
         )
         cell_site: list[int] | None = Field(
-            None, description="[C] site index (default: co-located cells share a site)."
+            None,
+            description="[C] site index (default: co-located cells share a site).",
+            json_schema_extra={
+                "description_pt": "[C] índice do site (padrão: células co-localizadas compartilham um site)."
+            },
         )
         cell_downtilt_deg: list[float] | None = Field(
-            None, description="[C] mechanical downtilt.", json_schema_extra={"unit": "deg"}
+            None,
+            description="[C] mechanical downtilt.",
+            json_schema_extra={"unit": "deg", "description_pt": "[C] inclinação mecânica (downtilt)."},
         )
         ue_pos_m: list[list[float]] = Field(
             default_factory=lambda: [[100.0, 50.0, 1.5], [-80.0, 60.0, 1.5], [10.0, -120.0, 1.5]],
             description="[U][3] UE positions (x, y, h_UT).",
-            json_schema_extra={"unit": "m"},
+            json_schema_extra={"unit": "m", "description_pt": "[U][3] posições dos UEs (x, y, h_UT)."},
         )
-        ue_indoor: list[bool] | None = Field(None, description="[U] indoor flags (default all outdoor).")
+        ue_indoor: list[bool] | None = Field(
+            None,
+            description="[U] indoor flags (default all outdoor).",
+            json_schema_extra={"description_pt": "[U] indicadores indoor (padrão: todos outdoor)."},
+        )
         ue_d2d_in_m: list[float] | None = Field(
-            None, description="[U] indoor 2D distance.", json_schema_extra={"unit": "m"}
+            None,
+            description="[U] indoor 2D distance.",
+            json_schema_extra={"unit": "m", "description_pt": "[U] distância 2D indoor."},
         )
         wrap_offsets_m: list[list[float]] | None = Field(
             None,
             description="[K][2] wrap-around image offsets (x, y); the first should be [0, 0]. None = no wrap-around.",
-            json_schema_extra={"unit": "m"},
+            json_schema_extra={
+                "unit": "m",
+                "description_pt": (
+                    "[K][2] deslocamentos das imagens de wrap-around (x, y); o primeiro deve ser [0, "
+                    "0]. None = sem wrap-around."
+                ),
+            },
         )
 
         @model_validator(mode="after")

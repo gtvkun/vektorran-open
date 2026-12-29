@@ -3,6 +3,7 @@
 extends: minimal
 name: minimal_dense
 description: minimal with 210 UEs and 50 RBs (benchmark scenario).
+description_pt: "minimal com 210 UEs e 50 RBs (cenário de benchmark)."
 carrier:
   n_rb: 50
 deployment:

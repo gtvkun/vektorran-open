@@ -20,6 +20,11 @@ release is in the release notes page of the documentation.
   proportional fair without fading, +4 % with max-C/I (16 HARQ processes on both sides). Simu5G's full-band
   allocation on a static faded channel and its deficit round robin are documented as not comparable. No engine
   change: the serving-link fading of the comparison is registered by the script.
+- Brazilian Portuguese texts for the catalog: component cards take `summary_pt` and parameters
+  `json_schema_extra={"description_pt": ...}`; scenario files take `description_pt`. The GUI catalog (in PT-BR) and
+  the generated `docs/catalog/*.pt.md` pages show them, falling back to English when absent. Every built-in card,
+  parameter and catalog scenario has its PT-BR text (checked by `tests/test_pt_descriptions.py`). A card whose
+  `summary` overrides its parent's does not inherit the parent's `summary_pt`.
 
 ### Changed
 - GUI: new light theme (no dark theme). Design tokens as CSS variables and per-widget stylesheets

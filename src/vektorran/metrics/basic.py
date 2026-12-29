@@ -40,6 +40,7 @@ class _UeAccumulator(Component):
     "metric",
     "throughput",
     summary="Mean/percentile UE throughput and mean cell throughput.",
+    summary_pt="Vazão média/percentis por UE e vazão média da célula.",
     status="experimental",
     author="VektorRAN contributors",
 )
@@ -50,7 +51,11 @@ class ThroughputMetric(_UeAccumulator):
     """
 
     class Params(ParamsModel):
-        percentiles: list[float] = Field([5.0, 50.0, 95.0], description="UE throughput percentiles.")
+        percentiles: list[float] = Field(
+            [5.0, 50.0, 95.0],
+            description="UE throughput percentiles.",
+            json_schema_extra={"description_pt": "Percentis da vazão por UE."},
+        )
 
     params: Params
 
@@ -70,6 +75,7 @@ class ThroughputMetric(_UeAccumulator):
     "metric",
     "jain",
     summary="Jain's fairness index of the UE throughputs.",
+    summary_pt="Índice de justiça de Jain das vazões dos UEs.",
     references=["R. Jain, D. Chiu, W. Hawe, DEC-TR-301, 1984, eq. (1)"],
     status="experimental",
     author="VektorRAN contributors",
@@ -94,6 +100,7 @@ def jain_index(x: np.ndarray) -> float:
     "metric",
     "sinr",
     summary="Wideband (geometry) and effective SINR statistics.",
+    summary_pt="Estatísticas da SINR de banda larga (geometria) e da SINR efetiva.",
     status="experimental",
     author="VektorRAN contributors",
 )
@@ -132,6 +139,7 @@ class SinrMetric(Component):
     "metric",
     "bler",
     summary="Initial (first-transmission) and overall BLER from the ACK/NACK of the slot reports.",
+    summary_pt="BLER inicial (primeira transmissão) e global a partir dos ACK/NACK dos relatórios de slot.",
     references=["3GPP TS 38.214 §5.2.2.1 (CQI defined at a 10 % first-transmission BLER target)"],
     status="tested",
     author="VektorRAN contributors",

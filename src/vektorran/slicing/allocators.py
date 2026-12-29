@@ -128,6 +128,10 @@ class SliceAllocatorBase(Component):
     status="tested",
     author="VektorRAN contributors",
     examples=[{"share_unused": True}],
+    summary_pt=(
+        "Frações fixas de PRB por fatia (SliceConfig.share; o restante dividido "
+        "igualmente), partição rígida por padrão."
+    ),
 )
 class StaticAllocator(SliceAllocatorBase):
     """Fixed shares.
@@ -136,7 +140,11 @@ class StaticAllocator(SliceAllocatorBase):
     """
 
     class Params(ParamsModel):
-        share_unused: bool = Field(False, description="Lend the PRBs a slice leaves unused (up to max_ratio).")
+        share_unused: bool = Field(
+            False,
+            description="Lend the PRBs a slice leaves unused (up to max_ratio).",
+            json_schema_extra={"description_pt": "Empresta os PRBs que uma fatia deixa sem uso (até max_ratio)."},
+        )
 
     params: Params
 
@@ -165,6 +173,9 @@ class StaticAllocator(SliceAllocatorBase):
     references=[_TS28541, _TS23501],
     status="tested",
     author="VektorRAN contributors",
+    summary_pt=(
+        "RRMPolicyRatio da TS 28.541: razão mínima garantida, teto de razão máxima, razão dedicada nunca emprestada."
+    ),
 )
 class RrmPolicyAllocator(SliceAllocatorBase):
     """RRM policy ratios.
@@ -199,6 +210,10 @@ class RrmPolicyAllocator(SliceAllocatorBase):
     status="experimental",
     author="VektorRAN contributors",
     examples=[{"urgency_boost": 2.0, "urgency_threshold": 0.3}, {"share_unused": False}],
+    summary_pt=(
+        "Cotas dinâmicas cientes de SLA: guiadas por GBR/demanda, reforço por "
+        "urgência de atraso, restante por peso/fração EWMA."
+    ),
 )
 class SlaDynamicAllocator(SliceAllocatorBase):
     """SLA-aware heuristic.
@@ -207,10 +222,33 @@ class SlaDynamicAllocator(SliceAllocatorBase):
     """
 
     class Params(ParamsModel):
-        urgency_threshold: float = Field(0.5, ge=0, lt=1, description="θ: HOL/budget ratio where the boost starts.")
-        urgency_boost: float = Field(1.0, ge=0, description="Extra PRB factor at HOL = budget.")
-        eps_share: float = Field(0.01, gt=0, le=1, description="ε of weight / max(EWMA share, ε).")
-        share_unused: bool = Field(True, description="Lend PRBs left unused (estimation errors) up to max_ratio.")
+        urgency_threshold: float = Field(
+            0.5,
+            ge=0,
+            lt=1,
+            description="θ: HOL/budget ratio where the boost starts.",
+            json_schema_extra={"description_pt": "θ: razão HOL/orçamento a partir da qual o reforço começa."},
+        )
+        urgency_boost: float = Field(
+            1.0,
+            ge=0,
+            description="Extra PRB factor at HOL = budget.",
+            json_schema_extra={"description_pt": "Fator extra de PRBs quando HOL = orçamento."},
+        )
+        eps_share: float = Field(
+            0.01,
+            gt=0,
+            le=1,
+            description="ε of weight / max(EWMA share, ε).",
+            json_schema_extra={"description_pt": "ε de weight / max(fração EWMA, ε)."},
+        )
+        share_unused: bool = Field(
+            True,
+            description="Lend PRBs left unused (estimation errors) up to max_ratio.",
+            json_schema_extra={
+                "description_pt": "Empresta os PRBs deixados sem uso (erros de estimação) até max_ratio."
+            },
+        )
 
     params: Params
 
@@ -302,6 +340,9 @@ def _water_fill(base: np.ndarray, top: np.ndarray, weight: np.ndarray, n_rb: int
     status="tested",
     author="VektorRAN contributors",
     examples=[{"share_unused": False}, {"initial": [0.5, 0.3, 0.2]}],
+    summary_pt=(
+        "Frações definidas externamente (agente de RL, ação slice_shares) por célula; mantidas até serem alteradas."
+    ),
 )
 class ExternalAllocator(SliceAllocatorBase):
     """Agent-controlled shares.
@@ -310,8 +351,16 @@ class ExternalAllocator(SliceAllocatorBase):
     """
 
     class Params(ParamsModel):
-        initial: list[float] | None = Field(None, description="Initial shares [S] (None = the slice shares).")
-        share_unused: bool = Field(True, description="Lend the PRBs a slice leaves unused (up to max_ratio).")
+        initial: list[float] | None = Field(
+            None,
+            description="Initial shares [S] (None = the slice shares).",
+            json_schema_extra={"description_pt": "Frações iniciais [S] (None = as frações das fatias)."},
+        )
+        share_unused: bool = Field(
+            True,
+            description="Lend the PRBs a slice leaves unused (up to max_ratio).",
+            json_schema_extra={"description_pt": "Empresta os PRBs que uma fatia deixa sem uso (até max_ratio)."},
+        )
 
         @field_validator("initial")
         @classmethod

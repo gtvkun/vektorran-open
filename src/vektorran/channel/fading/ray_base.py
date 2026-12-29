@@ -107,60 +107,138 @@ class LinkGeometry:
 
 
 class RayFadingParams(ParamsModel):
-    top_k_cells: int | None = Field(10, ge=1, description="Detailed links per UE (strongest cells); None = all.")
+    top_k_cells: int | None = Field(
+        10,
+        ge=1,
+        description="Detailed links per UE (strongest cells); None = all.",
+        json_schema_extra={"description_pt": "Enlaces detalhados por UE (células mais fortes); None = todos."},
+    )
     speed_kmh: float | None = Field(
         None,
         ge=0,
         description="Doppler speed override for every UE (None = UE velocity).",
-        json_schema_extra={"unit": "km/h"},
+        json_schema_extra={
+            "unit": "km/h",
+            "description_pt": "Velocidade Doppler imposta a todos os UEs (None = velocidade do UE).",
+        },
     )
-    subcarriers_per_rb_eval: int = Field(1, ge=1, le=12, description="Frequency points averaged per RB (channel()).")
+    subcarriers_per_rb_eval: int = Field(
+        1,
+        ge=1,
+        le=12,
+        description="Frequency points averaged per RB (channel()).",
+        json_schema_extra={"description_pt": "Pontos de frequência promediados por RB (channel())."},
+    )
     output: Literal["auto", "dense", "sparse"] = Field(
-        "auto", description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U)."
+        "auto",
+        description="FadingOutput form: sparse [K,B] for the detailed links (auto: when K < C·U).",
+        json_schema_extra={
+            "description_pt": (
+                "Forma do FadingOutput: [K,B] esparso para os enlaces detalhados (auto: quando K < C·U)."
+            )
+        },
     )
     bs_element: Literal["tr38901", "isotropic"] = Field(
-        "tr38901", description="BS element field pattern inside H (Tab. 7.3-1) or isotropic."
+        "tr38901",
+        description="BS element field pattern inside H (Tab. 7.3-1) or isotropic.",
+        json_schema_extra={
+            "description_pt": "Padrão de campo do elemento da BS dentro de H (Tab. 7.3-1) ou isotrópico."
+        },
     )
     bs_theta_3db_deg: float = Field(
-        65.0, ge=10, le=180, description="BS element θ_3dB.", json_schema_extra={"unit": "deg"}
+        65.0,
+        ge=10,
+        le=180,
+        description="BS element θ_3dB.",
+        json_schema_extra={"unit": "deg", "description_pt": "θ_3dB do elemento da BS."},
     )
     bs_phi_3db_deg: float = Field(
-        65.0, ge=10, le=360, description="BS element φ_3dB.", json_schema_extra={"unit": "deg"}
+        65.0,
+        ge=10,
+        le=360,
+        description="BS element φ_3dB.",
+        json_schema_extra={"unit": "deg", "description_pt": "φ_3dB do elemento da BS."},
     )
-    bs_g_max_dbi: float = Field(8.0, ge=-10, le=30, description="BS element gain.", json_schema_extra={"unit": "dBi"})
+    bs_g_max_dbi: float = Field(
+        8.0,
+        ge=-10,
+        le=30,
+        description="BS element gain.",
+        json_schema_extra={"unit": "dBi", "description_pt": "Ganho do elemento da BS."},
+    )
     extra_downtilt_deg: float = Field(
         0.0,
         ge=-90,
         le=90,
         description="Mechanical downtilt added to the layout's β.",
-        json_schema_extra={"unit": "deg"},
+        json_schema_extra={"unit": "deg", "description_pt": "Downtilt mecânico somado ao β do layout."},
     )
     bs_spacing_h: float = Field(
-        0.5, gt=0, le=10, description="BS port spacing (horizontal).", json_schema_extra={"unit": "lambda"}
+        0.5,
+        gt=0,
+        le=10,
+        description="BS port spacing (horizontal).",
+        json_schema_extra={"unit": "lambda", "description_pt": "Espaçamento entre portas da BS (horizontal)."},
     )
     bs_spacing_v: float = Field(
-        0.5, gt=0, le=10, description="BS port spacing (vertical).", json_schema_extra={"unit": "lambda"}
+        0.5,
+        gt=0,
+        le=10,
+        description="BS port spacing (vertical).",
+        json_schema_extra={"unit": "lambda", "description_pt": "Espaçamento entre portas da BS (vertical)."},
     )
     ue_spacing_h: float = Field(
-        0.5, gt=0, le=10, description="UE antenna spacing.", json_schema_extra={"unit": "lambda"}
+        0.5,
+        gt=0,
+        le=10,
+        description="UE antenna spacing.",
+        json_schema_extra={"unit": "lambda", "description_pt": "Espaçamento entre antenas do UE."},
     )
     ue_bearing: Literal["random", "zero"] = Field(
-        "random", description="UE array bearing Ω_UT,α: uniform [0,360) per UE (Tab. 7.8-2) or 0."
+        "random",
+        description="UE array bearing Ω_UT,α: uniform [0,360) per UE (Tab. 7.8-2) or 0.",
+        json_schema_extra={
+            "description_pt": ("Orientação do arranjo do UE Ω_UT,α: uniforme em [0,360) por UE (Tab. 7.8-2) ou 0.")
+        },
     )
     antenna_normalization: Literal["mean", "los", "none"] = Field(
         "mean",
         description="mean: per-link E‖H‖² = R·T (incoherent ray power, pattern/polarization shape H only); "
         "los: divide by the element gain in the LOS direction (keeps the angular gain vs. the LOS-direction "
         "antenna gain); none: absolute (includes the element gain).",
+        json_schema_extra={
+            "description_pt": (
+                "mean: E‖H‖² = R·T por enlace (potência incoerente dos raios; padrão/polarização "
+                "só moldam H); los: divide pelo ganho do elemento na direção LOS (mantém o ganho "
+                "angular relativo ao ganho da antena na direção LOS); none: absoluto (inclui o "
+                "ganho do elemento)."
+            )
+        },
     )
-    polarization: bool = Field(True, description="Polarized coefficients with XPR (eq. 7.5-22); False: scalar phase.")
-    resync_every: int = Field(2000, ge=1, description="Slots between exact re-evaluations of the Doppler phasors.")
+    polarization: bool = Field(
+        True,
+        description="Polarized coefficients with XPR (eq. 7.5-22); False: scalar phase.",
+        json_schema_extra={"description_pt": "Coeficientes polarizados com XPR (eq. 7.5-22); False: fase escalar."},
+    )
+    resync_every: int = Field(
+        2000,
+        ge=1,
+        description="Slots between exact re-evaluations of the Doppler phasors.",
+        json_schema_extra={"description_pt": "Slots entre reavaliações exatas dos fasores Doppler."},
+    )
     update_period_slots: int = Field(
         1,
         ge=1,
         le=1000,
         description="Opt-in speed/accuracy trade-off: re-evaluate the channel every N slots and hold it in "
         "between (block fading; link re-selection and mobility updates also wait). 1 = every slot (exact).",
+        json_schema_extra={
+            "description_pt": (
+                "Compromisso opcional velocidade/precisão: reavalia o canal a cada N slots e o "
+                "mantém entre avaliações (desvanecimento em blocos; a reseleção de enlaces e as "
+                "atualizações de mobilidade também aguardam). 1 = todo slot (exato)."
+            )
+        },
     )
 
 

@@ -30,6 +30,7 @@ from vektorran.core.registry import register
     "csi",
     "ideal",
     summary="Ideal per-RB SINR reports (no CQI quantization), with period and delay.",
+    summary_pt="Relatórios ideais de SINR por RB (sem quantização de CQI), com período e atraso.",
     references=["3GPP TS 38.214 V17 §5.2 (CSI reporting framework; periodicity/delay semantics)"],
     status="experimental",
     author="VektorRAN contributors",
@@ -43,10 +44,18 @@ class IdealCsi(Component):
 
     class Params(ParamsModel):
         delay_slots: int = Field(
-            0, ge=0, le=64, description="Measurement-to-use delay.", json_schema_extra={"unit": "slot"}
+            0,
+            ge=0,
+            le=64,
+            description="Measurement-to-use delay.",
+            json_schema_extra={"description_pt": "Atraso entre a medição e o uso.", "unit": "slot"},
         )
         period_slots: int = Field(
-            1, ge=1, le=320, description="Report periodicity.", json_schema_extra={"unit": "slot"}
+            1,
+            ge=1,
+            le=320,
+            description="Report periodicity.",
+            json_schema_extra={"description_pt": "Periodicidade dos relatórios.", "unit": "slot"},
         )
 
     params: Params

@@ -123,6 +123,9 @@ _REFS = [
     "harq",
     "nr",
     summary="N-process DL HARQ: K1 feedback delay, RV 0-2-3-1, max_tx, Chase/IR (MI accumulation) combining.",
+    summary_pt=(
+        "HARQ DL com N processos: atraso de realimentação K1, RV 0-2-3-1, max_tx, combinação Chase/IR (acúmulo de MI)."
+    ),
     description=__doc__ or "",
     references=_REFS,
     status="tested",
@@ -143,26 +146,71 @@ class NrHarq(Component):
     """
 
     class Params(ParamsModel):
-        n_processes: int = Field(16, ge=1, le=32, description="HARQ processes per UE (nrofHARQ-ProcessesForPDSCH).")
+        n_processes: int = Field(
+            16,
+            ge=1,
+            le=32,
+            description="HARQ processes per UE (nrofHARQ-ProcessesForPDSCH).",
+            json_schema_extra={"description_pt": "Processos HARQ por UE (nrofHARQ-ProcessesForPDSCH)."},
+        )
         k1_slots: int = Field(
-            2, ge=0, le=15, description="PDSCH → HARQ-ACK delay K1.", json_schema_extra={"unit": "slot"}
+            2,
+            ge=0,
+            le=15,
+            description="PDSCH → HARQ-ACK delay K1.",
+            json_schema_extra={"description_pt": "Atraso K1 entre PDSCH e HARQ-ACK.", "unit": "slot"},
         )
         gnb_proc_slots: int = Field(
-            1, ge=0, le=8, description="ACK/NACK reception → process reusable.", json_schema_extra={"unit": "slot"}
+            1,
+            ge=0,
+            le=8,
+            description="ACK/NACK reception → process reusable.",
+            json_schema_extra={
+                "description_pt": "Da recepção do ACK/NACK até o processo poder ser reutilizado.",
+                "unit": "slot",
+            },
         )
         k2_slots: int | None = Field(
             None, ge=0, le=32,
             description="UL only: re-grant DCI → PUSCH retx delay K2 (None: j of TS 38.214 Tab. 6.1.2.1.1-4).",
-            json_schema_extra={"unit": "slot"},
+            json_schema_extra={
+                "description_pt": (
+                    "Só UL: atraso K2 entre a DCI de nova concessão e a retx no PUSCH (None: j da TS 38.214 Tab. "
+                    "6.1.2.1.1-4)."
+                ),
+                "unit": "slot",
+            },
         )  # fmt: skip
-        max_tx: int = Field(4, ge=1, le=8, description="Maximum number of transmissions of a TB.")
-        rv_sequence: tuple[int, ...] = Field((0, 2, 3, 1), description="Redundancy version per transmission.")
-        combining: Literal["ir", "chase", "none"] = Field("ir", description="Soft-combining model.")
+        max_tx: int = Field(
+            4,
+            ge=1,
+            le=8,
+            description="Maximum number of transmissions of a TB.",
+            json_schema_extra={"description_pt": "Número máximo de transmissões de um TB."},
+        )
+        rv_sequence: tuple[int, ...] = Field(
+            (0, 2, 3, 1),
+            description="Redundancy version per transmission.",
+            json_schema_extra={"description_pt": "Versão de redundância por transmissão."},
+        )
+        combining: Literal["ir", "chase", "none"] = Field(
+            "ir",
+            description="Soft-combining model.",
+            json_schema_extra={"description_pt": "Modelo de combinação suave (soft combining)."},
+        )
         on_max_tx_failure: Literal["drop", "requeue"] = Field(
-            "drop", description="Residual failure: lose the data or return it to the queue head."
+            "drop",
+            description="Residual failure: lose the data or return it to the queue head.",
+            json_schema_extra={"description_pt": "Falha residual: descarta os dados ou os devolve ao início da fila."},
         )
         mcs_table: Literal["qam64", "qam256", "qam64_lowse", "gaussian"] = Field(
-            "qam64", description="MCS table giving Qm for IR (TS 38.214 Tab. 5.1.3.1-1/2/3); gaussian = capacity."
+            "qam64",
+            description="MCS table giving Qm for IR (TS 38.214 Tab. 5.1.3.1-1/2/3); gaussian = capacity.",
+            json_schema_extra={
+                "description_pt": (
+                    "Tabela de MCS que fornece Qm para IR (TS 38.214 Tab. 5.1.3.1-1/2/3); gaussian = capacidade."
+                )
+            },
         )
 
         @field_validator("rv_sequence")

@@ -7,6 +7,7 @@
 extends: 3gpp_uma
 name: 3gpp_inh
 description: TR 38.901 InH-Office (open office), 36 sectors, 360 UEs, 6 GHz / 20 MHz / mu=1, TDL, PF, full buffer.
+description_pt: "TR 38.901 InH-Office (escritório aberto), 36 setores, 360 UEs, 6 GHz / 20 MHz / mu=1, TDL, PF, buffer cheio."
 carrier:
   fc_ghz: 6.0
   bs_tx_power_dbm: 24
