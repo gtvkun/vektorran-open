@@ -95,7 +95,7 @@ def list_components(
             continue
         if q:
             hay = " ".join(
-                [c.name, c.kind, c.summary, c.description, *c.references, *c.params.model_fields.keys()]
+                [c.name, c.kind, c.summary, c.summary_pt, c.description, *c.references, *c.params.model_fields.keys()]
             ).lower()
             if not all(tok in hay for tok in q.split()):
                 continue
@@ -162,6 +162,9 @@ def list_scenarios(workspace: str | Path | None = None) -> list[dict[str, Any]]:
                 "file": str(p.resolve()),
                 "origin": origin,
                 "description": merged.get("description", data.get("description", "")),
+                # The translation follows the file that gave the English text, never a parent's.
+                # PT: A tradução acompanha o arquivo que forneceu o texto em inglês, nunca o de um pai.
+                "description_pt": (data if "description" in data else merged).get("description_pt", ""),
                 "extends": ext,
                 "lineage": lineage,
                 "scheduler": _spec_name(get_path(merged, "mac.scheduler")),

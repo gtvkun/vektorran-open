@@ -104,6 +104,19 @@ def t(key: str, lang: str | None = None, **fmt: Any) -> str:
     return text.format(**fmt) if fmt else text
 
 
+def localized(en: str, pt: str | None, lang: str | None = None) -> str:
+    """``pt`` when ``lang`` resolves to Portuguese and ``pt`` is non-empty, else ``en``.
+
+    Used for texts that live in component cards and scenario files (``summary_pt``, ``description_pt``).
+
+    PT-BR: Devolve ``pt`` quando ``lang`` resolve para português e ``pt`` não está vazio; caso contrário, ``en``.
+    Usado nos textos que vêm das fichas de componentes e dos arquivos de cenário (``summary_pt``,
+    ``description_pt``).
+    """
+    code = normalize_lang(lang) or default_lang()
+    return pt if code == "pt" and pt else en
+
+
 def placeholders(text: str) -> set[tuple[str, str]]:
     """``{(field, format_spec)}`` of a catalogue text (used by the parity tests).
 

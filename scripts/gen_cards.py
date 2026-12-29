@@ -89,12 +89,12 @@ _L: dict[str, dict[str, str]] = {
     "card_head": {"en": "| kind | name | status | summary |", "pt": "| tipo | nome | status | resumo |"},
     "index_note": {
         "en": "",
-        "pt": "_As descrições dos componentes e cenários são extraídas do código e aparecem em inglês._",
+        "pt": "",
     },
     "shared_note": {
         "en": "",
-        "pt": "_Resumos e tabelas de parâmetros são gerados do código-fonte e ficam em inglês; "
-        "veja o [glossário](../glossary.md)._",
+        "pt": "_Resumos e tabelas de parâmetros são gerados do código-fonte; os símbolos e nomes de parâmetros "
+        "ficam como no código. Veja o [glossário](../glossary.md)._",
     },
 }
 
@@ -105,6 +105,14 @@ def _t(key: str, lang: str) -> str:
     PT-BR: Rótulo ``key`` no idioma ``lang``.
     """
     return _L[key][lang]
+
+
+def _loc(en: str, pt: str, lang: str) -> str:
+    """``pt`` for Portuguese pages when it is non-empty, else ``en``.
+
+    PT-BR: ``pt`` nas páginas em português quando não está vazio; caso contrário, ``en``.
+    """
+    return pt if lang == "pt" and pt else en
 
 
 def _suffix(lang: str) -> str:
@@ -140,7 +148,7 @@ def card_markdown(card: registry.ComponentCard, lang: str = "en") -> str:
 
     PT-BR: Página Markdown da ficha de um componente no idioma ``lang``.
     """
-    lines = [f"# `{card.kind}/{card.name}`", "", card.summary, ""]
+    lines = [f"# `{card.kind}/{card.name}`", "", _loc(card.summary, card.summary_pt, lang), ""]
     if _t("shared_note", lang):
         lines += [_t("shared_note", lang), ""]
     lines += [
@@ -171,7 +179,7 @@ def card_markdown(card: registry.ComponentCard, lang: str = "en") -> str:
         lines += [_t("params_head", lang), "|---|---|---|---|---|---|"]
         lines += [
             f"| `{r['name']}` | {_esc(r['type'])} | {_esc(r['default'])} | {_esc(r['unit'])} | {_esc(r['range'])} "
-            f"| {_esc(r['description'])} |"
+            f"| {_esc(_loc(r['description'], r['description_pt'], lang))} |"
             for r in rows
         ]
     else:
@@ -202,7 +210,7 @@ def scenario_markdown(name: str, lang: str = "en") -> str:
     PT-BR: Página Markdown de um cenário embutido no idioma ``lang``.
     """
     cfg = load_scenario(name)
-    lines = [f"# {_t('scenario', lang)} `{name}`", "", _esc(cfg.description), ""]
+    lines = [f"# {_t('scenario', lang)} `{name}`", "", _esc(_loc(cfg.description, cfg.description_pt, lang)), ""]
     if _t("shared_note", lang):
         lines += [_t("shared_note", lang), ""]
     lines += [f"- **{_t('lineage', lang)}**: {' → '.join(f'`{x}`' for x in cfg.lineage)}"]
@@ -336,13 +344,19 @@ def main() -> None:
         for name in scenarios:
             cfg = load_scenario(name)
             (out / f"scenario__{name}{sfx}").write_text(scenario_markdown(name, lang), encoding="utf-8")
-            index.append(f"| [`{name}`](scenario__{name}.md) | {' → '.join(cfg.lineage)} | {_esc(cfg.description)} |")
+            index.append(
+                f"| [`{name}`](scenario__{name}.md) | {' → '.join(cfg.lineage)} | "
+                f"{_esc(_loc(cfg.description, cfg.description_pt, lang))} |"
+            )
         index += ["", _t("run_index", lang), "", f"## {_t('components', lang)}", ""]
         index += [_t("card_head", lang), "|---|---|---|---|"]
         for card in cards:
             fname = f"{card.kind}__{card.name}.md"
             (out / f"{card.kind}__{card.name}{sfx}").write_text(card_markdown(card, lang), encoding="utf-8")
-            index.append(f"| {card.kind} | [{card.name}]({fname}) | {card.status} | {_esc(card.summary)} |")
+            index.append(
+                f"| {card.kind} | [{card.name}]({fname}) | {card.status} "
+                f"| {_esc(_loc(card.summary, card.summary_pt, lang))} |"
+            )
         (out / f"index{sfx}").write_text("\n".join(index) + "\n", encoding="utf-8")
     write_nav(Path(args.mkdocs), scenarios, cards)
     print(f"wrote {len(cards)} component cards and {len(scenarios)} scenario pages to {out} ({', '.join(LANGS)})")

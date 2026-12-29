@@ -1063,6 +1063,7 @@ class ScenarioConfig(_Section):
 
     name: str = "unnamed"
     description: str = ""
+    description_pt: str = Field("", description="Brazilian Portuguese version of ``description`` (shown by the GUI).")
     extends: str | list[str] | None = None
     lineage: list[str] = Field(default_factory=list, description="Inheritance chain, base first.")
     plugins: list[str] = Field(

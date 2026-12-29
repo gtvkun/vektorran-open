@@ -176,6 +176,9 @@ class ComponentCard(BaseModel):
     name: str
     kind: str
     summary: str = ""
+    summary_pt: str = Field(
+        "", description="Brazilian Portuguese version of ``summary`` (shown by the GUI in PT-BR); empty = use summary."
+    )
     description: str = ""
     params: type[ParamsModel] = ParamsModel
     references: list[str] = Field(default_factory=list)
@@ -222,9 +225,13 @@ class ComponentCard(BaseModel):
         return f"{self.kind}/{self.name}"
 
     def params_table(self) -> list[dict[str, Any]]:
-        """One row per parameter: name, type, default, unit, range, description.
+        """One row per parameter: name, type, default, unit, range, description, description_pt.
 
-        PT-BR: Uma linha por parâmetro: nome, tipo, padrão, unidade, faixa, descrição.
+        ``description_pt`` is the Brazilian Portuguese text from ``json_schema_extra["description_pt"]``
+        (empty if absent).
+
+        PT-BR: Uma linha por parâmetro: nome, tipo, padrão, unidade, faixa, descrição e ``description_pt``, o texto
+        em português do Brasil vindo de ``json_schema_extra["description_pt"]`` (vazio se ausente).
         """
         schema = self.params.model_json_schema()
         rows = []
@@ -250,6 +257,7 @@ class ComponentCard(BaseModel):
                     "unit": extra.get("unit", ""),
                     "range": " ".join(rng),
                     "description": fld.description or "",
+                    "description_pt": str(extra.get("description_pt", "")),
                 }
             )
         return rows
@@ -397,6 +405,10 @@ class Registry:
             if parent is not None:
                 base = parent.model_dump(exclude={"status", "version", "examples", "parent", "aliases", "capabilities"})
                 base["parent"] = parent.ref
+            if "summary" in given and "summary_pt" not in given:
+                # A child that rewrites the summary must not inherit the parent's translation.
+                # PT: Um filho que reescreve o resumo não pode herdar a tradução do pai.
+                base.pop("summary_pt", None)
             base.update(given)
             base.update(
                 name=name,

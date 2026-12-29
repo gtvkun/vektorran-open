@@ -19,6 +19,7 @@ from vektorran.gui.app.common import (
     card_html,
     tree_html,
 )
+from vektorran.gui.i18n import localized
 
 
 class CatalogTab(_TabBase):
@@ -96,7 +97,7 @@ class CatalogTab(_TabBase):
 
     def _render_scenarios(self) -> None:
         scns = be.list_scenarios(self.ws)
-        descr = {s["name"]: s["description"] for s in scns}
+        descr = {s["name"]: localized(s["description"], s.get("description_pt"), self.lang) for s in scns}
         self.scn_tree.object = tree_html(be.scenario_tree(scns), descr)
         rows = []
         for s in scns:
@@ -111,7 +112,7 @@ class CatalogTab(_TabBase):
             origin = self.tr(f"origin.{s['origin']}") if s["origin"] in ("catalog", "workspace") else s["origin"]
             rows.append(
                 f'<div class="vk-card"><h4>{_esc(s["name"])}<span class="vk-kind">{_esc(origin)}</span></h4>'
-                f"<div>{_esc(s['description'])}</div>"
+                f"<div>{_esc(localized(s['description'], s.get('description_pt'), self.lang))}</div>"
                 f'<div class="vk-muted">{lineage} &middot; {details}</div>{err}</div>'
             )
         self.scn_html.object = "".join(rows)

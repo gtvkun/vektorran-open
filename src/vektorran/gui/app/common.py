@@ -24,6 +24,7 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 
 from vektorran.gui import backend as be
 from vektorran.gui.app.theme import STATUS_STYLE
+from vektorran.gui.i18n import localized
 from vektorran.gui.i18n import t as _t
 from vektorran.gui.plotstyle import NEUTRAL, PALETTE, style_figure
 from vektorran.gui.sizing import BUTTON_HEIGHT, button_width
@@ -153,7 +154,8 @@ def card_html(c: dict[str, Any], lang: str | None = None) -> str:
     """
     rows = "".join(
         f"<tr><td><b>{_esc(p['name'])}</b></td><td>{_esc(p['type'])}</td><td>{_esc(p['default'])}</td>"
-        f"<td>{_esc(p['unit'])}</td><td>{_esc(p['range'])}</td><td>{_esc(p['description'])}</td></tr>"
+        f"<td>{_esc(p['unit'])}</td><td>{_esc(p['range'])}</td>"
+        f"<td>{_esc(localized(p['description'], p.get('description_pt'), lang))}</td></tr>"
         for p in c["params"]
     )
     table = (
@@ -186,7 +188,7 @@ def card_html(c: dict[str, Any], lang: str | None = None) -> str:
     return (
         f'<div class="vk-card"><h4>{_esc(c["name"])}<span class="vk-kind">{_esc(c["kind"])}</span>'
         f'{_badge(c["status"], lang)}<span class="vk-ver">v{_esc(c["version"])}</span></h4>'
-        f"<div>{_esc(c['summary'])}</div>"
+        f"<div>{_esc(localized(c['summary'], c.get('summary_pt'), lang))}</div>"
         f'<div class="vk-meta">{_t("common.lineage", lang, lineage=lineage)}{extra}{author}</div>'
         f"<details><summary>{_esc(_t('card.params_and_refs', lang, n=len(c['params'])))}</summary>{table}"
         f"<div><b>{_esc(_t('card.references', lang))}</b><ul>{refs}</ul></div>"
